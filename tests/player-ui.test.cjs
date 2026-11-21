@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagToggle','diagClose','liveSection','liveVideo','liveJoin','liveLeave','liveInfo','liveState']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -92,6 +92,11 @@ function makeMock(format, options={}) {
   };
  }
  const fetch=async(url,request)=>{
+  if(String(url).includes('/api/live/')){
+   if(options.live&&String(url).includes('op=poll'))return {ok:true,async json(){return {active:true,answer:'',candidates:[]}}};
+   if(options.live)return {ok:true,async json(){return {active:true,width:1280,height:720,fps:24,bitrate:1800000,audio:'off',viewers:1,maxViewers:4}}};
+   return {ok:true,async json(){return {active:false}}};
+  }
   if(String(url).includes('/api/join/')){
    loginCalls.push(Object.fromEntries(request.body.entries()));
    if(options.rejectPin)return {ok:false,status:403};
@@ -470,6 +475,20 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(mp4Join.element('movie').src,'/media/testroom?source=13',
   'late join switches between different MP4 sources, not just different formats');
 
+ const diag=makeMock('mp4');
+ await tick();await tick();
+ assert(diag.element('diagPanel').hidden,'technical panel is hidden until requested');
+ diag.element('diagToggle').onclick();
+ assert(!diag.element('diagPanel').hidden,'diagnostics panel can be opened');
+ assert(diag.element('diagGrid').children.length>=9,'diagnostics render browser measurements');
+ assert(diag.element('diagGrid').children.some(c=>c.textContent.startsWith('Búfer disponible:')),
+  'buffer metric is shown even if unavailable');
+ diag.element('diagClose').onclick();
+ assert(diag.element('diagPanel').hidden,'technical panel closes without affecting playback');
+ const live=makeMock('mp4',{live:true});
+ await tick();await tick();live.runIntervals();await tick();
+ assert(!live.element('liveSection').hidden,'room browser discovers host LIVE SHARE');
+ assert(live.element('liveInfo').textContent.includes('720'),'LIVE quality is advertised');
  const realtime=makeMock('mp4',{queue:true,websocket:true});
  await tick();await tick();
  assert.equal(realtime.sockets.length,1,'authenticated browser opens LAN WebSocket');

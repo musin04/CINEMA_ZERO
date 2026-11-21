@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     private EditText urlInput;
     private TextView statusText, linkText, chosenText;
     private Button copyButton, browseButton;
+    private TextView sourceMode;
     private ImageView qrView;
     private String qrUrl;
     private volatile boolean importing;
@@ -126,6 +127,34 @@ public final class MainActivity extends Activity {
         params.topMargin=dp(8);
         card.addView(b,params);
     }
+    private android.graphics.drawable.GradientDrawable gradient(int[] colors, int radius, int border) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors);
+        d.setCornerRadius(dp(radius));
+        if (border != 0) d.setStroke(dp(1), border);
+        return d;
+    }
+    private void updateSourceMode() {
+        if (sourceMode == null || urlInput == null) return;
+        String raw = urlInput.getText().toString().trim();
+        String label;
+        if (raw.isEmpty()) label = localPath == null ? "○  ESPERANDO TU VÍDEO" : "●  ARCHIVO MP4 LOCAL SELECCIONADO";
+        else {
+            try {
+                String videoId = es.cinemazero.core.YouTubeSource.parseVideoId(raw);
+                if (videoId != null) label = "●  YOUTUBE OFICIAL  ·  INTERNET COMPARTIDO";
+                else if (es.cinemazero.core.HlsRelay.isPlaylist(raw))
+                    label = "●  HLS ADAPTATIVO  ·  RETRANSMISIÓN LOCAL";
+                else if (raw.startsWith("https://"))
+                    label = "●  FUENTE DIRECTA HTTPS  ·  VÍDEO LOCAL";
+                else label = "⚠  INTRODUCE UN ENLACE HTTPS";
+            } catch (IllegalArgumentException bad) {
+                label = "⚠  REVISA EL ENLACE DE YOUTUBE";
+            }
+        }
+        sourceMode.setText(label);
+        sourceMode.setTextColor(label.startsWith("⚠") ? 0xffffc4c8 : 0xffa0f3d8);
+    }
     private void createUi() {
         getWindow().setStatusBarColor(0xff080d1b);
         getWindow().setNavigationBarColor(0xff080d1b);
@@ -140,22 +169,42 @@ public final class MainActivity extends Activity {
         body.setPadding(dp(16),dp(23),dp(16),dp(34));
         scroll.addView(body);setContentView(scroll);
 
-        // App hero and product identity
-        TextView brand=kicker("✦  C I N E M A   Z E R O     /     P R O   0.4");
-        body.addView(brand);
-        gap(body,12);
-        TextView hero=headline("Una sala.\nInfinitas historias.",31);
-        body.addView(hero);
-        TextView subtitle=text("Convierte tu móvil en tu propio cine compartido. Tus invitados solo necesitan Wi-Fi local.",15,0xffb8c5df);
-        subtitle.setLineSpacing(dp(3),1.07f);
-        body.addView(subtitle);
-        gap(body,17);
-        TextView banner=text("●  SIN DATOS EN LOS MÓVILES INVITADOS  ·  SIN CUENTAS",11,0xff91f6de);
+        // Branded header with original typography and calm, low-glare color contrast.
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo=headline("▶",27);
+        logo.setGravity(Gravity.CENTER);
+        logo.setTextColor(0xff0d1330);
+        logo.setBackground(gradient(new int[]{0xffc6b6ff,0xff7b83ff},17,0));
+        header.addView(logo,new LinearLayout.LayoutParams(dp(56),dp(56)));
+        LinearLayout meta=new LinearLayout(this);
+        meta.setOrientation(LinearLayout.VERTICAL);
+        meta.setPadding(dp(13),0,0,0);
+        meta.addView(headline("CINEMA ZERO",18));
+        meta.addView(kicker("STUDIO   /   0.5   ·   WATCH PARTY"));
+        header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
+        body.addView(header);
+        gap(body,20);
+
+        LinearLayout feature=new LinearLayout(this);
+        feature.setOrientation(LinearLayout.VERTICAL);
+        feature.setPadding(dp(23),dp(25),dp(23),dp(23));
+        feature.setBackground(gradient(
+            new int[]{0xff2b2860,0xff191f42,0xff121c33},24,0xff45446f));
+        feature.addView(kicker("TU SALA DE CINE PERSONAL"));
+        gap(feature,8);
+        feature.addView(headline("Una sala.\nTodas las historias.",32));
+        TextView intro=text("Reproduce vídeos con tu familia a través de Wi-Fi. Diseño cinematográfico, control compartido y un modo cine sin perder los botones.",14,0xffc0c9e5);
+        intro.setLineSpacing(dp(4),1.08f);
+        feature.addView(intro);
+        gap(feature,15);
+        TextView banner=text("●  SIN TARIFA PROPIA PARA INVITADOS  ·  SALA PRIVADA",10,0xffa4f5de);
         banner.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        banner.setPadding(dp(13),dp(13),dp(13),dp(13));
-        banner.setBackground(rounded(0xff16392f,0xff286a5d,12));
-        body.addView(banner);
-        gap(body,22);
+        banner.setPadding(dp(11),dp(12),dp(11),dp(12));
+        banner.setBackground(rounded(0xff183d40,0xff367f78,12));
+        feature.addView(banner);
+        body.addView(feature);
+        gap(body,20);
 
         LinearLayout content=panel(body);
         content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
@@ -188,7 +237,28 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams input=new LinearLayout.LayoutParams(-1,-2);
         input.topMargin=dp(9);
         content.addView(urlInput,input);
-        content.addView(text("YouTube: enlace normal, Shorts o directo compatible. Los invitados necesitan Internet compartido por tu hotspot; no consumen su propia tarifa. MP4/HLS siguen funcionando sin Internet en invitados.",12,0xff9caec9));
+        sourceMode=kicker("○  ESPERANDO TU VÍDEO");
+        sourceMode.setTextSize(11);
+        sourceMode.setLetterSpacing(.05f);
+        sourceMode.setPadding(dp(11),dp(12),dp(11),dp(12));
+        sourceMode.setBackground(rounded(0xff12342f,0xff28655b,11));
+        LinearLayout.LayoutParams detection=new LinearLayout.LayoutParams(-1,-2);
+        detection.topMargin=dp(11);
+        content.addView(sourceMode,detection);
+        updateSourceMode();
+        urlInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count) { updateSourceMode(); }
+            @Override public void afterTextChanged(android.text.Editable e) {}
+        });
+        Button ytExample=button("▶  Cargar ejemplo oficial de YouTube");
+        addButton(content,ytExample,false);
+        ytExample.setOnClickListener(v -> {
+            urlInput.setText("https://www.youtube.com/watch?v=M7lc1UVf-VE");
+            chosenText.setText("✓ Enlace oficial preparado. Pulsa Iniciar emisión.");
+            updateSourceMode();
+        });
+        content.addView(text("El modo YouTube carga el reproductor oficial; su marca y anuncios permanecen cuando correspondan. MP4/HLS no requieren Internet exterior en los invitados.",12,0xff9caec9));
 
         LinearLayout net=panel(body);
         net.addView(kicker("02  /  CONEXIÓN LOCAL"));
@@ -262,7 +332,7 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(currentRoomUrl)));
         });
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  0.4 PRO  ·  YOUTUBE WATCH PARTY"));
+        body.addView(kicker("CINEMA ZERO  ·  0.5 STUDIO  ·  CINE COMPARTIDO"));
         body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 
@@ -284,6 +354,7 @@ public final class MainActivity extends Activity {
                 ui.post(() -> {
                     urlInput.setText("");
                     chosenText.setText("✓ Vídeo de prueba listo. Pulsa Iniciar sala.");
+                    updateSourceMode();
                     importing = false;
                     browseButton.setEnabled(true);
                 });
@@ -349,6 +420,7 @@ public final class MainActivity extends Activity {
                 ui.post(() -> {
                     urlInput.setText("");
                     chosenText.setText("✓ MP4 cargado: " + pickedTitle);
+                    updateSourceMode();
                     importing = false; browseButton.setEnabled(true);
                 });
             } catch (Exception e) {

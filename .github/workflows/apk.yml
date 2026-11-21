@@ -54,6 +54,8 @@ jobs:
           Path('/tmp/cinema-player.js').write_text(embedded[0],encoding='utf8')
           PY
           node --check /tmp/cinema-player.js
+      - name: Run simulated player behavior tests
+        run: node tests/player-ui.test.cjs
       - name: Bundle HLS.js for offline guests
         shell: bash
         run: |

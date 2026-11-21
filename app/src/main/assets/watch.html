@@ -511,9 +511,11 @@ function playbackBlocked(message){
 function finishLocal(force=false){
  const d=durationNow();
  if(!Number.isFinite(d)||d<=0||d===Infinity)return;
- if(lastState&&!lastState.ended&&!force&&
-    lastState.playing&&lastState.position<d-2.0&&timeNow()<d-2.0){
-  // Late ENDED event from a previous replay; don't stop the new revision.
+ // YouTube can deliver a delayed ENDED from the previous playback while
+ // the new replay is already at the beginning. Never finish a fresh revision.
+ // Shorts need a proportional tolerance because they may be just seconds long.
+ const margin=Math.min(2,Math.max(.35,d*.12));
+ if(!force&&lastState&&!lastState.ended&&lastState.position<d-margin){
   return;
  }
  if(!localEnded){

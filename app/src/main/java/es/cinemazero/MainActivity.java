@@ -365,7 +365,7 @@ public final class MainActivity extends Activity {
                 ownerRoomUrl==null?currentRoomUrl:ownerRoomUrl)));
         });
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  1.0 SUBTÍTULOS + SALAS INTELIGENTES"));
+        body.addView(kicker("CINEMA ZERO  ·  1.1 PLAYLIST + TIEMPO REAL"));
         body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 

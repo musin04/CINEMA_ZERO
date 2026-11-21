@@ -42,8 +42,9 @@ public final class HlsRelay {
                 uri.getRawUserInfo() != null || uri.getPort() < -1) {
                 throw new IOException("Solo se permiten destinos HTTPS publicos");
             }
-            return new URI(uri.getScheme(), null, uri.getHost(), uri.getPort(),
-                    uri.getRawPath(), uri.getRawQuery(), null);
+            // Preserve percent-encoded HLS signatures and query values byte for byte.
+            return uri.getRawFragment() == null ? uri :
+                new URI(uri.toString().substring(0, uri.toString().lastIndexOf('#')));
         } catch (URISyntaxException | IllegalArgumentException e) {
             throw new IOException("URL HTTPS invalida", e);
         }

@@ -66,7 +66,20 @@ public final class YouTubeSourceTest {
             String csp=ref.getHeaderField("Content-Security-Policy");
             eq(csp!=null&&csp.contains("frame-src https://www.youtube.com"),"allowed YouTube player frame");
             ref.disconnect();
+            HttpURLConnection unauthMedia=open(base+"/media/"+room.token);
+            eq(unauthMedia.getResponseCode()==401,"private YouTube room requires PIN");
+            unauthMedia.disconnect();
+            byte[] pass=("code="+room.access.pin).getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection join=open(base+"/api/join/"+room.token);
+            join.setRequestMethod("POST");
+            join.setDoOutput(true);join.setFixedLengthStreamingMode(pass.length);
+            join.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=join.getOutputStream()){out.write(pass);}
+            eq(join.getResponseCode()==200,"YouTube invited viewer can authenticate");
+            String cookie=join.getHeaderField("Set-Cookie").split(";")[0];
+            join.disconnect();
             HttpURLConnection media=open(base+"/media/"+room.token);
+            media.setRequestProperty("Cookie",cookie);
             eq(media.getResponseCode()==404,"never proxy a YouTube video");
             media.disconnect();
             HttpURLConnection falseRoom=open(base+"/room/nonexistent");

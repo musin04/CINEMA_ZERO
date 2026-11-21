@@ -3,6 +3,8 @@ package es.cinemazero;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Point;
+import android.os.Build;
+import java.nio.ByteBuffer;
 import android.media.projection.MediaProjection;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,8 +18,9 @@ import java.util.Base64;
 /**
  * LAN-only WebRTC source. One user-approved MediaProjection is shared between
  * at most four browser receivers. ICE host candidates only: no STUN/TURN or
- * external signaling. Microphone is optional; protected internal app audio is
- * never extracted or claimed as supported.
+ * external signaling. Optional application playback audio uses the Android Q+
+ * capture policy and a bounded encrypted WebRTC DataChannel (not an RTP audio
+ * track, not a guarantee of low latency or permission to capture every app).
  */
 public final class LiveRtcHost implements LiveSession, AutoCloseable {
     public static final int MAX_VIEWERS=4;
@@ -25,7 +28,10 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private final Context context;
     private final Intent capturePermission;
     private final Runnable onStopped;
-    private final boolean microphone;
+    private final boolean microphone, internalAudio;
+    private InternalAudioCapture internalCapture;
+    private boolean internalAudioReady=false;
+    private String internalAudioError="";
     private final int width,height,fps,bitrate;
     private final Map<String, Viewer> viewers=new LinkedHashMap<>();
     private PeerConnectionFactory factory;
@@ -41,6 +47,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private static final class Viewer {
         final String id;
         final PeerConnection peer;
+        DataChannel internalPcm;
         final ArrayDeque<IceCandidate> pending=new ArrayDeque<>();
         final ArrayList<IceCandidate> early=new ArrayList<>();
         String answer="";
@@ -51,10 +58,11 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     }
 
     public LiveRtcHost(Context context,Intent capturePermission,int quality,boolean microphone,
-                       Runnable onStopped){
+                       boolean internalAudio,Runnable onStopped){
         this.context=context.getApplicationContext();
         this.capturePermission=new Intent(Objects.requireNonNull(capturePermission));
-        this.microphone=microphone;
+        this.microphone=microphone&&!internalAudio;
+        this.internalAudio=internalAudio;
         this.onStopped=onStopped;
         int[] max={480,720,1080};
         int[] rates={15,24,30};
@@ -97,9 +105,25 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             capturer.initialize(surface,context,videoSource.getCapturerObserver());
             // One MediaProjection consent grants exactly this capture session.
             capturer.startCapture(width,height,fps);
-            if(microphone){
+            if(this.microphone){
                 audioSource=factory.createAudioSource(new MediaConstraints());
                 audioTrack=factory.createAudioTrack("cinema-microphone",audioSource);
+            }
+            // PlaybackCapture uses this screen capture's MediaProjection. NEVER
+            // request a second projection token (Android 14+ rejects reuse).
+            if(internalAudio){
+                if(Build.VERSION.SDK_INT<29)internalAudioError="Requiere Android 10";
+                else{
+                    try{
+                        internalCapture=new InternalAudioCapture();
+                        internalCapture.start(capturer.getMediaProjection(),this::broadcastInternalPcm);
+                        internalAudioReady=true;
+                    }catch(RuntimeException denied){
+                        internalAudioReady=false;
+                        internalAudioError=denied.getMessage()==null?"Sin permiso de audio":denied.getMessage();
+                        if(internalCapture!=null){internalCapture.close();internalCapture=null;}
+                    }
+                }
             }
             active=true;
         }catch(Exception|LinkageError fail){
@@ -108,12 +132,33 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         }
     }
 
+    /** PCM16/48kHz/mono over the already authenticated, DTLS-protected PeerConnection.
+     *  Limit queue growth; skip old frames instead of accumulating latency. */
+    private synchronized void broadcastInternalPcm(byte[] block){
+        if(closed||!active||block==null||block.length>4096)return;
+        for(Viewer viewer:viewers.values()){
+            DataChannel channel=viewer.internalPcm;
+            if(channel==null||channel.state()!=DataChannel.State.OPEN||
+               channel.bufferedAmount()>160_000L)continue;
+            try{channel.send(new DataChannel.Buffer(ByteBuffer.wrap(block),true));}
+            catch(RuntimeException disconnected){/* Guest can disconnect any time. */}
+        }
+    }
+
+    private static void closeViewer(Viewer v){
+        if(v.internalPcm!=null){
+            try{v.internalPcm.close();}catch(RuntimeException ignored){}
+            v.internalPcm.dispose();v.internalPcm=null;
+        }
+        v.peer.close();v.peer.dispose();
+    }
+
     private synchronized void evictStale(){
         long now=System.currentTimeMillis();
         for(Iterator<Map.Entry<String,Viewer>> it=viewers.entrySet().iterator();it.hasNext();){
             Viewer v=it.next().getValue();
             if(now-v.seen>PEER_TTL){
-                it.remove();v.peer.close();v.peer.dispose();
+                it.remove();closeViewer(v);
             }
         }
     }
@@ -122,7 +167,8 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         return "{\"active\":"+active+",\"width\":"+width+",\"height\":"+height+
             ",\"fps\":"+fps+",\"bitrate\":"+bitrate+",\"viewers\":"+viewers.size()+
             ",\"maxViewers\":"+MAX_VIEWERS+",\"audio\":"+
-            RoomQueue.quote(microphone?"microphone":"off")+"}";
+            RoomQueue.quote(microphone?"microphone":internalAudioReady?"internal":"off")+
+            ",\"audioError\":"+RoomQueue.quote(internalAudioError)+"}";
     }
     @Override public synchronized void offer(String id,String sdp){
         if(!active||closed)throw new IllegalStateException("Live detenido");
@@ -154,7 +200,17 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             @Override public void onIceCandidatesRemoved(IceCandidate[] candidates){}
             @Override public void onAddStream(MediaStream stream){}
             @Override public void onRemoveStream(MediaStream stream){}
-            @Override public void onDataChannel(DataChannel channel){}
+            @Override public void onDataChannel(DataChannel channel){
+                synchronized(LiveRtcHost.this){
+                    Viewer v=slot[0];
+                    if(v!=null&&viewers.get(id)==v&&
+                       internalAudioReady&&"cz-internal-pcm".equals(channel.label())){
+                        v.internalPcm=channel;
+                    }else{
+                        channel.close();channel.dispose();
+                    }
+                }
+            }
             @Override public void onRenegotiationNeeded(){}
             @Override public void onAddTrack(RtpReceiver receiver,MediaStream[] streams){}
         });
@@ -235,12 +291,14 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     }
     @Override public synchronized void leave(String id){
         Viewer viewer=viewers.remove(id);
-        if(viewer!=null){viewer.peer.close();viewer.peer.dispose();}
+        if(viewer!=null)closeViewer(viewer);
     }
     @Override public synchronized void close(){
         if(closed)return;
         closed=true;active=false;
-        for(Viewer v:new ArrayList<>(viewers.values())){v.peer.close();v.peer.dispose();}
+        if(internalCapture!=null){internalCapture.close();internalCapture=null;}
+        internalAudioReady=false;
+        for(Viewer v:new ArrayList<>(viewers.values()))closeViewer(v);
         viewers.clear();
         if(capturer!=null){
             try{capturer.stopCapture();}catch(RuntimeException ignored){}

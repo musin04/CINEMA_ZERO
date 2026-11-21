@@ -8,11 +8,12 @@
 - **Android Shares:** importa vídeos recibidos por Compartir o Abrir con desde otros gestores (`ACTION_SEND`, `ACTION_VIEW`, `content://`), copia cancelable, revisión de espacio y metadatos reales de pistas.
 - **Receptores:** anuncian pistas/capacidades como indicios, no como garantía ni conversión automática. Cuando MKV/TS no puede verse en web, se informa que requiere receptor Media3/alternativa MP4.
 - **Sincronía NEXUS:** comandos idempotentes y revisión de fuente para evitar que reintentos de red desplacen el vídeo dos veces.
+- **Room Studio:** el anfitrión puede expulsar invitados conectados: revocación de su cookie y conexiones LIVE, cierre de WebSocket y bloqueo de la IP LAN durante 10 minutos (no es un veto permanente si cambia de IP).
 - **Diseño renovado:** estilo cinematográfico oscuro, interfaz responsive para móviles/tablets, TV con D-pad y modo diagnóstico que explica fallos de códec/red.
 - **Android 16 / API 36:** `targetSdk 36`, `minSdk 26`, `versionName 1.4.0`, `versionCode 14`.
 - **Distribución:** APK de pruebas firmada en CI como antes; variante Release no depurable y **sin firma** por defecto. El workflow `sign-release.yml` requiere un certificado legítimo en secretos protegidos para generar una APK Release instalable.
 
-**No implementado / no demostrado:** remux/transcodificación automática, reproducción remota entre redes con STUN/TURN, audio interno de otras apps inyectado a WebRTC, expulsión permanente, YouTube y WebRTC en reproductor nativo TV, compatibilidad física de todos los formatos. Nunca se deben tratar como completados.
+**No implementado / no demostrado:** remux/transcodificación automática, reproducción remota entre redes con STUN/TURN, audio interno de otras apps inyectado a WebRTC, expulsión permanente entre redes o cambios de IP, YouTube y WebRTC en reproductor nativo TV, compatibilidad física de todos los formatos. Nunca se deben tratar como completados.
 
 Documentación detallada: [NEXUS 1.4 — arquitectura, cambios, seguridad, pruebas e instalación](docs/NEXUS_1_4.md).
 

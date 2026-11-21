@@ -37,6 +37,7 @@ jobs:
           java -ea -cp .test-classes TvRoomLinkTest
           java -ea -cp .test-classes DashRelayTest
           java -ea -cp .test-classes DashHttpTest
+          java -ea -cp .test-classes KickGuestTest
           java -ea -cp .test-classes NexusSyncTest
       - uses: gradle/actions/setup-gradle@v4
         with:

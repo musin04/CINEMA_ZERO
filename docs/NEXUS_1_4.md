@@ -11,6 +11,7 @@
 | Importación Android | `ACTION_SEND` texto/vídeo, `ACTION_VIEW`, `content://`, `file://`, URL HTTPS compatibles; consulta nombre/MIME, copia cancelable con límite 1,5 GB y reserva de almacenamiento | No modifica archivos de origen y no obtiene permisos globales de almacenamiento |
 | Inspección de medios | `MediaExtractor` detecta pistas MIME de vídeo/audio, ancho, alto y FPS cuando el contenedor expone los metadatos | Inspección real, no garantía de que el receptor pueda decodificar |
 | Capacidades | Web: `canPlayType` MP4/WebM y MSE/HLS; Android TV se anuncia como Media3 `probe`. Se comparten como indicadores de compatibilidad en la lista de participantes | **Hints, no negociación/transcodificación automática funcional** |
+| Expulsión | Control visible solo para el anfitrión, revoca cookie de invitado, cierra WebSocket y pares LIVE y suspende la dirección LAN durante diez minutos | No es bloqueo permanente si el invitado cambia de IP o ya conoce otro enlace/PIN |
 | Sincronía | IDs de comando `commandId` y caché acotada (256) en servidor para evitar reejecución por reintentos; se conserva WebSocket con respaldo HTTP, cola y revisión/epoch | No garantiza sincronía de milisegundos en hardware |
 | Interfaz NEXUS | Tema oscuro de alto contraste, nueva marca y jerarquías, tarjetas y controles mejorados, mejor responsive, modo TV intacto | Diseños CSS/Android integrados; faltan pruebas visuales en hardware |
 | Diagnóstico | Indica capacidades, memoria JS solo si existe `performance.memory`, fuente/error, WebSocket, WebRTC, búfer, FPS cuando se mide, consejos para resolver fallos | Los valores no observables muestran «—» |
@@ -46,7 +47,7 @@ Android excluye contenido `FLAG_SECURE` y restringe captura de audio por políti
 - HTTP de la sala se usa en una **Wi-Fi de confianza**; no se publica Internet ni HTTPS externo sin infraestructura/credenciales reales.
 - Se rechazan destinos HTTPS privados detectables antes de abrir y también se comprueba DNS durante la conexión. DNS rebinding entre validación y conexión sigue siendo un riesgo residual; **no** exponer como proxy público.
 - MPD DASH: sin DRM ni MPD dinámicos; los segmentos firmados están restringidos al directorio HTTPS firmado y a la época de fuente. No se constituye un sandbox global de archivos del CDN.
-- No hay autenticación de cuentas ni un sistema de expulsión permanente; no se presenta como si existiera.
+- No hay autenticación de cuentas ni expulsión permanente: el anfitrión puede expulsar una sesión y aplicar bloqueo temporal de diez minutos a su dirección LAN; un cambio de IP permite nuevo acceso si conserva PIN.
 - El PIN de invitado y enlaces deben compartirse solo con personas autorizadas. Si alguien conoce el PIN puede acceder mientras la sala exista.
 - La importación no necesita permisos de lectura globales: usa las concesiones temporales de URI de Android. Si la concesión caduca, informa de error.
 

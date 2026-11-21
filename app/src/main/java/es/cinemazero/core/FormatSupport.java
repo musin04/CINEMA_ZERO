@@ -30,6 +30,20 @@ public final class FormatSupport {
         if (path.endsWith(".mpd")) return Kind.DASH;
         return Kind.UNKNOWN;
     }
+    /** Provider MIME is only a fallback when the shared filename has no extension. */
+    public static Kind fromMime(String raw){
+        if(raw==null)return Kind.UNKNOWN;
+        String mime=raw.toLowerCase(Locale.ROOT).split(";",2)[0].trim();
+        switch(mime){
+            case "video/mp4":case "video/x-m4v":case "video/quicktime":return Kind.MP4;
+            case "video/webm":return Kind.WEBM;
+            case "video/x-matroska":case "application/x-matroska":return Kind.MATROSKA;
+            case "video/mp2t":case "video/mpeg2":return Kind.MPEG_TS;
+            case "application/vnd.apple.mpegurl":case "application/x-mpegurl":return Kind.HLS;
+            case "application/dash+xml":return Kind.DASH;
+            default:return Kind.UNKNOWN;
+        }
+    }
     public static boolean canImportLocal(Kind kind) {
         return kind==Kind.MP4||kind==Kind.WEBM||kind==Kind.MATROSKA||kind==Kind.MPEG_TS;
     }

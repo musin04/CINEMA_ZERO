@@ -422,11 +422,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(m.element('stage').classList.contains('controls-visible'),'only the rail unlocks controls');
 
 
- const lateJoin=makeMock('mp4',{queue:true,staleStart:true});
+ const lateStartJoin=makeMock('mp4',{queue:true,staleStart:true});
  await tick();await tick();await tick();
- assert.equal(lateJoin.element('movie').src,'/media/testroom?source=12',
+ assert.equal(lateStartJoin.element('movie').src,'/media/testroom?source=12',
   'late join reloads source B even when both sources are MP4');
- assert(lateJoin.element('queueMeta').textContent.includes('2/2'),
+ assert(lateStartJoin.element('queueMeta').textContent.includes('2/2'),
   'late join restores exact playlist position');
  const queue=makeMock('mp4',{queue:true});
  await tick();await tick();await tick();

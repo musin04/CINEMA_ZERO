@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','controlReveal','railCaption','dockPin','dockLock','theaterExit','cinemaDock']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -103,6 +103,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(y.element('stage').calledNative!==true,'no insecure Fullscreen API call');
  assert(!y.element('stage').classList.contains('controls-visible'),'cinema begins clean, controls invisible');
  assert.equal(y.element('controlReveal').getAttribute('aria-expanded'),'false','rail is collapsed by default');
+ assert(y.element('fitMode').hidden,'YouTube fit control must be hidden to prevent player cropping');
  y.element('controlReveal').onclick();
  assert(y.element('stage').classList.contains('controls-visible'),'tap rail opens dock');
  assert.equal(y.element('controlReveal').getAttribute('aria-expanded'),'true','rail reports expanded');
@@ -141,6 +142,13 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  m.element('full').onclick();
  assert(m.element('body').classList.contains('theater-open'),'MP4 uses same cinema mode');
  assert(!m.element('stage').classList.contains('controls-visible'),'MP4 theater also starts without icons');
+ m.element('controlReveal').onclick();
+ m.element('fitMode').onclick();
+ assert(m.element('stage').classList.contains('video-cover'),'MP4 can opt in to filling the viewport');
+ assert.equal(m.element('fitMode').getAttribute('aria-pressed'),'true','fit toggle enabled');
+ m.element('fitMode').onclick();
+ assert(!m.element('stage').classList.contains('video-cover'),'MP4 can restore uncropped fit');
+ m.element('controlReveal').onclick();
  m.element('screen').onclick();
  assert(m.element('stage').classList.contains('controls-visible'),'tap on MP4 video reveals controls');
  m.element('screen').onclick();
@@ -148,5 +156,5 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const h=makeMock('hls');
  await tick();
  assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8','native HLS fallback unchanged');
- console.log('PASS player-ui: immersive viewport, reveal rail, auto-hide, pin, lock, exit, YT flags, MP4/HLS regression');
+ console.log('PASS player-ui: immersive viewport, rail reveal, auto-hide, pin, lock, fit/cover, exit, YT flags, MP4/HLS');
 })().catch(error=>{console.error(error);process.exitCode=1});

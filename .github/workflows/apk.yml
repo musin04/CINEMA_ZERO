@@ -63,6 +63,8 @@ jobs:
           node --check /tmp/cinema-player.js
       - name: Run simulated player behavior tests
         run: node tests/player-ui.test.cjs
+      - name: Verify multi-device TV + tablet contracts
+        run: node tests/multidevice-contract.test.cjs
       - name: Bundle HLS.js for offline guests
         shell: bash
         run: |

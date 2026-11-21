@@ -7,7 +7,7 @@
 - **Web de invitados:** nuevo botón **Vista TV**, navegación direccional para mandos/teclados (sin secuestrar campos de texto), botones grandes y diseño de sofá.
 - **Sin perder lo anterior:** sala QR/PIN, cola, WebSocket, YouTube oficial, HLS y Live Share siguen en la aplicación y la web.
 - **Límites reales:** el receptor TV **nativo** todavía no integra reproducción YouTube ni WebRTC Live Share. No se prometen esas fuentes en televisores sin navegador compatible.
-- **Privacidad:** la búsqueda mDNS publica el identificador de ruta (no el PIN). Úsala solo en una Wi-Fi confiable.
+- **Privacidad:** mDNS está desactivado por defecto. El anfitrión debe pulsar **Hacer visible para TV (5 min)**; durante ese intervalo se publica el identificador de ruta (no el PIN). Úsala solo en una Wi-Fi confiable.
 - **Guía y checklist:** [docs/MULTIDEVICE_1_3.md](docs/MULTIDEVICE_1_3.md).
 
 

@@ -45,7 +45,7 @@ function makeMock(format, options={}) {
  };
  let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],sockets=[],ytOptions=null,
   ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
- let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[];
+ let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[],rtcPeers=[],livePosts=[];
  const mockYT={Player:function(id,options){
    ytOptions=options;
    const yt={getCurrentTime(){return ytPosition},getDuration(){return 120},
@@ -91,8 +91,34 @@ function makeMock(format, options={}) {
    close(){this.readyState=3;if(this.onclose)this.onclose()}
   };
  }
+ if(options.liveWebRTC){
+  window.RTCPeerConnection=class{
+   constructor(config){this.config=config;this.connectionState='connecting';this.transceivers=[];
+    this.remoteDescription=null;this.localDescription=null;this.ice=[];rtcPeers.push(this)}
+   addTransceiver(kind,opts){this.transceivers.push({kind,direction:opts.direction})}
+   async createOffer(){return {type:'offer',sdp:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96'}}
+   async setLocalDescription(offer){
+    this.localDescription=offer;
+    if(this.onicecandidate)this.onicecandidate({candidate:{
+     candidate:'candidate:1 1 UDP 123 192.168.1.15 5500 typ host',sdpMid:'0',sdpMLineIndex:0}});
+   }
+   async setRemoteDescription(answer){this.remoteDescription=answer}
+   async addIceCandidate(ice){this.ice.push(ice)}
+   async getStats(){return new Map([['v',{type:'inbound-rtp',kind:'video',ssrc:42,
+    framesPerSecond:24,packetsLost:0,jitter:0.01,bytesReceived:40000,timestamp:1600}]])}
+   close(){this.connectionState='closed'}
+  };
+ }
  const fetch=async(url,request)=>{
   if(String(url).includes('/api/live/')){
+   if(options.liveWebRTC&&request&&request.method==='POST'){
+    livePosts.push(Object.fromEntries(request.body.entries()));
+    return {ok:true,async json(){return {ok:true}}};
+   }
+   if(options.liveWebRTC&&String(url).includes('op=poll'))return {ok:true,async json(){
+    return {active:true,connected:true,answer:Buffer.from('v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96').toString('base64'),
+     candidates:[{mid:'0',line:0,data:Buffer.from('candidate:host').toString('base64')}]}
+   }};
    if(options.live&&String(url).includes('op=poll'))return {ok:true,async json(){return {active:true,answer:'',candidates:[]}}};
    if(options.live)return {ok:true,async json(){return {active:true,width:1280,height:720,fps:24,bitrate:1800000,audio:'off',viewers:1,maxViewers:4}}};
    return {ok:true,async json(){return {active:false}}};
@@ -171,10 +197,12 @@ function makeMock(format, options={}) {
  };
  const context={
   document,window,fetch,Option:class{constructor(label,value){this.label=label;this.value=value}},
-  setInterval(fn){intervalCallbacks.push(fn)},
+  setInterval(fn){intervalCallbacks.push(fn);return intervalCallbacks.length},
+  clearInterval(id){if(id>=1&&id<=intervalCallbacks.length)intervalCallbacks[id-1]=()=>{}},
   setTimeout(fn,delay=0){const id=++nextTimeoutId;timeoutCalls.push({id,fn,delay});return id},
   clearTimeout(id){timeoutCalls=timeoutCalls.filter(timer=>timer.id!==id)},
   performance:{now(){return 15}},URLSearchParams,console,
+  btoa:s=>Buffer.from(s,'binary').toString('base64'),atob:s=>Buffer.from(s,'base64').toString('binary'),
  };
  const script=scripts[0][1]
    .replace('__ROOM_TOKEN__','testroom')
@@ -183,6 +211,7 @@ function makeMock(format, options={}) {
    .replace('__SOURCE_ID__',options.queue?'11':'1');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,sockets,
+   rtcPeers,livePosts,
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
    setShared(s){shared=s},getShared(){return shared},listen:listeners,presence,
@@ -489,6 +518,26 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();live.runIntervals();await tick();
  assert(!live.element('liveSection').hidden,'room browser discovers host LIVE SHARE');
  assert(live.element('liveInfo').textContent.includes('720'),'LIVE quality is advertised');
+ const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true});
+ await tick();await tick();liveRtc.runIntervals();await tick();
+ await liveRtc.element('liveJoin').onclick();
+ await tick();await tick();
+ assert.equal(liveRtc.rtcPeers.length,1,'guest creates exactly one WebRTC peer');
+ assert.equal(liveRtc.rtcPeers[0].config.iceServers.length,0,
+  'WebRTC signaling stays LAN-only without external STUN or TURN');
+ assert(liveRtc.livePosts.some(p=>p.action==='offer'),'SDP offer sent to authenticated LAN room');
+ assert(liveRtc.livePosts.some(p=>p.action==='ice'),'early ICE is queued and flushed after offer');
+ liveRtc.runIntervals();await tick();await tick();
+ assert.equal(liveRtc.rtcPeers[0].remoteDescription.type,'answer',
+  'guest installs host SDP answer');
+ assert(liveRtc.rtcPeers[0].ice.length>0,'guest installs host trickle ICE');
+ liveRtc.rtcPeers[0].ontrack({streams:[{id:'video-stream'}]});
+ assert.equal(liveRtc.element('liveVideo').srcObject.id,'video-stream','guest attaches received stream');
+ assert(!liveRtc.element('liveVideo').hidden,'LIVE video visible after remote track');
+ liveRtc.element('liveLeave').onclick();
+ await tick();
+ assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');
+ assert.equal(liveRtc.rtcPeers[0].connectionState,'closed','viewer cleanup closes WebRTC connection');
  const realtime=makeMock('mp4',{queue:true,websocket:true});
  await tick();await tick();
  assert.equal(realtime.sockets.length,1,'authenticated browser opens LAN WebSocket');

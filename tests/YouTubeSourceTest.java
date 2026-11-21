@@ -45,6 +45,12 @@ public final class YouTubeSourceTest {
         bad("https://youtu.be/truncated");
         bad("https://www.youtube.com/watch?v=abcdefghijkl;alert(1)");
         bad("https://www.youtube.com/playlist?list=PL000000");
+        eq(("https://youtu.be/"+ID).equals(YouTubeSource.findSharedUrl(
+            "Te comparto este vídeo: https://youtu.be/"+ID+"?si=abc")), "sharing URL with tracking query is parsed");
+        eq(YouTubeSource.findSharedUrl("Mira esto: https://example.com/vid.mp4")==null,
+            "sharing unrelated links does not activate YouTube");
+        eq(YouTubeSource.findSharedUrl("https://youtu.be/truncated")==null,
+            "invalid shared video ID rejected");
         String youtube="https://www.youtube.com/watch?v="+ID;
         SharedRoom room=new SharedRoom("YouTube test",null,youtube);
         eq(ID.equals(room.youtubeId),"YouTube room identified");

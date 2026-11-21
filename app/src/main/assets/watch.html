@@ -111,7 +111,7 @@ async function poll(force=false){
 async function command(action,time){
  try{
   const form=new URLSearchParams({action:action,time:String(Math.max(0,time))});
-  const r=await fetch('/api/control/'+token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form.toString(),cache:'no-store'});
+  const r=await fetch('/api/control/'+token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},body:form.toString(),cache:'no-store'});
   if(!r.ok)throw Error('HTTP '+r.status);
   await apply(await r.json(),true);
  }catch(e){show('No se pudo enviar la orden: '+e.message);}

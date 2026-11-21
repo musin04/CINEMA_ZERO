@@ -533,6 +533,7 @@ public final class TvRoomActivity extends Activity {
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action",action);data.put("time","0");
+                data.put("commandId",UUID.randomUUID().toString().replace("-",""));
                 post(url,session,data);
                 ui.post(()->{if(gen==generation)pollRoom(true);});
             }catch(IOException failure){

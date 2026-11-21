@@ -668,6 +668,7 @@ async function enterPrivateRoom(code){
   joinPin=code;remember('cz_pin_'+token,code);
   el('accessGate').hidden=true;
   if(!playerInitialized){playerInitialized=true;initialize();}
+  openRealtime();
   poll(true);
   sendPresence(true);
  }catch(error){
@@ -701,6 +702,57 @@ el('toggleGuestControls').onclick=async()=>{
 
 
 
+
+
+/**
+ * Real server push over authenticated WebSocket (read-only).
+ * HTTP polling stays alive as a fallback and for session refresh.
+ */
+function openRealtime(){
+ if(!roomAuthorized||realtime||typeof window.WebSocket!=='function')return;
+ const host=window.location.host;
+ if(!host)return;
+ let socket;
+ try{socket=new window.WebSocket('ws://'+host+'/ws/'+token);}
+ catch(error){return;}
+ realtime=socket;
+ socket.onopen=()=>{
+  if(realtime!==socket)return;
+  realtimeOnline=true;realtimeRetry=0;lastRealtimeAt=Date.now();
+  el('queueConnection').textContent='● Tiempo real';
+  el('queueConnection').className='queue-connection live';
+  connection.textContent='TIEMPO REAL';connection.className='connection online';
+ };
+ socket.onmessage=event=>{
+  if(realtime!==socket||typeof event.data!=='string')return;
+  if(event.data.startsWith('pong:')){
+   const sent=Number(event.data.slice(5));
+   const rtt=performance.now()-sent;
+   if(Number.isFinite(rtt)&&rtt>=0&&rtt<5000){
+    measuredHalfRttMs=measuredHalfRttMs?measuredHalfRttMs*.75+rtt*.125:rtt/2;
+    el('latency').textContent=Math.round(rtt)+' ms · WebSocket';
+   }
+   return;
+  }
+  let message;
+  try{message=JSON.parse(event.data)}catch(e){return}
+  if(!message||message.kind!=='state'||!message.state)return;
+  lastRealtimeAt=Date.now();
+  connection.textContent='TIEMPO REAL';connection.className='connection online';
+  apply(message.state,false);
+ };
+ socket.onclose=()=>{
+  if(realtime!==socket)return;
+  realtime=null;realtimeOnline=false;
+  el('queueConnection').textContent='HTTP de respaldo';
+  el('queueConnection').className='queue-connection';
+  if(!roomAuthorized)return;
+  const delay=Math.min(15000,700*Math.pow(2,Math.min(realtimeRetry++,5)));
+  if(reconnectTimer!==null)clearTimeout(reconnectTimer);
+  reconnectTimer=setTimeout(()=>{reconnectTimer=null;openRealtime();},delay);
+ };
+ socket.onerror=()=>{try{socket.close()}catch(e){}};
+}
 
 /** Only the owner can change the room's ordered playlist. */
 function renderQueue(shared){
@@ -1187,14 +1239,23 @@ async function apply(shared,force=false){
  }
  if(joined&&localVerified&&!localBlocked&&!youtubeBuffering&&
     !dragging&&Date.now()-localSeekingAt>800&&!liveNow()){
-  const delta=Math.abs(timeNow()-shared.position);
-  if((force&&delta>1.2)||delta>3||(revisionChanged&&delta>1.2)){
+  const target=shared.position+(shared.playing?
+   Math.min(.24,Math.max(0,measuredHalfRttMs/1000)):0);
+  const drift=target-timeNow(),delta=Math.abs(drift);
+  if((force&&delta>1)||delta>1.55||(revisionChanged&&delta>1.05)){
    localSeekingAt=Date.now();
-   seekLocal(limitTime(shared.position));
+   if(!isYouTube)video.playbackRate=1;
+   seekLocal(limitTime(target));
+  }else if(!isYouTube&&shared.playing&&!pausedNow()&&delta>.26){
+   // Small corrections avoid stuttering caused by constant seeking.
+   video.playbackRate=drift>0?1.05:.95;
+  }else if(!isYouTube&&video.playbackRate!==1){
+   video.playbackRate=1;
   }
  }
  updateProgress();
  if(!shared.playing){
+  if(!isYouTube&&video.playbackRate!==1)video.playbackRate=1;
   lastPlayCommandAt=0;
   if(!primePending&&!pausedNow())pausedLocal();
   if(localVerified)show('Listo en este móvil. Esperando reproducción compartida.');
@@ -1243,9 +1304,11 @@ async function apply(shared,force=false){
   show('Reproduciendo aquí · esperando a otros dispositivos.');
  }
 }
+let lastHttpPollAt=0;
 async function poll(force=false){
  if(!roomAuthorized||polling)return;
  polling=true;const started=performance.now();
+ lastHttpPollAt=Date.now();
  try{
   const response=await fetch('/api/state/'+token,{cache:'no-store'});
   if(response.status===401){
@@ -1255,8 +1318,13 @@ async function poll(force=false){
   }
   if(!response.ok)throw Error('HTTP '+response.status);
   const shared=await response.json();
-  connection.textContent='SALA CONECTADA';connection.className='connection online';
-  el('latency').textContent=Math.round(performance.now()-started)+' ms · LAN';
+  const rtt=performance.now()-started;
+  if(Number.isFinite(rtt)&&rtt>=0&&rtt<5000){
+   measuredHalfRttMs=measuredHalfRttMs?measuredHalfRttMs*.8+rtt*.1:rtt/2;
+  }
+  connection.textContent=realtimeOnline?'TIEMPO REAL':'SALA CONECTADA';
+  connection.className='connection online';
+  if(!realtimeOnline)el('latency').textContent=Math.round(rtt)+' ms · LAN';
   await apply(shared,force);
   sendPresence();
  }catch(e){
@@ -1486,9 +1554,22 @@ document.addEventListener('keydown',event=>{
   else cinemaShowControls();
  }
 });
-window.addEventListener('focus',()=>poll(true));
-window.addEventListener('pagehide',()=>{if(hls){hls.destroy();hls=null}});
-setInterval(()=>{if(!document.hidden){poll();updateProgress();sendPresence()}},1000);
+window.addEventListener('focus',()=>{poll(true);openRealtime()});
+window.addEventListener('pagehide',()=>{
+ if(hls){hls.destroy();hls=null}
+ if(reconnectTimer!==null)clearTimeout(reconnectTimer);
+ if(realtime){const socket=realtime;realtime=null;try{socket.close()}catch(e){}}
+});
+setInterval(()=>{
+ if(document.hidden)return;
+ const now=Date.now();
+ if(realtimeOnline&&realtime&&realtime.readyState===1&&now-lastTransportPing>2500){
+  lastTransportPing=now;
+  try{realtime.send('ping:'+Math.round(performance.now()))}catch(e){}
+ }
+ if(!realtimeOnline||now-lastRealtimeAt>2600||now-lastHttpPollAt>8000)poll();
+ updateProgress();sendPresence();
+},500);
 activationPanel();
 if(joinPin){el('pinInput').value=joinPin;enterPrivateRoom(joinPin)}
 else{el('accessGate').hidden=false;el('pinMessage').textContent='Escribe el código de 6 números que aparece en el móvil del anfitrión.'}

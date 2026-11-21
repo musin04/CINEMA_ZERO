@@ -57,8 +57,8 @@ public final class HlsRelay {
         if(lower.equals("localhost")||lower.endsWith(".localhost")||
             lower.endsWith(".local")||lower.endsWith(".internal")||
             lower.endsWith(".test"))return true;
-        if(!lower.matches("(?:[0-9]{1,3}\\\\.){3}[0-9]{1,3}"))return false;
-        String[] octets=lower.split("\\\\.");
+        if(!lower.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))return false;
+        String[] octets=lower.split("\\.");
         int a,b,c;
         try{a=Integer.parseInt(octets[0]);b=Integer.parseInt(octets[1]);c=Integer.parseInt(octets[2]);}
         catch(NumberFormatException invalid){return true;}

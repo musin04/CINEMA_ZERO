@@ -457,6 +457,9 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
  .queue-host label,.queue-host input{grid-column:1}
  .queue-item-format{display:none}.queue-heading{flex-wrap:wrap}}
 
+.diag-panel{margin:12px 0 18px;padding:16px;border:1px solid #35475f;border-radius:16px;background:#121e2d}
+.diag-panel[hidden]{display:none!important}.diag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:12px 0}
+.diag-cell{background:#0c1726;color:#cbd8e9;padding:11px;border-radius:10px;font-size:12px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -474,7 +477,7 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">WATCH PARTY 1.1</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">WATCH PARTY 1.2</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">CINEMA ZERO / PRIVATE SCREENING</div>
@@ -573,6 +576,12 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
  <div class="stat"><div class="stat-label">Calidad real</div><div class="stat-value" id="resolution">Según la fuente</div></div>
  <div class="stat"><div class="stat-label">Participantes</div><div class="stat-value" id="peers">Comprobando…</div></div>
 </section>
+<section class="diag-panel" id="diagPanel" hidden aria-label="Diagnóstico técnico">
+ <div class="people-heading"><div><span class="people-kicker">MODO TÉCNICO</span><h2>Diagnóstico de calidad</h2></div><button class="btn btn-quiet" id="diagClose" type="button">Cerrar</button></div>
+ <div id="diagGrid" class="diag-grid" aria-live="off"></div>
+ <p class="queue-connection">FPS y frames perdidos: solo si el navegador proporciona estadísticas. Bitrate HLS: valor anunciado del nivel, no medición de red.</p>
+</section>
+<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button id="diagToggle" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="diagPanel">⚙ Diagnóstico técnico</button></div>
 <section class="details">
  <div class="info"><h2>Diseñado para compartir momentos</h2><p id="sourceHelp">Para usar la sala, conecta los dispositivos a la misma Wi-Fi. Los botones de CINEMA ZERO sincronizan la reproducción entre participantes. El modo cine amplía la experiencia sin ocultar los controles.</p></div>
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
@@ -617,6 +626,7 @@ let displayName=saved('cz_name_'+token)||'Invitado';
 let roomAuthorized=false,isHost=false,playerInitialized=false,joinAttemptInProgress=false;
 let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
 let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
+let diagOpen=false,frameSample=null;
 
 function roomControlsAllowed(){
  return isHost||!lastState||lastState.guestControls!==false;
@@ -822,6 +832,47 @@ el('queueNext').onclick=()=>queueCommand('next');
 el('queuePrevious').onclick=()=>queueCommand('previous');
 el('queueAuto').onclick=()=>queueCommand(lastState&&lastState.autoNext?'auto-off':'auto-on');
 
+function refreshDiagnostics(){
+ if(!diagOpen)return;
+ const rows=[],fmt=n=>Number.isFinite(n)?String(Math.round(n)):'—';
+ const resolution=isYouTube?'—':video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'—';
+ rows.push(['Fuente',isYouTube?'YouTube':format.toUpperCase()],['Resolución decodificada',resolution]);
+ let fps='—',drops='—',buffer='—',bitrate='—';
+ if(!isYouTube&&typeof video.getVideoPlaybackQuality==='function'){
+  try{
+   const q=video.getVideoPlaybackQuality(),now=performance.now();
+   drops=fmt(q.droppedVideoFrames);
+   if(frameSample&&now-frameSample.t>200)fps=fmt((q.totalVideoFrames-frameSample.frames)*1000/(now-frameSample.t));
+   frameSample={t:now,frames:q.totalVideoFrames};
+  }catch(e){}
+ }
+ if(!isYouTube&&video.buffered){
+  try{for(let i=0;i<video.buffered.length;i++){
+   if(video.buffered.start(i)<=video.currentTime&&video.buffered.end(i)>=video.currentTime){
+    buffer=(video.buffered.end(i)-video.currentTime).toFixed(1)+' s';break;
+   }
+  }}catch(e){}
+ }
+ if(format==='hls'&&hls&&Array.isArray(hls.levels)){
+  const level=hls.levels[hls.currentLevel<0?hls.loadLevel:hls.currentLevel];
+  if(level&&Number.isFinite(level.bitrate))bitrate=fmt(level.bitrate/1000)+' kb/s (nivel)';
+ }
+ rows.push(['FPS aproximados',fps],['Frames perdidos',drops],['Búfer disponible',buffer],
+ ['Bitrate HLS anunciado',bitrate],['Transporte',realtimeOnline?'WebSocket':'HTTP respaldo'],
+ ['RTT estimado',measuredHalfRttMs?fmt(measuredHalfRttMs*2)+' ms':'—'],
+ ['Fuente / revisión',String(activeSourceId??'—')+' / '+String(lastRevision>=0?lastRevision:'—')],
+ ['Estado',mediaError?'Error: '+mediaError:localEnded?'Finalizado':localBlocked?'Reproducción bloqueada':!mediaReady?'Cargando':pausedNow()?'Pausado':'Reproduciendo']);
+ el('diagGrid').replaceChildren(...rows.map(([k,v])=>{
+  const cell=document.createElement('div');cell.className='diag-cell';cell.textContent=k+': '+v;return cell;
+ }));
+}
+function toggleDiagnostics(on){
+ diagOpen=!!on;el('diagPanel').hidden=!diagOpen;
+ el('diagToggle').setAttribute('aria-expanded',diagOpen?'true':'false');
+ frameSample=null;refreshDiagnostics();
+}
+el('diagToggle').onclick=()=>toggleDiagnostics(!diagOpen);
+el('diagClose').onclick=()=>toggleDiagnostics(false);
 function localState(){
  if(mediaError)return 'error';
  if(localEnded)return 'ready';
@@ -1570,7 +1621,7 @@ setInterval(()=>{
  }
  const needsFallback=!realtimeOnline||now-lastRealtimeAt>2600;
  if((needsFallback&&now-lastHttpPollAt>1200)||now-lastHttpPollAt>8000)poll();
- updateProgress();sendPresence();
+ updateProgress();sendPresence();refreshDiagnostics();
 },500);
 activationPanel();
 if(joinPin){el('pinInput').value=joinPin;enterPrivateRoom(joinPin)}

@@ -8,6 +8,12 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.net.Uri;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
@@ -42,7 +48,10 @@ public final class TvRoomActivity extends Activity {
     private ScrollView menuPane;
     private FrameLayout screen;
     private PlayerView playerView;
-    private Button connectButton,playButton,pauseButton,fullButton;
+    private Button connectButton,playButton,pauseButton,fullButton,webReceiverButton;
+    private WebView webReceiver;
+    private boolean webReceiverActive=false,liveReceiverChosen=false;
+    private long lastWebSource=-1;
     private ExoPlayer player;
     private NsdManager discoveryManager;
     private NsdManager.DiscoveryListener discovery;
@@ -163,6 +172,18 @@ public final class TvRoomActivity extends Activity {
         add(sidebar,pauseButton,7);pauseButton.setOnClickListener(v->control("pause"));
         Button sync=button("↻ Sincronizar imagen");
         add(sidebar,sync,7);sync.setOnClickListener(v->pollRoom(true));
+        webReceiverButton=button("◉ Ver LIVE SHARE / YouTube");
+        add(sidebar,webReceiverButton,7);
+        webReceiverButton.setOnClickListener(v->{
+            if(webReceiverActive&&liveReceiverChosen){
+                liveReceiverChosen=false;
+                leaveWebReceiver();
+                pollRoom(true);
+            }else{
+                liveReceiverChosen=true;
+                openWebReceiver();
+            }
+        });
         fullButton=button("⛶ Pantalla cine");
         add(sidebar,fullButton,7);fullButton.setOnClickListener(v->toggleFullscreen());
         add(sidebar,txt("OK: seleccionar · flechas: navegar · Atrás: salir de cine. Reproducir/Pausa solo cuando el anfitrión permite controles.",12,false),0);
@@ -363,6 +384,8 @@ public final class TvRoomActivity extends Activity {
             if(!TvRoomLink.validPin(pin))throw new IllegalArgumentException("El PIN tiene seis números");
         }catch(IllegalArgumentException invalid){message(invalid.getMessage());return;}
         generation++;int requestId=generation;
+        leaveWebReceiver();
+        liveReceiverChosen=false;
         cookie=null;endpoint=target;activeSource=-1;synchronizing=false;
         if(player!=null){player.stop();player.clearMediaItems();}
         message("Validando PIN de la sala…");
@@ -453,6 +476,82 @@ public final class TvRoomActivity extends Activity {
             }
         });
     }
+    /**
+     * Embedded browser receiver for official YouTube IFrame and guest WebRTC LIVE.
+     * It reuses the existing PIN-authenticated room UI; it does not extract YouTube
+     * media, bypass protected content, or claim native Media3/WebRTC decoding.
+     * The PIN is only in a URL fragment and is stripped by watch.html on load.
+     */
+    private void openWebReceiver(){
+        if(endpoint==null||cookie==null){
+            message("Primero entra en la sala mediante el PIN.");return;
+        }
+        String pin=pinInput.getText().toString().trim();
+        if(!TvRoomLink.validPin(pin)){
+            message("PIN de seis cifras necesario para el receptor web.");return;
+        }
+        if(webReceiver==null){
+            webReceiver=new WebView(this);
+            webReceiver.setBackgroundColor(Color.BLACK);
+            webReceiver.setFocusable(true);
+            webReceiver.setFocusableInTouchMode(true);
+            WebSettings settings=webReceiver.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setMediaPlaybackRequiresUserGesture(true);
+            settings.setAllowFileAccess(false);
+            settings.setAllowContentAccess(false);
+            settings.setJavaScriptCanOpenWindowsAutomatically(false);
+            settings.setSupportMultipleWindows(false);
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            webReceiver.setWebChromeClient(new WebChromeClient(){
+                @Override public void onPermissionRequest(android.webkit.PermissionRequest req){
+                    // Receive-only: a TV must never silently share its mic/camera.
+                    req.deny();
+                }
+            });
+            webReceiver.setWebViewClient(new WebViewClient(){
+                @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
+                    if(!request.isForMainFrame())return false; // official YouTube iframe
+                    Uri next=request.getUrl();
+                    if(endpoint!=null&&"http".equals(next.getScheme())&&
+                       endpoint.host.equals(next.getHost())&&endpoint.port==next.getPort()&&
+                       ("/room/"+endpoint.token).equals(next.getPath()))return false;
+                    message("Enlace externo bloqueado en el receptor TV.");
+                    return true;
+                }
+                @Override public void onReceivedError(WebView view,WebResourceRequest request,
+                        android.webkit.WebResourceError error){
+                    if(request.isForMainFrame())message("No se pudo abrir el reproductor web de la sala.");
+                }
+            });
+            screen.addView(webReceiver,1,new FrameLayout.LayoutParams(-1,-1));
+        }
+        playerView.setVisibility(View.GONE);
+        if(player!=null)player.pause();
+        videoOverlay.setVisibility(View.GONE);
+        webReceiver.setVisibility(View.VISIBLE);
+        webReceiverActive=true;
+        webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":"◉ LIVE SHARE / YouTube");
+        webReceiver.loadUrl(endpoint.roomUrl()+"#pin="+pin);
+        webReceiver.requestFocus();
+        message("Receptor TV integrado: usa el mando para activar YouTube o LIVE.");
+    }
+
+    private void leaveWebReceiver(){
+        if(!webReceiverActive)return;
+        webReceiverActive=false;
+        if(webReceiver!=null){
+            webReceiver.stopLoading();
+            webReceiver.loadUrl("about:blank");
+            webReceiver.setVisibility(View.GONE);
+        }
+        playerView.setVisibility(View.VISIBLE);
+        if(videoOverlay!=null)videoOverlay.setVisibility(fullscreen?View.GONE:View.VISIBLE);
+        if(webReceiverButton!=null)webReceiverButton.setText("◉ Ver LIVE SHARE / YouTube");
+        lastWebSource=-1;
+    }
+
     private void updateMedia(JSONObject state,long roundTrip){
         if(state==null)return;
         ensurePlayer();
@@ -467,6 +566,23 @@ public final class TvRoomActivity extends Activity {
         headline.setText(name);
         source.setText("Fuente: "+format.toUpperCase(Locale.ROOT)+(guestControls?
             " · control compartido":" · controla el anfitrión"));
+        if(format.equals("youtube")){
+            if(!webReceiverActive||lastWebSource!=sourceId){
+                liveReceiverChosen=false;
+                lastWebSource=sourceId;
+                openWebReceiver();
+            }
+            activeSource=sourceId;
+            return;
+        }
+        if(webReceiverActive){
+            if(liveReceiverChosen){
+                // The viewer selected LIVE explicitly. Keep the web receiver
+                // despite other shared sources until the viewer exits.
+                return;
+            }
+            leaveWebReceiver();
+        }
         if(activeSource!=sourceId){
             activeSource=sourceId;player.stop();player.clearMediaItems();
             if(format.equals("mp4")||format.equals("webm")||format.equals("hls")||
@@ -492,8 +608,6 @@ public final class TvRoomActivity extends Activity {
                 player.setMediaItem(item.build());
                 player.prepare();
                 message("Fuente cargada · sincronizando reproducción");
-            }else if(format.equals("youtube")){
-                message("YouTube requiere su reproductor oficial. Este receptor TV admite MP4, WebM, MKV, TS, HLS y DASH cuando el códec es compatible.");
             }else message("Formato "+format+" no compatible con el receptor TV.");
         }
         if(!(format.equals("mp4")||format.equals("webm")||format.equals("hls")||
@@ -543,16 +657,24 @@ public final class TvRoomActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();active=true;showRooms();startDiscovery();
+        if(webReceiver!=null&&webReceiverActive)webReceiver.onResume();
         if(cookie!=null){ensurePlayer();pollRoom(true);}
     }
     @Override protected void onPause(){
         active=false;generation++;synchronizing=false;
         ui.removeCallbacks(pollTask);stopDiscovery();
+        if(webReceiver!=null)webReceiver.onPause();
         if(player!=null){playerView.setPlayer(null);player.release();player=null;activeSource=-1;}
         super.onPause();
     }
     @Override protected void onDestroy(){
         generation++;network.shutdownNow();stopDiscovery();
+        if(webReceiver!=null){
+            leaveWebReceiver();
+            screen.removeView(webReceiver);
+            webReceiver.destroy();
+            webReceiver=null;
+        }
         super.onDestroy();
     }
 }

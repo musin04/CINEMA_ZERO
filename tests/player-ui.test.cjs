@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -32,13 +32,18 @@ function makeMock(format) {
   elements.set(id,el);return el;
  }
  let shared={playing:true,position:42,revision:1};
- let posts=[],ytOptions=null,ytState=2,ytPosition=0,ytMuted=false;
+ let posts=[],presence=[],ytOptions=null,ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false;
  let timeoutCalls=[],nextTimeoutId=0;
  const mockYT={Player:function(id,options){
    ytOptions=options;
    const yt={getCurrentTime(){return ytPosition},getDuration(){return 120},
     getPlayerState(){return ytState},seekTo(n){ytPosition=n},
-    playVideo(){ytState=1},pauseVideo(){ytState=2},
+    getIframe(){return {setAttribute(){}}},
+    playVideo(){
+      if(shouldBlock){options.events.onAutoplayBlocked();return}
+      ytState=1;options.events.onStateChange({data:1});
+    },
+    pauseVideo(){ytState=2;options.events.onStateChange({data:2})},
     mute(){ytMuted=true},unMute(){ytMuted=false}};
    options.events.onReady();
    return yt;
@@ -57,6 +62,10 @@ function makeMock(format) {
   addEventListener(){},document,YT:mockYT};
  const fetch=async(url,options)=>{
   if(String(url).includes('/api/state/'))return {ok:true,async json(){return {...shared}}};
+  if(String(url).includes('/api/presence/')){
+   presence.push(Object.fromEntries(options.body.entries()));
+   return {ok:true,async json(){return {...shared}}};
+  }
   if(String(url).includes('/api/control/')){
    const payload=Object.fromEntries(options.body.entries());posts.push(payload);
    if(payload.action==='play')shared.playing=true;
@@ -81,7 +90,11 @@ function makeMock(format) {
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},
-   setShared(s){shared=s},listen:listeners,
+   setShared(s){shared=s},listen:listeners,presence,
+   blockNextPlay(value){shouldBlock=value},
+   fireYouTubeState(state){ytState=state;ytOptions.events.onStateChange({data:state})},
+   fireAutoplayBlocked(){ytOptions.events.onAutoplayBlocked()},
+
    runTimeouts(maxDelay){
     const due=timeoutCalls.filter(t=>t.delay<=maxDelay);
     timeoutCalls=timeoutCalls.filter(t=>t.delay>maxDelay);
@@ -98,6 +111,10 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(y.yt().playerVars.fs,0,'native fullscreen button disabled');
  assert.equal(y.yt().playerVars.playsinline,1,'mobile player remains inline');
  assert(y.element('overlay').hidden,'no overlay over the ready YouTube player');
+ assert(!y.element('activateCard').hidden,'first device activation prompt visible');
+ assert(!y.element('activateNow').disabled,'activation button available after YouTube loads');
+ assert(y.element('activateHint').textContent.includes('cada teléfono'),'first-start instructions mention per-browser gesture');
+
  y.element('full').onclick();
  assert(y.element('body').classList.contains('theater-open'),'theater mode opens');
  assert(y.element('stage').calledNative!==true,'no insecure Fullscreen API call');
@@ -127,6 +144,19 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!y.element('body').classList.contains('theater-open'),'theater exit restores regular layout');
 
  await tick();
+ // Real Chrome may reject scripted play; a blocked device must not be
+ // marked as playing until the real YouTube onStateChange PLAYING arrives.
+ y.blockNextPlay(true);
+ y.element('activateNow').onclick();
+ await tick();await tick();
+ assert(!y.element('activateCard').hidden,'autoplay block must reopen local activation');
+ assert(y.element('activateTitle').textContent.includes('bloqueada'),'blocked state is visible');
+ assert(y.presence.some(x=>x.status==='blocked'),'presence reports blocked browser');
+ y.blockNextPlay(false);
+ y.element('activateNow').onclick();
+ await tick();await tick();
+ assert(y.element('activateCard').hidden,'real playback confirmation hides prompt');
+ assert(y.presence.some(x=>x.status==='playing'),'presence contains verified playing status');
  const initialPosts=y.posts.length;
  y.element('play').onclick();
  await tick();await tick();
@@ -136,6 +166,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(y.getMuted(),'local sound is muted without modifying room');
  y.element('pause').onclick();await tick();await tick();
  assert.equal(y.posts.at(-1).action,'pause','pause is shared when requested');
+ // A user may preload / authorize while the room is paused. This must
+ // not broadcast Play, and it must leave the local player paused but ready.
+ const yPaused=makeMock('youtube');
+ yPaused.setShared({playing:false,position:12,revision:2,connected:2,playingClients:0,blocked:0});
+ await tick();await tick();
+ const beforeArming=yPaused.posts.length;
+ yPaused.element('activateNow').onclick();
+ await tick();await tick();
+ assert.equal(yPaused.posts.length,beforeArming,'arming while paused never starts whole room');
+ assert(yPaused.element('activateCard').hidden,'verified priming leaves device ready');
+ assert(yPaused.presence.some(x=>x.status==='ready'),'priming sends readiness');
  const m=makeMock('mp4');
  await tick();
  assert.equal(m.element('movie').src,'/media/testroom','MP4 source unchanged');
@@ -163,5 +204,5 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const h=makeMock('hls');
  await tick();
  assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8','native HLS fallback unchanged');
- console.log('PASS player-ui: immersive viewport, rail reveal, auto-hide, pin, lock, fit/cover, exit, YT flags, MP4/HLS');
+ console.log('PASS player-ui: real YT acknowledgement, initial authorization, autoplay blocked recovery, presence, immersive theater and MP4/HLS');
 })().catch(error=>{console.error(error);process.exitCode=1});

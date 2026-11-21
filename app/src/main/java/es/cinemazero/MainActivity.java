@@ -25,6 +25,9 @@ import es.cinemazero.core.FormatSupport;
 
 public final class MainActivity extends Activity {
     private static final int REQUEST_VIDEO = 1001;
+    private static final int REQUEST_PROJECTION=1002, REQUEST_MICROPHONE=1003;
+    private int selectedLiveQuality=1;
+    private boolean selectedLiveMic=false;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
     private EditText urlInput;
@@ -365,7 +368,20 @@ public final class MainActivity extends Activity {
                 ownerRoomUrl==null?currentRoomUrl:ownerRoomUrl)));
         });
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  1.1 PLAYLIST + TIEMPO REAL"));
+        LinearLayout cast=panel(body);
+        cast.addView(kicker("08 / LIVE SHARE · CONSENTIMIENTO ANDROID"));
+        cast.addView(headline("Tu pantalla, en la sala",22));
+        cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; el bitrate es un máximo solicitado, no una velocidad garantizada.",13,0xffc4cfe7));
+        Button beginLive=button("◎  Compartir mi pantalla · LIVE");
+        addButton(cast,beginLive,true);
+        beginLive.setOnClickListener(v->startLiveShare());
+        Button stopLive=button("■  Detener solo LIVE SHARE");
+        addButton(cast,stopLive,false);
+        stopLive.setOnClickListener(v->startService(new Intent(this,ShareService.class)
+            .setAction(ShareService.ACTION_LIVE_STOP)));
+        cast.addView(text("Android solicitará autorización para cada sesión. El audio interno de apps protegidas no se captura; el micrófono es opcional y requiere permiso. El QR privado de la sala permanece igual.",12,0xff9eacc6));
+        gap(body,10);
+        body.addView(kicker("CINEMA ZERO  ·  1.2 LIVE + DIAGNÓSTICO"));
         body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 
@@ -448,6 +464,18 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if(requestCode==REQUEST_PROJECTION){
+            if(resultCode==RESULT_OK&&data!=null){
+                Intent start=new Intent(this,ShareService.class)
+                    .setAction(ShareService.ACTION_LIVE_START)
+                    .putExtra(ShareService.EXTRA_PROJECTION,data)
+                    .putExtra(ShareService.EXTRA_QUALITY,selectedLiveQuality)
+                    .putExtra(ShareService.EXTRA_MICROPHONE,selectedLiveMic);
+                try{startService(start);statusText.setText("LIVE: iniciando captura WebRTC…");}
+                catch(Exception error){statusText.setText("Error al iniciar LIVE: "+error.getMessage());}
+            }else statusText.setText("LIVE cancelado: Android no concedió la captura.");
+            return;
+        }
         if (requestCode != REQUEST_VIDEO || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         if (importing) return;
         Uri uri = data.getData();
@@ -515,6 +543,59 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    private void startLiveShare(){
+        String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
+        if(!"EMITIENDO".equals(state)){
+            Toast.makeText(this,"Inicia una sala antes de compartir la pantalla",Toast.LENGTH_LONG).show();
+            return;
+        }
+        LinearLayout choices=new LinearLayout(this);
+        choices.setOrientation(LinearLayout.VERTICAL);
+        choices.setPadding(dp(18),dp(8),dp(18),dp(4));
+        Spinner modes=new Spinner(this);
+        String[] options={"Ahorro: 480p · 15 FPS · 700 kbps",
+            "Equilibrado: 720p · 24 FPS · 1.800 kbps",
+            "Calidad alta: 1080p · 30 FPS · 3.500 kbps"};
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,options);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        modes.setAdapter(adapter);modes.setSelection(selectedLiveQuality);
+        choices.addView(modes);
+        CheckBox mic=new CheckBox(this);
+        mic.setText("Incluir micrófono (no audio interno protegido)");
+        mic.setChecked(selectedLiveMic);
+        choices.addView(mic);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("LIVE SHARE · transmisión local")
+            .setMessage("La pantalla podrá verse por los invitados autorizados. Elige calidad y confirma la solicitud del sistema Android.")
+            .setView(choices)
+            .setNegativeButton("Cancelar",null)
+            .setPositiveButton("Solicitar captura",(dialog,which)->{
+                selectedLiveQuality=modes.getSelectedItemPosition();
+                selectedLiveMic=mic.isChecked();
+                if(selectedLiveMic&&android.os.Build.VERSION.SDK_INT>=23&&
+                   checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_MICROPHONE);
+                }else requestProjection();
+            }).show();
+    }
+    private void requestProjection(){
+        try{
+            android.media.projection.MediaProjectionManager manager=
+                (android.media.projection.MediaProjectionManager)
+                    getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            startActivityForResult(manager.createScreenCaptureIntent(),REQUEST_PROJECTION);
+        }catch(Exception error){statusText.setText("No se pudo pedir la captura: "+error.getMessage());}
+    }
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grants){
+        super.onRequestPermissionsResult(requestCode,permissions,grants);
+        if(requestCode==REQUEST_MICROPHONE){
+            if(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED){
+                selectedLiveMic=false;
+                Toast.makeText(this,"Micrófono denegado: LIVE continuará solo con vídeo",Toast.LENGTH_LONG).show();
+            }
+            requestProjection();
+        }
+    }
     private void startRoom() {
         if (importing) { Toast.makeText(this, "Termina la importación primero", Toast.LENGTH_SHORT).show(); return; }
         String raw = urlInput.getText().toString().trim();
@@ -572,7 +653,10 @@ public final class MainActivity extends Activity {
         String token = getSharedPreferences("session",MODE_PRIVATE).getString("token","");
         String pin = getSharedPreferences("session",MODE_PRIVATE).getString("pin","");
         String owner = getSharedPreferences("session",MODE_PRIVATE).getString("ownerSecret","");
-        statusText.setText("Estado: " + status);
+        boolean live=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
+        String liveError=getSharedPreferences("session",MODE_PRIVATE).getString("liveError","");
+        statusText.setText("Estado: "+status+(live?" · ● LIVE SHARE activo":
+            liveError.isEmpty()?"":" · LIVE: "+liveError));
         joinCodeText.setText(pin.isEmpty()?"CÓDIGO PRIVADO: —":"CÓDIGO PRIVADO: "+pin);
         String localIp = NetAddresses.localAddress();
         String roomPath=token.isEmpty()||localIp==null||pin.isEmpty()?null:

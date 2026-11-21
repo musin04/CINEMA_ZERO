@@ -1,0 +1,263 @@
+package es.cinemazero;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Point;
+import android.media.projection.MediaProjection;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.WindowManager;
+import es.cinemazero.core.LiveSession;
+import es.cinemazero.core.RoomQueue;
+import org.webrtc.*;
+import java.util.*;
+import java.util.Base64;
+
+/**
+ * LAN-only WebRTC source. One user-approved MediaProjection is shared between
+ * at most four browser receivers. ICE host candidates only: no STUN/TURN or
+ * external signaling. Microphone is optional; protected internal app audio is
+ * never extracted or claimed as supported.
+ */
+public final class LiveRtcHost implements LiveSession, AutoCloseable {
+    public static final int MAX_VIEWERS=4;
+    private static final long PEER_TTL=45000;
+    private final Context context;
+    private final Intent capturePermission;
+    private final Runnable onStopped;
+    private final boolean microphone;
+    private final int width,height,fps,bitrate;
+    private final Map<String, Viewer> viewers=new LinkedHashMap<>();
+    private PeerConnectionFactory factory;
+    private EglBase egl;
+    private ScreenCapturerAndroid capturer;
+    private SurfaceTextureHelper surface;
+    private VideoSource videoSource;
+    private VideoTrack videoTrack;
+    private AudioSource audioSource;
+    private AudioTrack audioTrack;
+    private volatile boolean active=false, closed=false;
+
+    private static final class Viewer {
+        final String id;
+        final PeerConnection peer;
+        final ArrayDeque<IceCandidate> pending=new ArrayDeque<>();
+        final ArrayList<IceCandidate> early=new ArrayList<>();
+        String answer="";
+        boolean remoteReady=false;
+        boolean connected=false;
+        long seen=System.currentTimeMillis();
+        Viewer(String id,PeerConnection peer){this.id=id;this.peer=peer;}
+    }
+
+    public LiveRtcHost(Context context,Intent capturePermission,int quality,boolean microphone,
+                       Runnable onStopped){
+        this.context=context.getApplicationContext();
+        this.capturePermission=new Intent(Objects.requireNonNull(capturePermission));
+        this.microphone=microphone;
+        this.onStopped=onStopped;
+        int[] max={480,720,1080};
+        int[] rates={15,24,30};
+        int[] bits={700000,1800000,3500000};
+        int profile=Math.max(0,Math.min(quality,2));
+        fps=rates[profile];bitrate=bits[profile];
+        WindowManager wm=(WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
+        Point size=new Point();
+        wm.getDefaultDisplay().getRealSize(size);
+        int smaller=Math.max(1,Math.min(size.x,size.y));
+        int larger=Math.max(1,Math.max(size.x,size.y));
+        // 720p means 720 on the shorter side; cap long edge to 1920.
+        double scale=Math.min(1.0,Math.min(max[profile]/(double)smaller,
+            1920.0/larger));
+        width=Math.max(2,((int)(size.x*scale)/2)*2);
+        height=Math.max(2,((int)(size.y*scale)/2)*2);
+    }
+
+    public synchronized void start()throws Exception{
+        if(active||closed)throw new IllegalStateException("Sesión usada");
+        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context)
+            .createInitializationOptions());
+        try{
+            egl=EglBase.create();
+            factory=PeerConnectionFactory.builder()
+                .setVideoEncoderFactory(new DefaultVideoEncoderFactory(egl.getEglBaseContext(),true,true))
+                .setVideoDecoderFactory(new DefaultVideoDecoderFactory(egl.getEglBaseContext()))
+                .createPeerConnectionFactory();
+            videoSource=factory.createVideoSource(true);
+            videoTrack=factory.createVideoTrack("cinema-screen",videoSource);
+            capturer=new ScreenCapturerAndroid(capturePermission,new MediaProjection.Callback(){
+                @Override public void onStop(){
+                    new Handler(Looper.getMainLooper()).post(()->{
+                        if(!closed&&onStopped!=null)onStopped.run();
+                    });
+                }
+            });
+            surface=SurfaceTextureHelper.create("CinemaLiveCapture",egl.getEglBaseContext());
+            if(surface==null)throw new IllegalStateException("No se pudo iniciar SurfaceTexture");
+            capturer.initialize(surface,context,videoSource.getCapturerObserver());
+            // One MediaProjection consent grants exactly this capture session.
+            capturer.startCapture(width,height,fps);
+            if(microphone){
+                audioSource=factory.createAudioSource(new MediaConstraints());
+                audioTrack=factory.createAudioTrack("cinema-microphone",audioSource);
+            }
+            active=true;
+        }catch(Exception|LinkageError fail){
+            close();
+            throw fail;
+        }
+    }
+
+    private synchronized void evictStale(){
+        long now=System.currentTimeMillis();
+        for(Iterator<Map.Entry<String,Viewer>> it=viewers.entrySet().iterator();it.hasNext();){
+            Viewer v=it.next().getValue();
+            if(now-v.seen>PEER_TTL){
+                it.remove();v.peer.close();v.peer.dispose();
+            }
+        }
+    }
+    @Override public synchronized String statusJson(){
+        evictStale();
+        return "{\"active\":"+active+",\"width\":"+width+",\"height\":"+height+
+            ",\"fps\":"+fps+",\"bitrate\":"+bitrate+",\"viewers\":"+viewers.size()+
+            ",\"maxViewers\":"+MAX_VIEWERS+",\"audio\":"+
+            RoomQueue.quote(microphone?"microphone":"off")+"}";
+    }
+    @Override public synchronized void offer(String id,String sdp){
+        if(!active||closed)throw new IllegalStateException("Live detenido");
+        if(sdp==null||sdp.length()>10000)throw new IllegalArgumentException("SDP excesivo");
+        evictStale();
+        if(viewers.containsKey(id))leave(id);
+        if(viewers.size()>=MAX_VIEWERS)throw new IllegalStateException("Límite de espectadores");
+        PeerConnection.RTCConfiguration cfg=
+            new PeerConnection.RTCConfiguration(Collections.emptyList());
+        cfg.sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN;
+        cfg.iceTransportsType=PeerConnection.IceTransportsType.ALL;
+        final Viewer[] slot=new Viewer[1];
+        PeerConnection connection=factory.createPeerConnection(cfg,new PeerConnection.Observer(){
+            @Override public void onSignalingChange(PeerConnection.SignalingState state){}
+            @Override public void onIceConnectionChange(PeerConnection.IceConnectionState state){
+                synchronized(LiveRtcHost.this){
+                    Viewer v=slot[0];if(v!=null)v.connected=state==PeerConnection.IceConnectionState.CONNECTED||
+                        state==PeerConnection.IceConnectionState.COMPLETED;
+                }
+            }
+            @Override public void onIceConnectionReceivingChange(boolean receiving){}
+            @Override public void onIceGatheringChange(PeerConnection.IceGatheringState state){}
+            @Override public void onIceCandidate(IceCandidate candidate){
+                synchronized(LiveRtcHost.this){
+                    Viewer v=slot[0];
+                    if(v!=null&&viewers.get(id)==v&&v.pending.size()<128)v.pending.add(candidate);
+                }
+            }
+            @Override public void onIceCandidatesRemoved(IceCandidate[] candidates){}
+            @Override public void onAddStream(MediaStream stream){}
+            @Override public void onRemoveStream(MediaStream stream){}
+            @Override public void onDataChannel(DataChannel channel){}
+            @Override public void onRenegotiationNeeded(){}
+            @Override public void onAddTrack(RtpReceiver receiver,MediaStream[] streams){}
+        });
+        if(connection==null)throw new IllegalStateException("PeerConnection no disponible");
+        Viewer viewer=new Viewer(id,connection);slot[0]=viewer;
+        viewers.put(id,viewer);
+        RtpSender videoSender=connection.addTrack(videoTrack,Collections.singletonList("cinema-live"));
+        if(videoSender==null){leave(id);throw new IllegalStateException("Sin emisor de vídeo");}
+        RtpParameters parameters=videoSender.getParameters();
+        if(parameters!=null&&parameters.encodings!=null&&!parameters.encodings.isEmpty()){
+            parameters.encodings.get(0).maxBitrateBps=bitrate;
+            videoSender.setParameters(parameters);
+        }
+        if(audioTrack!=null)connection.addTrack(audioTrack,Collections.singletonList("cinema-live"));
+        connection.setRemoteDescription(new Observer(){
+            @Override public void onSetSuccess(){
+                synchronized(LiveRtcHost.this){
+                    if(viewers.get(id)!=viewer)return;
+                    viewer.remoteReady=true;
+                    for(IceCandidate early:viewer.early)viewer.peer.addIceCandidate(early);
+                    viewer.early.clear();
+                }
+                connection.createAnswer(new Observer(){
+                    @Override public void onCreateSuccess(SessionDescription answer){
+                        connection.setLocalDescription(new Observer(){
+                            @Override public void onSetSuccess(){
+                                synchronized(LiveRtcHost.this){
+                                    if(viewers.get(id)==viewer)
+                                        viewer.answer=encode(answer.description);
+                                }
+                            }
+                            @Override public void onSetFailure(String reason){
+                                synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
+                            }
+                        },answer);
+                    }
+                    @Override public void onCreateFailure(String reason){
+                        synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
+                    }
+                },new MediaConstraints());
+            }
+            @Override public void onSetFailure(String reason){
+                synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
+            }
+        },new SessionDescription(SessionDescription.Type.OFFER,sdp));
+    }
+    private static String encode(String s){
+        return Base64.getEncoder().encodeToString(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    @Override public synchronized String poll(String id){
+        if(!active)return "{\"active\":false}";
+        evictStale();
+        Viewer viewer=viewers.get(id);
+        if(viewer==null)return "{\"active\":true,\"missing\":true}";
+        viewer.seen=System.currentTimeMillis();
+        StringBuilder json=new StringBuilder("{\"active\":true,\"connected\":")
+            .append(viewer.connected).append(",\"answer\":")
+            .append(RoomQueue.quote(viewer.answer)).append(",\"candidates\":[");
+        int i=0;
+        while(!viewer.pending.isEmpty()&&i++<32){
+            IceCandidate candidate=viewer.pending.remove();
+            if(i>1)json.append(',');
+            json.append("{\"mid\":").append(RoomQueue.quote(candidate.sdpMid==null?"":candidate.sdpMid))
+                .append(",\"line\":").append(candidate.sdpMLineIndex)
+                .append(",\"data\":").append(RoomQueue.quote(encode(candidate.sdp))).append('}');
+        }
+        return json.append("]}").toString();
+    }
+    @Override public synchronized void candidate(String id,String mid,int line,String candidate){
+        Viewer v=viewers.get(id);
+        if(v==null||!active)throw new IllegalStateException("Espectador inexistente");
+        if(candidate==null||candidate.length()>2048||!candidate.startsWith("candidate:"))
+            throw new IllegalArgumentException("ICE inválido");
+        v.seen=System.currentTimeMillis();
+        IceCandidate ice=new IceCandidate(mid,line,candidate);
+        if(v.remoteReady)v.peer.addIceCandidate(ice);
+        else if(v.early.size()<64)v.early.add(ice);
+    }
+    @Override public synchronized void leave(String id){
+        Viewer viewer=viewers.remove(id);
+        if(viewer!=null){viewer.peer.close();viewer.peer.dispose();}
+    }
+    @Override public synchronized void close(){
+        if(closed)return;
+        closed=true;active=false;
+        for(Viewer v:new ArrayList<>(viewers.values())){v.peer.close();v.peer.dispose();}
+        viewers.clear();
+        if(capturer!=null){
+            try{capturer.stopCapture();}catch(RuntimeException ignored){}
+            capturer.dispose();capturer=null;
+        }
+        if(surface!=null){surface.dispose();surface=null;}
+        if(videoTrack!=null){videoTrack.dispose();videoTrack=null;}
+        if(videoSource!=null){videoSource.dispose();videoSource=null;}
+        if(audioTrack!=null){audioTrack.dispose();audioTrack=null;}
+        if(audioSource!=null){audioSource.dispose();audioSource=null;}
+        if(factory!=null){factory.dispose();factory=null;}
+        if(egl!=null){egl.release();egl=null;}
+    }
+    private static abstract class Observer implements SdpObserver {
+        @Override public void onCreateSuccess(SessionDescription sdp){}
+        @Override public void onSetSuccess(){}
+        @Override public void onCreateFailure(String reason){}
+        @Override public void onSetFailure(String reason){}
+    }
+}

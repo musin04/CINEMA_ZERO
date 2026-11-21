@@ -1,4 +1,4 @@
-# CINEMA ZERO 1.1 — Cola compartida y sincronización WebSocket
+# CINEMA ZERO 1.2 — Live Share y diagnóstico técnico
 
 ## 📲 Descargar la APK directamente — sin ZIP
 
@@ -38,6 +38,24 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## NUEVO 1.2 — 08 Live Share + 09 diagnóstico
+
+### LIVE SHARE, pantalla Android en Wi-Fi
+- Arranca primero una sala privada y pulsa **Compartir mi pantalla · LIVE** en la APK del anfitrión. Android solicita consentimiento **por cada nueva sesión** de MediaProjection.
+- Selecciona calidad **480p/15 FPS (700 kb/s), 720p/24 FPS (1.800 kb/s) o 1080p/30 FPS (3.500 kb/s)**. Son perfiles máximos u objetivos, no un resultado medido o garantizado.
+- Hasta **cuatro invitados WebRTC** simultáneos con señalización por el servidor LAN **HTTP del propio anfitrión**. No necesita STUN, TURN, nube o servidor de pago: solo se intercambian candidatos ICE locales. Algunos routers/hotspots con aislamiento AP pueden impedir la conexión WebRTC.
+- En el navegador invitado aparece **Ver pantalla en directo** solo cuando hay proyección activa. Mantiene el QR/PIN y los permisos existentes de la sala. El botón **Salir del directo** no finaliza la retransmisión para otras personas.
+- **Audio:** retransmisión opcional del **micrófono** del anfitrión (requiere RECORD_AUDIO). No se ha conectado AudioPlaybackCapture para audio interno de terceros, y no se prometen audio protegido ni contenidos marcados con FLAG_SECURE.
+- Detener Live Share **no detiene la sala de vídeos**. Detener la sala también detiene la captura; la notificación Android indica que está retransmitiendo y permite cortar el servicio.
+- La conexión es por HTTP/WebRTC en la Wi-Fi de confianza. Nunca reutilizar el token de captura, activar sin consentimiento o retransmitir aplicaciones que prohíben la captura.
+
+### Modo técnico de calidad
+- Pulsa **⚙ Diagnóstico técnico** en el navegador de la sala; está oculto normalmente.
+- Muestra fuente, dimensiones decodificadas, FPS estimados, frames perdidos (si Chrome lo permite), duración del búfer, bitrate del nivel HLS, transporte HTTP/WebSocket, RTT, estado y revisión, además de estadísticas WebRTC cuando esté conectado.
+- Los datos imposibles de medir aparecen como **—**; los niveles HLS no son mediciones reales de tráfico ni se inventan FPS de YouTube.
+- No sustituye las pruebas reales en dos móviles: también debe verificarse giro de pantalla, desconexión, cambio de hotspot, bloqueo de audio, cese de proyección desde Android y compatibilidad de códecs.
+- Diseño detallado: [docs/LIVE_SHARE_1_2.md](docs/LIVE_SHARE_1_2.md).
 
 ## NUEVO 1.1 — Cola inteligente y sincronización WebSocket
 

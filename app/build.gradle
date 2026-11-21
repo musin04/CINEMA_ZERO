@@ -3,6 +3,12 @@ plugins {
 }
 
 android {
+    // Bundle the small offline demo already present in the repository.
+    sourceSets {
+        main {
+            assets.srcDirs = ['src/main/assets', '../demo']
+        }
+    }
     namespace 'es.cinemazero'
     compileSdk 35
 

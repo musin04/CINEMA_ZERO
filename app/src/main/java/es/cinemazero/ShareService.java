@@ -15,6 +15,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ShareService extends Service {
     public static final String ACTION_START = "es.cinemazero.START";
     public static final String ACTION_STOP = "es.cinemazero.STOP";
+    public static final String ACTION_LIVE_START = "es.cinemazero.LIVE_START";
+    public static final String ACTION_LIVE_STOP = "es.cinemazero.LIVE_STOP";
+    public static final String EXTRA_PROJECTION = "capture";
+    public static final String EXTRA_QUALITY = "quality";
+    public static final String EXTRA_MICROPHONE = "microphone";
     public static final String EXTRA_KIND = "kind";
     public static final String EXTRA_PATH = "path";
     public static final String EXTRA_TITLE = "title";
@@ -23,6 +28,7 @@ public final class ShareService extends Service {
     private static final int PORT = 8765;
     private final ExecutorService tasks = Executors.newSingleThreadExecutor();
     private RoomHttpServer roomServer;
+    private LiveRtcHost liveHost;
     private final AtomicInteger generation = new AtomicInteger();
 
     @Override public void onCreate() {
@@ -41,6 +47,14 @@ public final class ShareService extends Service {
             generation.incrementAndGet();
             stopSharing();
             stopSelf();
+            return START_NOT_STICKY;
+        }
+        if(ACTION_LIVE_STOP.equals(action)){
+            stopLive(true);
+            return START_NOT_STICKY;
+        }
+        if(ACTION_LIVE_START.equals(action)){
+            startLive(intent);
             return START_NOT_STICKY;
         }
         if (!ACTION_START.equals(action)) return START_NOT_STICKY;
@@ -92,6 +106,7 @@ public final class ShareService extends Service {
                 if (epoch != generation.get()) { server.close(); return; }
                 synchronized (this) { roomServer = server; }
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
+                getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
             } catch (Exception e) {
                 if (epoch == generation.get()) {
                     state("ERROR: " + e.getMessage(), "");
@@ -102,7 +117,8 @@ public final class ShareService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void startVisibleNotification() {
+    private void startVisibleNotification() { startVisibleNotification(false); }
+    private void startVisibleNotification(boolean live) {
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -111,14 +127,16 @@ public final class ShareService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("CINEMA ZERO · Compartiendo vídeo")
-            .setContentText("Toca para ver la sala y detener la emisión")
+            .setContentTitle(live?"CINEMA ZERO · LIVE SHARE activo":"CINEMA ZERO · Compartiendo vídeo")
+            .setContentText(live?"Pantalla retransmitida por Wi-Fi · toca para detener":"Toca para ver la sala y detener la emisión")
             .setContentIntent(pending)
             .addAction(new Notification.Action.Builder(
                 android.R.drawable.ic_media_pause, "Detener", stopPending).build())
             .setOngoing(true).build();
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+            int type=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
+            if(live)type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
+            startForeground(NOTIF_ID, notification, type);
         } else startForeground(NOTIF_ID, notification);
     }
     private void state(String message, String token) {
@@ -129,7 +147,53 @@ public final class ShareService extends Service {
             .putString("status",message).putString("token",token)
             .putString("pin",pin).putString("ownerSecret",ownerSecret).apply();
     }
+    /** Projection begins only after an explicit Android consent result. */
+    private void startLive(Intent intent){
+        RoomHttpServer server;
+        synchronized(this){server=roomServer;}
+        if(server==null){
+            getSharedPreferences("session",MODE_PRIVATE).edit().putString("liveError","Primero inicia una sala").apply();
+            return;
+        }
+        Intent capture;
+        if(Build.VERSION.SDK_INT>=33)capture=intent.getParcelableExtra(EXTRA_PROJECTION,Intent.class);
+        else capture=(Intent)intent.getParcelableExtra(EXTRA_PROJECTION);
+        if(capture==null){
+            getSharedPreferences("session",MODE_PRIVATE).edit().putString("liveError","Sin consentimiento de pantalla").apply();
+            return;
+        }
+        stopLive(false);
+        LiveRtcHost host=null;
+        try{
+            // Android 14+ requires FGS mediaProjection *before* getMediaProjection().
+            startVisibleNotification(true);
+            host=new LiveRtcHost(this,capture,intent.getIntExtra(EXTRA_QUALITY,1),
+                intent.getBooleanExtra(EXTRA_MICROPHONE,false),
+                ()->stopLive(true));
+            host.start();
+            synchronized(this){
+                if(roomServer!=server){host.close();startVisibleNotification(false);return;}
+                liveHost=host;server.setLiveSession(host);
+            }
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putBoolean("live",true).remove("liveError").apply();
+        }catch(Exception|LinkageError error){
+            if(host!=null)host.close();
+            startVisibleNotification(false);
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putBoolean("live",false).putString("liveError",
+                    error.getMessage()==null?"No se pudo iniciar WebRTC":error.getMessage()).apply();
+        }
+    }
+    private synchronized void stopLive(boolean restoreNotification){
+        if(roomServer!=null)roomServer.setLiveSession(null);
+        LiveRtcHost old=liveHost;liveHost=null;
+        if(old!=null)old.close();
+        getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
+        if(restoreNotification&&roomServer!=null)startVisibleNotification(false);
+    }
     private synchronized void stopEngineOnly() {
+        stopLive(false);
         if (roomServer != null) { roomServer.close(); roomServer = null; }
     }
     private void stopSharing() {

@@ -1,4 +1,22 @@
-# CINEMA ZERO 1.3 — Experiencia multidispositivo
+# CINEMA ZERO NEXUS 1.4.0
+
+**Edición NEXUS:** películas en sala privada con WebSocket, cola compartida, Media3, YouTube oficial, Live Share LAN, Android TV y un motor de formatos ampliado.
+
+## NEXUS 1.4 — Implementaciones y límites
+
+- **Source Engine 2.0:** MKV/MPEG-TS por Media3 donde los códecs sean compatibles; DASH VOD sin DRM con DASH.js vendorizado en la sala web y proxy DASH firmado por fuente y URL; MP4, WebM, HLS y YouTube anteriores conservados.
+- **Android Shares:** importa vídeos recibidos por Compartir o Abrir con desde otros gestores (`ACTION_SEND`, `ACTION_VIEW`, `content://`), copia cancelable, revisión de espacio y metadatos reales de pistas.
+- **Receptores:** anuncian pistas/capacidades como indicios, no como garantía ni conversión automática. Cuando MKV/TS no puede verse en web, se informa que requiere receptor Media3/alternativa MP4.
+- **Sincronía NEXUS:** comandos idempotentes y revisión de fuente para evitar que reintentos de red desplacen el vídeo dos veces.
+- **Diseño renovado:** estilo cinematográfico oscuro, interfaz responsive para móviles/tablets, TV con D-pad y modo diagnóstico que explica fallos de códec/red.
+- **Android 16 / API 36:** `targetSdk 36`, `minSdk 26`, `versionName 1.4.0`, `versionCode 14`.
+- **Distribución:** APK de pruebas firmada en CI como antes; variante Release no depurable y **sin firma** por defecto. El workflow `sign-release.yml` requiere un certificado legítimo en secretos protegidos para generar una APK Release instalable.
+
+**No implementado / no demostrado:** remux/transcodificación automática, reproducción remota entre redes con STUN/TURN, audio interno de otras apps inyectado a WebRTC, expulsión permanente, YouTube y WebRTC en reproductor nativo TV, compatibilidad física de todos los formatos. Nunca se deben tratar como completados.
+
+Documentación detallada: [NEXUS 1.4 — arquitectura, cambios, seguridad, pruebas e instalación](docs/NEXUS_1_4.md).
+
+## Base anterior: CINEMA ZERO 1.3 — Experiencia multidispositivo
 
 ## NUEVO 1.3 — Bloque 10: móvil · tablet · Android TV
 
@@ -35,7 +53,7 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 
 ## Qué funciona en el diseño del MVP
 
-- Anfitrión Android 8.0+ (objetivo Android 15, API 35).
+- Anfitrión Android 8.0+ (NEXUS usa target Android 16, API 36).
 - Una misma red Wi-Fi o el punto de acceso Wi-Fi del anfitrión.
 - Importación de vídeo MP4 del teléfono (copia temporal hasta 1,5 GB).
 - **Demostración offline incluida**: botón para cargar un MP4 de muestra sin descargas ni Internet.

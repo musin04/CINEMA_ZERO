@@ -2,7 +2,27 @@ plugins {
     id 'com.android.application'
 }
 
+// The release keystore is NEVER checked in. A privileged manual workflow can
+// inject these four environment values; ordinary CI creates only unsigned release.
+def nexusStore = System.getenv('NEXUS_KEYSTORE_PATH')
+def nexusStorePassword = System.getenv('NEXUS_KEYSTORE_PASSWORD')
+def nexusAlias = System.getenv('NEXUS_KEY_ALIAS')
+def nexusKeyPassword = System.getenv('NEXUS_KEY_PASSWORD')
+def nexusSigningReady = [nexusStore,nexusStorePassword,nexusAlias,nexusKeyPassword].every { it != null && !it.isBlank() }
+
 android {
+    signingConfigs {
+        if (nexusSigningReady) {
+            create('nexusRelease') {
+                storeFile file(nexusStore)
+                storePassword nexusStorePassword
+                keyAlias nexusAlias
+                keyPassword nexusKeyPassword
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
+    }
     // Bundle the small offline demo already present in the repository.
     sourceSets {
         main {
@@ -24,8 +44,8 @@ android {
         release {
             debuggable false
             minifyEnabled false
-            // No production signing key in Git. CI builds an unsigned release
-            // until the owner provides a keystore through protected secrets.
+            if (nexusSigningReady) signingConfig signingConfigs.nexusRelease
+            // Without owner-provided keystore, the release APK stays UNSIGNED.
         }
     }
     compileOptions {

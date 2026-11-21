@@ -1,4 +1,4 @@
-# CINEMA ZERO 0.8.0 — Fin de vídeo estable y repetición controlada
+# CINEMA ZERO 0.9.0 · MEDIA3 STUDIO — diseño y reproducción multiformato
 
 ## 📲 Descargar la APK directamente — sin ZIP
 
@@ -38,6 +38,42 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## NUEVO 0.9.0 — Diseño Studio, Reproductor PRO 2.0 y Media3
+
+### Motor Android nativo
+Se añade **Vista previa PRO · Media3**, un reproductor Android independiente basado en **AndroidX Media3/ExoPlayer 1.11.1**, con módulos HLS y DASH. Es un reproductor real, no un simple cambio visual del navegador.
+
+- Admite intentar reproducir archivos **MP4/M4V/MOV, WebM, MKV y MPEG-TS** importados al móvil, y enlaces HTTPS directos **MP4, WebM, MKV, TS, HLS (.m3u8) y MPEG-DASH (.mpd)**.
+- La compatibilidad depende tanto del **contenedor** como de los **códecs** y los decodificadores del teléfono. No se garantiza que todos los MKV, HEVC, AV1, DTS, etc. funcionen.
+- Interfaz cinematográfica propia, con controles Play/Pausa, saltos **5/10/30 segundos**, velocidad, control de calidad adaptativa cuando hay pistas alternativas, pantalla completa nativa, **Encajar/Rellenar**, bloqueo táctil y reproducción finalizada sin bucle.
+- El reproductor muestra el tamaño de vídeo que comunica Media3 y errores de códec/decodificación. No escala artificialmente el contenido a HD.
+- No se usa Media3 para extraer YouTube: YouTube mantiene su **reproductor oficial** en la sala web.
+
+### Sala invitada: compatibilidad independiente
+**Media3 en el anfitrión NO convierte archivos para el navegador invitado.**
+
+| Fuente | Previsualización Android Media3 | Invitado por QR |
+| --- | --- | --- |
+| MP4 (códecs compatibles) | Sí | Candidato HTML5 |
+| WebM (códecs compatibles) | Sí | Candidato HTML5; MIME `video/webm` |
+| MKV | Sí | No habilitado: necesita remux/transcodificación |
+| MPEG-TS | Sí | No habilitado: necesita conversión compatible |
+| HLS sin DRM | Sí | Sí, con el relay HLS existente |
+| MPEG-DASH sin DRM | Sí | No habilitado en navegador invitado |
+| YouTube público incrustable | Reproductor oficial aparte | Reproductor oficial, Internet compartido |
+
+Se bloquea iniciar una sala QR con MKV, TS o DASH, porque no están implementados para el navegador invitado. Se muestra el motivo y se ofrece la **Vista previa PRO** para Android.
+
+### Interfaz web
+- Sala con paleta oscura más uniforme, animaciones discretas y reducción del ruido visual.
+- Saltos compartidos configurables **±5, ±10 y ±30 segundos**.
+- Mantiene los controles de sala, bloqueo, fijación, adaptación vertical/horizontal y finalización explícita. YouTube conserva su branding y políticas.
+
+### Verificación
+GitHub Actions compila el APK y ejecuta pruebas de clasificación de formatos, headers WebM, byte ranges, controles web, sincronización y fin de vídeo. La reproducción real de cada codec, la orientación y la experiencia en dos teléfonos requieren pruebas físicas.
+
+Consulta `docs/MEDIA3_0_9.md` para el alcance, los casos de prueba y los límites.
 
 ## ACTUALIZACIÓN 0.8.0 — Termina y se detiene, sin bucles
 

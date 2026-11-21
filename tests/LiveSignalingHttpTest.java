@@ -1,0 +1,90 @@
+import es.cinemazero.core.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.Base64;
+
+/** Real localhost HTTP tests for consent-gated room WebRTC signaling. */
+public final class LiveSignalingHttpTest {
+    private static int checks;
+    private static void check(boolean ok,String label){checks++;if(!ok)throw new AssertionError(label);}
+    private static final class Fake implements LiveSession {
+        String offer="",ice="";int line=-1,closed=0;String peer="";
+        public String statusJson(){return "{\"active\":true,\"fps\":24,\"audio\":\"off\"}";}
+        public void offer(String id,String sdp){peer=id;offer=sdp;}
+        public String poll(String id){return "{\"active\":true,\"answer\":\"\",\"candidates\":[]}";}
+        public void candidate(String id,String mid,int line,String value){peer=id;this.line=line;ice=value;}
+        public void leave(String id){closed++;}
+    }
+    private static HttpURLConnection get(String url,String cookie)throws Exception{
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        c.setConnectTimeout(3000);c.setReadTimeout(4000);
+        if(cookie!=null)c.setRequestProperty("Cookie",cookie);
+        return c;
+    }
+    private static HttpURLConnection post(String url,String cookie,String body,boolean originValid)throws Exception{
+        HttpURLConnection c=get(url,cookie);c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("X-Cinema-Control","1");
+        c.setRequestProperty("Origin",originValid?url.substring(0,url.indexOf("/",8)):"http://evil.invalid");
+        c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
+        byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
+        c.setFixedLengthStreamingMode(bytes.length);
+        try(OutputStream o=c.getOutputStream()){o.write(bytes);}
+        return c;
+    }
+    public static void main(String[] args)throws Exception{
+        Path movie=Files.createTempFile("cinema-live-", ".mp4");
+        Files.write(movie,new byte[]{1,2,3,4});
+        try{
+            SharedRoom room=new SharedRoom("LIVE",movie.toFile(),null);
+            try(RoomHttpServer server=new RoomHttpServer(room,0,"test")){
+                server.start();
+                String url="http://127.0.0.1:"+server.port()+"/api/live/"+room.token;
+                String cookie="cz_session="+room.access.join(room.access.pin,"127.0.0.1");
+                HttpURLConnection unauthorized=get(url,null);
+                check(unauthorized.getResponseCode()==401,"PIN required for live status");
+                unauthorized.disconnect();
+                HttpURLConnection none=get(url,cookie);
+                check(none.getResponseCode()==200,"status available to authorized rooms");
+                check(new String(none.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"active\":false"),
+                      "screen never activates without Android projection consent");
+                none.disconnect();
+                Fake fake=new Fake();server.setLiveSession(fake);
+                HttpURLConnection active=get(url,cookie);
+                check(new String(active.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"fps\":24"),
+                      "authorized status from native live bridge");
+                active.disconnect();
+                String id="viewer123456789012345";
+                String offer=Base64.getEncoder().encodeToString("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96".getBytes(StandardCharsets.UTF_8));
+                String send="action=offer&id="+id+"&data="+URLEncoder.encode(offer,"UTF-8");
+                HttpURLConnection evil=post(url,cookie,send,false);
+                check(evil.getResponseCode()==403,"foreign origin cannot send offer");evil.disconnect();
+                HttpURLConnection invalid=post(url,cookie,"action=offer&id=short&data="+offer,true);
+                check(invalid.getResponseCode()==400,"short guessed viewer id rejected");invalid.disconnect();
+                HttpURLConnection valid=post(url,cookie,send,true);
+                check(valid.getResponseCode()==200,"valid offer accepted");
+                check(fake.offer.contains("m=video"),"unencoded SDP reaches Android bridge");valid.disconnect();
+                HttpURLConnection poll=get(url+"?op=poll&id="+id,cookie);
+                check(poll.getResponseCode()==200,"authenticated answer polling");
+                check(new String(poll.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"candidates\""),
+                      "poll returns bounded ICE queue");poll.disconnect();
+                String ice=Base64.getEncoder().encodeToString("candidate:1 1 UDP 123 192.168.1.2 9999 typ host".getBytes(StandardCharsets.UTF_8));
+                HttpURLConnection trickle=post(url,cookie,"action=ice&id="+id+"&line=0&mid=0&data="+
+                    URLEncoder.encode(ice,"UTF-8"),true);
+                check(trickle.getResponseCode()==200,"ICE candidate accepted");trickle.disconnect();
+                check(fake.ice.startsWith("candidate:")&&fake.line==0,"ICE forwarded unchanged");
+                HttpURLConnection leave=post(url,cookie,"action=leave&id="+id,true);
+                check(leave.getResponseCode()==200&&fake.closed==1,"viewer may leave without host stopping");
+                leave.disconnect();
+                server.setLiveSession(null);
+                HttpURLConnection after=get(url,cookie);
+                check(new String(after.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"active\":false"),
+                      "projection revocation hides LIVE");
+                after.disconnect();
+            }
+        }finally{Files.deleteIfExists(movie);}
+        System.out.println("PASS LiveSignalingHttpTest: "+checks+" checks");
+    }
+}

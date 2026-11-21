@@ -85,7 +85,47 @@ public class RoomHttpServerSmokeTest {
             String json=new String(state.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             eq(json.contains("\"playing\":true"),"playing state");
             eq(json.contains("\"revision\":1"),"revision");state.disconnect();
-            System.out.println("PASS: unauth 404, HTML, full MP4, ranges 206/416, synchronized state");
+            // Reproducing state is measured by actual device heartbeats, never
+            // inferred from a server Play command alone.
+            byte[] heartbeat="id=androidGuest001&status=playing".getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection presence=connect(base+"/api/presence/"+room.token,"POST");
+            presence.setDoOutput(true);presence.setFixedLengthStreamingMode(heartbeat.length);
+            presence.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=presence.getOutputStream()){out.write(heartbeat);}
+            eq(presence.getResponseCode()==200,"client heartbeat accepted");
+            String presenceJson=new String(presence.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+            eq(presenceJson.contains("\"connected\":1"),"one connected device");
+            eq(presenceJson.contains("\"playingClients\":1"),"one genuinely playing device");
+            presence.disconnect();
+            byte[] blocked="id=anotherGuest001&status=blocked".getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection blockedPresence=connect(base+"/api/presence/"+room.token,"POST");
+            blockedPresence.setDoOutput(true);blockedPresence.setFixedLengthStreamingMode(blocked.length);
+            blockedPresence.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=blockedPresence.getOutputStream()){out.write(blocked);}
+            eq(blockedPresence.getResponseCode()==200,"blocked client heartbeat accepted");
+            String mixed=new String(blockedPresence.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+            eq(mixed.contains("\"connected\":2"),"two connected devices");
+            eq(mixed.contains("\"playingClients\":1"),"do not falsely claim 2/2 playing");
+            eq(mixed.contains("\"blocked\":1"),"blocked browser visible to users");
+            blockedPresence.disconnect();
+            HttpURLConnection badPresence=connect(base+"/api/presence/"+room.token,"POST");
+            badPresence.setDoOutput(true);badPresence.setFixedLengthStreamingMode(blocked.length);
+            try(OutputStream out=badPresence.getOutputStream()){out.write(blocked);}
+            eq(badPresence.getResponseCode()==403,"unauthorized heartbeat rejected");
+            badPresence.disconnect();
+            // The room's clock is authoritative. A late phone cannot rewind
+            // everyone with its own stale media time on Play or Pause.
+            room.command("seek", 40);
+            double starting=room.command("play",0).position;
+            eq(starting>=40&&starting<41,"Play uses shared position, not stale local zero");
+            Thread.sleep(100);
+            double ongoing=room.command("play",0).position;
+            eq(ongoing>=starting,"second Play cannot reset room");
+            double paused=room.command("pause",0).position;
+            eq(paused>=40,"stale local Pause cannot reset room");
+            double resumed=room.command("play",0).position;
+            eq(resumed>=40,"resume keeps authoritative playhead");
+            System.out.println("PASS: LAN media ranges, CSRF/origin, real client presence and authoritative shared clock");
         } finally {Files.deleteIfExists(temp);}
     }
 }

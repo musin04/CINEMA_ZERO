@@ -567,12 +567,13 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');
  assert.equal(liveRtc.rtcPeers[0].connectionState,'closed','viewer cleanup closes WebRTC connection');
- const admin=makeMock('mp4');
+ const admin=makeMock('mp4',{websocket:true});
  await tick();await tick();
  const adminData={...admin.getShared(),revision:12,
   participants:[{id:'guest_1234567890abcdef',name:'Invitado',state:'ready',owner:false},
    {id:'host_1234567890abcdef',name:'Anfitrión',state:'playing',owner:true}]};
- admin.setShared(adminData);admin.runIntervals();await tick();await tick();
+ admin.setShared(adminData);
+ admin.sockets[0].open();admin.sockets[0].state(adminData);await tick();await tick();
  assert(!admin.element('kickGuestTools').hidden,'owner can see guest removal controls');
  assert.equal(admin.element('kickGuestTools').children.length,1,'host never gets an expel button');
  await admin.element('kickGuestTools').children[0].onclick();await tick();

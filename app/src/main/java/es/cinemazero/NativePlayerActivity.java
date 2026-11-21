@@ -2,6 +2,24 @@ package es.cinemazero;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.util.TypedValue;
+import android.provider.OpenableColumns;
+import android.database.Cursor;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.io.InputStream;
+import java.io.IOException;
+import androidx.media3.common.C;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Format;
+import androidx.media3.ui.SubtitleView;
+import es.cinemazero.core.SubtitleCues;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -50,6 +68,22 @@ public final class NativePlayerActivity extends Activity {
     private boolean controlsVisible=true, locked=false, dragging=false;
     private int jumpSeconds=10;
     private boolean ended=false;
+    private static final int REQUEST_SUBTITLES=1047;
+    private final ExecutorService subtitleTasks=Executors.newSingleThreadExecutor();
+    private SubtitleCues externalCues;
+    private TextView subtitleOverlay;
+    private Button subtitlesButton, audioButton, qualityButton;
+    private boolean showExternal=false;
+    private long subtitleOffsetMs=0;
+    private int subtitleSizeSp=24;
+    private float subtitleBottomFraction=.12f;
+    private String subtitleSourceName="";
+    private final Runnable refreshSubtitles=new Runnable() {
+        @Override public void run(){
+            updateSubtitleOverlay();
+            ui.postDelayed(this,125);
+        }
+    };
     private final Runnable refresh=new Runnable(){
         @Override public void run(){updateProgress();ui.postDelayed(this,350);}
     };
@@ -128,6 +162,7 @@ public final class NativePlayerActivity extends Activity {
         }
         // Explicit user interaction is required for playback; no autoplay.
         ui.post(refresh);
+        ui.post(refreshSubtitles);
     }
     private void enterSystemImmersive(){
         if(Build.VERSION.SDK_INT>=30){
@@ -147,6 +182,16 @@ public final class NativePlayerActivity extends Activity {
         video=new PlayerView(this);video.setUseController(false);
         video.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         root.addView(video,new FrameLayout.LayoutParams(-1,-1));
+        subtitleOverlay=text("",subtitleSizeSp,Color.WHITE,true);
+        subtitleOverlay.setGravity(Gravity.CENTER);
+        subtitleOverlay.setPadding(dp(12),dp(6),dp(12),dp(6));
+        subtitleOverlay.setShadowLayer(dp(3),0,dp(2),Color.BLACK);
+        subtitleOverlay.setBackground(panel(0x77000000,7));
+        subtitleOverlay.setVisibility(View.GONE);
+        FrameLayout.LayoutParams captionParams=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);
+        captionParams.leftMargin=dp(22);captionParams.rightMargin=dp(22);
+        captionParams.bottomMargin=dp(110);
+        root.addView(subtitleOverlay,captionParams);
         video.setOnClickListener(v->{if(!locked){if(controlsVisible)setControlsVisible(false);else showControls();}});
         header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(18),dp(18),dp(18),dp(12));
@@ -188,6 +233,9 @@ public final class NativePlayerActivity extends Activity {
         Button jump=button("Saltos 10s");
         Button speed=button("1×");
         Button quality=button("Calidad Auto");
+        qualityButton=quality;
+        audioButton=button("Audio / Pistas");
+        subtitlesButton=button("Subtítulos");
         Button fit=button("Encajar");
         // Portrait: spacious two-row controls, not seven tiny 50dp buttons.
         // Landscape: single horizontal scroll strip keeps video height usable.
@@ -196,7 +244,7 @@ public final class NativePlayerActivity extends Activity {
             strip.setHorizontalScrollBarEnabled(false);
             strip.setFillViewport(true);
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-            for(Button action:new Button[]{skipBack,play,skipAhead,jump,speed,quality,fit}){
+            for(Button action:new Button[]{skipBack,play,skipAhead,jump,speed,quality,fit,audioButton,subtitlesButton}){
                 LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(dp(116),dp(43));
                 item.setMargins(dp(3),0,dp(3),0);row.addView(action,item);
             }
@@ -211,6 +259,10 @@ public final class NativePlayerActivity extends Activity {
             addControl(settings,quality);addControl(settings,fit);
             LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(-1,-2);
             settingsParams.topMargin=dp(8);controls.addView(settings,settingsParams);
+            LinearLayout tracks=new LinearLayout(this);tracks.setGravity(Gravity.CENTER);
+            addControl(tracks,audioButton);addControl(tracks,subtitlesButton);
+            LinearLayout.LayoutParams trackParams=new LinearLayout.LayoutParams(-1,-2);
+            trackParams.topMargin=dp(8);controls.addView(tracks,trackParams);
         }
 
         LinearLayout auxiliary=new LinearLayout(this);auxiliary.setGravity(Gravity.CENTER_VERTICAL);
@@ -251,18 +303,9 @@ public final class NativePlayerActivity extends Activity {
                 (dialog,which)->{float value=new float[]{.75f,1f,1.25f,1.5f,2f}[which];
                     if(player!=null)player.setPlaybackSpeed(value);
                     speed.setText(value+"×");dialog.dismiss();scheduleHide();}).show());
-        quality.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Límite de calidad (si existe pista alternativa)")
-            .setItems(new String[]{"Automática","Hasta 720p","Hasta 1080p"},
-                (dialog,which)->{
-                    if(player==null)return;
-                    androidx.media3.common.TrackSelectionParameters.Builder params=
-                        player.getTrackSelectionParameters().buildUpon();
-                    if(which==0)params.clearVideoSizeConstraints();
-                    else params.setMaxVideoSize(which==1?1280:1920,which==1?720:1080);
-                    player.setTrackSelectionParameters(params.build());
-                    quality.setText(new String[]{"Auto","720p","1080p"}[which]);
-                    scheduleHide();
-                }).show());
+        quality.setOnClickListener(v->showTrackPicker(C.TRACK_TYPE_VIDEO));
+        audioButton.setOnClickListener(v->showTrackPicker(C.TRACK_TYPE_AUDIO));
+        subtitlesButton.setOnClickListener(v->showSubtitleMenu());
         fit.setOnClickListener(v->{
             boolean fill=video.getResizeMode()==AspectRatioFrameLayout.RESIZE_MODE_FIT;
             video.setResizeMode(fill?AspectRatioFrameLayout.RESIZE_MODE_ZOOM:AspectRatioFrameLayout.RESIZE_MODE_FIT);
@@ -272,6 +315,221 @@ public final class NativePlayerActivity extends Activity {
         exit.setOnClickListener(v->finish());
         setContentView(root);
     }
+
+    private static final class TrackChoice {
+        final Tracks.Group group;
+        final int index;
+        final String label;
+        TrackChoice(Tracks.Group group,int index,String label){
+            this.group=group;this.index=index;this.label=label;
+        }
+    }
+    private List<TrackChoice> tracksFor(int kind){
+        List<TrackChoice> out=new ArrayList<>();
+        if(player==null)return out;
+        for(Tracks.Group group:player.getCurrentTracks().getGroups()){
+            if(group.getType()!=kind)continue;
+            for(int i=0;i<group.length;i++){
+                if(!group.isTrackSupported(i))continue;
+                Format format=group.getTrackFormat(i);
+                String language=format.language==null||"und".equals(format.language)
+                    ? "Sin idioma":format.language.toUpperCase(java.util.Locale.ROOT);
+                String display=format.label==null||format.label.trim().isEmpty()?"":format.label+" · ";
+                if(kind==C.TRACK_TYPE_VIDEO){
+                    String pixels=format.height>0?format.height+"p":"Resolución sin declarar";
+                    display+=pixels+(format.bitrate>0?" · "+Math.round(format.bitrate/1000f)+" kb/s":"");
+                }else if(kind==C.TRACK_TYPE_AUDIO){
+                    display+=language+(format.channelCount>0?" · "+format.channelCount+" canales":"");
+                }else{
+                    display+=language;
+                }
+                out.add(new TrackChoice(group,i,display));
+            }
+        }
+        return out;
+    }
+    private void showTrackPicker(int type){
+        if(player==null)return;
+        List<TrackChoice> options=tracksFor(type);
+        String[] labels=new String[options.size()+1];
+        labels[0]=type==C.TRACK_TYPE_VIDEO?"Automática (adaptativa)":"Audio automático";
+        for(int i=0;i<options.size();i++)labels[i+1]=options.get(i).label;
+        new AlertDialog.Builder(this)
+            .setTitle(type==C.TRACK_TYPE_VIDEO?"Calidad de imagen":"Idioma / pista de audio")
+            .setItems(labels,(dialog,index)->{
+                TrackSelectionParameters.Builder params=player.getTrackSelectionParameters().buildUpon();
+                params.clearOverridesOfType(type);
+                if(index>0){
+                    TrackChoice choice=options.get(index-1);
+                    params.setOverrideForType(new TrackSelectionOverride(
+                        choice.group.getMediaTrackGroup(),choice.index));
+                }else if(type==C.TRACK_TYPE_VIDEO){
+                    params.clearVideoSizeConstraints();
+                }
+                player.setTrackSelectionParameters(params.build());
+                if(type==C.TRACK_TYPE_VIDEO)qualityButton.setText(index==0?"Calidad Auto":labels[index]);
+                else audioButton.setText(index==0?"Audio Auto":labels[index]);
+                showControls();
+            }).show();
+    }
+    private void showSubtitleMenu(){
+        String[] choices=new String[]{
+            "Sin subtítulos",
+            "Pistas internas / HLS",
+            "Cargar SRT / WebVTT",
+            "Ajustar sincronización (±250 ms)",
+            "Tamaño de letra",
+            "Posición vertical"
+        };
+        new AlertDialog.Builder(this).setTitle("Subtítulos · CINEMA ZERO")
+            .setItems(choices,(dialog,which)->{
+                if(which==0){
+                    showExternal=false;
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters()
+                        .buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build());
+                    subtitleOverlay.setVisibility(View.GONE);
+                    subtitlesButton.setText("Subtítulos OFF");
+                }else if(which==1)showTextTracks();
+                else if(which==2)selectExternalSubtitle();
+                else if(which==3)showSubtitleOffset();
+                else if(which==4)showSubtitleSize();
+                else if(which==5)showSubtitlePosition();
+                showControls();
+            }).show();
+    }
+    private void showTextTracks(){
+        List<TrackChoice> options=tracksFor(C.TRACK_TYPE_TEXT);
+        String[] labels=new String[options.size()+1];
+        labels[0]="Auto / según idioma";
+        for(int i=0;i<options.size();i++)labels[i+1]=options.get(i).label;
+        if(options.isEmpty()){
+            new AlertDialog.Builder(this).setMessage("Este vídeo no ofrece pistas internas. Puedes cargar un archivo SRT o WebVTT.")
+                .setPositiveButton("Aceptar",null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Pistas de subtítulos")
+            .setItems(labels,(dialog,index)->{
+                showExternal=false;subtitleOverlay.setVisibility(View.GONE);
+                TrackSelectionParameters.Builder params=player.getTrackSelectionParameters().buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false)
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT);
+                if(index>0){
+                    TrackChoice c=options.get(index-1);
+                    params.setOverrideForType(new TrackSelectionOverride(c.group.getMediaTrackGroup(),c.index));
+                }
+                player.setTrackSelectionParameters(params.build());
+                subtitlesButton.setText(index==0?"Subtítulos Auto":labels[index]);
+                applyEmbeddedSubtitleStyle();
+            }).show();
+    }
+    private void selectExternalSubtitle(){
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("*/*");
+        pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/vtt","application/x-subrip",
+            "application/octet-stream"});
+        startActivityForResult(pick,REQUEST_SUBTITLES);
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code!=REQUEST_SUBTITLES||result!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        String display="Subtítulo externo";
+        try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+            if(c!=null&&c.moveToFirst())display=c.getString(0);
+        }catch(Exception ignored){}
+        final String filename=display;
+        String lower=display==null?"":display.toLowerCase(java.util.Locale.ROOT);
+        if(!lower.endsWith(".srt")&&!lower.endsWith(".vtt")){
+            status.setText("Selecciona un archivo .srt o .vtt");
+            return;
+        }
+        status.setText("Cargando subtítulos…");
+        subtitleTasks.execute(()->{
+            try(InputStream stream=getContentResolver().openInputStream(uri)){
+                SubtitleCues parsed=SubtitleCues.parse(stream);
+                if(parsed.size()==0)throw new IOException("El archivo no contiene cues compatibles");
+                ui.post(()->{
+                    if(isFinishing()||isDestroyed())return;
+                    externalCues=parsed;showExternal=true;subtitleSourceName=filename;
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true)
+                        .clearOverridesOfType(C.TRACK_TYPE_TEXT).build());
+                    subtitlesButton.setText("SRT / VTT ("+parsed.size()+")");
+                    status.setText("Subtítulos externos: "+filename);
+                    updateSubtitleOverlay();
+                    showControls();
+                });
+            }catch(Exception error){
+                ui.post(()->{if(!isFinishing())status.setText("No se pudieron cargar los subtítulos: "+error.getMessage());});
+            }
+        });
+    }
+    private void showSubtitleOffset(){
+        // Offset applies to external SRT/VTT loaded in this native player.
+        if(!showExternal||externalCues==null){
+            status.setText("La sincronización manual es para subtítulos externos SRT/VTT");
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Sincronizar subtítulos")
+            .setMessage("Tiempo actual: "+subtitleOffsetMs+" ms. Positivo retrasa el subtítulo.")
+            .setItems(new String[]{"Adelantar 250 ms","Retrasar 250 ms","Restablecer sincronía"},(d,n)->{
+                if(n==0)subtitleOffsetMs=Math.max(-10000,subtitleOffsetMs-250);
+                if(n==1)subtitleOffsetMs=Math.min(10000,subtitleOffsetMs+250);
+                if(n==2)subtitleOffsetMs=0;
+                updateSubtitleOverlay();
+                status.setText("Desfase subtítulos: "+subtitleOffsetMs+" ms");
+            }).show();
+    }
+    private void showSubtitleSize(){
+        int[] sizes={16,20,24,28,32,38};
+        String[] labels={"16 sp · compactos","20 sp","24 sp · normal","28 sp","32 sp","38 sp · grandes"};
+        new AlertDialog.Builder(this).setTitle("Tamaño de subtítulos").setItems(labels,(d,i)->{
+            subtitleSizeSp=sizes[i];
+            subtitleOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP,subtitleSizeSp);
+            applyEmbeddedSubtitleStyle();
+            status.setText("Subtítulos: "+subtitleSizeSp+" sp");
+        }).show();
+    }
+    private void showSubtitlePosition(){
+        final float[] margins={.07f,.12f,.19f,.26f};
+        String[] labels={"Muy abajo · 7%","Normal · 12%","Más arriba · 19%","Alto · 26%"};
+        new AlertDialog.Builder(this).setTitle("Posición de subtítulos").setItems(labels,(d,i)->{
+            subtitleBottomFraction=margins[i];
+            applyEmbeddedSubtitleStyle();updateSubtitlePlacement();
+        }).show();
+    }
+    private void applyEmbeddedSubtitleStyle(){
+        SubtitleView captions=video==null?null:video.getSubtitleView();
+        if(captions!=null){
+            captions.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP,subtitleSizeSp);
+            captions.setBottomPaddingFraction(subtitleBottomFraction);
+        }
+    }
+    private void updateSubtitlePlacement(){
+        if(root==null||subtitleOverlay==null)return;
+        FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)subtitleOverlay.getLayoutParams();
+        int height=root.getHeight();
+        int margin=height>0?Math.round(height*subtitleBottomFraction):dp(72);
+        p.bottomMargin=Math.max(dp(24),margin)+(controlsVisible?dp(18):0);
+        subtitleOverlay.setLayoutParams(p);
+    }
+    private void updateSubtitleOverlay(){
+        if(subtitleOverlay==null||player==null)return;
+        if(!showExternal||externalCues==null){
+            if(subtitleOverlay.getVisibility()!=View.GONE)subtitleOverlay.setVisibility(View.GONE);
+            return;
+        }
+        String cue=externalCues.at(Math.max(0,player.getCurrentPosition()),subtitleOffsetMs);
+        if(cue.isEmpty()){
+            if(subtitleOverlay.getVisibility()!=View.GONE)subtitleOverlay.setVisibility(View.GONE);
+        }else{
+            if(!cue.contentEquals(subtitleOverlay.getText()))subtitleOverlay.setText(cue);
+            subtitleOverlay.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void jump(int deltaSeconds){
         if(player==null)return;
         long d=player.getDuration(),target=Math.max(0,player.getCurrentPosition()+deltaSeconds*1000L);
@@ -290,6 +548,7 @@ public final class NativePlayerActivity extends Activity {
         if(locked&&visible)return;
         controlsVisible=visible;controls.setVisibility(visible?View.VISIBLE:View.GONE);
         header.setVisibility(visible?View.VISIBLE:View.GONE);
+        updateSubtitlePlacement();
         ui.removeCallbacks(autoHide);
     }
     private void showControls(){setControlsVisible(true);scheduleHide();}
@@ -304,7 +563,8 @@ public final class NativePlayerActivity extends Activity {
     @Override protected void onPause(){super.onPause();if(player!=null)player.pause();}
     @Override protected void onResume(){super.onResume();enterSystemImmersive();}
     @Override protected void onDestroy(){
-        ui.removeCallbacks(refresh);ui.removeCallbacks(autoHide);
+        ui.removeCallbacks(refresh);ui.removeCallbacks(refreshSubtitles);ui.removeCallbacks(autoHide);
+        subtitleTasks.shutdownNow();
         if(video!=null)video.setPlayer(null);
         if(player!=null){player.release();player=null;}
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

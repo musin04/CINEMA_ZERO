@@ -251,7 +251,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 int length;
                 try { length = Integer.parseInt(headers.getOrDefault("content-length", "-1")); }
                 catch (NumberFormatException e) { length = -1; }
-                if (length < 1 || length > 256) {
+                if (length < 1 || length > 512) {
                     respondText(output, 400, "Bad Request", "Estado demasiado largo"); return;
                 }
                 byte[] body = new byte[length];
@@ -264,7 +264,8 @@ public final class RoomHttpServer implements AutoCloseable {
                 Map<String,String> query=parseForm(new String(body,StandardCharsets.UTF_8));
                 try {
                     SharedRoom.Snapshot info=room.heartbeat(query.get("id"),query.get("status"),
-                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")));
+                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),
+                        query.get("caps"));
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         info.toJson().getBytes(StandardCharsets.UTF_8),false);
                 } catch (IllegalArgumentException invalid) {

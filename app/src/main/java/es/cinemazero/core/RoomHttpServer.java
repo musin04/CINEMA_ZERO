@@ -11,23 +11,24 @@ public final class RoomHttpServer implements AutoCloseable {
     private final SharedRoom room;
     private final int requestedPort;
     private final String htmlTemplate;
-    private final ExecutorService pool = new ThreadPoolExecutor(3, 12, 30, TimeUnit.SECONDS,
+    // Up to eight WebSockets and at least four HTTP workers remain available.
+    private final ExecutorService pool = new ThreadPoolExecutor(12, 24, 30, TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(40), new ThreadPoolExecutor.AbortPolicy());
     private volatile boolean running;
     private ServerSocket listening;
     private Thread listener;
     private final byte[] hlsPlayer;
     private final HlsRelay hlsRelay;
-    private final boolean isHls;
-    private final boolean isYoutube;
+    private final RoomSocketBridge sockets;
+    private boolean isHls(){return "hls".equals(room.currentSource().format);}
+    private boolean isYoutube(){return "youtube".equals(room.currentSource().format);}
 
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate) {
         this.room = Objects.requireNonNull(room);
         this.requestedPort = port;
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = new byte[0];
-        this.isHls = room.remoteUrl != null && HlsRelay.isPlaylist(room.remoteUrl);
-        this.isYoutube = room.youtubeId != null;
+        this.sockets = new RoomSocketBridge(room);
         this.hlsRelay = new HlsRelay(room.token);
     }
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate, byte[] hlsPlayer) {
@@ -35,8 +36,7 @@ public final class RoomHttpServer implements AutoCloseable {
         this.requestedPort = port;
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = Objects.requireNonNull(hlsPlayer);
-        this.isHls = room.remoteUrl != null && HlsRelay.isPlaylist(room.remoteUrl);
-        this.isYoutube = room.youtubeId != null;
+        this.sockets = new RoomSocketBridge(room);
         this.hlsRelay = new HlsRelay(room.token);
     }
 
@@ -95,16 +95,18 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/presence/"+room.token)||
                 path.equals("/api/control/"+room.token)||
                 path.equals("/api/permissions/"+room.token)||
+                path.equals("/api/queue/"+room.token)||
+                path.equals("/ws/"+room.token)||
                 path.equals("/media/"+room.token)||
                 path.equals("/vendor/hls.min.js")||path.equals("/favicon.ico")||
-                (isHls&&path.equals("/hls/"+room.token+"/master.m3u8"))||
-                (isHls&&path.startsWith("/hls/"+room.token+"/item/"));
+                (isHls()&&path.equals("/hls/"+room.token+"/master.m3u8"))||
+                (isHls()&&path.startsWith("/hls/"+room.token+"/item/"));
             if(!known){respondText(output,404,"Not Found","Sala no encontrada");return;}
             if (path.equals("/room/" + room.token) && !method.equals("POST")) {
                 String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
                     .replace("__ROOM_TITLE__", escapeHtml(room.title))
-                    .replace("__ROOM_FORMAT__", isYoutube ? "youtube" : (isHls ? "hls" : "mp4"))
-                    .replace("__YOUTUBE_ID__", isYoutube ? room.youtubeId : "");
+                    .replace("__ROOM_FORMAT__", room.currentSource().format)
+                    .replace("__YOUTUBE_ID__", room.currentSource().youtubeId==null?"":room.currentSource().youtubeId);
                 respondBytes(output, 200, "OK", "text/html; charset=utf-8", body.getBytes(StandardCharsets.UTF_8), head);
             } else if (path.equals("/api/join/" + room.token) && method.equals("POST")) {
                 if (!sameOriginControl(headers)) {
@@ -133,6 +135,31 @@ public final class RoomHttpServer implements AutoCloseable {
                        !room.access.authenticated(headers.get("cookie"))) {
                 respondText(output,401,"Unauthorized","Entra en la sala con tu código privado");
                 return;
+            } else if (path.equals("/ws/"+room.token) && method.equals("GET")) {
+                // Browser WS credentials: room cookie + strict same-origin Origin.
+                // Mutations are exclusively handled by authenticated HTTP routes.
+                if(headers.get("origin")==null||
+                   !originMatches(headers.get("origin"),headers.get("host"))){
+                    respondText(output,403,"Forbidden","Origen WebSocket no autorizado");return;
+                }
+                sockets.handle(s,input,output,headers);
+                return;
+            } else if (path.equals("/api/queue/"+room.token) && method.equals("POST")) {
+                if(!sameOriginControl(headers)||
+                   !room.access.isOwner(headers.get("x-cinema-owner"))){
+                    respondText(output,403,"Forbidden","Solo el anfitrión gestiona la cola");return;
+                }
+                Map<String,String> q=readFormBody(input,headers,2200);
+                if(q==null){respondText(output,400,"Bad Request","Cola incorrecta");return;}
+                try{
+                    long id=q.containsKey("id")?Long.parseLong(q.get("id")):0;
+                    SharedRoom.Snapshot result=room.queueCommand(q.get("action"),
+                        q.get("url"),q.get("title"),id);
+                    respondBytes(output,200,"OK","application/json; charset=utf-8",
+                        result.toJson().getBytes(StandardCharsets.UTF_8),false);
+                }catch(IllegalArgumentException invalid){
+                    respondText(output,400,"Bad Request","Elemento de la cola inválido: "+invalid.getMessage());
+                }
             } else if (path.equals("/api/permissions/" + room.token) && method.equals("POST")) {
                 if(!sameOriginControl(headers)||!room.access.isOwner(headers.get("x-cinema-owner"))){
                     respondText(output,403,"Forbidden","Solo el anfitrión puede modificar permisos");return;
@@ -216,16 +243,17 @@ public final class RoomHttpServer implements AutoCloseable {
                     respondText(output, 400, "Bad Request", "Control incorrecto");
                 }
             } else if (path.equals("/media/" + room.token) && (method.equals("GET") || head)) {
-                if (isYoutube) { respondText(output, 404, "Not Found", "YouTube funciona mediante su reproductor oficial"); return; }
-                if (room.localFile != null) streamLocal(output, headers.get("range"), head);
-                else streamRemote(output, headers.get("range"), head);
+                RoomQueue.Item active=room.currentSource();
+                if (active.youtubeId!=null) { respondText(output, 404, "Not Found", "YouTube funciona mediante su reproductor oficial"); return; }
+                if (active.file != null) streamLocal(output,active.file,headers.get("range"),head);
+                else streamRemote(output,active.url,headers.get("range"),head);
             } else if (path.equals("/vendor/hls.min.js") && (method.equals("GET") || head)) {
                 if (hlsPlayer.length == 0) respondText(output, 404, "Not Found", "HLS no incluido");
                 else respondBytes(output, 200, "OK", "text/javascript; charset=utf-8", hlsPlayer, head);
-            } else if (isHls && (method.equals("GET") || head) &&
+            } else if (isHls() && (method.equals("GET") || head) &&
                        path.equals("/hls/" + room.token + "/master.m3u8")) {
-                relayHls(output, HlsRelay.validateUri(room.remoteUrl), headers.get("range"), head, true);
-            } else if (isHls && (method.equals("GET") || head) &&
+                relayHls(output, HlsRelay.validateUri(room.currentSource().url), headers.get("range"), head, true);
+            } else if (isHls() && (method.equals("GET") || head) &&
                        path.startsWith("/hls/" + room.token + "/item/")) {
                 String signed = path.substring(("/hls/" + room.token + "/item/").length());
                 try {
@@ -349,8 +377,7 @@ public final class RoomHttpServer implements AutoCloseable {
         }
     }
 
-    private void streamLocal(OutputStream out, String range, boolean head) throws IOException {
-        File file = room.localFile;
+    private void streamLocal(OutputStream out,File file,String range,boolean head) throws IOException {
         long length = file.length();
         if (length <= 0) { respondText(out, 404, "Not Found", "Vídeo vacío"); return; }
         long first = 0, last = length - 1;
@@ -398,10 +425,10 @@ public final class RoomHttpServer implements AutoCloseable {
         }
     }
 
-    private void streamRemote(OutputStream out, String range, boolean headOnly) throws IOException {
+    private void streamRemote(OutputStream out,String sourceUrl,String range,boolean headOnly) throws IOException {
         HttpURLConnection remote = null;
         try {
-            URL url = new URL(room.remoteUrl);
+            URL url = new URL(sourceUrl);
             if (!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo() != null) {
                 respondText(out, 400, "Bad Request", "El origen debe ser HTTPS"); return;
             }
@@ -457,11 +484,9 @@ public final class RoomHttpServer implements AutoCloseable {
         b.append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n")
          .append("Content-Type: ").append(type.replace("\r", "").replace("\n", "")).append("\r\n")
          .append("Connection: close\r\nCache-Control: no-store\r\n")
-         .append(isYoutube ? "Referrer-Policy: strict-origin-when-cross-origin\r\n" : "Referrer-Policy: no-referrer\r\n")
+         .append("Referrer-Policy: strict-origin-when-cross-origin\r\n")
          .append("X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n")
-         .append(isYoutube
-            ? "Content-Security-Policy: default-src 'none'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; base-uri 'none'; frame-ancestors 'none'\r\n"
-            : "Content-Security-Policy: default-src 'none'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n")
+         .append("Content-Security-Policy: default-src 'none'; connect-src 'self' ws:; media-src 'self' blob:; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; base-uri 'none'; frame-ancestors 'none'\r\n")
          .append("Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n");
         for (Map.Entry<String, String> item : extra.entrySet())
             b.append(item.getKey()).append(": ").append(item.getValue().replace("\r", "").replace("\n", "")).append("\r\n");
@@ -509,6 +534,7 @@ public final class RoomHttpServer implements AutoCloseable {
     @Override public synchronized void close() {
         running = false;
         try { if (listening != null) listening.close(); } catch (IOException ignored) {}
+        sockets.close();
         pool.shutdownNow();
     }
 }

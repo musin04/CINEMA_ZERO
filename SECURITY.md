@@ -23,3 +23,14 @@ Permisos y servicio en segundo plano para Android 15/realme UI, compatibilidad e
 
 ## Informe de vulnerabilidades
 No publiques enlaces privados, vídeos personales ni secretos en incidencias de GitHub. Para reportar vulnerabilidades del repositorio privado utiliza un canal privado con el mantenedor.
+
+## YouTube Watch Party — 0.4.0
+
+- El modo YouTube **no** proxifica ni descarga audiovisuales; cada navegador usa el IFrame Player oficial de YouTube.
+- El contenido, anuncios y datos de reproducción son servidos por YouTube, sujetos a su política de privacidad y condiciones.
+- Se usa `Referrer-Policy: strict-origin-when-cross-origin` exclusivamente en salas YouTube, para identificar la página al reproductor (evita el caso típico de error 153).
+- El Content-Security-Policy de salas YouTube autoriza únicamente el origen externo necesario para el reproductor oficial. Otras salas mantienen la política restrictiva anterior.
+- El identificador de vídeo se valida como una cadena de 11 caracteres permitidos antes de insertarlo en HTML; no se aceptan dominios impostores.
+- Ningún archivo YouTube se expone en la ruta `/media/` del servidor local.
+- **El invitado necesita Internet real, compartido por tethering, para llegar a YouTube.** No se eluden protecciones DRM ni derechos de contenido.
+- Verifica el comportamiento real de YouTube en Chrome Android y Safari iOS: puede existir error por autorrestricción, navegador, HTTP Referer u otras políticas externas.

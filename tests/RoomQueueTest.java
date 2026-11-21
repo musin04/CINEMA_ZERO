@@ -53,9 +53,9 @@ public final class RoomQueueTest {
             long oldId=room.currentSource().id;
             SharedRoom.Snapshot moved=room.queueCommand("next",null,null,0);
             eq(moved.sourceEpoch==3,"manual next increments source epoch");
-            eq(moved.sourceJson.contains("\"id\":"+mp4),"manual next selects MP4");
+            eq(moved.sourceJson.contains("\"id\":"+youtube),"manual next selects YouTube");
             eq(moved.playing&&!moved.ended,"manual next starts playback");
-            eq(room.queue.current().id==mp4,"current playlist track is MP4");
+            eq(room.queue.current().id==youtube,"current playlist track is YouTube");
             room.queueCommand("auto-off",null,null,0);
             eq(!room.queue.autoNext(),"host can disable auto-next");
             SharedRoom.Snapshot beforeTerminal=room.snapshot();
@@ -75,10 +75,10 @@ public final class RoomQueueTest {
             SharedRoom.Snapshot endedLast=room.command("end",20,last.revision);
             eq(endedLast.ended&&!endedLast.playing,"last video stops instead of looping first");
             eq(endedLast.queueIndex==3,"last video never wraps to index 0");
-            eq(room.queue.remove(mp4)==false,"removing non-playing item does not switch source");
-            eq(room.queue.current().id==youtube,"the final reordered entry is YouTube");
+            eq(room.queue.remove(youtube)==false,"removing non-playing item does not switch source");
+            eq(room.queue.current().id==mp4,"the final reordered entry is MP4");
             eq(room.queue.size()==3,"one item removed");
-            eq(room.queue.remove(youtube),"removing active item selects remaining track");
+            eq(room.queue.remove(mp4),"removing active item selects remaining track");
             eq(room.queue.size()==2,"active removal maintains valid queue");
             eq(room.queue.index()<room.queue.size(),"active index remains valid");
             rejected(()->room.queue.move(first,0),"cannot reorder by zero steps");

@@ -1,0 +1,90 @@
+import es.cinemazero.core.RoomQueue;
+import es.cinemazero.core.SharedRoom;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Pure-JDK queue concurrency, ordering and terminal-state regression suite. */
+public final class RoomQueueTest {
+    private static int checks=0;
+    private static void eq(boolean ok,String what){checks++;if(!ok)throw new AssertionError(what);}
+    private static void rejected(Runnable operation,String description){
+        boolean failed=false;
+        try{operation.run();}catch(IllegalArgumentException expected){failed=true;}
+        eq(failed,description);
+    }
+    public static void main(String[] args)throws Exception{
+        Path path=Files.createTempFile("cinema-queue-", ".mp4");
+        try{
+            Files.write(path,new byte[]{0,1,2,3,4});
+            SharedRoom room=new SharedRoom("Cine de prueba",path.toFile(),null);
+            eq(room.queue.size()==1,"one initial video");
+            eq(room.queue.current().file.equals(path.toFile()),"initial local video remains current");
+            long first=room.queue.current().id;
+            long youtube=room.queue.add("Short test",
+                "https://www.youtube.com/shorts/M7lc1UVf-VE");
+            long mp4=room.queue.add("Siguiente",
+                "https://cdn.example.com/sample.mp4?token=123");
+            long hls=room.queue.add("HLS de prueba",
+                "https://cdn.example.com/master.m3u8");
+            eq(room.queue.size()==4,"four tracks");
+            eq(room.queue.current().id==first,"adding a video never changes the current item");
+            eq(room.queue.move(hls,-1),"host moves HLS up");
+            eq(room.queue.move(hls,-1),"host moves HLS to 2nd place");
+            eq(room.queue.current().id==first,"reorder does not restart playing source");
+            eq(room.queue.index()==0,"reorder tracks the current item");
+            eq(room.queue.toJson().contains("\"format\":\"hls\""),"queue JSON knows HLS");
+            eq(room.queue.current().sourceJson().contains("\"format\":\"mp4\""),"source JSON has active format");
+            rejected(()->room.queue.add("Bad","https://example.com/page.html"),
+                "unknown web page isn't treated as a direct movie");
+            rejected(()->room.queue.add("Bad","http://example.com/video.mp4"),
+                "only https video sources");
+            rejected(()->room.queue.add("Bad","https://127.0.0.1/movie.mkv"),
+                "unsupported container not allowed");
+            SharedRoom.Snapshot before=room.command("play",0);
+            SharedRoom.Snapshot next=room.command("end",10,before.revision);
+            eq(next.playing&&!next.ended,"next video automatically starts shared clock");
+            eq(next.queueIndex==1,"advanced to second queue entry");
+            eq(next.sourceEpoch==2,"source epoch changes once");
+            eq(next.position>=0&&next.position<1,"second video starts at 00:00");
+            eq(next.sourceJson.contains("\"format\":\"hls\""),"second video is HLS");
+            eq(room.command("end",10,before.revision).sourceEpoch==2,
+                "late END after auto-next cannot skip a second video");
+            long oldId=room.currentSource().id;
+            SharedRoom.Snapshot moved=room.queueCommand("next",null,null,0);
+            eq(moved.sourceEpoch==3,"manual next increments source epoch");
+            eq(moved.sourceJson.contains("\"id\":"+mp4),"manual next selects MP4");
+            eq(moved.playing&&!moved.ended,"manual next starts playback");
+            eq(room.queue.current().id==mp4,"current playlist track is MP4");
+            room.queueCommand("auto-off",null,null,0);
+            eq(!room.queue.autoNext(),"host can disable auto-next");
+            SharedRoom.Snapshot beforeTerminal=room.snapshot();
+            SharedRoom.Snapshot terminal=room.command("end",20,beforeTerminal.revision);
+            eq(terminal.ended&&!terminal.playing,"auto-off prevents next on ENDED");
+            eq(terminal.sourceEpoch==3,"ending does not switch source");
+            eq(room.command("end",20,beforeTerminal.revision).revision==terminal.revision,
+                "repeated end is idempotent");
+            eq(room.command("play",0).ended,"old play cannot restart ended media");
+            SharedRoom.Snapshot replay=room.command("replay",0);
+            eq(replay.playing&&!replay.ended,"manual replay restores playback");
+            eq(replay.position<1,"manual replay starts at zero");
+            room.queueCommand("auto-on",null,null,0);
+            eq(room.queue.autoNext(),"host can restore auto-next");
+            SharedRoom.Snapshot last=room.command("end",20,room.snapshot().revision);
+            eq(last.queueIndex==3,"autoplay moves to final entry");
+            SharedRoom.Snapshot endedLast=room.command("end",20,last.revision);
+            eq(endedLast.ended&&!endedLast.playing,"last video stops instead of looping first");
+            eq(endedLast.queueIndex==3,"last video never wraps to index 0");
+            eq(room.queue.remove(mp4)==false,"removing non-playing item does not switch source");
+            eq(room.queue.current().id==youtube,"the final reordered entry is YouTube");
+            eq(room.queue.size()==3,"one item removed");
+            eq(room.queue.remove(youtube),"removing active item selects remaining track");
+            eq(room.queue.size()==2,"active removal maintains valid queue");
+            eq(room.queue.index()<room.queue.size(),"active index remains valid");
+            rejected(()->room.queue.move(first,0),"cannot reorder by zero steps");
+            rejected(()->room.queue.remove(90000),"unknown ID cannot remove");
+            eq(room.queue.toJson().contains("\"current\":true"),"serialized queue marks current");
+            System.out.println("PASS RoomQueueTest: "+checks+" checks");
+        }finally{Files.deleteIfExists(path);}
+    }
+}

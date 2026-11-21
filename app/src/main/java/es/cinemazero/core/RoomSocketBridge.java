@@ -64,7 +64,13 @@ public final class RoomSocketBridge {
                 // notice disconnects without a permanent blocking read.
                 if(in.available()>0){
                     Frame frame=readFrame(in);
-                    if(frame==null||frame.opcode==8)break;
+                    if(frame==null)break;
+                    if(frame.opcode==8){
+                        // Proper RFC6455 close handshake instead of leaving the
+                        // browser waiting for a TCP timeout.
+                        writeFrame(out,8,frame.body);
+                        break;
+                    }
                     if(frame.opcode==9)writeFrame(out,10,frame.body); // RFC ping
                     if(frame.opcode==1){
                         String message=new String(frame.body,StandardCharsets.UTF_8);

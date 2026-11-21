@@ -228,6 +228,16 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();
  assert.equal(short.getSeekCalls(),seekCountAtEnd,'no seek to end or zero after terminal state');
  assert.equal(short.posts.length,commandCountAtEnd,'end event is idempotent, no infinite commands');
+ // Delayed HTTP GET from an earlier poll must NOT clear the ended state.
+ const currentEndedState={...short.getShared()};
+ short.setShared({...currentEndedState,ended:false,playing:true,revision:4,position:119.8});
+ short.element('sync').onclick();
+ await tick();await tick();
+ assert(short.element('partyState').textContent.includes('finalizado'),'stale poll cannot unlock terminal state');
+ assert(short.element('play').textContent.includes('de nuevo'),'stale poll cannot revert replay button');
+ assert.equal(short.getSeekCalls(),seekCountAtEnd,'stale poll does not seek to restart frame');
+ short.setShared(currentEndedState);
+ short.element('sync').onclick();await tick();await tick();
  short.element('play').onclick(); // user explicitly chooses replay
  await tick();await tick();
  assert.equal(short.posts.at(-1).action,'replay','replay is explicit, never automatic');
@@ -245,6 +255,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  shortDelayed.fireYouTubeState(0); // stale ENDED arriving after a replay
  await tick();await tick();
  assert.equal(shortDelayed.posts.length,beforeDelayed,'stale ENDED near start cannot terminate replay');
+ // Even if YouTube's previous playhead still reports the old video's final
+ // timestamp, the *new server clock* must take precedence.
+ shortDelayed.setShared({playing:true,ended:false,position:0,revision:9,connected:2,playingClients:2,blocked:0});
+ shortDelayed.element('sync').onclick();await tick();await tick();
+ const newRevisionActions=shortDelayed.posts.length;
+ shortDelayed.fireYouTubeState(0);
+ await tick();await tick();
+ assert.equal(shortDelayed.posts.length,newRevisionActions,'late ENDED with stale local clock cannot end fresh replay');
 
  const m=makeMock('mp4');
  await tick();

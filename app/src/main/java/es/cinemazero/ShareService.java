@@ -89,7 +89,7 @@ public final class ShareService extends Service {
                 server.start();
                 if (epoch != generation.get()) { server.close(); return; }
                 synchronized (this) { roomServer = server; }
-                state("EMITIENDO", newRoom.token);
+                state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
             } catch (Exception e) {
                 if (epoch == generation.get()) {
                     state("ERROR: " + e.getMessage(), "");
@@ -120,8 +120,12 @@ public final class ShareService extends Service {
         } else startForeground(NOTIF_ID, notification);
     }
     private void state(String message, String token) {
+        state(message,token,"","");
+    }
+    private void state(String message, String token, String pin, String ownerSecret) {
         getSharedPreferences("session", MODE_PRIVATE).edit()
-            .putString("status", message).putString("token", token).apply();
+            .putString("status",message).putString("token",token)
+            .putString("pin",pin).putString("ownerSecret",ownerSecret).apply();
     }
     private synchronized void stopEngineOnly() {
         if (roomServer != null) { roomServer.close(); roomServer = null; }

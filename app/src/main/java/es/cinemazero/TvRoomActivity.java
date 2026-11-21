@@ -39,6 +39,7 @@ public final class TvRoomActivity extends Activity {
     private TextView headline,connection,diagnostics,source;
     private EditText inviteInput,pinInput;
     private LinearLayout roomList,sidebar,videoOverlay;
+    private ScrollView menuPane;
     private FrameLayout screen;
     private PlayerView playerView;
     private Button connectButton,playButton,pauseButton,fullButton;
@@ -92,7 +93,8 @@ public final class TvRoomActivity extends Activity {
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         getWindow().setStatusBarColor(0xff090e1d);getWindow().setNavigationBarColor(0xff090e1d);
-        wide=getResources().getConfiguration().screenWidthDp>=900;
+        wide=getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)||
+            getResources().getConfiguration().screenWidthDp>=900;
         if(getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         }
@@ -116,7 +118,8 @@ public final class TvRoomActivity extends Activity {
         outer.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
         setContentView(outer);
 
-        ScrollView menu=new ScrollView(this);menu.setFillViewport(false);
+        ScrollView menu=new ScrollView(this);menuPane=menu;
+        menu.setFillViewport(false);
         menu.setClipToPadding(false);
         sidebar=new LinearLayout(this);sidebar.setOrientation(LinearLayout.VERTICAL);
         sidebar.setPadding(dp(16),dp(17),dp(16),dp(17));
@@ -202,7 +205,7 @@ public final class TvRoomActivity extends Activity {
     private void toggleFullscreen(){
         fullscreen=!fullscreen;
         // On TV, hide the sidebar and expand picture; use Back to restore it.
-        View menu=sidebar.getParent().getParent();
+        View menu=menuPane;
         if(wide){
             menu.setVisibility(fullscreen?View.GONE:View.VISIBLE);
             if(videoOverlay!=null)videoOverlay.setVisibility(fullscreen?View.GONE:View.VISIBLE);

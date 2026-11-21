@@ -96,6 +96,34 @@ public final class RoomHttpServer implements AutoCloseable {
             } else if (path.equals("/api/state/" + room.token) && !method.equals("POST")) {
                 respondBytes(output, 200, "OK", "application/json; charset=utf-8",
                     room.snapshot().toJson().getBytes(StandardCharsets.UTF_8), head);
+            } else if (path.equals("/api/presence/" + room.token) && method.equals("POST")) {
+                // Anonymous client heartbeat is accepted only from the room origin.
+                if (!"1".equals(headers.get("x-cinema-control")) ||
+                    (headers.get("origin") != null &&
+                     !originMatches(headers.get("origin"), headers.get("host")))) {
+                    respondText(output, 403, "Forbidden", "Origen no autorizado"); return;
+                }
+                int length;
+                try { length = Integer.parseInt(headers.getOrDefault("content-length", "-1")); }
+                catch (NumberFormatException e) { length = -1; }
+                if (length < 1 || length > 256) {
+                    respondText(output, 400, "Bad Request", "Estado demasiado largo"); return;
+                }
+                byte[] body = new byte[length];
+                int received=0;
+                while (received < length) {
+                    int n=input.read(body,received,length-received);
+                    if (n<0) throw new EOFException("Heartbeat incompleto");
+                    received+=n;
+                }
+                Map<String,String> query=parseForm(new String(body,StandardCharsets.UTF_8));
+                try {
+                    SharedRoom.Snapshot info=room.heartbeat(query.get("id"),query.get("status"));
+                    respondBytes(output,200,"OK","application/json; charset=utf-8",
+                        info.toJson().getBytes(StandardCharsets.UTF_8),false);
+                } catch (IllegalArgumentException invalid) {
+                    respondText(output,400,"Bad Request","Estado de invitado incorrecto");
+                }
             } else if (path.equals("/api/control/" + room.token) && method.equals("POST")) {
                 // A custom header prevents cross-site HTML forms from changing the shared state.
                 // Cross-origin fetch with this header requires an OPTIONS preflight, which we do not allow.

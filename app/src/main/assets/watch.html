@@ -277,13 +277,71 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
   min-height:calc(24px + env(safe-area-inset-bottom))!important
  }
 }
+
+/* 0.7 reliability: user activation is below the video, never over YouTube. */
+.activation-card{display:flex;align-items:center;justify-content:space-between;gap:12px;
+ margin:12px 3px 4px;padding:12px 14px;background:linear-gradient(120deg,#232a4e,#182d37);
+ border:1px solid #677bb7;border-radius:14px;color:#f3f5ff;min-width:0}
+.activation-card[hidden]{display:none!important}
+.activation-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.activation-copy strong{font-size:13px;font-weight:850}
+.activation-copy small{font-size:11px;line-height:1.45;color:#c3cce7}
+.activation-card .btn{min-width:178px;flex:none}
+.activation-card .btn:disabled{opacity:.55}
+/* The 0.6 bottom full-width rail is replaced by an unobtrusive 28px TOP
+   corner button. It is a sibling of the iframe, not a click shield. */
+body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+ display:flex!important;order:-2!important;align-self:flex-end!important;
+ flex:0 0 28px!important;width:38px!important;min-width:38px!important;
+ height:28px!important;min-height:28px!important;max-height:28px!important;
+ margin:0!important;padding:0!important;
+ border:0!important;border-radius:0 0 0 10px!important;
+ background:#141927!important;color:#a3a9c0!important;
+ opacity:.55!important;justify-content:center!important;align-items:center!important;
+ box-shadow:none!important;position:relative!important;z-index:1!important
+}
+body.theater-open .stage .immersive-rail:hover,
+body.theater-open .stage .immersive-rail:focus-visible,
+body.theater-open .stage .immersive-rail[aria-expanded=true],
+.stage:fullscreen .immersive-rail[aria-expanded=true]{opacity:1!important;background:#26324c!important}
+.immersive-rail .rail-grip{width:auto!important;height:auto!important;
+ display:block!important;background:none!important;color:inherit!important;
+ font-size:21px!important;font-weight:900!important;letter-spacing:2px!important;
+ line-height:1!important;transform:translateY(-4px)}
+.immersive-rail .rail-label{display:none!important}
+body.theater-open .stage .stage-media,.stage:fullscreen .stage-media{order:0!important}
+body.theater-open .stage .activation-card,.stage:fullscreen .activation-card{
+ order:1!important;flex:0 0 auto!important;margin:0!important;
+ border-radius:0!important;border-left:0!important;border-right:0!important;
+ border-bottom:0!important;padding:7px 10px!important
+}
+body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{order:2!important}
+body.theater-open .stage .status,.stage:fullscreen .status{order:3!important}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:730px){
+ .activation-card{flex-direction:column;align-items:stretch;gap:8px}
+ .activation-card .btn{width:100%;min-width:0}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat:last-child{grid-column:auto}
+ body.theater-open .stage .activation-copy small,.stage:fullscreen .activation-copy small{display:none}
+ body.theater-open .stage .activation-card,.stage:fullscreen .activation-card{
+  flex-direction:row!important;gap:7px!important;padding:4px 8px!important}
+ body.theater-open .stage .activation-card .btn,.stage:fullscreen .activation-card .btn{
+  width:auto!important;min-width:100px!important;font-size:11px!important}
+}
+@media(orientation:landscape) and (max-height:550px){
+ body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+  flex-basis:22px!important;min-height:22px!important;height:22px!important}
+ body.theater-open .stage .activation-copy,.stage:fullscreen .activation-copy{display:none}
+}
+
 </style>
 </head>
 <body>
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">STUDIO 0.5</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">STUDIO 0.7</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">Tu cine privado · Wi-Fi local</div>
@@ -304,6 +362,13 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
     <div><span class="overlay-icon" aria-hidden="true">✦</span><h2>El cine empieza aquí</h2><p>Tu sala está conectando. El vídeo aparecerá cuando esté preparado.</p><button id="join" class="btn btn-primary">▶ Entrar al cine</button></div>
    </div>
   </div>
+ </div>
+ <div id="activateCard" class="activation-card">
+  <div class="activation-copy">
+   <strong id="activateTitle">Preparar este dispositivo</strong>
+   <small id="activateHint">Por seguridad del navegador, cada móvil debe activar una vez su vídeo y sonido.</small>
+  </div>
+  <button class="btn btn-primary" id="activateNow" type="button">▶ Activar este móvil</button>
  </div>
  <div class="toolbar" id="cinemaDock">
   <div class="toolbar-top">
@@ -332,7 +397,7 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
   </div>
  </div>
  <button id="controlReveal" class="immersive-rail" type="button" aria-label="Mostrar controles de cine" aria-expanded="false">
-  <span class="rail-grip" aria-hidden="true"></span><span id="railCaption" class="rail-label">Toca para controles</span>
+  <span class="rail-grip" aria-hidden="true">⋯</span><span id="railCaption" class="rail-label">Mostrar controles</span>
  </button>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
@@ -340,13 +405,14 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
  <div class="stat"><div class="stat-label">Reproducción</div><div class="stat-value" id="partyState">Esperando vídeo</div></div>
  <div class="stat"><div class="stat-label">Conexión local</div><div class="stat-value" id="latency">Sin medir</div></div>
  <div class="stat"><div class="stat-label">Calidad real</div><div class="stat-value" id="resolution">Según la fuente</div></div>
+ <div class="stat"><div class="stat-label">Participantes</div><div class="stat-value" id="peers">Comprobando…</div></div>
 </section>
 <section class="details">
  <div class="info"><h2>Diseñado para compartir momentos</h2><p id="sourceHelp">Para usar la sala, conecta los dispositivos a la misma Wi-Fi. Los botones de CINEMA ZERO sincronizan la reproducción entre participantes. El modo cine amplía la experiencia sin ocultar los controles.</p></div>
- <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Abrir vídeo en YouTube</a></div></div>
+ <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · 0.5 STUDIO · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · 0.7 RELIABILITY · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -360,8 +426,77 @@ let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls
 let mediaReady=false,mediaError=null,playingAt=0,muted=false,lastPlayCommandAt=0;
 let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
+let localVerified=false,localBlocked=false,primePending=false,lastPresenceAt=0;
+let activationAttemptAt=0;
+const presenceId='cz'+Date.now().toString(36)+Math.random().toString(36).slice(2,14);
 
 
+
+function localState(){
+ if(mediaError)return 'error';
+ if(localBlocked)return 'blocked';
+ if(!mediaReady)return 'loading';
+ if(joined&&!pausedNow())return 'playing';
+ return localVerified?'ready':'loading';
+}
+function activationPanel(){
+ const card=el('activateCard'),cta=el('activateNow'),title=el('activateTitle'),hint=el('activateHint');
+ if(mediaError){card.hidden=true;return}
+ if(!mediaReady){
+  card.hidden=false;cta.disabled=true;
+  title.textContent='Cargando el reproductor…';
+  hint.textContent='Preparando la fuente en este dispositivo.';
+  return;
+ }
+ cta.disabled=false;
+ if(localBlocked){
+  card.hidden=false;
+  title.textContent='Este móvil tiene la reproducción bloqueada';
+  hint.textContent='Chrome/YouTube requiere que toques Reproducir aquí. No significa que el otro móvil esté detenido.';
+  cta.textContent='▶ Activar aquí';
+  return;
+ }
+ if(localVerified){card.hidden=true;return}
+ card.hidden=false;
+ title.textContent='Activa este móvil una vez';
+ hint.textContent='Para reproducir con sonido, cada teléfono necesita una pulsación propia. Después los controles se sincronizan.';
+ cta.textContent='▶ Preparar vídeo y sonido';
+}
+async function sendPresence(force=false){
+ if(!mediaReady&&!mediaError)return;
+ const now=Date.now();
+ if(!force&&now-lastPresenceAt<2600)return;
+ lastPresenceAt=now;
+ try{
+  const body=new URLSearchParams({id:presenceId,status:localState()});
+  const result=await fetch('/api/presence/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
+   body,cache:'no-store'
+  });
+  if(!result.ok)throw Error('presence '+result.status);
+ }catch(e){/* Diagnostics must never block playback or video rendering. */}
+}
+function reportPlayback(){
+ activationPanel();
+ sendPresence(true);
+}
+function onPlaybackConfirmed(){
+ localVerified=true;localBlocked=false;
+ if(primePending && !(lastState&&lastState.playing)){
+  primePending=false;
+  pausedLocal();
+  show('Dispositivo preparado. Esperando Reproducir para todos.');
+ }else{
+  primePending=false;
+  show('Vídeo confirmado en este móvil · sincronización activa.');
+ }
+ reportPlayback();
+}
+function playbackBlocked(message){
+ localBlocked=true;localVerified=false;primePending=false;
+ show(message||'Este móvil necesita que pulses Reproducir para autorizar audio y vídeo.',true);
+ reportPlayback();
+}
 function stamp(time){
  if(!Number.isFinite(time))return '--:--';
  const sec=Math.floor(Math.max(0,time));
@@ -392,8 +527,14 @@ function pausedNow(){
 }
 function playingLocal(){
  if(!mediaReady||mediaError)return;
- if(isYouTube){try{yt.playVideo()}catch(e){};return}
- video.play().catch(()=>show('Pulsa Reproducir para autorizar el audio en este navegador.',true));
+ if(isYouTube){
+  try{yt.playVideo()}catch(e){playbackBlocked('YouTube no ha permitido iniciar el vídeo. Toca Activar aquí.');}
+  return;
+ }
+ video.play().then(()=>{
+  // A successful play promise is a real browser playback acknowledgement.
+  if(!video.paused)onPlaybackConfirmed();
+ }).catch(()=>playbackBlocked('Chrome ha bloqueado el inicio con sonido. Toca Activar aquí.'));
 }
 function pausedLocal(){
  if(!mediaReady)return;
@@ -429,7 +570,7 @@ function setSourceInfo(){
   el('externalLink').href='https://www.youtube.com/watch?v='+youtubeId;
   el('externalLink').hidden=false;
   el('sourceHelp').textContent='CINEMA ZERO controla la sesión, mientras que YouTube reproduce directamente en cada dispositivo. Puedes usar Reproducir, Pausar, +10 s, −10 s y Modo cine sin perder tus controles.';
-  el('sourceNotes').textContent='Cada invitado debe tener acceso a YouTube mediante el Internet compartido del anfitrión. Para cambiar subtítulos o ajustes propios de YouTube, abre el vídeo en YouTube. Su marca y anuncios permanecen visibles cuando corresponda.';
+  el('sourceNotes').textContent='Los subtítulos de YouTube respetan las preferencias de cada usuario y no podemos desactivarlos de forma universal desde la IFrame API. Si aparecen, utiliza «Ajustar subtítulos en YouTube». Cada invitado necesita Internet compartido.';
   return;
  }
  el('source').textContent=format==='hls'?'Vídeo HLS · calidad adaptativa':'Vídeo local / MP4';
@@ -455,12 +596,31 @@ function initializeYoutube(){
    width:'100%',height:'100%',videoId:youtubeId,
    // controls=0 and fs=0 are official YouTube IFrame API parameters.
    // Our custom controls remain outside the player, including in Cinema Mode.
-   playerVars:{playsinline:1,controls:0,fs:0,disablekb:1,rel:0,origin:window.location.origin},
+   playerVars:{playsinline:1,controls:0,fs:0,disablekb:1,rel:0,cc_load_policy:0,hl:'es',origin:window.location.origin},
    events:{
-    onReady:()=>{mediaReady=true;overlay.hidden=true;updateProgress();poll(true)},
+    onReady:event=>{
+     mediaReady=true;overlay.hidden=true;
+     // Explicitly delegate autoplay if the embedded player has not already requested it.
+     try{
+      const iframe=event.target.getIframe();
+      if(iframe&&iframe.setAttribute)iframe.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');
+     }catch(e){}
+     updateProgress();activationPanel();poll(true);
+    },
     onError:event=>ytError(event.data),
-    onAutoplayBlocked:()=>show('Toca Reproducir para autorizar la reproducción en este dispositivo.',true),
-    onStateChange:()=>updateProgress()
+    onAutoplayBlocked:()=>playbackBlocked('YouTube o Chrome ha bloqueado el inicio con sonido. Pulsa Activar aquí en este móvil.'),
+    onStateChange:event=>{
+     updateProgress();
+     if(event.data===1){
+      joined=true;
+      onPlaybackConfirmed();
+     }else if(event.data===3){
+      show('YouTube está cargando datos en este móvil…');
+      sendPresence(true);
+     }else if(event.data===2&&lastState&&lastState.playing){
+      show('Este dispositivo está pausado; toca Activar aquí si no arranca.');
+     }
+    }
    }
   });
  };
@@ -479,7 +639,7 @@ function initializeHls(){
   hls.on(Hls.Events.MANIFEST_PARSED,(_,data)=>{
    quality.replaceChildren(new Option('Calidad automática','-1'));
    data.levels.forEach((level,i)=>quality.add(new Option((level.height?level.height+'p':'Pista '+(i+1))+' · '+Math.round((level.bitrate||0)/1000)+' kb/s',String(i))));
-   mediaReady=true;overlay.hidden=true;updateProgress();poll(true);
+   mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true);
   });
   hls.on(Hls.Events.ERROR,(_,data)=>{
    if(data.fatal){setMediaError('No se pudo reproducir HLS ('+data.details+').')}
@@ -496,7 +656,8 @@ function initialize(){
  video.src='/media/'+token;
 }
 quality.onchange=()=>{if(hls)hls.currentLevel=Number(quality.value)};
-video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();poll(true)};
+video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true)};
+video.onplaying=()=>onPlaybackConfirmed();
 video.ontimeupdate=updateProgress;
 video.onresize=()=>{if(!isYouTube)el('resolution').textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
 video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. Prueba MP4 H.264/AAC o HLS sin DRM.')};
@@ -504,37 +665,91 @@ video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. 
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
  lastState=shared;
- const revisionChanged=shared.revision!==lastRevision;lastRevision=shared.revision;
- el('partyState').textContent=shared.playing?'▶ Reproduciendo':'Ⅱ En pausa';
- if(!mediaReady){if(!mediaError)show('Preparando la fuente de vídeo…');return}
- if(!dragging&&Date.now()-localSeekingAt>550&&!liveNow()){
+ const revisionChanged=shared.revision!==lastRevision;
+ lastRevision=shared.revision;
+ const connected=Number.isFinite(shared.connected)?shared.connected:0;
+ const playingClients=Number.isFinite(shared.playingClients)?shared.playingClients:0;
+ const blockedClients=Number.isFinite(shared.blocked)?shared.blocked:0;
+ el('peers').textContent=connected+' conectados · '+playingClients+' reproduciendo';
+ const herePlaying=mediaReady&&!pausedNow();
+ if(!shared.playing){
+  el('partyState').textContent='Ⅱ Sala en pausa';
+ }else if(herePlaying){
+  el('partyState').textContent='▶ Reproduciendo aquí';
+ }else if(localBlocked){
+  el('partyState').textContent='⚠ Bloqueado en este móvil';
+ }else{
+  el('partyState').textContent='◷ Este móvil aún no reproduce';
+ }
+ activationPanel();
+ if(!mediaReady){
+  if(!mediaError)show('Preparando la fuente de vídeo…');
+  return;
+ }
+ // Never seek an unprepared or buffering YouTube iframe on every poll.
+ // This was preventing first playback on slower phones by continually
+ // resetting the playback buffer before the browser had started the video.
+ let youtubeBuffering=false;
+ if(isYouTube&&yt&&mediaReady){
+  try{youtubeBuffering=yt.getPlayerState()===3}catch(e){}
+ }
+ if(joined&&localVerified&&!localBlocked&&!youtubeBuffering&&
+    !dragging&&Date.now()-localSeekingAt>800&&!liveNow()){
   const delta=Math.abs(timeNow()-shared.position);
-  if((force&&delta>0.8)||delta>2.3||(revisionChanged&&delta>0.8)){
-   localSeekingAt=Date.now();seekLocal(limitTime(shared.position));
+  if((force&&delta>1.2)||delta>3||(revisionChanged&&delta>1.2)){
+   localSeekingAt=Date.now();
+   seekLocal(limitTime(shared.position));
   }
  }
  updateProgress();
  if(!shared.playing){
   lastPlayCommandAt=0;
-  if(!pausedNow())pausedLocal();
-  show('Sala pausada. Puedes reanudarla desde Reproducir.');
+  if(!primePending&&!pausedNow())pausedLocal();
+  if(localVerified)show('Listo en este móvil. Esperando reproducción compartida.');
+  else show('Prepara este móvil una vez para activar su vídeo y sonido.');
   return;
  }
  if(!joined){
+  // Another device cannot activate this browser remotely.
   if(!pausedNow())pausedLocal();
-  show('Pulsa Reproducir para iniciar en este dispositivo.');
+  show('La sala está iniciada. Pulsa Activar aquí para ver y escuchar en este móvil.');
+  return;
+ }
+ if(!localVerified){
+  // The YouTube postMessage PLAYING acknowledgement is asynchronous. Never
+  // pause an ongoing user-gesture attempt while it is awaiting confirmation.
+  if(localBlocked)show('El navegador ha bloqueado el vídeo. Pulsa Activar aquí.',true);
+  else if(Date.now()-activationAttemptAt<5500)
+   show('Activación solicitada aquí. Confirmando reproducción y audio…');
+  else show('Sin confirmación de vídeo en este móvil. Toca Activar aquí.',true);
+  return;
+ }
+ if(localBlocked){
+  show('El navegador ha bloqueado el vídeo local. Pulsa Activar aquí.',true);
+  activationPanel();
   return;
  }
  if(pausedNow()){
-  // YouTube's buffering state (3) is not a pause; avoid retry storms.
   let buffering=false;
   if(isYouTube)try{buffering=yt.getPlayerState()===3}catch(e){}
-  if(!buffering&&Date.now()-lastPlayCommandAt>2800){
+  if(buffering){
+   show('YouTube está cargando en este móvil…');
+  }else if(Date.now()-lastPlayCommandAt>3500){
    lastPlayCommandAt=Date.now();
    playingLocal();
+   show('Solicitando inicio de reproducción a este móvil…');
+  }else{
+   show('Esperando confirmación real del reproductor local…');
   }
+  return;
  }
- show('Reproducción compartida · sincronización local activa');
+ if(connected>=2&&playingClients>=connected&&blockedClients===0){
+  show('Confirmado: '+playingClients+'/'+connected+' dispositivos reproduciendo.');
+ }else if(connected>=2){
+  show('Reproduciendo aquí · '+playingClients+'/'+connected+' dispositivos confirmados.');
+ }else{
+  show('Reproduciendo aquí · esperando a otros dispositivos.');
+ }
 }
 async function poll(force=false){
  if(polling)return;
@@ -546,6 +761,7 @@ async function poll(force=false){
   connection.textContent='SALA CONECTADA';connection.className='connection online';
   el('latency').textContent=Math.round(performance.now()-started)+' ms · LAN';
   await apply(shared,force);
+  sendPresence();
  }catch(e){
   connection.textContent='SIN CONEXIÓN';connection.className='connection offline';
   show('Se perdió la conexión con el anfitrión. Comprueba el Wi-Fi.',true);
@@ -561,22 +777,45 @@ async function command(action,t){
   await apply(await response.json(),true);
  }catch(e){show('No se pudo enviar el control compartido: '+e.message,true)}
 }
-function join(){
- joined=true;overlay.hidden=true;
- if(lastState&&lastState.playing&&mediaReady)playingLocal();
- poll(true);
-}
-el('join').onclick=join;
-el('play').onclick=()=>{
- joined=true;overlay.hidden=true;
- // Joining an already playing room must never rewind everybody to this device's position.
+function activateHere(){
+ if(!mediaReady){
+  activationPanel();
+  show('El vídeo todavía está cargando. Vuelve a tocar Activar cuando esté preparado.',true);
+  return;
+ }
+ joined=true;localBlocked=false;activationAttemptAt=Date.now();
+ overlay.hidden=true;
  if(lastState&&lastState.playing){
-  if(mediaReady&&!liveNow())seekLocal(limitTime(lastState.position));
-  if(mediaReady)playingLocal();
+  primePending=false;
+  if(!liveNow())seekLocal(limitTime(lastState.position));
+  playingLocal(); // Direct user gesture, not a request initiated by polling.
+  poll(true);
+ }else{
+  // Prime the browser's audio/video permission with this *local* gesture,
+  // then pause on the verified PLAYING event without altering the room.
+  primePending=true;
+  playingLocal();
+  show('Autorizando vídeo y sonido en este dispositivo…');
+ }
+ activationPanel();
+ sendPresence(true);
+}
+el('join').onclick=activateHere;
+el('activateNow').onclick=activateHere;
+el('play').onclick=()=>{
+ if(!mediaReady){activationPanel();show('Vídeo todavía no disponible.',true);return}
+ joined=true;localBlocked=false;primePending=false;
+ overlay.hidden=true;
+ if(lastState&&lastState.playing){
+  // Local join must NEVER broadcast the participant's stale playhead.
+  if(!liveNow())seekLocal(limitTime(lastState.position));
+  playingLocal();
   poll(true);
   return;
  }
- if(mediaReady)playingLocal();
+ // One shared command starts the room. Other devices that already
+ // authorized playback resume; blocked ones show an actionable prompt.
+ playingLocal();
  command('play',lastState?lastState.position:timeNow());
 };
 el('pause').onclick=()=>{const position=timeNow();pausedLocal();command('pause',position)};
@@ -707,7 +946,7 @@ document.addEventListener('keydown',event=>{
 });
 window.addEventListener('focus',()=>poll(true));
 window.addEventListener('pagehide',()=>{if(hls){hls.destroy();hls=null}});
-setInterval(()=>{if(!document.hidden){poll();updateProgress()}},1000);
-initialize();poll();
+setInterval(()=>{if(!document.hidden){poll();updateProgress();sendPresence()}},1000);
+activationPanel();initialize();poll();
 </script>
 </body></html>

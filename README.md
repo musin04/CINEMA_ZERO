@@ -1,4 +1,4 @@
-# CINEMA ZERO 0.6.0 IMMERSIVE — vídeo protagonista y controles inteligentes
+# CINEMA ZERO 0.7.0 RELIABILITY — reproducción verificable en dos móviles
 
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
 
@@ -21,6 +21,31 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## ACTUALIZACIÓN 0.7.0 — Primera reproducción fiable y diagnóstico real
+
+### Por qué 0.6 podía fallar
+YouTube y Chrome pueden bloquear llamadas a reproducir con sonido hasta que **cada navegador reciba un gesto real de ese usuario**. La orden «reproducir todos» enviada por el anfitrión no concede esos permisos. La versión anterior también podía declarar «reproduciendo» basándose en el estado de la sala, sin comprobar el estado real de cada reproductor.
+
+### Nuevo flujo: cada móvil se prepara una vez
+1. El anfitrión y los invitados abren su enlace; esperan a que cargue el vídeo.
+2. **Cada móvil pulsa «Preparar vídeo y sonido» en su propia pantalla**. Si el navegador confirma que reproduce, CINEMA ZERO recuerda que está preparado. Si la sala todavía estaba pausada, ese primer inicio se detiene sin ordenar reproducir a nadie más.
+3. Una vez preparados, pulsa **Reproducir** en uno de los dispositivos para empezar la sesión compartida.
+4. Si YouTube o Chrome bloquean la reproducción en un móvil, la interfaz **no declara éxito falso**: muestra «Activar aquí» en ese móvil. Tócalo para autorizarlo. No es posible imponer a distancia autoplay con sonido si el navegador lo deniega.
+5. El estado de la sala ahora indica **conectados y reproduciendo de verdad**. Los clientes se registran con IDs aleatorios efímeros, estados transitorios y expiración a los 15 segundos; no se almacenan cuentas ni direcciones IP de participantes.
+
+### Subtítulos de YouTube
+Se solicita `cc_load_policy=0` y se muestra una explicación y un enlace a los ajustes oficiales. **Esto no impone el apagado de subtítulos**: YouTube prioriza las preferencias personales y su IFrame API no ofrece un método oficial universal para forzarlos a desaparecer. Se preserva el acceso a sus funciones.
+
+### Modo cine más discreto
+Se elimina la pestaña de controles de ancho completo situada bajo el vídeo y se sustituye por un **pequeño botón «⋯» en la esquina superior**, fuera del marco del reproductor YouTube. El botón revela/oculta los controles. El vídeo se adapta a la orientación y el tamaño de pantalla; siguen disponibles Fijar y Bloquear. Los controles no se superponen al vídeo de YouTube.
+
+### Cambios de seguridad y robustez
+- El tiempo común se mantiene en el servidor: Play/Pausa de teléfonos atrasados **ya no reinician** el tiempo de todos.
+- Endpoint de presencia con token, cabecera anti-CSRF, comprobación de origen, entrada limitada, TTL de 15 segundos y máximo de 32 clientes.
+- Pruebas automatizadas del primer inicio, del bloqueo de YouTube, de la reactivación, de tiempos compartidos y de presencia auténtica.
+
+**Validación física pendiente:** dos navegadores móviles, permisos de autoplay y estado de los subtítulos. Una CI verde solo valida pruebas de código y compilación Android.
 
 ## NUEVO en 0.6.0 IMMERSIVE — pantalla adaptable y controles ocultables
 

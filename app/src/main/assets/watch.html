@@ -426,8 +426,77 @@ let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls
 let mediaReady=false,mediaError=null,playingAt=0,muted=false,lastPlayCommandAt=0;
 let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
+let localVerified=false,localBlocked=false,primePending=false,lastPresenceAt=0;
+let activationAttemptAt=0;
+const presenceId='cz'+Date.now().toString(36)+Math.random().toString(36).slice(2,14);
 
 
+
+function localState(){
+ if(mediaError)return 'error';
+ if(localBlocked)return 'blocked';
+ if(!mediaReady)return 'loading';
+ if(joined&&!pausedNow())return 'playing';
+ return localVerified?'ready':'loading';
+}
+function activationPanel(){
+ const card=el('activateCard'),cta=el('activateNow'),title=el('activateTitle'),hint=el('activateHint');
+ if(mediaError){card.hidden=true;return}
+ if(!mediaReady){
+  card.hidden=false;cta.disabled=true;
+  title.textContent='Cargando el reproductor…';
+  hint.textContent='Preparando la fuente en este dispositivo.';
+  return;
+ }
+ cta.disabled=false;
+ if(localBlocked){
+  card.hidden=false;
+  title.textContent='Este móvil tiene la reproducción bloqueada';
+  hint.textContent='Chrome/YouTube requiere que toques Reproducir aquí. No significa que el otro móvil esté detenido.';
+  cta.textContent='▶ Activar aquí';
+  return;
+ }
+ if(localVerified){card.hidden=true;return}
+ card.hidden=false;
+ title.textContent='Activa este móvil una vez';
+ hint.textContent='Para reproducir con sonido, cada teléfono necesita una pulsación propia. Después los controles se sincronizan.';
+ cta.textContent='▶ Preparar vídeo y sonido';
+}
+async function sendPresence(force=false){
+ if(!mediaReady&&!mediaError)return;
+ const now=Date.now();
+ if(!force&&now-lastPresenceAt<2600)return;
+ lastPresenceAt=now;
+ try{
+  const body=new URLSearchParams({id:presenceId,status:localState()});
+  const result=await fetch('/api/presence/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
+   body,cache:'no-store'
+  });
+  if(!result.ok)throw Error('presence '+result.status);
+ }catch(e){/* Diagnostics must never block playback or video rendering. */}
+}
+function reportPlayback(){
+ activationPanel();
+ sendPresence(true);
+}
+function onPlaybackConfirmed(){
+ localVerified=true;localBlocked=false;
+ if(primePending && !(lastState&&lastState.playing)){
+  primePending=false;
+  pausedLocal();
+  show('Dispositivo preparado. Esperando Reproducir para todos.');
+ }else{
+  primePending=false;
+  show('Vídeo confirmado en este móvil · sincronización activa.');
+ }
+ reportPlayback();
+}
+function playbackBlocked(message){
+ localBlocked=true;localVerified=false;primePending=false;
+ show(message||'Este móvil necesita que pulses Reproducir para autorizar audio y vídeo.',true);
+ reportPlayback();
+}
 function stamp(time){
  if(!Number.isFinite(time))return '--:--';
  const sec=Math.floor(Math.max(0,time));
@@ -458,8 +527,14 @@ function pausedNow(){
 }
 function playingLocal(){
  if(!mediaReady||mediaError)return;
- if(isYouTube){try{yt.playVideo()}catch(e){};return}
- video.play().catch(()=>show('Pulsa Reproducir para autorizar el audio en este navegador.',true));
+ if(isYouTube){
+  try{yt.playVideo()}catch(e){playbackBlocked('YouTube no ha permitido iniciar el vídeo. Toca Activar aquí.');}
+  return;
+ }
+ video.play().then(()=>{
+  // A successful play promise is a real browser playback acknowledgement.
+  if(!video.paused)onPlaybackConfirmed();
+ }).catch(()=>playbackBlocked('Chrome ha bloqueado el inicio con sonido. Toca Activar aquí.'));
 }
 function pausedLocal(){
  if(!mediaReady)return;
@@ -495,7 +570,7 @@ function setSourceInfo(){
   el('externalLink').href='https://www.youtube.com/watch?v='+youtubeId;
   el('externalLink').hidden=false;
   el('sourceHelp').textContent='CINEMA ZERO controla la sesión, mientras que YouTube reproduce directamente en cada dispositivo. Puedes usar Reproducir, Pausar, +10 s, −10 s y Modo cine sin perder tus controles.';
-  el('sourceNotes').textContent='Cada invitado debe tener acceso a YouTube mediante el Internet compartido del anfitrión. Para cambiar subtítulos o ajustes propios de YouTube, abre el vídeo en YouTube. Su marca y anuncios permanecen visibles cuando corresponda.';
+  el('sourceNotes').textContent='Los subtítulos de YouTube respetan las preferencias de cada usuario y no podemos desactivarlos de forma universal desde la IFrame API. Si aparecen, utiliza «Ajustar subtítulos en YouTube». Cada invitado necesita Internet compartido.';
   return;
  }
  el('source').textContent=format==='hls'?'Vídeo HLS · calidad adaptativa':'Vídeo local / MP4';
@@ -521,12 +596,31 @@ function initializeYoutube(){
    width:'100%',height:'100%',videoId:youtubeId,
    // controls=0 and fs=0 are official YouTube IFrame API parameters.
    // Our custom controls remain outside the player, including in Cinema Mode.
-   playerVars:{playsinline:1,controls:0,fs:0,disablekb:1,rel:0,origin:window.location.origin},
+   playerVars:{playsinline:1,controls:0,fs:0,disablekb:1,rel:0,cc_load_policy:0,hl:'es',origin:window.location.origin},
    events:{
-    onReady:()=>{mediaReady=true;overlay.hidden=true;updateProgress();poll(true)},
+    onReady:event=>{
+     mediaReady=true;overlay.hidden=true;
+     // Explicitly delegate autoplay if the embedded player has not already requested it.
+     try{
+      const iframe=event.target.getIframe();
+      if(iframe&&iframe.setAttribute)iframe.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');
+     }catch(e){}
+     updateProgress();activationPanel();poll(true);
+    },
     onError:event=>ytError(event.data),
-    onAutoplayBlocked:()=>show('Toca Reproducir para autorizar la reproducción en este dispositivo.',true),
-    onStateChange:()=>updateProgress()
+    onAutoplayBlocked:()=>playbackBlocked('YouTube o Chrome ha bloqueado el inicio con sonido. Pulsa Activar aquí en este móvil.'),
+    onStateChange:event=>{
+     updateProgress();
+     if(event.data===1){
+      joined=true;
+      onPlaybackConfirmed();
+     }else if(event.data===3){
+      show('YouTube está cargando datos en este móvil…');
+      sendPresence(true);
+     }else if(event.data===2&&lastState&&lastState.playing){
+      show('Este dispositivo está pausado; toca Activar aquí si no arranca.');
+     }
+    }
    }
   });
  };
@@ -545,7 +639,7 @@ function initializeHls(){
   hls.on(Hls.Events.MANIFEST_PARSED,(_,data)=>{
    quality.replaceChildren(new Option('Calidad automática','-1'));
    data.levels.forEach((level,i)=>quality.add(new Option((level.height?level.height+'p':'Pista '+(i+1))+' · '+Math.round((level.bitrate||0)/1000)+' kb/s',String(i))));
-   mediaReady=true;overlay.hidden=true;updateProgress();poll(true);
+   mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true);
   });
   hls.on(Hls.Events.ERROR,(_,data)=>{
    if(data.fatal){setMediaError('No se pudo reproducir HLS ('+data.details+').')}
@@ -562,7 +656,8 @@ function initialize(){
  video.src='/media/'+token;
 }
 quality.onchange=()=>{if(hls)hls.currentLevel=Number(quality.value)};
-video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();poll(true)};
+video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true)};
+video.onplaying=()=>onPlaybackConfirmed();
 video.ontimeupdate=updateProgress;
 video.onresize=()=>{if(!isYouTube)el('resolution').textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
 video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. Prueba MP4 H.264/AAC o HLS sin DRM.')};

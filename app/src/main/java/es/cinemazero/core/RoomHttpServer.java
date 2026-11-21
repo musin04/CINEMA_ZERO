@@ -305,7 +305,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         try { expected = Long.parseLong(q.getOrDefault("revision", "-1")); }
                         catch (NumberFormatException invalid) { expected = -1L; }
                     }
-                    SharedRoom.Snapshot result = room.command(q.get("action"), t, expected);
+                    SharedRoom.Snapshot result = room.command(q.get("action"), t, expected,q.get("commandId"));
                     respondBytes(output, 200, "OK", "application/json; charset=utf-8", result.toJson().getBytes(StandardCharsets.UTF_8), false);
                 } catch (IllegalArgumentException e) {
                     respondText(output, 400, "Bad Request", "Control incorrecto");

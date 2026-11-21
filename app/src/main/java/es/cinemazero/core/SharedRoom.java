@@ -53,13 +53,20 @@ public final class SharedRoom {
         }
         switch (action) {
             case "play":
-                anchorTime = Math.max(0, Math.min(86400, time));
-                anchorNano = System.nanoTime();
-                playing = true;
+                // Play must preserve the authoritative shared position, never a stale
+                // position from a participant that hasn't synchronized yet.
+                if (!playing) {
+                    anchorNano = System.nanoTime();
+                    playing = true;
+                }
                 break;
             case "pause":
-                anchorTime = Math.max(0, Math.min(86400, time));
-                playing = false;
+                // A participant with buffering, delayed YouTube or autoplay blocked
+                // can have a wildly different local clock. Pause at server time.
+                if (playing) {
+                    anchorTime = positionNow();
+                    playing = false;
+                }
                 break;
             case "seek":
                 anchorTime = Math.max(0, Math.min(86400, time));

@@ -84,6 +84,35 @@ public final class RoomQueueTest {
             rejected(()->room.queue.move(first,0),"cannot reorder by zero steps");
             rejected(()->room.queue.remove(90000),"unknown ID cannot remove");
             eq(room.queue.toJson().contains("\"current\":true"),"serialized queue marks current");
+            // Twelve simultaneous END reports for one finished source must
+            // advance exactly once, not skip the next title or wrap the queue.
+            SharedRoom simultaneous=new SharedRoom("Concurrent",path.toFile(),null);
+            simultaneous.queueCommand("add","https://www.youtube.com/watch?v=M7lc1UVf-VE","Second",0);
+            simultaneous.queueCommand("add","https://cdn.example.com/third.mp4","Third",0);
+            long expected=simultaneous.command("play",0).revision;
+            java.util.concurrent.CountDownLatch go=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicReference<Throwable> error=
+                new java.util.concurrent.atomic.AtomicReference<>();
+            Thread[] workers=new Thread[12];
+            for(int i=0;i<workers.length;i++){
+                workers[i]=new Thread(()->{
+                    try{
+                        if(!go.await(5,java.util.concurrent.TimeUnit.SECONDS))
+                            throw new AssertionError("start barrier timeout");
+                        simultaneous.command("end",10,expected);
+                    }catch(Throwable failure){error.compareAndSet(null,failure);}
+                });
+                workers[i].start();
+            }
+            go.countDown();
+            for(Thread worker:workers){
+                worker.join(5000);
+                eq(!worker.isAlive(),"concurrent END worker terminated");
+            }
+            if(error.get()!=null)throw new AssertionError("concurrent END failed",error.get());
+            eq(simultaneous.snapshot().sourceEpoch==2,"concurrent END advances source exactly once");
+            eq(simultaneous.queue.index()==1,"concurrent END does not skip second video");
+            eq(simultaneous.snapshot().playing,"second video continues after simultaneous END");
             System.out.println("PASS RoomQueueTest: "+checks+" checks");
         }finally{Files.deleteIfExists(path);}
     }

@@ -277,13 +277,71 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
   min-height:calc(24px + env(safe-area-inset-bottom))!important
  }
 }
+
+/* 0.7 reliability: user activation is below the video, never over YouTube. */
+.activation-card{display:flex;align-items:center;justify-content:space-between;gap:12px;
+ margin:12px 3px 4px;padding:12px 14px;background:linear-gradient(120deg,#232a4e,#182d37);
+ border:1px solid #677bb7;border-radius:14px;color:#f3f5ff;min-width:0}
+.activation-card[hidden]{display:none!important}
+.activation-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.activation-copy strong{font-size:13px;font-weight:850}
+.activation-copy small{font-size:11px;line-height:1.45;color:#c3cce7}
+.activation-card .btn{min-width:178px;flex:none}
+.activation-card .btn:disabled{opacity:.55}
+/* The 0.6 bottom full-width rail is replaced by an unobtrusive 28px TOP
+   corner button. It is a sibling of the iframe, not a click shield. */
+body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+ display:flex!important;order:-2!important;align-self:flex-end!important;
+ flex:0 0 28px!important;width:38px!important;min-width:38px!important;
+ height:28px!important;min-height:28px!important;max-height:28px!important;
+ margin:0!important;padding:0!important;
+ border:0!important;border-radius:0 0 0 10px!important;
+ background:#141927!important;color:#a3a9c0!important;
+ opacity:.55!important;justify-content:center!important;align-items:center!important;
+ box-shadow:none!important;position:relative!important;z-index:1!important
+}
+body.theater-open .stage .immersive-rail:hover,
+body.theater-open .stage .immersive-rail:focus-visible,
+body.theater-open .stage .immersive-rail[aria-expanded=true],
+.stage:fullscreen .immersive-rail[aria-expanded=true]{opacity:1!important;background:#26324c!important}
+.immersive-rail .rail-grip{width:auto!important;height:auto!important;
+ display:block!important;background:none!important;color:inherit!important;
+ font-size:21px!important;font-weight:900!important;letter-spacing:2px!important;
+ line-height:1!important;transform:translateY(-4px)}
+.immersive-rail .rail-label{display:none!important}
+body.theater-open .stage .stage-media,.stage:fullscreen .stage-media{order:0!important}
+body.theater-open .stage .activation-card,.stage:fullscreen .activation-card{
+ order:1!important;flex:0 0 auto!important;margin:0!important;
+ border-radius:0!important;border-left:0!important;border-right:0!important;
+ border-bottom:0!important;padding:7px 10px!important
+}
+body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{order:2!important}
+body.theater-open .stage .status,.stage:fullscreen .status{order:3!important}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:730px){
+ .activation-card{flex-direction:column;align-items:stretch;gap:8px}
+ .activation-card .btn{width:100%;min-width:0}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat:last-child{grid-column:auto}
+ body.theater-open .stage .activation-copy small,.stage:fullscreen .activation-copy small{display:none}
+ body.theater-open .stage .activation-card,.stage:fullscreen .activation-card{
+  flex-direction:row!important;gap:7px!important;padding:4px 8px!important}
+ body.theater-open .stage .activation-card .btn,.stage:fullscreen .activation-card .btn{
+  width:auto!important;min-width:100px!important;font-size:11px!important}
+}
+@media(orientation:landscape) and (max-height:550px){
+ body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+  flex-basis:22px!important;min-height:22px!important;height:22px!important}
+ body.theater-open .stage .activation-copy,.stage:fullscreen .activation-copy{display:none}
+}
+
 </style>
 </head>
 <body>
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">STUDIO 0.5</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">STUDIO 0.7</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">Tu cine privado · Wi-Fi local</div>
@@ -304,6 +362,13 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
     <div><span class="overlay-icon" aria-hidden="true">✦</span><h2>El cine empieza aquí</h2><p>Tu sala está conectando. El vídeo aparecerá cuando esté preparado.</p><button id="join" class="btn btn-primary">▶ Entrar al cine</button></div>
    </div>
   </div>
+ </div>
+ <div id="activateCard" class="activation-card">
+  <div class="activation-copy">
+   <strong id="activateTitle">Preparar este dispositivo</strong>
+   <small id="activateHint">Por seguridad del navegador, cada móvil debe activar una vez su vídeo y sonido.</small>
+  </div>
+  <button class="btn btn-primary" id="activateNow" type="button">▶ Activar este móvil</button>
  </div>
  <div class="toolbar" id="cinemaDock">
   <div class="toolbar-top">
@@ -332,7 +397,7 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
   </div>
  </div>
  <button id="controlReveal" class="immersive-rail" type="button" aria-label="Mostrar controles de cine" aria-expanded="false">
-  <span class="rail-grip" aria-hidden="true"></span><span id="railCaption" class="rail-label">Toca para controles</span>
+  <span class="rail-grip" aria-hidden="true">⋯</span><span id="railCaption" class="rail-label">Mostrar controles</span>
  </button>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
@@ -340,13 +405,14 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
  <div class="stat"><div class="stat-label">Reproducción</div><div class="stat-value" id="partyState">Esperando vídeo</div></div>
  <div class="stat"><div class="stat-label">Conexión local</div><div class="stat-value" id="latency">Sin medir</div></div>
  <div class="stat"><div class="stat-label">Calidad real</div><div class="stat-value" id="resolution">Según la fuente</div></div>
+ <div class="stat"><div class="stat-label">Participantes</div><div class="stat-value" id="peers">Comprobando…</div></div>
 </section>
 <section class="details">
  <div class="info"><h2>Diseñado para compartir momentos</h2><p id="sourceHelp">Para usar la sala, conecta los dispositivos a la misma Wi-Fi. Los botones de CINEMA ZERO sincronizan la reproducción entre participantes. El modo cine amplía la experiencia sin ocultar los controles.</p></div>
- <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Abrir vídeo en YouTube</a></div></div>
+ <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · 0.5 STUDIO · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · 0.7 RELIABILITY · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';

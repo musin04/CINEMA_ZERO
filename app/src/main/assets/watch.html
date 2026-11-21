@@ -502,6 +502,36 @@ body.tv-mode .footer{font-size:15px}
  #tvModeToggle{font-size:11px;min-height:38px;padding:6px 10px}
 }
 @media(prefers-reduced-motion:reduce){body.tv-mode *{animation:none!important;transition:none!important}}
+
+/* NEXUS 1.4 visual system: consistent premium dark surfaces and accessible inputs. */
+:root{--void:#050811;--surface:#10192a;--surface2:#18233a;--violet:#a99aff;
+ --aqua:#76eedb;--white:#f6f7ff;--muted:#aab5c9}
+body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparent 76%),#050811}
+.app{max-width:1390px}
+.topbar{padding:5px 0 19px;border-bottom:1px solid #ffffff16;margin-bottom:28px}
+.identity{letter-spacing:.12em}.mark{border-radius:15px;box-shadow:0 9px 35px #8e7bfc40}
+.ver{border-color:#7567bd;background:#292441;color:#ddd6ff}
+.hero{margin-bottom:24px}.hero h1{font-weight:900;letter-spacing:-.053em}
+.stage{border:1px solid #51618b77;background:linear-gradient(142deg,#1b2640,#0d1628 62%,#0b1020);
+ box-shadow:0 30px 90px #0008,inset 0 1px #ffffff12}
+.queue-section,.room-people,.live-section,.diag-panel,.info{
+ border:1px solid #374762!important;background:linear-gradient(156deg,#151f33,#10192a)!important;
+ border-radius:20px!important;box-shadow:0 12px 32px #0002;
+}
+.stat{border-color:#364965;background:linear-gradient(150deg,#152138,#10192b);border-radius:17px}
+.btn{border-color:#495d78;border-radius:13px;font-weight:800;
+ transition:background-color .16s ease,border-color .16s ease,transform .12s ease}
+.btn-primary{background:linear-gradient(110deg,#bdabff,#868dff);color:#10152c}
+.btn:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{
+ outline:3px solid #7ef0da;outline-offset:3px;box-shadow:0 0 0 5px #0c1a30}
+.gate-panel{border-color:#536195;background:linear-gradient(140deg,#1e2844,#0c1425)}
+.diag-issues{margin:11px 0 0;padding:13px 15px;border:1px solid #586a80;
+ border-radius:13px;background:#152437;color:#d6e6f3;font-size:13px;line-height:1.6}
+@media(min-width:740px){.stage{padding:clamp(17px,2vw,27px)}
+ .stage-name{font-size:16px}.hero p{max-width:730px}}
+@media(max-width:480px){.app{padding-inline:12px}.topbar{gap:9px}.top-right{gap:7px}
+ .btn{min-height:46px}.queue-section,.room-people,.live-section,.diag-panel{border-radius:16px!important}}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
 </style>
 </head>
 <body>
@@ -519,10 +549,10 @@ body.tv-mode .footer{font-size:15px}
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">WATCH PARTY 1.3</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">NEXUS 1.4</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
- <div class="kicker">CINEMA ZERO / PRIVATE SCREENING</div>
+ <div class="kicker">NEXUS · CINE COMPARTIDO MULTIDISPOSITIVO</div>
  <h1>__ROOM_TITLE__</h1>
  <p>Una experiencia audiovisual para compartir. Imagen protagonista, controles precisos y sincronización local.</p>
 </div>
@@ -632,6 +662,7 @@ body.tv-mode .footer{font-size:15px}
 <section class="diag-panel" id="diagPanel" hidden aria-label="Diagnóstico técnico">
  <div class="people-heading"><div><span class="people-kicker">MODO TÉCNICO</span><h2>Diagnóstico de calidad</h2></div><button class="btn btn-quiet" id="diagClose" type="button">Cerrar</button></div>
  <div id="diagGrid" class="diag-grid" aria-live="off"></div>
+ <p id="diagIssues" class="diag-issues" role="status">Analizando compatibilidad y conexión…</p>
  <p class="queue-connection">FPS y frames perdidos: solo si el navegador proporciona estadísticas. Bitrate HLS: valor anunciado del nivel, no medición de red.</p>
 </section>
 <div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button id="diagToggle" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="diagPanel">⚙ Diagnóstico técnico</button></div>
@@ -640,7 +671,7 @@ body.tv-mode .footer{font-size:15px}
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · 1.1 WATCH PARTY · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · NEXUS 1.4 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -918,7 +949,11 @@ function refreshDiagnostics(){
   if(level&&Number.isFinite(level.bitrate))bitrate=fmt(level.bitrate/1000)+' kb/s (nivel)';
  }
  rows.push(['FPS aproximados',fps],['Frames perdidos',drops],['Búfer disponible',buffer],
- ['Bitrate HLS anunciado',bitrate],['Transporte',realtimeOnline?'WebSocket':'HTTP respaldo'],
+ ['Bitrate HLS anunciado',bitrate],
+ ['Códec decodificado',isYouTube?'Gestionado por YouTube':'No expuesto por este navegador'],
+ ['Memoria JS',Number.isFinite(window.performance?.memory?.usedJSHeapSize)?
+   fmt(window.performance.memory.usedJSHeapSize/1048576)+' MiB (solo JS)':'—'],
+ ['Capacidades declaradas',browserCapabilities()],['Transporte',realtimeOnline?'WebSocket':'HTTP respaldo'],
  ['RTT estimado',measuredHalfRttMs?fmt(measuredHalfRttMs*2)+' ms':'—'],
  ['LIVE WebRTC',livePc?(livePc.connectionState||'conectando'):'Inactivo'],
  ['LIVE resolución',livePc&&liveVideo.videoWidth&&liveVideo.videoHeight?
@@ -926,6 +961,16 @@ function refreshDiagnostics(){
  ['Estadísticas LIVE',liveRtcStats],
  ['Fuente / revisión',String(activeSourceId??'—')+' / '+String(lastRevision>=0?lastRevision:'—')],
  ['Estado',mediaError?'Error: '+mediaError:localEnded?'Finalizado':localBlocked?'Reproducción bloqueada':!mediaReady?'Cargando':pausedNow()?'Pausado':'Reproduciendo']);
+ let advice='No se han detectado problemas en las métricas disponibles. Esto no equivale a una prueba de todos los códecs.';
+ if(mediaError)advice='Error de fuente: '+mediaError;
+ else if(format==='mkv'||format==='ts')advice='Este contenedor requiere Media3 y códecs compatibles: abre CINEMA ZERO en Android/TV o convierte fuera de la app.';
+ else if(localBlocked)advice='El navegador bloquea la reproducción automática con audio: pulsa Activar este dispositivo.';
+ else if(!mediaReady)advice='Reproductor cargando: revisa fuente y soporte del dispositivo si persiste.';
+ else if(livePc&&['failed','disconnected'].includes(livePc.connectionState))
+  advice='LIVE SHARE perdió su enlace WebRTC. Comprueba la Wi-Fi y vuelve a entrar.';
+ else if(measuredHalfRttMs>500)advice='Latencia elevada de la sala local: revisa señal Wi-Fi y aislamiento de clientes.';
+ else if(!realtimeOnline)advice='WebSocket no activo. La sala utiliza HTTP de respaldo; revisa la red si se perciben retrasos.';
+ el('diagIssues').textContent=advice;
  el('diagGrid').replaceChildren(...rows.map(([k,v])=>{
   const cell=document.createElement('div');cell.className='diag-cell';cell.textContent=k+': '+v;return cell;
  }));

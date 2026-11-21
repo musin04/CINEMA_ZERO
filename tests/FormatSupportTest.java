@@ -33,7 +33,7 @@ public final class FormatSupportTest {
             ok(FormatSupport.nativePreviewCandidate(k),"native "+k);
         }
         ok(FormatSupport.nativePreviewCandidate(FormatSupport.Kind.DASH),"DASH host Media3");
-        ok(!FormatSupport.browserGuestCandidate(FormatSupport.Kind.DASH),"DASH guest not implemented");
+        ok(FormatSupport.browserGuestCandidate(FormatSupport.Kind.DASH),"DASH candidate via signed VOD relay; requires MSE and codecs");
         ok(FormatSupport.browserGuestCandidate(FormatSupport.Kind.HLS),"HLS existing browser relay");
         ok(!FormatSupport.nativePreviewCandidate(FormatSupport.Kind.YOUTUBE),"YouTube never Media3 extraction");
         ok(FormatSupport.mime(FormatSupport.Kind.WEBM).equals("video/webm"),"HTTP WebM MIME");

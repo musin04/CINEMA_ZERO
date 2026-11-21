@@ -1,4 +1,4 @@
-# CINEMA ZERO — Android 0.2.0 · Watch Party local
+# CINEMA ZERO 0.3.0 PRO — Cine local sin datos para invitados
 
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
 
@@ -10,7 +10,7 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Una misma red Wi-Fi o el punto de acceso Wi-Fi del anfitrión.
 - Importación de vídeo MP4 del teléfono (copia temporal hasta 1,5 GB).
 - **Demostración offline incluida**: botón para cargar un MP4 de muestra sin descargas ni Internet.
-- URL **HTTPS directa al fichero de vídeo** como alternativa (streaming/proxy del anfitrión, sujeto a compatibilidad del servidor).
+- URL **HTTPS directa a MP4 o HLS .m3u8** (proxy/retransmisión del anfitrión, sujeto a compatibilidad del origen).
 - Vídeo y sonido en el navegador invitado, si el dispositivo admite el códec.
 - QR de acceso privado generado en el móvil, sin servicios de terceros.
 - **Compartir invitación** mediante el menú Android; solo el anfitrión instala la APK.
@@ -22,9 +22,32 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
 
+## Novedades de 0.3.0 PRO
+
+- **Diseño cinematográfico** de la app anfitriona, icono propio, tarjetas, jerarquía visual, estados claros e invitación con QR.
+- **Sala web rediseñada** para móviles: pantalla de entrada, controles compactos, calidad adaptativa, resolución real, pantalla completa y estado de sincronización.
+- **HLS sin DRM**: pega la URL HTTPS directa de un manifiesto `.m3u8`. La APK obtiene la playlist, reescribe las rutas y retransmite segmentos al navegador del invitado mediante la red local.
+- **hls.js incorporado en la APK**: funciona desde Chrome Android sin que el invitado tenga Internet exterior. El módulo se obtiene desde npm durante la compilación y se empaqueta localmente.
+- **Selección de calidad HLS** automática o entre las resoluciones anunciadas por la fuente. Esto no reescala artificialmente a HD.
+- **Enlaces firmados de segmentos** y validación de direcciones HTTPS públicas para reducir abusos del proxy.
+- **Pruebas JVM HLS**: playlist maestra, URIs relativas, query firmada, rechazo de cifrado, enlaces manipulados y direcciones IP privadas.
+- El servicio de pantalla compartida con MediaProjection **NO está implementado**: se encuentra en la planificación de `docs/LIVE_SHARE_DESIGN.md`.
+
+## Prueba online HLS
+
+Ejemplo de vídeo público de demostración (requiere que **el anfitrión** tenga Internet):
+
+```text
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+```
+
+Abre CINEMA ZERO → pega ese enlace en la caja online → activa hotspot Wi-Fi → inicia la sala → conecta el móvil invitado a la Wi-Fi local → escanea el QR → pulsa **Entrar al cine**. Si Android advierte que la Wi-Fi no tiene Internet, el invitado debe conservar la conexión. El servidor origen puede cambiar con el tiempo y el acceso debe comprobarse en la prueba real.
+
+HLS tiene segmentos, playlists y rendiciones; la disponibilidad efectiva, el audio y la resolución dependen del origen y del navegador. El host puede consumir más datos por cada invitado, porque el relay no reutiliza automáticamente segmentos entre participantes. Para detalles técnicos y límites, consulta `docs/HLS_0_3.md`.
+
 ## Qué NO hace
 
-- No comparte automáticamente la pantalla ni el sonido de cualquier aplicación.
+- No comparte automáticamente la pantalla ni el sonido de cualquier aplicación; LIVE SHARE sigue pendiente.
 - No funciona como retransmisión universal de YouTube, Netflix, Disney+ ni vídeo DRM.
 - No convierte un enlace de YouTube en un MP4 descargable. No evita suscripciones ni derechos de autor.
 - No crea Internet gratis ni impide que un hotspot normal pueda compartir Internet por sí mismo.
@@ -80,7 +103,7 @@ gh repo create CINEMA_ZERO --private --source . --remote origin --push
 - Verifica que los dos móviles estén realmente conectados a la **misma red local** y que el hotspot permita comunicación con el anfitrión (algunos modelos aíslan clientes).
 - La dirección del anfitrión puede cambiar cuando se activa el hotspot. Copia o escanea el QR **después** de activarlo.
 - Prueba primero el MP4 de demostración. Si ese funciona, el problema podría ser el códec o la URL remota.
-- Para vídeos en línea pega una **URL HTTPS directa a un archivo MP4**, no la URL de una página web. El origen remoto debe permitir streaming y peticiones HTTP Range para saltos rápidos.
+- Para vídeos en línea pega una **URL HTTPS directa a MP4 o un manifiesto HLS .m3u8**, no la URL de una página web. El origen remoto debe permitir streaming y peticiones HTTP Range para saltos rápidos.
 - Si Android restringe el servicio en segundo plano, deja CINEMA ZERO abierto y comprueba los ajustes de batería.
 
 ## Arquitectura

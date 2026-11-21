@@ -1,4 +1,4 @@
-# CINEMA ZERO 0.9.0 · MEDIA3 STUDIO — diseño y reproducción multiformato
+# CINEMA ZERO 1.0 — Subtítulos avanzados y salas privadas inteligentes
 
 ## 📲 Descargar la APK directamente — sin ZIP
 
@@ -38,6 +38,38 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## NUEVO 1.0 — SUBTÍTULOS, AUDIO Y SALAS INTELIGENTES
+
+### 04 · Subtítulos y pistas en Vista previa PRO (Android Media3)
+
+- **Seleccionar audio** entre pistas disponibles realmente en el archivo/HLS/DASH; opción automática y elección manual.
+- **Seleccionar subtítulos internos** por pista (si existen) o apagarlos.
+- **Cargar subtítulos externos SRT o WebVTT** con el selector de archivos Android. Se acepta hasta 2 MB y se procesan de forma limitada y sin acceder a toda la memoria del teléfono.
+- **Sincronizar subtítulos externos en tiempo real:** ajuste entre −10 y +10 segundos, con botones de ±250 ms y restablecimiento, sin reiniciar el vídeo. Un valor positivo los retrasa.
+- **Tamaño y posición:** seis tamaños de texto y cuatro alturas; los subtítulos internos de Media3 admiten ajustes de presentación.
+- **Calidad de vídeo:** elegir pista concreta disponible o Auto. No se prometen 1080p/4K cuando la fuente solo trae una calidad.
+- La sincronización de subtítulos externos se realiza **en el anfitrión dentro del reproductor Media3**. En esta versión no se distribuye ese fichero a los navegadores invitados ni se pueden controlar subtítulos oficiales de YouTube desde CINEMA ZERO.
+
+### 05 · Salas inteligentes privadas por Wi-Fi
+
+- Nombre de sala personalizado en el anfitrión.
+- QR de acceso sin escribir IP ni puerto manualmente.
+- **PIN de 6 cifras adicional al token aleatorio de 160 bits del enlace**: el QR lleva el PIN en el fragmento, pero **jamás incluye la clave del anfitrión**.
+- Sesión de invitado con cookie aleatoria y HttpOnly, caducidad renovable de tres horas. Los ficheros multimedia, los estados y los segmentos HLS no se entregan a navegadores que no hayan entrado con PIN.
+- **Lista de participantes**: nombre visible, estado de carga, preparado, reproduciendo, bloqueado o error. Presencia efímera (expira a los 15 segundos).
+- **Permisos reales de servidor**: por defecto solo el anfitrión puede mandar comandos compartidos. El anfitrión puede activar/desactivar los controles de invitados. Los visitantes siguen pudiendo autorizar Play localmente.
+- **Reconexión automática** por sondeo del estado del servidor. El navegador reutiliza su código y su identificador de participante durante la sesión.
+- El anfitrión debe entrar mediante **«ENTRAR COMO ANFITRIÓN»** en la app. El QR y «Copiar enlace privado» son para invitados.
+- Los controles de audio, subtítulos externos y calidad en el Media3 del anfitrión no alteran las pistas de los demás móviles; cada dispositivo tiene sus propias capacidades de reproducción.
+
+**Límites de seguridad:** HTTP sin cifrar dentro de una red local confiable: el QR contiene una credencial de entrada y no debe publicarse. Un PIN no sustituye el token del enlace y no evita que un invitado autorizado comparta el QR. No hay servidor en Internet, cuentas, servicios de pago ni descubrimiento mDNS para localizar una sala solo escribiendo el PIN.
+
+### Pruebas
+- JDK: parser SRT/WebVTT, desplazamiento ±250 ms, límite 2MB; PIN, cookies, intentos fallidos; HTTP, permisos de anfitrión y cabeceras MIME/rangos.
+- Node: entrada mediante QR, rechazo de PIN incorrecto, control restringido y permisos, reconexión, reproductor y fin de vídeo.
+- CI Android: compilación de Media3 + APK directa en Releases.
+- Pendiente de comprobar visualmente en dispositivos reales: subtítulos multipista, rotación, visualización y funcionamiento de los controles en dos teléfonos.
 
 ## NUEVO 0.9.0 — Diseño Studio, Reproductor PRO 2.0 y Media3
 

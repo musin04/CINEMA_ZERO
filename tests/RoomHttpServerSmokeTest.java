@@ -7,10 +7,13 @@ import java.nio.file.*;
 
 /** Run on the desktop with only a JDK (no Android SDK needed). */
 public class RoomHttpServerSmokeTest {
+    private static String cookie="",owner="";
     static void eq(boolean value, String what) { if (!value) throw new AssertionError(what); }
     static HttpURLConnection connect(String url, String method) throws Exception {
         HttpURLConnection conn=(HttpURLConnection)new URL(url).openConnection();
         conn.setRequestMethod(method); conn.setConnectTimeout(3000); conn.setReadTimeout(5000);
+        if(!cookie.isEmpty())conn.setRequestProperty("Cookie",cookie);
+        if(!owner.isEmpty())conn.setRequestProperty("X-Cinema-Owner",owner);
         return conn;
     }
     public static void main(String[] args) throws Exception {
@@ -29,6 +32,27 @@ public class RoomHttpServerSmokeTest {
             eq(roomHtml.getResponseCode()==200,"room html 200");
             String contents=new String(roomHtml.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
             eq(contents.contains("Test room")&&contents.contains(room.token),"html template expansion");roomHtml.disconnect();
+            HttpURLConnection unauth=connect(base+"/media/"+room.token,"GET");
+            eq(unauth.getResponseCode()==401,"private media denies unauthenticated browsers");unauth.disconnect();
+            byte[] incorrect="code=badbad".getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection wrong=connect(base+"/api/join/"+room.token,"POST");
+            wrong.setDoOutput(true);wrong.setFixedLengthStreamingMode(incorrect.length);
+            wrong.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=wrong.getOutputStream()){out.write(incorrect);}
+            eq(wrong.getResponseCode()==403,"wrong room PIN rejected");
+            wrong.disconnect();
+            byte[] joinForm=("code="+room.access.pin).getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection join=connect(base+"/api/join/"+room.token,"POST");
+            join.setDoOutput(true);join.setFixedLengthStreamingMode(joinForm.length);
+            join.setRequestProperty("X-Cinema-Control","1");
+            join.setRequestProperty("X-Cinema-Owner",room.access.ownerSecret);
+            try(OutputStream out=join.getOutputStream()){out.write(joinForm);}
+            eq(join.getResponseCode()==200,"PIN login works");
+            cookie=join.getHeaderField("Set-Cookie").split(";")[0];
+            owner=room.access.ownerSecret;
+            String login=new String(join.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+            eq(login.contains("\"owner\":true"),"owner identified by server");
+            join.disconnect();
             HttpURLConnection full=connect(base+"/media/"+room.token,"GET");
             eq(full.getResponseCode()==200,"full video 200");
             eq(java.util.Arrays.equals(full.getInputStream().readAllBytes(),payload),"full file matches");full.disconnect();
@@ -64,12 +88,40 @@ public class RoomHttpServerSmokeTest {
                   +"Host: 127.0.0.1:"+server.port()+"\r\n"
                   +"Origin: https://attacker.invalid\r\n"
                   +"X-Cinema-Control: 1\r\n"
+                  +"X-Cinema-Owner: "+owner+"\r\n"
+                  +"Cookie: "+cookie+"\r\n"
                   +"Content-Length: "+action.length+"\r\nConnection: close\r\n\r\n"
                   +new String(action, StandardCharsets.UTF_8);
                 foreign.getOutputStream().write(request.getBytes(StandardCharsets.UTF_8));
                 String firstLine=new BufferedReader(new InputStreamReader(foreign.getInputStream(),StandardCharsets.UTF_8)).readLine();
                 eq(firstLine!=null&&firstLine.startsWith("HTTP/1.1 403"),"foreign origin rejected");
             }
+            // Even with the correct PIN, a guest cannot mutate controls by default.
+            owner="";
+            HttpURLConnection unauthorizedControl=connect(base+"/api/control/"+room.token,"POST");
+            unauthorizedControl.setDoOutput(true);
+            unauthorizedControl.setFixedLengthStreamingMode(action.length);
+            unauthorizedControl.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=unauthorizedControl.getOutputStream()){out.write(action);}
+            eq(unauthorizedControl.getResponseCode()==403,"guest control rejected without host permission");
+            unauthorizedControl.disconnect();
+            byte[] enable="allow=true".getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection guestPermission=connect(base+"/api/permissions/"+room.token,"POST");
+            guestPermission.setDoOutput(true);
+            guestPermission.setFixedLengthStreamingMode(enable.length);
+            guestPermission.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=guestPermission.getOutputStream()){out.write(enable);}
+            eq(guestPermission.getResponseCode()==403,"guest cannot enable own control");
+            guestPermission.disconnect();
+            owner=room.access.ownerSecret;
+            HttpURLConnection hostPermission=connect(base+"/api/permissions/"+room.token,"POST");
+            hostPermission.setDoOutput(true);
+            hostPermission.setFixedLengthStreamingMode(enable.length);
+            hostPermission.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=hostPermission.getOutputStream()){out.write(enable);}
+            eq(hostPermission.getResponseCode()==200,"host can permit guest controls");
+            hostPermission.disconnect();
+            eq(room.snapshot().guestControls,"permission is saved in room state");
             HttpURLConnection head=connect(base+"/media/"+room.token,"HEAD");
             eq(head.getResponseCode()==200,"head media 200");
             eq("2048".equals(head.getHeaderField("Content-Length")),"head length");head.disconnect();
@@ -169,6 +221,17 @@ public class RoomHttpServerSmokeTest {
             SharedRoom webmRoom=new SharedRoom("WebM",webm.toFile(),null);
             try(RoomHttpServer server=new RoomHttpServer(webmRoom,0,html)){
                 server.start();
+                cookie="";owner="";
+                String endpoint="http://127.0.0.1:"+server.port();
+                byte[] form=("code="+webmRoom.access.pin).getBytes(StandardCharsets.UTF_8);
+                HttpURLConnection authenticate=connect(endpoint+"/api/join/"+webmRoom.token,"POST");
+                authenticate.setDoOutput(true);
+                authenticate.setFixedLengthStreamingMode(form.length);
+                authenticate.setRequestProperty("X-Cinema-Control","1");
+                try(OutputStream out=authenticate.getOutputStream()){out.write(form);}
+                eq(authenticate.getResponseCode()==200,"WebM room PIN login succeeds");
+                cookie=authenticate.getHeaderField("Set-Cookie").split(";")[0];
+                authenticate.disconnect();
                 HttpURLConnection head=connect("http://127.0.0.1:"+server.port()+"/media/"+webmRoom.token,"HEAD");
                 eq(head.getResponseCode()==200,"WebM HEAD supported");
                 eq("video/webm".equals(head.getHeaderField("Content-Type")),"WebM correct content type");

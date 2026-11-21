@@ -28,7 +28,8 @@ public final class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
     private EditText urlInput;
-    private TextView statusText, linkText, chosenText;
+    private TextView statusText, linkText, chosenText, joinCodeText;
+    private EditText roomNameInput;
     private Button copyButton, browseButton;
     private TextView sourceMode;
     private ImageView qrView;
@@ -36,7 +37,7 @@ public final class MainActivity extends Activity {
     private volatile boolean importing;
     private String localPath;
     private String localTitle;
-    private String currentRoomUrl;
+    private String currentRoomUrl,ownerRoomUrl;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -283,6 +284,21 @@ public final class MainActivity extends Activity {
         live.addView(kicker("03  /  TU SALA"));
         live.addView(headline("Enciende el cine",22));
         live.addView(text("Inicia la emisión y comparte el QR con quienes quieras invitar.",13,0xffb8c5df));
+        live.addView(kicker("NOMBRE DE TU SALA"));
+        roomNameInput=new EditText(this);
+        roomNameInput.setSingleLine(true);
+        roomNameInput.setTextSize(15);
+        roomNameInput.setTextColor(0xfff8f9ff);
+        roomNameInput.setHintTextColor(0xff91a3bc);
+        roomNameInput.setHint("Ejemplo: Cine de casa");
+        roomNameInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
+        roomNameInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("roomName","Mi cine"));
+        roomNameInput.setBackground(rounded(0xff101a29,0xff394a65,14));
+        roomNameInput.setPadding(dp(14),dp(13),dp(14),dp(13));
+        LinearLayout.LayoutParams roomNameLayout=new LinearLayout.LayoutParams(-1,-2);
+        roomNameLayout.topMargin=dp(8);
+        roomNameLayout.bottomMargin=dp(11);
+        live.addView(roomNameInput,roomNameLayout);
         Button start=button("▶  INICIAR EMISIÓN");
         addButton(live,start,true);
         start.setOnClickListener(v->startRoom());
@@ -304,6 +320,15 @@ public final class MainActivity extends Activity {
         linkText.setPadding(dp(14),dp(11),dp(14),dp(11));
         linkText.setBackground(rounded(0xff0d1628,0xff2a3753,12));
         live.addView(linkText);
+        joinCodeText=text("CÓDIGO PRIVADO: —",14,0xffd0e4fc);
+        joinCodeText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        joinCodeText.setLetterSpacing(.09f);
+        joinCodeText.setPadding(dp(14),dp(12),dp(14),dp(12));
+        joinCodeText.setBackground(rounded(0xff1b2c42,0xff415c7a,12));
+        LinearLayout.LayoutParams codeParams=new LinearLayout.LayoutParams(-1,-2);
+        codeParams.topMargin=dp(9);
+        live.addView(joinCodeText,codeParams);
+        live.addView(text("El QR incluye el código de entrada. Los invitados no reciben el permiso del anfitrión.",12,0xff91a4c0));
         qrView=new ImageView(this);
         qrView.setVisibility(View.GONE);
         qrView.setPadding(dp(14),dp(14),dp(14),dp(14));
@@ -332,14 +357,15 @@ public final class MainActivity extends Activity {
             send.putExtra(Intent.EXTRA_TEXT,"Únete a mi sala CINEMA ZERO desde la misma Wi-Fi:\n"+currentRoomUrl);
             startActivity(Intent.createChooser(send,"Compartir acceso privado"));
         });
-        Button open=button("⛶  Entrar al reproductor");
+        Button open=button("⛶  ENTRAR COMO ANFITRIÓN");
         addButton(live,open,true);
         open.setOnClickListener(v->{
             if(currentRoomUrl==null){Toast.makeText(this,"Inicia la sala primero",Toast.LENGTH_SHORT).show();return;}
-            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(currentRoomUrl)));
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(
+                ownerRoomUrl==null?currentRoomUrl:ownerRoomUrl)));
         });
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  0.9 MEDIA3 STUDIO  ·  CINE COMPARTIDO"));
+        body.addView(kicker("CINEMA ZERO  ·  1.0 SUBTÍTULOS + SALAS INTELIGENTES"));
         body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 
@@ -524,7 +550,10 @@ public final class MainActivity extends Activity {
         } else {
             statusText.setText("Selecciona un vídeo compatible o pega una URL HTTPS directa."); return;
         }
-        getSharedPreferences("form", MODE_PRIVATE).edit().putString("url", raw).apply();
+        String customName=roomNameInput==null?"":roomNameInput.getText().toString().trim();
+        if(!customName.isEmpty())title=customName;
+        getSharedPreferences("form",MODE_PRIVATE).edit()
+            .putString("url",raw).putString("roomName",customName).apply();
         Intent command = new Intent(this, ShareService.class).setAction(ShareService.ACTION_START)
             .putExtra(ShareService.EXTRA_KIND, kind)
             .putExtra(ShareService.EXTRA_PATH, path)
@@ -540,11 +569,17 @@ public final class MainActivity extends Activity {
     };
     private void updateStatus() {
         String status = getSharedPreferences("session", MODE_PRIVATE).getString("status", "DETENIDO");
-        String token = getSharedPreferences("session", MODE_PRIVATE).getString("token", "");
+        String token = getSharedPreferences("session",MODE_PRIVATE).getString("token","");
+        String pin = getSharedPreferences("session",MODE_PRIVATE).getString("pin","");
+        String owner = getSharedPreferences("session",MODE_PRIVATE).getString("ownerSecret","");
         statusText.setText("Estado: " + status);
+        joinCodeText.setText(pin.isEmpty()?"CÓDIGO PRIVADO: —":"CÓDIGO PRIVADO: "+pin);
         String localIp = NetAddresses.localAddress();
-        currentRoomUrl = token.isEmpty() || localIp == null ? null :
-            "http://" + localIp + ":8765/room/" + token;
+        String roomPath=token.isEmpty()||localIp==null||pin.isEmpty()?null:
+            "http://"+localIp+":8765/room/"+token;
+        currentRoomUrl=roomPath==null?null:roomPath+"#pin="+pin;
+        ownerRoomUrl=roomPath==null||owner.isEmpty()?null:
+            roomPath+"#pin="+pin+"&owner="+owner;
         linkText.setText(currentRoomUrl == null ?
             "Sin enlace todavía. Comprueba que Wi-Fi/hotspot esté activo." :
             "Dirección privada:\n" + currentRoomUrl);

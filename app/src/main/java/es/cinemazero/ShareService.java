@@ -74,7 +74,9 @@ public final class ShareService extends Service {
                     template = buffer.toString(StandardCharsets.UTF_8.name());
                 }
                 byte[] hlsPlayer = new byte[0];
-                if (newRoom.remoteUrl != null && es.cinemazero.core.HlsRelay.isPlaylist(newRoom.remoteUrl)) {
+                // HLS can be introduced later by the playlist; keep its
+                // browser decoder available for every room from the start.
+                {
                     try (InputStream js = getAssets().open("hls.min.js")) {
                         ByteArrayOutputStream library = new ByteArrayOutputStream();
                         byte[] block = new byte[16384]; int count;

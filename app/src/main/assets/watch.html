@@ -388,13 +388,60 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 @media(orientation:landscape) and (max-height:530px){
  body.theater-open .stage .controls #jumpStep,.stage:fullscreen .controls #jumpStep{display:none}
 }
+
+/* CINEMA ZERO 1.0: room access is a genuine PIN/session gate, not decoration. */
+.access-gate{position:fixed;inset:0;z-index:900;background:#060811eb;display:flex;
+ align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(20px)}
+.access-gate[hidden]{display:none!important}
+.gate-panel{width:min(100%,420px);padding:clamp(22px,5vw,34px);
+ background:#141b29;border:1px solid #394864;border-radius:24px;
+ box-shadow:0 30px 90px #000a;display:flex;flex-direction:column;gap:12px}
+.gate-mark{font-weight:900;color:#abbcff;font-size:12px;letter-spacing:.15em}
+.gate-panel h2{margin:4px 0 0;font-size:29px}
+.gate-panel p{font-size:13px;color:#acbad1;margin:0;line-height:1.6}
+.gate-panel label{font-size:12px;font-weight:700;color:#d6e4fa}
+.gate-panel input{font-size:22px;letter-spacing:.25em;text-align:center;
+ background:#0b1220;color:#fff;border:1px solid #576885;border-radius:12px;
+ padding:12px;width:100%;font-variant-numeric:tabular-nums}
+.gate-panel .gate-message{font-size:12px;color:#b2bfd5}
+.room-people{margin:14px 0 18px;border-radius:17px;padding:18px;
+ background:#111925;border:1px solid #2e3d51}
+.people-heading{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.people-heading h2{margin:3px 0;font-size:20px}
+.people-heading p{color:#aab7c9;font-size:12px;margin:0}
+.people-kicker{color:#a7b6f1;font-size:10px;letter-spacing:.12em;font-weight:900}
+.people-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.person{display:flex;align-items:center;gap:6px;border-radius:99px;background:#1d2a3b;
+ padding:7px 12px;border:1px solid #38475b;color:#e4ebf7;font-size:12px}
+.person.owner{border-color:#6387a9;background:#1a3445}
+.person .state-dot{height:7px;width:7px;border-radius:50%;background:#93bbdb}
+.person.playing .state-dot{background:#7fe1b1}
+.person.blocked .state-dot,.person.error .state-dot{background:#ff9fac}
+.owner-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+ justify-content:space-between;margin-top:14px;padding:12px;
+ background:#1c2b3d;border:1px solid #41577a;border-radius:10px}
+.owner-tools[hidden]{display:none!important}
+.owner-tools span{font-size:12px;color:#cedbec}
+@media(max-width:530px){.room-people{padding:14px}.people-heading{flex-wrap:wrap}}
+
 </style>
 </head>
 <body>
+<div id="accessGate" class="access-gate" role="dialog" aria-modal="true" aria-label="Acceso privado">
+ <div class="gate-panel">
+  <div class="gate-mark">▶ CINEMA ZERO</div>
+  <h2>Sala privada</h2>
+  <p>El QR contiene tu acceso. Si abriste el enlace sin código, introdúcelo para conectarte.</p>
+  <label for="pinInput">Código de sala (6 números)</label>
+  <input id="pinInput" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000"/>
+  <button class="btn btn-primary" id="enterRoom" type="button">Entrar en la sala</button>
+  <p class="gate-message" id="pinMessage" role="status">La conexión requiere autorización del anfitrión.</p>
+ </div>
+</div>
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">MEDIA3 STUDIO 0.9</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">SMART ROOMS 1.0</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">CINEMA ZERO / PRIVATE SCREENING</div>
@@ -455,6 +502,18 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
  </button>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
+<section class="room-people" aria-label="Participantes y permisos de sala">
+ <div class="people-heading"><div>
+  <span class="people-kicker">SALA PRIVADA · WIFI LOCAL</span>
+  <h2>Participantes</h2>
+  <p id="roomRole">Comprobando permisos de sala…</p>
+ </div><button class="btn btn-quiet" id="renameGuest" type="button">✎ Mi nombre</button></div>
+ <div id="participants" class="people-list" aria-live="polite">Esperando participantes…</div>
+ <div id="ownerTools" class="owner-tools" hidden>
+  <span id="controlModeLabel">Control reservado al anfitrión</span>
+  <button id="toggleGuestControls" class="btn btn-quiet" type="button">Permitir controles invitados</button>
+ </div>
+</section>
 <section class="stats" aria-label="Datos de reproducción">
  <div class="stat"><div class="stat-label">Reproducción</div><div class="stat-value" id="partyState">Esperando vídeo</div></div>
  <div class="stat"><div class="stat-label">Conexión local</div><div class="stat-value" id="latency">Sin medir</div></div>
@@ -466,7 +525,7 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · 0.9 MEDIA3 STUDIO · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · 1.0 SMART ROOMS · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';

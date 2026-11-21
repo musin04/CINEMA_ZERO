@@ -585,7 +585,8 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 const token='__ROOM_TOKEN__';
 let format='__ROOM_FORMAT__',youtubeId='__YOUTUBE_ID__';
 let isYouTube=format==='youtube';
-let activeSourceId=null,sourceGeneration=0,lastQueueFingerprint='';
+// Source ID is embedded atomically with its format in the HTML response.
+let activeSourceId=Number('__SOURCE_ID__'),sourceGeneration=0,lastQueueFingerprint='';
 const el=id=>document.getElementById(id);
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');
@@ -1112,12 +1113,9 @@ function initialize(){
 function switchSource(next){
  if(!next||!Number.isSafeInteger(next.id))return;
  if(activeSourceId===next.id)return;
- const isFirst=activeSourceId===null;
+ // The client loaded an exact source ID in its HTML. If the server has
+ // switched since the page was rendered, it MUST rebuild the decoder.
  activeSourceId=next.id;
- // A late join can load HTML for source A while the host switches to B.
- // The first state update must rebuild the player when sources differ.
- if(isFirst&&format===String(next.format||'mp4')&&
-    youtubeId===String(next.youtubeId||''))return;
  sourceGeneration++;
  const previouslyVerified=localVerified;
  if(hls){try{hls.destroy()}catch(e){}hls=null}

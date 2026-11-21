@@ -108,10 +108,10 @@ public final class SharedRoom {
         for(Map.Entry<String,ClientPresence> entry:clients.entrySet()){
             ClientPresence participant=entry.getValue();
             if(people.length()>1)people.append(',');
-            people.append("{"id":").append(json(entry.getKey()))
-                .append(","name":").append(json(participant.name))
-                .append(","state":").append(json(participant.state))
-                .append(","owner":").append(participant.owner).append('}');
+            people.append("{\"id\":").append(json(entry.getKey()))
+                .append(",\"name\":").append(json(participant.name))
+                .append(",\"state\":").append(json(participant.state))
+                .append(",\"owner\":").append(participant.owner).append('}');
         }
         people.append(']');
         return new Snapshot(playing, ended, positionNow(), revision,

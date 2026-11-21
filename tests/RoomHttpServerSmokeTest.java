@@ -161,5 +161,24 @@ public class RoomHttpServerSmokeTest {
             finish.disconnect();
             System.out.println("PASS: media, CSRF, presence, clock, completed Shorts, stale END and explicit replay");
         } finally {Files.deleteIfExists(temp);}
+        // WebM must be sent with its actual MIME type (not video/mp4).
+        // This checks HTTP delivery only; browser video codec support is separate.
+        Path webm=Files.createTempFile("cinema-zero-webm-", ".webm");
+        try {
+            Files.write(webm,payload);
+            SharedRoom webmRoom=new SharedRoom("WebM",webm.toFile(),null);
+            try(RoomHttpServer server=new RoomHttpServer(webmRoom,0,html)){
+                server.start();
+                HttpURLConnection head=connect("http://127.0.0.1:"+server.port()+"/media/"+webmRoom.token,"HEAD");
+                eq(head.getResponseCode()==200,"WebM HEAD supported");
+                eq("video/webm".equals(head.getHeaderField("Content-Type")),"WebM correct content type");
+                head.disconnect();
+                HttpURLConnection range=connect("http://127.0.0.1:"+server.port()+"/media/"+webmRoom.token,"GET");
+                range.setRequestProperty("Range","bytes=0-3");
+                eq(range.getResponseCode()==206,"WebM byte range supported");
+                eq(range.getInputStream().readAllBytes().length==4,"WebM range payload");
+                range.disconnect();
+            }
+        }finally {Files.deleteIfExists(webm);}
     }
 }

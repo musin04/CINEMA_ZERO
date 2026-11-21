@@ -14,6 +14,8 @@ public final class RoomAccess {
     private static final long TTL=3*60*60*1000L;
     private static final long ATTEMPT_WINDOW=60_000L;
     private final Map<String,Long> sessions=new LinkedHashMap<>();
+    private final Map<String,String> participantSessions=new HashMap<>();
+    private final Map<String,java.util.LinkedHashSet<String>> livePeers=new HashMap<>();
     private final Map<String,Failures> failedByAddress=new HashMap<>();
     public final String pin;
     public final String ownerSecret;
@@ -34,6 +36,8 @@ public final class RoomAccess {
     }
     private void prune(long now){
         sessions.entrySet().removeIf(item->item.getValue()<now);
+        participantSessions.values().removeIf(token->!sessions.containsKey(token));
+        livePeers.keySet().removeIf(token->!sessions.containsKey(token));
         failedByAddress.entrySet().removeIf(item->item.getValue().resetAt<now);
     }
     /** PIN is *additional* to the 160-bit room URL token, never a replacement. */
@@ -56,6 +60,61 @@ public final class RoomAccess {
         String session=randomHex(24);
         sessions.put(session,now+TTL);
         return session;
+    }
+    private String sessionToken(String rawCookie){
+        if(rawCookie==null||rawCookie.length()>2048)return null;
+        for(String part:rawCookie.split(";")){
+            String value=part.trim();
+            if(value.startsWith("cz_session=")){
+                String token=value.substring("cz_session=".length());
+                Long expiry=sessions.get(token);
+                if(expiry!=null&&expiry>System.currentTimeMillis())return token;
+            }
+        }
+        return null;
+    }
+    /** A guest cannot impersonate another participant ID using a different PIN session. */
+    public synchronized void bindPresence(String rawCookie,String client){
+        if(client==null||!client.matches("[A-Za-z0-9_-]{12,64}"))
+            throw new SecurityException("Participante inválido");
+        prune(System.currentTimeMillis());
+        String token=sessionToken(rawCookie);
+        if(token==null)throw new SecurityException("Sesión expirada");
+        String previous=participantSessions.get(client);
+        if(previous!=null&&!previous.equals(token))
+            throw new SecurityException("Identidad de participante ya vinculada");
+        if(participantSessions.size()>160)throw new SecurityException("Demasiados participantes");
+        participantSessions.put(client,token);
+    }
+    public synchronized void bindLivePeer(String rawCookie,String liveId){
+        if(liveId==null||!liveId.matches("[A-Za-z0-9_-]{16,64}"))
+            throw new SecurityException("LIVE ID inválido");
+        String token=sessionToken(rawCookie);
+        if(token==null)throw new SecurityException("Sesión expirada");
+        java.util.LinkedHashSet<String> peers=livePeers.computeIfAbsent(token,
+            ignored->new java.util.LinkedHashSet<>());
+        if(peers.size()>=8&&!peers.contains(liveId))
+            throw new SecurityException("Exceso de enlaces LIVE");
+        peers.add(liveId);
+    }
+    public synchronized void removeLivePeer(String rawCookie,String liveId){
+        String token=sessionToken(rawCookie);
+        if(token==null)return;
+        java.util.Set<String> peers=livePeers.get(token);
+        if(peers!=null){peers.remove(liveId);if(peers.isEmpty())livePeers.remove(token);}
+    }
+    /** Invalidate a participant's current PIN cookie and every LIVE peer bound to it. */
+    public synchronized java.util.Set<String> revokeParticipant(String client){
+        String token=participantSessions.remove(client);
+        if(token==null)return java.util.Collections.emptySet();
+        sessions.remove(token);
+        participantSessions.values().removeIf(value->token.equals(value));
+        java.util.Set<String> peers=livePeers.remove(token);
+        return peers==null?java.util.Collections.emptySet():
+            new java.util.LinkedHashSet<>(peers);
+    }
+    public synchronized boolean hasParticipant(String id){
+        return participantSessions.containsKey(id);
     }
     public synchronized boolean authenticated(String rawCookie){
         if(rawCookie==null||rawCookie.length()>2048)return false;

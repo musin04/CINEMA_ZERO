@@ -703,12 +703,19 @@ async function apply(shared,force=false){
   else show('Prepara este móvil una vez para activar su vídeo y sonido.');
   return;
  }
- if(!joined||!localVerified){
-  // Allow autoplay only after a real user gesture in this browser.
-  // A remote Play command cannot grant permission on another device.
-  if(!pausedNow()&&!primePending)pausedLocal();
-  if(localBlocked)show('Reproducción bloqueada aquí. Pulsa Activar aquí en este móvil.',true);
-  else show('Sala iniciada · pulsa Activar aquí en este móvil para ver y escuchar.');
+ if(!joined){
+  // Another device cannot activate this browser remotely.
+  if(!pausedNow())pausedLocal();
+  show('La sala está iniciada. Pulsa Activar aquí para ver y escuchar en este móvil.');
+  return;
+ }
+ if(!localVerified){
+  // The YouTube postMessage PLAYING acknowledgement is asynchronous. Never
+  // pause an ongoing user-gesture attempt while it is awaiting confirmation.
+  if(localBlocked)show('El navegador ha bloqueado el vídeo. Pulsa Activar aquí.',true);
+  else if(Date.now()-activationAttemptAt<5500)
+   show('Activación solicitada aquí. Confirmando reproducción y audio…');
+  else show('Sin confirmación de vídeo en este móvil. Toca Activar aquí.',true);
   return;
  }
  if(localBlocked){

@@ -35,6 +35,9 @@ Pega un enlace de un vídeo de YouTube: `https://www.youtube.com/watch?v=M7lc1UV
 - Algunos vídeos no permiten inserción (errores 101/150), son privados (100) o fallan por identificación del reproductor (153). CINEMA ZERO muestra una explicación.
 - No se requiere una clave de Google Cloud para el IFrame Player de vídeos públicos, pero el servicio de YouTube puede aplicar restricciones.
 
+### Compartir directamente desde YouTube
+En la aplicación YouTube, abre un vídeo compatible → pulsa **Compartir** → elige **CINEMA ZERO PRO**. El enlace se rellena automáticamente en la APK. Después inicia tu sala. Esta opción no descarga ni copia el vídeo.
+
 ### Cómo usarlo
 1. Activa **datos móviles** y un **punto de acceso Wi-Fi con Internet compartido** en tu realme.
 2. Conecta el otro teléfono a ese hotspot. Comprueba en su Chrome que puede abrir **youtube.com**; no necesita SIM ni datos propios.

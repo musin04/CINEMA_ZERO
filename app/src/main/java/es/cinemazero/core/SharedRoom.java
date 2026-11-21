@@ -51,6 +51,20 @@ public final class SharedRoom {
     public synchronized boolean canControl(boolean owner){
         return owner||guestControlsAllowed;
     }
+    /** Expel only a currently active guest; never expel a host identity. */
+    public synchronized Snapshot kickParticipant(String client){
+        if(client==null||!client.matches("[A-Za-z0-9_-]{12,64}"))
+            throw new IllegalArgumentException("Participante inválido");
+        ClientPresence presence=clients.get(client);
+        if(presence==null)throw new IllegalArgumentException("Participante no conectado");
+        if(presence.owner)throw new SecurityException("No puedes expulsar al anfitrión");
+        clients.remove(client);
+        return snapshot();
+    }
+    public synchronized boolean isGuest(String client){
+        ClientPresence who=clients.get(client);
+        return who!=null&&!who.owner;
+    }
     // Ephemeral LAN presence only. No accounts, IP addresses or persistence.
     private static final long PRESENCE_TTL_NANOS = 15_000_000_000L;
     private final Map<String, ClientPresence> clients = new LinkedHashMap<>();

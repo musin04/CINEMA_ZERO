@@ -706,9 +706,29 @@ video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. 
 
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
+ const wasEnded=localEnded;
  lastState=shared;
  const revisionChanged=shared.revision!==lastRevision;
  lastRevision=shared.revision;
+ if(shared.ended){
+  // Terminal state must be applied before any drift correction or play attempt.
+  localEnded=true;primePending=false;lastPlayCommandAt=0;
+  if(mediaReady&&!pausedNow())pausedLocal();
+  el('play').textContent='↺ Reproducir de nuevo';
+  el('partyState').textContent='✓ Vídeo finalizado';
+  el('activateCard').hidden=true;
+  updateProgress();
+  show('Vídeo terminado. Puedes repetirlo cuando quieras. No se inicia solo.');
+  sendPresence(true);
+  return;
+ }
+ if(wasEnded){
+  // A deliberate replay/seek has created a newer server revision.
+  localEnded=false;endReportedRevision=-1;
+  el('play').textContent='▶ Reproducir';
+  if(mediaReady&&!liveNow())seekLocal(limitTime(shared.position));
+  activationPanel();
+ }
  const connected=Number.isFinite(shared.connected)?shared.connected:0;
  const playingClients=Number.isFinite(shared.playingClients)?shared.playingClients:0;
  const blockedClients=Number.isFinite(shared.blocked)?shared.blocked:0;
@@ -726,6 +746,15 @@ async function apply(shared,force=false){
  activationPanel();
  if(!mediaReady){
   if(!mediaError)show('Preparando la fuente de vídeo…');
+  return;
+ }
+ // A completed short/video must never be synchronized to a timestamp beyond
+ // its duration. Some YouTube embeds return to frame zero when seekTo(end)
+ // is called, causing an infinite first-frames replay loop.
+ const d=durationNow();
+ if(shared.playing&&joined&&localVerified&&!liveNow()&&
+    Number.isFinite(d)&&d>0&&shared.position>d+.45){
+  finishLocal(true);
   return;
  }
  // Never seek an unprepared or buffering YouTube iframe on every poll.
@@ -809,9 +838,12 @@ async function poll(force=false){
   show('Se perdió la conexión con el anfitrión. Comprueba el Wi-Fi.',true);
  }finally{polling=false}
 }
-async function command(action,t){
+async function command(action,t,revision=null){
  try{
   const data=new URLSearchParams({action:action,time:String(Math.max(0,t))});
+  if(action==='end'&&Number.isSafeInteger(revision)){
+   data.set('revision',String(revision));
+  }
   const response=await fetch('/api/control/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},body:data,cache:'no-store'
   });
@@ -820,6 +852,10 @@ async function command(action,t){
  }catch(e){show('No se pudo enviar el control compartido: '+e.message,true)}
 }
 function activateHere(){
+ if(lastState&&lastState.ended){
+  show('El vídeo ha terminado. Pulsa Reproducir de nuevo para iniciar otra vez.');
+  return;
+ }
  if(!mediaReady){
   activationPanel();
   show('El vídeo todavía está cargando. Vuelve a tocar Activar cuando esté preparado.',true);
@@ -848,6 +884,11 @@ el('play').onclick=()=>{
  if(!mediaReady){activationPanel();show('Vídeo todavía no disponible.',true);return}
  joined=true;localBlocked=false;primePending=false;
  overlay.hidden=true;
+ if(lastState&&lastState.ended){
+  // Only this explicit press restarts a completed short/video for everyone.
+  command('replay',0);
+  return;
+ }
  if(lastState&&lastState.playing){
   // Local join must NEVER broadcast the participant's stale playhead.
   if(!liveNow())seekLocal(limitTime(lastState.position));
@@ -861,8 +902,15 @@ el('play').onclick=()=>{
  command('play',lastState?lastState.position:timeNow());
 };
 el('pause').onclick=()=>{const position=timeNow();pausedLocal();command('pause',position)};
-el('back').onclick=()=>{if(!liveNow())command('seek',limitTime(timeNow()-10))};
-el('forward').onclick=()=>{if(!liveNow())command('seek',limitTime(timeNow()+10))};
+el('back').onclick=()=>{
+ if(liveNow())return;
+ const pos=lastState&&lastState.ended?Math.max(0,lastState.position-10):timeNow()-10;
+ command('seek',limitTime(pos));
+};
+el('forward').onclick=()=>{
+ if(liveNow()||(lastState&&lastState.ended))return;
+ command('seek',limitTime(timeNow()+10));
+};
 el('sync').onclick=()=>poll(true);
 el('sound').onclick=()=>{
  if(!mediaReady)return;
@@ -874,7 +922,10 @@ el('sound').onclick=()=>{
 };
 seek.onpointerdown=()=>dragging=true;
 seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value))};
-seek.onchange=()=>{dragging=false;if(!liveNow())command('seek',Number(seek.value))};
+seek.onchange=()=>{
+ dragging=false;
+ if(!liveNow())command('seek',Number(seek.value));
+};
 
 function cinemaClearTimer(){
  if(cinemaHideTimer!==null){clearTimeout(cinemaHideTimer);cinemaHideTimer=null}

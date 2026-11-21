@@ -38,7 +38,7 @@ public final class TvRoomActivity extends Activity {
     private final Map<String,TvRoomLink.Endpoint> found=new LinkedHashMap<>();
     private TextView headline,connection,diagnostics,source;
     private EditText inviteInput,pinInput;
-    private LinearLayout roomList,sidebar;
+    private LinearLayout roomList,sidebar,videoOverlay;
     private FrameLayout screen;
     private PlayerView playerView;
     private Button connectButton,playButton,pauseButton,fullButton;
@@ -144,7 +144,7 @@ public final class TvRoomActivity extends Activity {
         add(sidebar,txt("PIN de seis números (solo lo facilita el anfitrión)",13,false),4);
         pinInput=new EditText(this);pinInput.setTextSize(22);pinInput.setTextColor(Color.WHITE);
         pinInput.setHint("000000");pinInput.setHintTextColor(0xff788cae);
-        pinInput.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        pinInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         pinInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});
         pinInput.setSingleLine(true);
         pinInput.setPadding(dp(14),dp(10),dp(14),dp(10));
@@ -171,7 +171,8 @@ public final class TvRoomActivity extends Activity {
         playerView=new PlayerView(this);
         screen.addView(playerView,new FrameLayout.LayoutParams(-1,-1));
 
-        LinearLayout overlay=new LinearLayout(this);overlay.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout overlay=new LinearLayout(this);videoOverlay=overlay;
+        overlay.setOrientation(LinearLayout.VERTICAL);
         overlay.setPadding(dp(15),dp(8),dp(15),dp(10));
         overlay.setBackgroundColor(0xdd0b1426);
         headline=txt("Pantalla lista para conectarse",18,true);
@@ -204,6 +205,7 @@ public final class TvRoomActivity extends Activity {
         View menu=sidebar.getParent().getParent();
         if(wide){
             menu.setVisibility(fullscreen?View.GONE:View.VISIBLE);
+            if(videoOverlay!=null)videoOverlay.setVisibility(fullscreen?View.GONE:View.VISIBLE);
             fullButton.setText(fullscreen?"◀ Salir de cine":"⛶ Pantalla cine");
             if(fullscreen)screen.requestFocus();else fullButton.requestFocus();
         }else{
@@ -402,6 +404,7 @@ public final class TvRoomActivity extends Activity {
         final TvRoomLink.Endpoint target=endpoint;
         final String session=cookie;
         final long started=SystemClock.elapsedRealtime();
+        final boolean playingBeforePoll=player!=null&&player.isPlaying();
         network.execute(()->{
             try{
                 HttpURLConnection connection=request(target.stateUrl(),session);
@@ -413,12 +416,12 @@ public final class TvRoomActivity extends Activity {
                 if(++polls%3==0){
                     Map<String,String> presence=new LinkedHashMap<>();
                     presence.put("id",presenceId);presence.put("name","Android TV");
-                    presence.put("status","playing".equals(statusForPresence())?"playing":"ready");
+                    presence.put("status",playingBeforePoll?"playing":"ready");
                     try{post(target.baseUrl()+"/api/presence/"+target.token,session,presence);}
                     catch(IOException ignored){}
                 }
                 ui.post(()->{
-                    if(myGeneration!=generation)return;
+                    if(myGeneration!=generation||!active)return;
                     synchronizing=false;
                     updateMedia(state,rtt);
                     schedulePoll();
@@ -433,10 +436,6 @@ public final class TvRoomActivity extends Activity {
             }
         });
     }
-    private String statusForPresence(){
-        return player!=null&&player.isPlaying()?"playing":"ready";
-    }
-
     private void ensurePlayer(){
         if(player!=null)return;
         player=new ExoPlayer.Builder(this).build();
@@ -538,7 +537,8 @@ public final class TvRoomActivity extends Activity {
         if(cookie!=null){ensurePlayer();pollRoom(true);}
     }
     @Override protected void onPause(){
-        active=false;ui.removeCallbacks(pollTask);stopDiscovery();
+        active=false;generation++;synchronizing=false;
+        ui.removeCallbacks(pollTask);stopDiscovery();
         if(player!=null){playerView.setPlayer(null);player.release();player=null;activeSource=-1;}
         super.onPause();
     }

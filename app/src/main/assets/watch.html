@@ -613,7 +613,7 @@ body.tv-mode .footer{font-size:15px}
 </section>
 <section class="room-people" aria-label="Participantes y permisos de sala">
  <div class="people-heading"><div>
-  <span class="people-kicker">SALA PRIVADA · WIFI LOCAL</span>
+  <span class="people-kicker">NEXUS · CAPACIDADES DE RECEPTORES</span>
   <h2>Participantes</h2>
   <p id="roomRole">Comprobando permisos de sala…</p>
  </div><button class="btn btn-quiet" id="renameGuest" type="button">✎ Mi nombre</button></div>
@@ -693,7 +693,10 @@ function renderPeople(shared){
  el('participants').textContent=people.length?people.map(p=>
   (p.owner?'🎬 ':'● ')+String(p.name||'Invitado')+' · '+
   ({playing:'Reproduciendo',ready:'Preparado',blocked:'Bloqueado',
-    error:'Error',loading:'Conectando'}[p.state]||'Conectado')
+    error:'Error',loading:'Conectando'}[p.state]||'Conectado')+
+  (String(p.capabilities||'').startsWith('engine=media3')?' · Media3':
+   format==='dash'&&String(p.capabilities||'').includes('dash=no')?' · ⚠ sin DASH':
+   format==='mkv'||format==='ts'?' · ⚠ comprobar códecs':'')
  ).join('   ·   '):'Esperando participantes…';
  el('roomRole').textContent=isHost?'Eres el anfitrión · acceso privado':
   'Eres invitado · controles '+(shared.guestControls?'permitidos':'del anfitrión');
@@ -1117,7 +1120,8 @@ async function sendPresence(force=false){
  if(!force&&now-lastPresenceAt<2600)return;
  lastPresenceAt=now;
  try{
-  const body=new URLSearchParams({id:presenceId,status:localState(),name:displayName});
+  const body=new URLSearchParams({id:presenceId,status:localState(),
+   name:displayName,caps:browserCapabilities()});
   const result=await fetch('/api/presence/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
     'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},

@@ -174,7 +174,11 @@ public final class MainActivity extends Activity {
         LinearLayout body=new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(16),dp(23),dp(16),dp(34));
-        scroll.addView(body);setContentView(scroll);
+        FrameLayout centered=new FrameLayout(this);
+        FrameLayout.LayoutParams contentWidth=new FrameLayout.LayoutParams(
+            getResources().getConfiguration().screenWidthDp>=900?dp(860):-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        centered.addView(body,contentWidth);
+        scroll.addView(centered);setContentView(scroll);
 
         // Branded header with original typography and calm, low-glare color contrast.
         LinearLayout header=new LinearLayout(this);
@@ -282,6 +286,14 @@ public final class MainActivity extends Activity {
             catch(Exception e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}
         });
         net.addView(text("MP4/HLS: solo el anfitrión necesita Internet. YouTube: el invitado debe poder acceder a YouTube mediante el hotspot del anfitrión. No sirve una Wi-Fi sin salida exterior.",12,0xff93a8c9));
+        Button tvMode=button("▣  Abrir receptor para tablet o TV");
+        addButton(net,tvMode,false);
+        tvMode.setOnClickListener(v->{
+            Intent guest=new Intent(this,TvRoomActivity.class);
+            if(currentRoomUrl!=null)guest.setData(Uri.parse(currentRoomUrl));
+            startActivity(guest);
+        });
+        net.addView(text("Android TV: la APK incluye un acceso desde el lanzador del televisor para entrar con mando y PIN. La sala se descubre por Wi-Fi si mDNS está disponible.",12,0xff93a8c9));
 
         LinearLayout live=panel(body);
         live.addView(kicker("03  /  TU SALA"));
@@ -381,7 +393,7 @@ public final class MainActivity extends Activity {
             .setAction(ShareService.ACTION_LIVE_STOP)));
         cast.addView(text("Android solicitará autorización para cada sesión. El audio interno de apps protegidas no se captura; el micrófono es opcional y requiere permiso. El QR privado de la sala permanece igual.",12,0xff9eacc6));
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  1.2 LIVE + DIAGNÓSTICO"));
+        body.addView(kicker("CINEMA ZERO  ·  1.3 MÓVIL + TABLET + ANDROID TV"));
         body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 

@@ -1,4 +1,4 @@
-# CINEMA ZERO 0.4.0 PRO — Cine compartido con YouTube
+# CINEMA ZERO 0.5.0 STUDIO — Modo cine, YouTube limpio y controles siempre visibles
 
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
 
@@ -16,11 +16,31 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - **Compartir invitación** mediante el menú Android; solo el anfitrión instala la APK.
 - **Unirme**: cada invitado puede iniciar su reproducción sin reiniciar la posición de toda la sala.
 - Controles compartidos: reproducir, pausar, avanzar/retroceder 10 s y saltar a otra posición.
-- Modo de pantalla completa, indicador de conexión y tiempo de respuesta local.
+- Modo cine ampliado con controles siempre visibles, indicador de conexión y tiempo de respuesta local.
 - Sincronización aproximada por sondeo cada 900 ms con corrección de desfases >1,15 s. **No equivale a sincronía perfecta al milisegundo**.
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## NUEVO en 0.5.0 STUDIO — interfaz profesional y modo cine
+
+- Reproductor completamente rediseñado: interfaz oscura de alto contraste, barra de progreso, botones claros, controles de sonido **local**, estado de sala, latencia medida y calidad cuando la fuente la permite.
+- Salas YouTube con `controls=0`, `fs=0` y `playsinline=1` en el **reproductor oficial**. Esto evita mostrar su barra de controles habitual y su botón de fullscreen; no elimina marcas, anuncios, avisos u otros elementos de YouTube.
+- **Modo cine**: pantalla ampliada administrada por CINEMA ZERO, sin entrar al fullscreen interno del iframe de YouTube. Mantiene Reproducir, Pausa, ±10 s, Sonido, Sincronizar y Volver. Por HTTP local se usa CSS fullscreen-like (puede permanecer visible la barra del navegador); en contextos seguros se intenta la Fullscreen API sobre la tarjeta completa, nunca solo el iframe.
+- **Acceso rápido al modo cine** y botón de vuelta accesible en vertical y horizontal. No hace falta perder controles para ver el vídeo más grande.
+- **Se corrige el retroceso accidental:** si otro dispositivo ya está reproduciendo, pulsar Reproducir para unirse no vuelve a poner la sala a 00:00.
+- Interfaz Android renovada con panel de bienvenida, reconocimiento de YouTube/HLS/HTTPS, información sobre el tipo de conexión y botón para cargar un ejemplo YouTube.
+- Pruebas de lógica de reproductor en Node VM (sin navegación real), detección de regresiones MP4/HLS, controles YouTube y modo cine; pruebas JVM y compilación Android continúan en GitHub Actions.
+
+### Prueba en tu realme
+1. Instala la APK `CINEMA-ZERO-APK` de la última ejecución verde de **main**.
+2. Activa datos móviles y hotspot si utilizas YouTube. Conecta el móvil invitado y verifica que `youtube.com` funciona desde su Chrome.
+3. Pulsa «Cargar ejemplo oficial de YouTube», inicia la sala y abre el QR.
+4. En el navegador invitado pulsa «Reproducir» y «⛶ Modo cine». Comprueba que **los controles de CINEMA ZERO permanecen al pie del vídeo**.
+5. Usa Volver, Pausar, +10 s, −10 s, Silenciar y Sincronizar. Comprueba que entrar tarde en la sala no reinicia a los demás.
+6. Repite con MP4 local y HLS para descartar regresiones.
+
+**Limitación:** YouTube decide qué elementos de su reproductor y qué funciones puede mostrar, y puede cambiarlo sin aviso. Algunos vídeos no admiten incrustación. No retiramos ni bloqueamos anuncios, marca ni salvaguardas de la plataforma. No hay captura universal de otras aplicaciones en 0.5.0.
 
 ## NUEVO en 0.4.0: salas YouTube con reproductor oficial
 

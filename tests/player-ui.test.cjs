@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -24,7 +24,8 @@ function makeMock(format, options={}) {
   const el={id,hidden:false,textContent:'',value:'',className:'',disabled:false,
    classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
-   replaceChildren(){this.children=[]},add(x){(this.children||=[]).push(x)},
+   replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
+   add(x){(this.children||=[]).push(x)},
    play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true},
    canPlayType(){return 'maybe'},paused:true,currentTime:0,duration:120,
    requestFullscreen(){this.calledNative=true;return Promise.resolve()}
@@ -32,8 +33,18 @@ function makeMock(format, options={}) {
   elements.set(id,el);return el;
  }
  let shared={playing:true,ended:false,position:42,revision:1,guestControls:false,participants:[]};
- let posts=[],presence=[],loginCalls=[],permissionChanges=[],ytOptions=null,ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
- let timeoutCalls=[],nextTimeoutId=0;
+ if(options.queue)shared={
+  ...shared,revision:5,position:10,queueRevision:1,sourceEpoch:1,autoNext:true,
+  queueIndex:0,
+  source:{id:11,title:'Primer vídeo',format:'mp4',youtubeId:''},
+  queue:[
+   {id:11,title:'Primer vídeo',format:'mp4',current:true},
+   {id:12,title:'Siguiente YouTube',format:'youtube',current:false}
+  ]
+ };
+ let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],sockets=[],ytOptions=null,
+  ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
+ let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[];
  const mockYT={Player:function(id,options){
    ytOptions=options;
    const yt={getCurrentTime(){return ytPosition},getDuration(){return 120},
@@ -44,12 +55,16 @@ function makeMock(format, options={}) {
       ytState=1;options.events.onStateChange({data:1});
     },
     pauseVideo(){ytState=2;options.events.onStateChange({data:2})},
-    mute(){ytMuted=true},unMute(){ytMuted=false}};
+    mute(){ytMuted=true},unMute(){ytMuted=false},destroy(){ytState=2}};
    options.events.onReady();
    return yt;
  }};
  const document={getElementById:element,
-  createElement(tag){return {tag,src:'',onload:null,onerror:null}},
+  createElement(tag){return {tag,src:'',onload:null,onerror:null,children:[],className:'',
+   textContent:'',disabled:false,setAttribute(name,value){this[name]=value},
+   append(...children){this.children.push(...children)},
+   replaceChildren(...children){this.children=children}
+  }},
   head:{appendChild(node){
    if(node.src==='https://www.youtube.com/iframe_api')setImmediate(()=>context.window.onYouTubeIframeAPIReady());
   }},
@@ -60,17 +75,63 @@ function makeMock(format, options={}) {
  };
  const saved=new Map();
  const window={
-  location:{origin:'http://192.168.43.1:8765',pathname:'/room/testroom',
+  location:{origin:'http://192.168.43.1:8765',host:'192.168.43.1:8765',pathname:'/room/testroom',
    hash:options.noPin?'':(options.owner===false?'#pin=123456':'#pin=123456&owner=secretowner')},
   sessionStorage:{getItem(k){return saved.get(k)||null},setItem(k,v){saved.set(k,v)}},
   history:{replaceState(){}},prompt(){return 'Invitado de prueba'},
   isSecureContext:false,addEventListener(){},document,YT:mockYT
  };
+ if(options.websocket){
+  window.WebSocket=class{
+   constructor(url){this.url=url;this.readyState=0;this.sent=[];sockets.push(this)}
+   open(){this.readyState=1;if(this.onopen)this.onopen()}
+   send(value){this.sent.push(value)}
+   state(value){if(this.onmessage)this.onmessage({data:JSON.stringify({kind:'state',state:value})})}
+   close(){this.readyState=3;if(this.onclose)this.onclose()}
+  };
+ }
  const fetch=async(url,request)=>{
   if(String(url).includes('/api/join/')){
    loginCalls.push(Object.fromEntries(request.body.entries()));
    if(options.rejectPin)return {ok:false,status:403};
    return {ok:true,async json(){return {joined:true,owner:options.owner!==false}}};
+  }
+  if(String(url).includes('/api/queue/')){
+   const payload=Object.fromEntries(request.body.entries());queueActions.push(payload);
+   if(options.queue){
+    const oldId=shared.source.id;
+    if(payload.action==='next'&&shared.queueIndex<shared.queue.length-1)shared.queueIndex++;
+    if(payload.action==='previous'&&shared.queueIndex>0)shared.queueIndex--;
+    if(payload.action==='auto-off')shared.autoNext=false;
+    if(payload.action==='auto-on')shared.autoNext=true;
+    if(payload.action==='add')shared.queue.push({
+     id:100+queueActions.length,title:payload.title||'Nuevo vídeo',
+     format:'mp4',current:false
+    });
+    if(payload.action==='remove'&&shared.queue.length>1){
+     const removed=shared.queue.findIndex(t=>String(t.id)===payload.id);
+     if(removed>=0)shared.queue.splice(removed,1);
+     shared.queueIndex=Math.min(shared.queueIndex,shared.queue.length-1);
+    }
+    if(payload.action==='up'||payload.action==='down'){
+     const from=shared.queue.findIndex(t=>String(t.id)===payload.id);
+     const to=from+(payload.action==='up'?-1:1);
+     if(from>=0&&to>=0&&to<shared.queue.length){
+      const now=shared.queue[shared.queueIndex].id;
+      const [item]=shared.queue.splice(from,1);shared.queue.splice(to,0,item);
+      shared.queueIndex=shared.queue.findIndex(t=>t.id===now);
+     }
+    }
+    const current=shared.queue[shared.queueIndex];
+    shared.queue.forEach(t=>t.current=t===current);
+    if(current.id!==oldId){
+     shared.source={id:current.id,title:current.title,format:current.format,
+      youtubeId:current.format==='youtube'?'M7lc1UVf-VE':''};
+     shared.sourceEpoch++;shared.position=0;shared.playing=true;shared.ended=false;
+    }
+    shared.queueRevision++;shared.revision++;
+   }
+   return {ok:true,async json(){return {...shared}}};
   }
   if(String(url).includes('/api/permissions/')){
    const payload=Object.fromEntries(request.body.entries());
@@ -104,7 +165,7 @@ function makeMock(format, options={}) {
  };
  const context={
   document,window,fetch,Option:class{constructor(label,value){this.label=label;this.value=value}},
-  setInterval(){},
+  setInterval(fn){intervalCallbacks.push(fn)},
   setTimeout(fn,delay=0){const id=++nextTimeoutId;timeoutCalls.push({id,fn,delay});return id},
   clearTimeout(id){timeoutCalls=timeoutCalls.filter(timer=>timer.id!==id)},
   performance:{now(){return 15}},URLSearchParams,console,
@@ -114,7 +175,8 @@ function makeMock(format, options={}) {
    .replace('__ROOM_FORMAT__',format)
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
- return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,yt(){return ytOptions},
+ return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,sockets,
+   runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
    setShared(s){shared=s},getShared(){return shared},listen:listeners,presence,
    blockNextPlay(value){shouldBlock=value},
@@ -356,6 +418,48 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!m.element('stage').classList.contains('controls-visible'),'screen taps cannot unlock control lock');
  m.element('controlReveal').onclick();
  assert(m.element('stage').classList.contains('controls-visible'),'only the rail unlocks controls');
+
+
+ const queue=makeMock('mp4',{queue:true});
+ await tick();await tick();await tick();
+ assert.equal(queue.element('queueItems').children.length,2,'queue shows two room tracks');
+ assert(!queue.element('queueHost').hidden,'host can manage watch queue');
+ assert(queue.element('queueMeta').textContent.includes('2 vídeos'),'queue shows item count');
+ queue.element('queueUrl').value='https://media.example.net/third.mp4';
+ queue.element('queueTitle').value='Tercero';
+ queue.element('queueAdd').onclick();
+ await tick();await tick();
+ assert.equal(queue.queueActions.at(-1).action,'add','host submits new playlist track');
+ assert.equal(queue.getShared().queue.length,3,'playlist is shared server-side');
+ queue.element('queueAuto').onclick();
+ await tick();await tick();
+ assert.equal(queue.getShared().autoNext,false,'host can disable auto-next');
+ queue.element('queueNext').onclick();
+ await tick();await tick();await tick();
+ assert.equal(queue.getShared().source.format,'youtube','host next selects official YouTube track');
+ assert(queue.element('youtubeHolder').hidden===false,'player changes source without new room');
+ assert(queue.yt(),'YouTube player reinitializes after MP4');
+ assert.equal(queue.getShared().sourceEpoch,2,'source epoch increments after switch');
+ assert(queue.element('queueMeta').textContent.includes('2/3'),'queue index follows host next');
+
+ const realtime=makeMock('mp4',{queue:true,websocket:true});
+ await tick();await tick();
+ assert.equal(realtime.sockets.length,1,'authenticated browser opens LAN WebSocket');
+ assert(realtime.sockets[0].url.endsWith('/ws/testroom'),'WebSocket uses same-room endpoint');
+ realtime.sockets[0].open();
+ assert(realtime.element('queueConnection').textContent.includes('Tiempo real'),'WS live status visible');
+ const pushed={...realtime.getShared(),queueRevision:8,revision:9,
+  queue:[{id:11,title:'Primer vídeo',format:'mp4',current:true}]};
+ realtime.sockets[0].state(pushed);
+ await tick();await tick();
+ assert(realtime.element('queueMeta').textContent.includes('1 vídeos'),
+  'WS state updates queue without HTTP polling');
+ realtime.runIntervals();
+ assert(realtime.sockets[0].sent.some(s=>String(s).startsWith('ping:')),
+  'client probes WebSocket round-trip delay');
+ realtime.sockets[0].close();
+ assert(realtime.element('queueConnection').textContent.includes('HTTP'),
+  'connection loss activates fallback status');
 
  const h=makeMock('hls');
  await tick();

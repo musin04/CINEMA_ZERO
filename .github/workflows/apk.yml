@@ -1,35 +1,49 @@
-name: Compilar CINEMA ZERO APK
+name: CINEMA ZERO | Android CI
 on:
-  workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, feat/**]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cinema-zero-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   apk:
+    name: JVM tests + Android APK
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Preparar Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Probar servidor HTTP y sincronización en JVM
+      - name: JVM integration tests (no SDK required)
         run: |
           mkdir -p .test-classes
           javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/RoomHttpServerSmokeTest.java
-          java -cp .test-classes RoomHttpServerSmokeTest
-      - name: Compilar APK debug
-        run: gradle :app:assembleDebug --stacktrace
-      - name: Publicar APK
+          java -ea -cp .test-classes RoomHttpServerSmokeTest
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK 35
+        shell: bash
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build Android 15 compatible debug APK
+        run: gradle --no-daemon :app:assembleDebug --stacktrace
+      - name: Publish installation APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: CINEMA-ZERO-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14

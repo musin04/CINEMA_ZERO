@@ -41,12 +41,14 @@ public final class RoomQueueTest {
                 "only https video sources");
             rejected(()->room.queue.add("Bad","https://127.0.0.1/movie.mkv"),
                 "early SSRF guard rejects loopback destinations");
-            long matroska=room.queue.add("Matroska","https://cdn.example.com/movie.mkv");
-            long mpeg=room.queue.add("MPEG-TS","https://cdn.example.com/stream.ts");
-            long dash=room.queue.add("DASH VOD","https://cdn.example.com/master.mpd");
-            eq(room.queue.toJson().contains("\\"format\\":\\"mkv\\""),"queue represents MKV container");
-            eq(room.queue.toJson().contains("\\"format\\":\\"ts\\""),"queue represents MPEG-TS");
-            eq(room.queue.toJson().contains("\\"format\\":\\"dash\\""),"queue represents DASH VOD");
+            es.cinemazero.core.RoomQueue expanded=
+                new es.cinemazero.core.RoomQueue("Test NEXUS",path.toFile(),null);
+            expanded.add("Matroska","https://cdn.example.com/movie.mkv");
+            expanded.add("MPEG-TS","https://cdn.example.com/stream.ts");
+            expanded.add("DASH VOD","https://cdn.example.com/master.mpd");
+            eq(expanded.toJson().contains("\"format\":\"mkv\""),"queue represents MKV");
+            eq(expanded.toJson().contains("\"format\":\"ts\""),"queue represents MPEG-TS");
+            eq(expanded.toJson().contains("\"format\":\"dash\""),"queue represents DASH VOD");
             SharedRoom.Snapshot before=room.command("play",0);
             SharedRoom.Snapshot next=room.command("end",10,before.revision);
             eq(next.playing&&!next.ended,"next video automatically starts shared clock");

@@ -32,12 +32,12 @@ function makeMock(format) {
   elements.set(id,el);return el;
  }
  let shared={playing:true,position:42,revision:1};
- let posts=[],presence=[],ytOptions=null,ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false;
+ let posts=[],presence=[],ytOptions=null,ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0;
  const mockYT={Player:function(id,options){
    ytOptions=options;
    const yt={getCurrentTime(){return ytPosition},getDuration(){return 120},
-    getPlayerState(){return ytState},seekTo(n){ytPosition=n},
+    getPlayerState(){return ytState},seekTo(n){ytPosition=n;seekCalls++},
     getIframe(){return {setAttribute(){}}},
     playVideo(){
       if(shouldBlock){options.events.onAutoplayBlocked();return}
@@ -89,7 +89,7 @@ function makeMock(format) {
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,yt(){return ytOptions},
-   getMuted(){return ytMuted},getYtPosition(){return ytPosition},
+   getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
    setShared(s){shared=s},listen:listeners,presence,
    blockNextPlay(value){shouldBlock=value},
    fireYouTubeState(state){ytState=state;ytOptions.events.onStateChange({data:state})},
@@ -114,6 +114,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!y.element('activateCard').hidden,'first device activation prompt visible');
  assert(!y.element('activateNow').disabled,'activation button available after YouTube loads');
  assert(y.element('activateHint').textContent.includes('cada teléfono'),'first-start instructions mention per-browser gesture');
+ assert.equal(y.getSeekCalls(),0,'remote play must not seek an unarmed YouTube player');
+ y.element('sync').onclick();
+ await tick();await tick();
+ assert.equal(y.getSeekCalls(),0,'manual sync cannot thrash YouTube buffer before activation');
+
 
  y.element('full').onclick();
  assert(y.element('body').classList.contains('theater-open'),'theater mode opens');
@@ -152,11 +157,23 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!y.element('activateCard').hidden,'autoplay block must reopen local activation');
  assert(y.element('activateTitle').textContent.includes('bloqueada'),'blocked state is visible');
  assert(y.presence.some(x=>x.status==='blocked'),'presence reports blocked browser');
+ const seeksAtBlock=y.getSeekCalls();
+ y.element('sync').onclick();
+ await tick();await tick();
+ assert.equal(y.getSeekCalls(),seeksAtBlock,'blocked YouTube player must not be re-seeked repeatedly');
+
  y.blockNextPlay(false);
  y.element('activateNow').onclick();
  await tick();await tick();
  assert(y.element('activateCard').hidden,'real playback confirmation hides prompt');
  assert(y.presence.some(x=>x.status==='playing'),'presence contains verified playing status');
+ y.fireYouTubeState(3);
+ const bufferingSeekCalls=y.getSeekCalls();
+ y.element('sync').onclick();
+ await tick();await tick();
+ assert.equal(y.getSeekCalls(),bufferingSeekCalls,'buffering YouTube player is never re-seeked');
+ y.fireYouTubeState(1);
+
  const initialPosts=y.posts.length;
  y.element('play').onclick();
  await tick();await tick();

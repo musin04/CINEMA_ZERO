@@ -21,7 +21,7 @@ function makeMock(format, options={}) {
  function element(id){
   if(elements.has(id))return elements.get(id);
   const classes=new Set();
-  const el={id,hidden:false,textContent:'',value:'',className:'',disabled:false,
+  const el={id,hidden:['diagPanel','liveSection','liveVideo','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,
    classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},

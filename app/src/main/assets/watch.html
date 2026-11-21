@@ -424,6 +424,39 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 .owner-tools span{font-size:12px;color:#cedbec}
 @media(max-width:530px){.room-people{padding:14px}.people-heading{flex-wrap:wrap}}
 
+
+/* Watch Party 1.1: queue is secondary to the video, with owner-only controls. */
+.queue-section{margin:14px 0 18px;border-radius:18px;padding:clamp(14px,2vw,20px);
+ background:#111925;border:1px solid #2e3c50}
+.queue-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.queue-heading h2{font-size:20px;letter-spacing:-.02em;margin:4px 0}
+.queue-heading p{font-size:12px;color:#a7b5cc;margin:0}
+.queue-connection{font-size:11px;color:#acb9d0;border:1px solid #42546a;
+ padding:7px 10px;border-radius:99px;white-space:nowrap}
+.queue-connection.live{color:#9ce8cf;border-color:#3c816f}
+.queue-items{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+.queue-item{display:flex;gap:10px;align-items:center;border:1px solid #293c54;
+ background:#1b2736;border-radius:12px;padding:9px 11px;min-height:52px}
+.queue-item.current{border-color:#717fc3;background:#263553}
+.queue-item-title{font-size:13px;font-weight:700;color:#f1f3ff;min-width:0;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.queue-item-format{font-size:10px;color:#a9bbd0;text-transform:uppercase;margin-right:4px}
+.queue-item button{color:#e0e8f7;background:#2e3b50;border:1px solid #44536e;
+ border-radius:9px;min-width:35px;height:36px;cursor:pointer}
+.queue-item button:disabled{opacity:.4;cursor:not-allowed}
+.queue-host{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;margin-top:15px;
+ padding-top:15px;border-top:1px solid #2d4054}
+.queue-host[hidden]{display:none!important}
+.queue-host label{font-size:12px;color:#b8c5dd;font-weight:700}
+.queue-host input{width:100%;background:#0e1723;color:#fff;border:1px solid #40506b;
+ border-radius:10px;padding:12px;min-width:0}
+.queue-host input:focus{outline:2px solid #97a7f9;outline-offset:1px}
+.queue-buttons{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px}
+.queue-buttons .btn{flex:1 1 auto}
+@media(max-width:650px){.queue-host{grid-template-columns:1fr}
+ .queue-host label,.queue-host input{grid-column:1}
+ .queue-item-format{display:none}.queue-heading{flex-wrap:wrap}}
+
 </style>
 </head>
 <body>
@@ -441,7 +474,7 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">SMART ROOMS 1.0</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">WATCH PARTY 1.1</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">CINEMA ZERO / PRIVATE SCREENING</div>
@@ -502,6 +535,26 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
  </button>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
+<section class="queue-section" aria-label="Lista de reproducción compartida">
+ <div class="queue-heading"><div>
+  <span class="people-kicker">PLAYLIST · WATCH PARTY</span>
+  <h2>Próximos vídeos</h2>
+  <p id="queueMeta">Preparando la lista…</p>
+ </div><span id="queueConnection" class="queue-connection">HTTP de respaldo</span></div>
+ <div id="queueItems" class="queue-items" aria-live="polite">Cargando contenido…</div>
+ <div id="queueHost" class="queue-host" hidden>
+  <label for="queueTitle">Título opcional</label>
+  <input id="queueTitle" type="text" maxlength="72" placeholder="Nombre del siguiente vídeo"/>
+  <label for="queueUrl">URL directa MP4 / WebM / HLS o YouTube</label>
+  <input id="queueUrl" type="url" maxlength="1800" placeholder="https://…/video.mp4"/>
+  <div class="queue-buttons">
+   <button id="queueAdd" class="btn btn-primary" type="button">+ Añadir vídeo</button>
+   <button id="queueNext" class="btn btn-quiet" type="button">Siguiente ▶</button>
+   <button id="queuePrevious" class="btn btn-quiet" type="button">◀ Anterior</button>
+   <button id="queueAuto" class="btn btn-quiet" type="button">Autoavance: sí</button>
+  </div>
+ </div>
+</section>
 <section class="room-people" aria-label="Participantes y permisos de sala">
  <div class="people-heading"><div>
   <span class="people-kicker">SALA PRIVADA · WIFI LOCAL</span>
@@ -525,7 +578,7 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · 1.0 SMART ROOMS · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · 1.1 WATCH PARTY · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';

@@ -24,8 +24,9 @@ jobs:
       - name: JVM integration tests (no SDK required)
         run: |
           mkdir -p .test-classes
-          javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/RoomHttpServerSmokeTest.java
+          javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/*.java
           java -ea -cp .test-classes RoomHttpServerSmokeTest
+          java -ea -cp .test-classes HlsRelayTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -40,6 +41,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Validate player JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          markup = Path('app/src/main/assets/watch.html').read_text(encoding='utf8')
+          embedded = re.findall(r'<script>(.*?)</script>', markup, re.S)
+          assert len(embedded) == 1, 'Expected one inline player script'
+          Path('/tmp/cinema-player.js').write_text(embedded[0],encoding='utf8')
+          PY
+          node --check /tmp/cinema-player.js
       - name: Bundle HLS.js for offline guests
         shell: bash
         run: |

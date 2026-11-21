@@ -220,7 +220,7 @@ public final class MainActivity extends Activity {
         LinearLayout content=panel(body);
         content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
         content.addView(headline("¿Qué vemos hoy?",22));
-        content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube",13,0xffa9b8d2));
+        content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube · NEXUS",13,0xffa9b8d2));
         gap(content,8);
         chosenText=text("Todavía no has seleccionado ningún archivo",13,0xffd6e2f8);
         chosenText.setPadding(dp(12),dp(12),dp(12),dp(12));
@@ -639,10 +639,12 @@ public final class MainActivity extends Activity {
                 return;
             }
             FormatSupport.Kind kindDetected=FormatSupport.detect(raw);
-            if(youtubeId==null&&!FormatSupport.browserGuestCandidate(kindDetected)){
-                statusText.setText("Este formato ("+FormatSupport.label(kindDetected)+") solo está habilitado en la vista previa Media3 del anfitrión. El navegador invitado requiere conversión o soporte web.");
+            if(youtubeId==null&&!FormatSupport.nativePreviewCandidate(kindDetected)){
+                statusText.setText("Contenedor no identificado o incompatible: selecciona MP4, WebM, MKV, TS, HLS o DASH.");
                 return;
             }
+            if(!FormatSupport.browserGuestCandidate(kindDetected))
+                Toast.makeText(this,"Esta fuente requiere un receptor Media3 compatible. La web indicará su limitación.",Toast.LENGTH_LONG).show();
             kind = "url"; path = raw;
             title = youtubeId == null ? "Vídeo compartido" : "YouTube · Ver juntos";
             if (youtubeId != null) {
@@ -652,10 +654,12 @@ public final class MainActivity extends Activity {
             }
         } else if (localPath != null && new File(localPath).isFile()) {
             FormatSupport.Kind localKind=FormatSupport.detect(localPath);
-            if(!FormatSupport.browserGuestCandidate(localKind)){
-                statusText.setText("MKV y MPEG-TS se reproducen en Media3, pero no se pueden compartir directamente con Chrome. Usa «Vista previa PRO» o convierte a MP4/WebM.");
+            if(!FormatSupport.nativePreviewCandidate(localKind)){
+                statusText.setText("Formato local no compatible con Media3.");
                 return;
             }
+            if(!FormatSupport.browserGuestCandidate(localKind))
+                Toast.makeText(this,"Los receptores Android Media3 pueden abrir este archivo; algunos navegadores no. Comprueba los códecs.",Toast.LENGTH_LONG).show();
             kind = "file"; path = localPath; title = localTitle;
         } else {
             statusText.setText("Selecciona un vídeo compatible o pega una URL HTTPS directa."); return;

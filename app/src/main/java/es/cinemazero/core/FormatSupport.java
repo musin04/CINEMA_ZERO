@@ -34,7 +34,7 @@ public final class FormatSupport {
         return kind==Kind.MP4||kind==Kind.WEBM||kind==Kind.MATROSKA||kind==Kind.MPEG_TS;
     }
     public static boolean browserGuestCandidate(Kind kind) {
-        return kind==Kind.MP4||kind==Kind.WEBM||kind==Kind.HLS||kind==Kind.YOUTUBE;
+        return kind==Kind.MP4||kind==Kind.WEBM||kind==Kind.HLS||kind==Kind.DASH||kind==Kind.YOUTUBE;
     }
     public static boolean nativePreviewCandidate(Kind kind) {
         return kind!=Kind.YOUTUBE&&kind!=Kind.UNKNOWN;

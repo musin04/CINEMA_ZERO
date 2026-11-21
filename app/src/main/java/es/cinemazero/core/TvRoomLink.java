@@ -23,6 +23,9 @@ public final class TvRoomLink {
         public String mediaUrl(long sourceId){
             return baseUrl()+"/media/"+token+"?source="+sourceId;
         }
+        public String dashUrl(long sourceId){
+            return baseUrl()+"/dash/"+token+"/master.mpd?source="+sourceId;
+        }
         public String hlsUrl(long sourceId){
             return baseUrl()+"/hls/"+token+"/master.m3u8?source="+sourceId;
         }

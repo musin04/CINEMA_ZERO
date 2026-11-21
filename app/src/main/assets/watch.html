@@ -653,7 +653,7 @@ const el=id=>document.getElementById(id);
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');
 const connection=el('connection'),status=el('status'),statusText=el('statusText');
-let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,yt=null;
+let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,dash=null,yt=null;
 let mediaReady=false,mediaError=null,playingAt=0,muted=false,lastPlayCommandAt=0;
 let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
@@ -1261,9 +1261,18 @@ function setSourceInfo(){
   return;
  }
  el('source').textContent=format==='hls'?'Vídeo HLS · calidad adaptativa':
-  format==='webm'?'WebM compartido':'Vídeo local / MP4';
+  format==='webm'?'WebM compartido':format==='dash'?'MPEG-DASH adaptativo':
+   format==='mkv'?'Matroska MKV · Media3':format==='ts'?'MPEG-TS · Media3':'Vídeo local / MP4';
  el('mode').textContent=format==='hls'?'El anfitrión retransmite los segmentos':'Sin Internet para los invitados';
- el('modeChip').textContent=format==='hls'?'HLS LIVE':format==='webm'?'WEBM':'MP4 LOCAL';
+ el('modeChip').textContent=format==='hls'?'HLS LIVE':format==='dash'?'DASH VOD':
+   format==='webm'?'WEBM':format==='mkv'?'MKV':format==='ts'?'MPEG-TS':'MP4 LOCAL';
+ if(format==='dash'){
+  el('sourceHelp').textContent='MPEG-DASH VOD sin DRM: el anfitrión sirve el manifiesto y segmentos firmados por LAN, sin CDN externo para el invitado.';
+  el('mode').textContent='DASH.js local · MPD y segmentos firmados';
+ }else if(format==='mkv'||format==='ts'){
+  el('sourceHelp').textContent='Contenedor Media3: no se convierte automáticamente ni garantiza compatibilidad en navegadores. Requiere códecs admitidos por el receptor.';
+  el('mode').textContent='Conecta un receptor Android Media3';
+ }
  if(format!=='hls')el('quality').hidden=true;
 }
 function ytError(code){
@@ -1355,11 +1364,54 @@ function initializeHls(){
  js.onerror=()=>setMediaError('La biblioteca HLS no está disponible en esta APK.');
  document.head.appendChild(js);
 }
+function initializeDash(){
+ const generation=sourceGeneration;
+ const url='/dash/'+token+'/master.mpd?source='+String(activeSourceId||'initial');
+ if(!(window.MediaSource||window.ManagedMediaSource)){
+  setMediaError('Este navegador no admite DASH Media Source; usa el receptor Android con Media3.');return;
+ }
+ const js=document.createElement('script');js.src='/vendor/dash.min.js';
+ js.onload=()=>{
+  if(generation!==sourceGeneration)return;
+  try{
+   if(!window.dashjs||!window.dashjs.MediaPlayer)throw Error('DASH.js no está disponible');
+   dash=window.dashjs.MediaPlayer().create();
+   const events=window.dashjs.MediaPlayer.events||{};
+   if(events.ERROR)dash.on(events.ERROR,data=>{
+    if(generation===sourceGeneration)
+     setMediaError('DASH no reproducible: '+String(data&&data.error?data.error:'revisa pistas y red'));
+   });
+   dash.initialize(video,url,false);
+   show('Preparando DASH VOD a través del servidor local…');
+  }catch(e){dash=null;setMediaError('No se pudo abrir DASH: '+String(e.message||e));}
+ };
+ js.onerror=()=>setMediaError('DASH.js no incluido en esta compilación.');
+ document.head.appendChild(js);
+}
+function browserCapabilities(){
+ const check=mime=>{
+  try{return String(video.canPlayType(mime)||'no').replace(/[^a-z]/gi,'').slice(0,10)||'no'}
+  catch(e){return 'no'}
+ };
+ return ['mp4='+check('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
+  'webm='+check('video/webm; codecs="vp8, vorbis"'),
+  'hls='+(video.canPlayType('application/vnd.apple.mpegurl')?'native':'js'),
+  'dash='+(window.MediaSource||window.ManagedMediaSource?'mse':'no')].join(',');
+}
 function initialize(){
  setSourceInfo();
  if(isYouTube){initializeYoutube();return}
  if(format==='hls'){initializeHls();return}
- video.src='/media/'+token+'?source='+String(activeSourceId||'initial');
+ if(format==='dash'){initializeDash();return}
+ if(format==='mkv'||format==='ts'){
+  setMediaError('El contenedor '+format.toUpperCase()+' no se reproduce de forma fiable en este navegador. Conecta un receptor Android Media3 que admita sus códecs.');
+  el('sourceNotes').textContent='Esta fuente se entrega sin conversión. Para MKV/TS los receptores Media3 pueden funcionar según los códecs; en un navegador utiliza MP4/WebM compatibles.';
+  return;
+ }
+ if(format==='mp4'||format==='webm'){
+  video.src='/media/'+token+'?source='+String(activeSourceId||'initial');return;
+ }
+ setMediaError('Formato multimedia no reconocido por este dispositivo.');
 }
 
 /**
@@ -1375,6 +1427,7 @@ function switchSource(next){
  sourceGeneration++;
  const previouslyVerified=localVerified;
  if(hls){try{hls.destroy()}catch(e){}hls=null}
+ if(dash){try{dash.reset()}catch(e){}dash=null}
  if(yt&&typeof yt.destroy==='function'){try{yt.destroy()}catch(e){}}
  yt=null;
  if(video.pause)try{video.pause()}catch(e){}
@@ -1409,7 +1462,7 @@ video.onplaying=()=>onPlaybackConfirmed();
 video.onended=()=>finishLocal();
 video.ontimeupdate=updateProgress;
 video.onresize=()=>{if(!isYouTube)el('resolution').textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
-video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. Prueba MP4 H.264/AAC o HLS sin DRM.')};
+video.onerror=()=>{if(!isYouTube)setMediaError('Este dispositivo no puede decodificar la fuente. Comprueba contenedor, códec, MIME y permisos (MP4 H.264/AAC, HLS o DASH VOD sin DRM).')};
 
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
@@ -1869,6 +1922,7 @@ window.addEventListener('focus',()=>{poll(true);openRealtime()});
 window.addEventListener('pagehide',()=>{
  leaveLive();
  if(hls){hls.destroy();hls=null}
+ if(dash){try{dash.reset()}catch(e){}dash=null}
  if(reconnectTimer!==null)clearTimeout(reconnectTimer);
  if(realtime){const socket=realtime;realtime=null;try{socket.close()}catch(e){}}
 });

@@ -1078,7 +1078,7 @@ function initializeYoutube(){
 }
 function initializeHls(){
  const generation=sourceGeneration;
- const master='/hls/'+token+'/master.m3u8';
+ const master='/hls/'+token+'/master.m3u8?source='+String(activeSourceId||'initial');
  if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=master;return}
  const js=document.createElement('script');js.src='/vendor/hls.min.js';
  js.onload=()=>{
@@ -1114,7 +1114,10 @@ function switchSource(next){
  if(activeSourceId===next.id)return;
  const isFirst=activeSourceId===null;
  activeSourceId=next.id;
- if(isFirst)return; // HTML template already started the current video.
+ // A late join can load HTML for source A while the host switches to B.
+ // The first state update must rebuild the player when sources differ.
+ if(isFirst&&format===String(next.format||'mp4')&&
+    youtubeId===String(next.youtubeId||''))return;
  sourceGeneration++;
  const previouslyVerified=localVerified;
  if(hls){try{hls.destroy()}catch(e){}hls=null}
@@ -1136,7 +1139,7 @@ function switchSource(next){
  isYouTube=format==='youtube';
  mediaReady=false;mediaError=null;localEnded=false;
  localEndRevision=-1;endReportedRevision=-1;
- primePending=false;lastPlayCommandAt=0;
+ primePending=false;
  localBlocked=false;lastPlayCommandAt=0;
  localVerified=previouslyVerified&&!isYouTube;
  overlay.hidden=false;

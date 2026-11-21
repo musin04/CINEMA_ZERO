@@ -1,4 +1,4 @@
-# CINEMA ZERO 1.0 — Subtítulos avanzados y salas privadas inteligentes
+# CINEMA ZERO 1.1 — Cola compartida y sincronización WebSocket
 
 ## 📲 Descargar la APK directamente — sin ZIP
 
@@ -38,6 +38,46 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## NUEVO 1.1 — Cola inteligente y sincronización WebSocket
+
+### 06. Cola de reproducción compartida
+
+- **Lista ordenada de hasta 24 vídeos** por sala, con un elemento activo y títulos personalizables.
+- El anfitrión puede añadir enlaces públicos de **YouTube (mediante reproductor oficial), MP4, WebM y HLS .m3u8**, subir/bajar elementos, eliminar contenidos y activar/desactivar el avance automático.
+- El **primer archivo local importado** permanece disponible en la cola. En esta versión los elementos adicionales se incorporan mediante **URLs HTTPS** desde la consola del anfitrión en la sala web; todavía no hay importación de varios archivos locales a la cola.
+- Al finalizar una película o Short se selecciona automáticamente **el siguiente** solo si la cola tiene elementos pendientes y el autoavance está activo. **Nunca vuelve al primero en un bucle infinito.**
+- «Siguiente ▶» y «◀ Anterior» son controles exclusivos del anfitrión y reestablecen la posición del nuevo vídeo a 00:00.
+- El servidor mantiene **sourceEpoch**, **queueRevision** y **revision**. Un aviso de finalización de la película anterior no puede hacer saltar la siguiente.
+- El QR, PIN, participantes y sesión permanecen constantes mientras cambia el vídeo; la interfaz reconstruye solo el reproductor que corresponda a la nueva fuente.
+- YouTube utiliza su IFrame API oficial sin extraer sus vídeos. Al cambiar a un nuevo vídeo, Chrome/YouTube puede requerir **volver a tocar Activar** para autorizar sonido, una limitación del navegador.
+
+### 07. Estado WebSocket y recuperación de precisión
+
+- Nuevo endpoint **ws://HOST:8765/ws/TOKEN** (protocolo RFC 6455) que publica instantáneamente los cambios de estado/revisión y envía muestras de reproducción mientras el reloj avanza.
+- Acceso WebSocket **solo con la cookie de sesión obtenida después de introducir el PIN**, y **Origin** de la propia sala. Es un canal **de solo lectura**: las órdenes continúan requiriendo HTTP, permisos y la clave privada del anfitrión.
+- Hasta **8 WebSockets simultáneos**; quienes no puedan conectar conservan el **polling HTTP**. El servidor reserva hilos para las peticiones HTTP y puede atender más participantes por esa vía.
+- El cliente mide el **RTT** de los mensajes de eco WebSocket y compensa de forma limitada el retraso de red; usa correcciones suaves de velocidad (±5 %) para desajustes pequeños y saltos para desajustes grandes, evitando recargar continuamente el búfer.
+- Reconexión exponencial y transición automática al polling si se pierde el Wi-Fi, el navegador suspende el WebSocket o se supera el límite de conexiones.
+- Al entrar tarde, el móvil recupera la fuente activa, la posición compartida, la lista de reproducción y su estado mediante el servidor. Cada navegador todavía puede requerir una pulsación de activación de audio/vídeo.
+- La conexión sigue siendo por **Wi-Fi local y HTTP/WS sin TLS**; no es un servidor en Internet ni necesita suscripciones o pagos.
+- **No se garantiza sincronización exacta por milisegundos:** hay buffering, decodificación, políticas de autoplay y retraso de red variables. Se busca reducir la desviación y evitar bloqueos.
+
+### Cómo probar la cola
+
+1. Instala `CINEMA-ZERO-v1.1.0.apk`, crea una sala y abre «ENTRAR COMO ANFITRIÓN».
+2. En **Próximos vídeos**, añade dos URLs directas HTTPS o vídeos YouTube incrustables.
+3. Escanea el mismo QR en el segundo teléfono; comprueba que ambos muestran la lista en el mismo orden.
+4. Usa «Siguiente ▶» desde el anfitrión; ambos deberían cargar la nueva fuente sin salir de la sala.
+5. Deja finalizar un vídeo corto con otro posterior en cola. Debe avanzarse **una sola vez**. El último debe detenerse sin reiniciarse.
+6. Desconecta y vuelve a conectar el Wi-Fi del invitado: debe aparecer primero el modo HTTP de respaldo si no hay WebSocket y después recuperarse la sincronización. Si Chrome bloquea el sonido, pulsa **Activar** en ese móvil.
+
+### Pruebas automatizadas
+- `RoomQueueTest`: entradas, títulos, orden, límites, fuente activa, repetición explícita, última película, END atrasado y cambio automático.
+- `RoomWebSocketTest`: handshake SHA-1 RFC 6455 con un socket TCP real, Origin, cookie PIN, envío de estados, cola modificada y RTT ping/pong.
+- `RoomHttpServerSmokeTest`: permisos de anfitrión para crear/saltar cola, YouTube nunca se retransmite como archivo, retorno a MP4 con rangos HTTP.
+- `player-ui.test.cjs`: montaje de cola, permisos, cambio MP4 → YouTube, recepción simulada WebSocket, recuperación HTTP, controles y fin de vídeo.
+- GitHub Actions: pruebas JVM/Node y compilación Android 15 (compile API 36) con publicación directa de la APK en Releases.
 
 ## NUEVO 1.0 — SUBTÍTULOS, AUDIO Y SALAS INTELIGENTES
 

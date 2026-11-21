@@ -1,0 +1,120 @@
+# CINEMA ZERO — MVP 0.1.0 (Android)
+
+Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
+
+> **ESTADO:** se han compilado y ejecutado con éxito las pruebas de la parte HTTP en JVM; **no se ha compilado ni probado una APK en Android real**, porque el entorno de creación no tiene Android SDK. La compilación de la APK está automatizada en `.github/workflows/apk.yml`.
+
+## Qué funciona en el diseño del MVP
+
+- Anfitrión Android 8.0+ (objetivo Android 15, API 35).
+- Una misma red Wi-Fi o el punto de acceso Wi-Fi del anfitrión.
+- Importación de vídeo MP4 del teléfono (copia temporal hasta 1,5 GB).
+- URL **HTTPS directa al fichero de vídeo** como alternativa (streaming/proxy del anfitrión, sujeto a compatibilidad del servidor).
+- Vídeo y sonido en el navegador invitado, si el dispositivo admite el códec.
+- QR de acceso privado generado en el móvil, sin servicios de terceros.
+- Controles compartidos: reproducir, pausar, avanzar/retroceder 10 s y saltar a otra posición.
+- Sincronización aproximada por sondeo cada 900 ms con corrección de desfases >1,15 s. **No equivale a sincronía perfecta al milisegundo**.
+- Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome.
+- Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control restringidas al mismo origen.
+
+## Qué NO hace
+
+- No comparte automáticamente la pantalla ni el sonido de cualquier aplicación.
+- No funciona como retransmisión universal de YouTube, Netflix, Disney+ ni vídeo DRM.
+- No convierte un enlace de YouTube en un MP4 descargable. No evita suscripciones ni derechos de autor.
+- No crea Internet gratis ni impide que un hotspot normal pueda compartir Internet por sí mismo.
+- No garantiza que todos los móviles tengan los mismos códecs; recomendable MP4 H.264 + AAC.
+- No permite funcionar a distancia: los invitados deben estar en la red local del anfitrión.
+- No incluye TLS/HTTPS entre dispositivos; **usa solo redes Wi-Fi de confianza** y no compartas el enlace fuera de casa.
+
+## Cómo conseguir una APK sin pagar: GitHub Actions
+
+Este repositorio incluye un workflow que compila Android y publica un `app-debug.apk` instalable en **Actions → última ejecución → Artifacts → CINEMA-ZERO-APK**.
+
+### Opción A — subir desde Windows 11 con PowerShell
+
+1. Extrae el ZIP en una carpeta de Windows.
+2. Instala `git` y `gh` (GitHub CLI), inicia sesión con `gh auth login`.
+3. Abre PowerShell dentro de la carpeta `CINEMA_ZERO`, donde está `settings.gradle`.
+4. Ejecuta:
+
+```powershell
+git init -b main
+git add .
+git commit -m "CINEMA ZERO MVP"
+gh repo create CINEMA_ZERO --private --source . --remote origin --push
+```
+
+5. Abre el repositorio en GitHub y entra en **Actions**; verás «Compilar CINEMA ZERO APK» (también puedes elegir `Run workflow`).
+6. Cuando finalice en verde, descarga el artefacto y dentro encontrarás `app-debug.apk`.
+7. Copia la APK al Android anfitrión e instálala. Puede que Android te pida autorizar temporalmente la instalación de aplicaciones externas.
+
+**Importante:** nunca necesitas subir tus vídeos privados al repositorio. Solo el código fuente y el MP4 de demostración incluido.
+
+### Opción B — Android Studio en Windows
+
+- Instala Android Studio (incluye el SDK y herramientas de compilación).
+- Abre la carpeta `CINEMA_ZERO` como proyecto Gradle. Configura Gradle 8.9 si lo solicita (el proyecto no incluye el JAR del wrapper).
+- Instala Android SDK Platform 35; usa JDK 17.
+- En el menú: **Build → Build APK(s)**.
+- APK prevista: `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Cómo hacer una primera prueba con dos móviles
+
+1. En el móvil **anfitrión**, activa el punto de acceso Wi-Fi en Ajustes, o conecta ambos a la misma Wi-Fi.
+2. El móvil invitado se conecta al hotspot o a la misma Wi-Fi. No necesita datos móviles ni instalar la APK.
+3. Abre CINEMA ZERO en el anfitrión y selecciona un MP4 del móvil. En este ZIP se incluye `demo/prueba-cinema-zero.mp4`; cópialo antes a la carpeta Descargas del teléfono si quieres una prueba rápida.
+4. Pulsa «Iniciar sala» y espera a que aparezca el estado **EMITIENDO**, el QR y la dirección `http://DIRECCION-LOCAL:8765/room/TOKEN`.
+5. En el móvil invitado, escanea el QR o abre el enlace en Chrome. Si indica «Esta Wi-Fi no tiene Internet», permanece conectado igualmente a la red local.
+6. En el anfitrión pulsa «Ver sala desde este móvil»; ambos navegadores verán el mismo reproductor.
+7. Pulsa **Reproducir** para habilitar audio en cada navegador. Los controles afectan a todos los participantes.
+8. Detén la sala con «Detener sala» cuando termines.
+
+### Si el vídeo no aparece
+
+- Verifica que los dos móviles estén realmente conectados a la **misma red local** y que el hotspot permita comunicación con el anfitrión (algunos modelos aíslan clientes).
+- La dirección del anfitrión puede cambiar cuando se activa el hotspot. Copia o escanea el QR **después** de activarlo.
+- Prueba primero el MP4 de demostración. Si ese funciona, el problema podría ser el códec o la URL remota.
+- Para vídeos en línea pega una **URL HTTPS directa a un archivo MP4**, no la URL de una página web. El origen remoto debe permitir streaming y peticiones HTTP Range para saltos rápidos.
+- Si Android restringe el servicio en segundo plano, deja CINEMA ZERO abierto y comprueba los ajustes de batería.
+
+## Arquitectura
+
+- `app/src/main/java/es/cinemazero/MainActivity.java`: interfaz, importación de MP4 y QR (ZXing).
+- `app/src/main/java/es/cinemazero/ShareService.java`: servidor local en servicio de primer plano Android `connectedDevice`.
+- `app/src/main/java/es/cinemazero/NetAddresses.java`: identificación de IPv4 local Wi-Fi/hotspot.
+- `app/src/main/java/es/cinemazero/core/RoomHttpServer.java`: HTTP local ligero, video streaming y proxy remoto HTTPS, Range y JSON API.
+- `app/src/main/java/es/cinemazero/core/SharedRoom.java`: estado común con reloj monotónico.
+- `app/src/main/assets/watch.html`: reproductor web responsive sin dependencias externas.
+- `tests/RoomHttpServerSmokeTest.java`: pruebas JVM sin Android.
+- `.github/workflows/apk.yml`: compilación gratis en GitHub Actions dentro de las cuotas normales.
+
+## Ejecutar las pruebas de servidor en Windows (JDK 17+)
+
+```powershell
+New-Item -ItemType Directory -Force .test-classes | Out-Null
+javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/RoomHttpServerSmokeTest.java
+java -cp .test-classes RoomHttpServerSmokeTest
+```
+
+Salida verificada:
+
+`PASS: unauth 404, HTML, full MP4, ranges 206/416, synchronized state`
+
+## Seguridad y límites de producción
+
+Este proyecto es una **prueba de concepto**, no un servicio listo para distribuir masivamente. Antes de publicarlo, hay que validar permisos en Android 15/realme UI, ergonomía en móviles, reconexión Wi-Fi, funcionamiento con redes hotspot reales, compatibilidad de códecs, límites de concurrencia, comportamiento de batería y protección adicional de los enlaces locales. La sincronización depende de los navegadores y su política de autoplay. El servidor abre el puerto 8765 en las interfaces del dispositivo: no lo uses en Wi-Fi públicas.
+
+Créditos: se utiliza ZXing Core 3.5.4 (licencia Apache-2.0) para generar códigos QR localmente.
+
+### Publicación guiada en Windows con un solo script
+
+Si no quieres escribir los comandos de Git, abre PowerShell en la carpeta `CINEMA_ZERO` y ejecuta:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\PUBLICAR_GITHUB.ps1
+```
+
+El script comprueba Git, busca o instala GitHub CLI mediante `winget`, abre la autorización de GitHub en el navegador cuando es necesaria, crea **un repositorio privado nuevo** `CINEMA_ZERO`, sube el proyecto e indica dónde se descarga la APK tras la compilación. Por seguridad, **no modifica un repositorio remoto si ya existe** y no almacena contraseñas ni tokens propios. La instalación y autorización de GitHub CLI requieren intervención del propietario.
+
+Si quieres que ChatGPT pueda mantener el nuevo repositorio a través de la integración GitHub, ve a https://github.com/settings/installations y concede acceso a `CINEMA_ZERO` en la instalación correspondiente. Por defecto, crear un repositorio privado no implica que las integraciones de terceros autorizadas solo para repositorios seleccionados tengan permiso para acceder a él.

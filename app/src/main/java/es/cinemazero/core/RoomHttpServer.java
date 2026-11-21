@@ -1,0 +1,284 @@
+package es.cinemazero.core;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** Tiny token-protected HTTP server. Intended only for a trusted local Wi-Fi network. */
+public final class RoomHttpServer implements AutoCloseable {
+    private final SharedRoom room;
+    private final int requestedPort;
+    private final String htmlTemplate;
+    private final ExecutorService pool = new ThreadPoolExecutor(3, 12, 30, TimeUnit.SECONDS,
+        new ArrayBlockingQueue<>(40), new ThreadPoolExecutor.AbortPolicy());
+    private volatile boolean running;
+    private ServerSocket listening;
+    private Thread listener;
+
+    public RoomHttpServer(SharedRoom room, int port, String htmlTemplate) {
+        this.room = Objects.requireNonNull(room);
+        this.requestedPort = port;
+        this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
+    }
+    public synchronized void start() throws IOException {
+        if (running) return;
+        listening = new ServerSocket(requestedPort, 50, InetAddress.getByName("0.0.0.0"));
+        running = true;
+        listener = new Thread(() -> {
+            while (running) {
+                try {
+                    Socket socket = listening.accept();
+                    try { pool.execute(() -> handle(socket)); }
+                    catch (RejectedExecutionException busy) { closeQuietly(socket); }
+                } catch (IOException e) {
+                    if (running) { /* Transient network error: retry accept. */ }
+                }
+            }
+        }, "cinema-zero-http-accept");
+        listener.setDaemon(true);
+        listener.start();
+    }
+    public int port() { return listening == null ? requestedPort : listening.getLocalPort(); }
+    public String path() { return "/room/" + room.token; }
+
+    private void handle(Socket socket) {
+        try (Socket s = socket) {
+            s.setSoTimeout(15000);
+            InputStream input = new BufferedInputStream(s.getInputStream());
+            OutputStream output = s.getOutputStream();
+            String request = readLine(input, 8192);
+            if (request == null || request.isEmpty()) return;
+            String[] parts = request.split(" ");
+            if (parts.length != 3 || !(parts[2].startsWith("HTTP/1."))) {
+                respondText(output, 400, "Bad Request", "Solicitud incorrecta"); return;
+            }
+            String method = parts[0];
+            String rawPath = parts[1];
+            if (!rawPath.startsWith("/") || (!method.equals("GET") && !method.equals("HEAD") && !method.equals("POST"))) {
+                respondText(output, 405, "Method Not Allowed", "Método no permitido"); return;
+            }
+            Map<String, String> headers = new HashMap<>();
+            int count = 0;
+            String h;
+            while ((h = readLine(input, 8192)) != null && !h.isEmpty()) {
+                if (++count > 48) { respondText(output, 431, "Request Header Fields Too Large", "Cabeceras excesivas"); return; }
+                int colon = h.indexOf(':');
+                if (colon > 0) headers.put(h.substring(0, colon).trim().toLowerCase(Locale.ROOT), h.substring(colon + 1).trim());
+            }
+            String path = rawPath.split("\\?", 2)[0];
+            boolean head = "HEAD".equals(method);
+            if (path.equals("/room/" + room.token) && !method.equals("POST")) {
+                String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
+                    .replace("__ROOM_TITLE__", escapeHtml(room.title));
+                respondBytes(output, 200, "OK", "text/html; charset=utf-8", body.getBytes(StandardCharsets.UTF_8), head);
+            } else if (path.equals("/api/state/" + room.token) && !method.equals("POST")) {
+                respondBytes(output, 200, "OK", "application/json; charset=utf-8",
+                    room.snapshot().toJson().getBytes(StandardCharsets.UTF_8), head);
+            } else if (path.equals("/api/control/" + room.token) && method.equals("POST")) {
+                String origin = headers.get("origin");
+                // Same-origin access only; requests from arbitrary websites are rejected.
+                if (origin != null && !originMatches(origin, headers.get("host"))) {
+                    respondText(output, 403, "Forbidden", "Origen no autorizado"); return;
+                }
+                int length;
+                try { length = Integer.parseInt(headers.getOrDefault("content-length", "-1")); }
+                catch (NumberFormatException e) { length = -1; }
+                if (length < 1 || length > 512) { respondText(output, 400, "Bad Request", "Cuerpo incorrecto"); return; }
+                byte[] body = new byte[length];
+                int read = 0;
+                while (read < length) {
+                    int n = input.read(body, read, length - read);
+                    if (n < 0) throw new EOFException("Body incompleto");
+                    read += n;
+                }
+                Map<String, String> q = parseForm(new String(body, StandardCharsets.UTF_8));
+                try {
+                    double t = Double.parseDouble(q.getOrDefault("time", "0"));
+                    SharedRoom.Snapshot result = room.command(q.get("action"), t);
+                    respondBytes(output, 200, "OK", "application/json; charset=utf-8", result.toJson().getBytes(StandardCharsets.UTF_8), false);
+                } catch (IllegalArgumentException e) {
+                    respondText(output, 400, "Bad Request", "Control incorrecto");
+                }
+            } else if (path.equals("/media/" + room.token) && (method.equals("GET") || head)) {
+                if (room.localFile != null) streamLocal(output, headers.get("range"), head);
+                else streamRemote(output, headers.get("range"), head);
+            } else if (path.equals("/favicon.ico")) {
+                respondBytes(output, 204, "No Content", "text/plain", new byte[0], head);
+            } else {
+                respondText(output, 404, "Not Found", "Sala no encontrada");
+            }
+            output.flush();
+        } catch (IOException ignored) {
+            // A participant can close the video at any moment. The server remains active.
+        } catch (RuntimeException ignored) {
+            // Do not kill the HTTP thread pool if a malformed request arrives.
+        }
+    }
+
+    private void streamLocal(OutputStream out, String range, boolean head) throws IOException {
+        File file = room.localFile;
+        long length = file.length();
+        if (length <= 0) { respondText(out, 404, "Not Found", "Vídeo vacío"); return; }
+        long first = 0, last = length - 1;
+        boolean partial = range != null && range.startsWith("bytes=");
+        if (partial) {
+            try {
+                String spec = range.substring(6).trim();
+                if (spec.contains(",")) throw new IllegalArgumentException();
+                String[] fields = spec.split("-", -1);
+                if (fields.length != 2) throw new IllegalArgumentException();
+                if (fields[0].isEmpty()) {
+                    long suffix = Long.parseLong(fields[1]);
+                    if (suffix <= 0) throw new IllegalArgumentException();
+                    first = Math.max(0L, length - suffix);
+                } else {
+                    first = Long.parseLong(fields[0]);
+                    if (!fields[1].isEmpty()) last = Math.min(last, Long.parseLong(fields[1]));
+                }
+                if (first < 0 || first >= length || first > last) throw new IllegalArgumentException();
+            } catch (RuntimeException e) {
+                Map<String, String> extra = new LinkedHashMap<>();
+                extra.put("Content-Range", "bytes */" + length);
+                head(out, 416, "Range Not Satisfiable", "text/plain", 0L, extra);
+                return;
+            }
+        }
+        Map<String, String> extra = new LinkedHashMap<>();
+        extra.put("Accept-Ranges", "bytes");
+        if (partial) extra.put("Content-Range", "bytes " + first + "-" + last + "/" + length);
+        head(out, partial ? 206 : 200, partial ? "Partial Content" : "OK", "video/mp4", last - first + 1, extra);
+        if (head) return;
+        try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
+            raf.seek(first);
+            long left = last - first + 1;
+            byte[] block = new byte[64 * 1024];
+            while (left > 0) {
+                int count = raf.read(block, 0, (int)Math.min(block.length, left));
+                if (count < 0) break;
+                out.write(block, 0, count);
+                left -= count;
+            }
+        }
+    }
+
+    private void streamRemote(OutputStream out, String range, boolean headOnly) throws IOException {
+        HttpURLConnection remote = null;
+        try {
+            URL url = new URL(room.remoteUrl);
+            if (!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo() != null) {
+                respondText(out, 400, "Bad Request", "El origen debe ser HTTPS"); return;
+            }
+            remote = (HttpURLConnection) url.openConnection();
+            remote.setInstanceFollowRedirects(false);
+            remote.setRequestMethod(headOnly ? "HEAD" : "GET");
+            remote.setConnectTimeout(12000);
+            remote.setReadTimeout(25000);
+            remote.setRequestProperty("Accept-Encoding", "identity");
+            remote.setRequestProperty("User-Agent", "CinemaZero/0.1");
+            if (range != null && range.startsWith("bytes=") && range.length() < 120) {
+                remote.setRequestProperty("Range", range);
+            }
+            int status = remote.getResponseCode();
+            if (status != 200 && status != 206) {
+                respondText(out, 502, "Bad Gateway", "El origen no ofrece un MP4 directo reproducible (HTTP " + status + ")");
+                return;
+            }
+            String type = remote.getContentType();
+            if (type == null || type.trim().isEmpty()) type = "video/mp4";
+            Map<String, String> extra = new LinkedHashMap<>();
+            extra.put("Accept-Ranges", "bytes");
+            String contentRange = remote.getHeaderField("Content-Range");
+            if (contentRange != null && status == 206) extra.put("Content-Range", contentRange);
+            long size = remote.getContentLengthLong();
+            head(out, status, status == 206 ? "Partial Content" : "OK", type, size, extra);
+            if (!headOnly) {
+                try (InputStream source = remote.getInputStream()) {
+                    byte[] data = new byte[64 * 1024];
+                    int got;
+                    if (size < 0) {
+                        while ((got = source.read(data)) != -1) {
+                            out.write(Integer.toHexString(got).getBytes(StandardCharsets.US_ASCII));
+                            out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+                            out.write(data, 0, got);
+                            out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+                        }
+                        out.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                    } else {
+                        long left = size;
+                        while (left > 0 && (got = source.read(data, 0, (int)Math.min(data.length, left))) != -1) {
+                            out.write(data, 0, got);
+                            left -= got;
+                        }
+                    }
+                }
+            }
+        } finally {
+            if (remote != null) remote.disconnect();
+        }
+    }
+
+    private static void respondText(OutputStream out, int code, String status, String message) throws IOException {
+        respondBytes(out, code, status, "text/plain; charset=utf-8", message.getBytes(StandardCharsets.UTF_8), false);
+    }
+    private static void respondBytes(OutputStream out, int code, String status, String contentType, byte[] data, boolean headOnly) throws IOException {
+        head(out, code, status, contentType, (long)data.length, Collections.emptyMap());
+        if (!headOnly) out.write(data);
+    }
+    private static void head(OutputStream out, int status, String reason, String type, long size, Map<String,String> extra) throws IOException {
+        StringBuilder b = new StringBuilder();
+        b.append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n")
+         .append("Content-Type: ").append(type.replace("\r", "").replace("\n", "")).append("\r\n")
+         .append("Connection: close\r\nCache-Control: no-store\r\n")
+         .append("Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n")
+         .append("X-Frame-Options: DENY\r\n");
+        for (Map.Entry<String, String> item : extra.entrySet())
+            b.append(item.getKey()).append(": ").append(item.getValue().replace("\r", "").replace("\n", "")).append("\r\n");
+        if (size >= 0) b.append("Content-Length: ").append(size).append("\r\n");
+        else b.append("Transfer-Encoding: chunked\r\n");
+        b.append("\r\n");
+        out.write(b.toString().getBytes(StandardCharsets.US_ASCII));
+    }
+    private static boolean originMatches(String origin, String host) {
+        try {
+            URI uri = URI.create(origin);
+            return host != null && ("http".equalsIgnoreCase(uri.getScheme()))
+                && host.equalsIgnoreCase(uri.getRawAuthority());
+        } catch (RuntimeException e) { return false; }
+    }
+    private static String readLine(InputStream in, int limit) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream(128);
+        for (int i = 0; i < limit; i++) {
+            int c = in.read();
+            if (c == -1) return b.size() == 0 ? null : b.toString("UTF-8");
+            if (c == '\n') {
+                byte[] data = b.toByteArray();
+                int size = data.length;
+                if (size > 0 && data[size - 1] == '\r') size--;
+                return new String(data, 0, size, StandardCharsets.UTF_8);
+            }
+            b.write(c);
+        }
+        throw new IOException("Cabecera demasiado larga");
+    }
+    private static Map<String, String> parseForm(String body) {
+        Map<String, String> result = new HashMap<>();
+        for (String part : body.split("&")) {
+            String[] kv = part.split("=", 2);
+            try { result.put(URLDecoder.decode(kv[0], "UTF-8"), kv.length == 2 ? URLDecoder.decode(kv[1], "UTF-8") : ""); }
+            catch (UnsupportedEncodingException e) { throw new IllegalStateException(e); }
+        }
+        return result;
+    }
+    private static String escapeHtml(String x) {
+        return x.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\"", "&quot;").replace("'", "&#39;");
+    }
+    private static void closeQuietly(Socket s) { try { s.close(); } catch (IOException ignored) {} }
+    @Override public synchronized void close() {
+        running = false;
+        try { if (listening != null) listening.close(); } catch (IOException ignored) {}
+        pool.shutdownNow();
+    }
+}

@@ -24,8 +24,9 @@ jobs:
       - name: JVM integration tests (no SDK required)
         run: |
           mkdir -p .test-classes
-          javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/RoomHttpServerSmokeTest.java
+          javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/*.java
           java -ea -cp .test-classes RoomHttpServerSmokeTest
+          java -ea -cp .test-classes HlsRelayTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -37,6 +38,29 @@ jobs:
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate player JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          markup = Path('app/src/main/assets/watch.html').read_text(encoding='utf8')
+          embedded = re.findall(r'<script>(.*?)</script>', markup, re.S)
+          assert len(embedded) == 1, 'Expected one inline player script'
+          Path('/tmp/cinema-player.js').write_text(embedded[0],encoding='utf8')
+          PY
+          node --check /tmp/cinema-player.js
+      - name: Bundle HLS.js for offline guests
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/cinema-hls"
+          npm install --prefix "$RUNNER_TEMP/cinema-hls" --no-audit --no-fund --no-save --ignore-scripts hls.js@1.7.3
+          cp "$RUNNER_TEMP/cinema-hls/node_modules/hls.js/dist/hls.min.js" app/src/main/assets/hls.min.js
+          test -s app/src/main/assets/hls.min.js
+          sha256sum app/src/main/assets/hls.min.js
       - name: Build Android 15 compatible debug APK
         run: gradle --no-daemon :app:assembleDebug --stacktrace
       - name: Publish installation APK

@@ -57,92 +57,195 @@ public final class MainActivity extends Activity {
         Button b = new Button(this); b.setText(title); b.setAllCaps(false);
         return b;
     }
+
+    private android.graphics.drawable.GradientDrawable rounded(int fill, int border, int radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(dp(radius));
+        if(border != 0) d.setStroke(dp(1),border);
+        return d;
+    }
+    private TextView kicker(String label) {
+        TextView t=text(label,11,0xff9a9bff);
+        t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        t.setLetterSpacing(.14f);
+        return t;
+    }
+    private TextView headline(String label,int size) {
+        TextView t=text(label,size,0xfff4f6ff);
+        t.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        t.setLineSpacing(dp(2),1.04f);
+        return t;
+    }
+    private void gap(LinearLayout parent, int amount) {
+        Space space=new Space(this);
+        parent.addView(space,new LinearLayout.LayoutParams(1,dp(amount)));
+    }
+    private LinearLayout panel(LinearLayout parent) {
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(19),dp(21),dp(19),dp(21));
+        card.setBackground(rounded(0xff141c2d,0xff303d56,23));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+        params.bottomMargin=dp(14);
+        parent.addView(card,params);
+        return card;
+    }
+    private void styleButton(Button b, boolean accent) {
+        b.setAllCaps(false);
+        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        b.setTextSize(14);
+        b.setTextColor(accent?0xff0a1030:0xfff2f4ff);
+        b.setMinHeight(dp(52));
+        b.setPadding(dp(12),dp(10),dp(12),dp(10));
+        b.setBackground(rounded(accent?0xff9a91ff:0xff25334d,accent?0xffb7b1ff:0xff394a69,14));
+        b.setElevation(0);
+        b.setStateListAnimator(null);
+    }
+    private void addButton(LinearLayout card,Button b,boolean accent) {
+        styleButton(b,accent);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(53));
+        params.topMargin=dp(8);
+        card.addView(b,params);
+    }
     private void createUi() {
-        ScrollView scroll = new ScrollView(this);
+        getWindow().setStatusBarColor(0xff080d1b);
+        getWindow().setNavigationBarColor(0xff080d1b);
+        ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Color.rgb(9, 16, 30));
-        LinearLayout body = new LinearLayout(this);
+        scroll.setClipToPadding(false);
+        scroll.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            new int[]{0xff151433,0xff0c1326,0xff080d1a}));
+        LinearLayout body=new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(18), dp(28), dp(18), dp(32));
-        scroll.addView(body); setContentView(scroll);
+        body.setPadding(dp(16),dp(23),dp(16),dp(34));
+        scroll.addView(body);setContentView(scroll);
 
-        TextView label = text("CINEMA ZERO", 27, Color.rgb(104, 239, 185));
-        label.setTypeface(Typeface.DEFAULT, Typeface.BOLD); body.addView(label);
-        body.addView(text("Ver vídeos juntos sin que los invitados tengan Internet", 15, Color.WHITE));
-        body.addView(text("1. Selecciona un MP4 del móvil o pega una URL HTTPS directa a un MP4.", 14, 0xffaec2db));
+        // App hero and product identity
+        TextView brand=kicker("✦  C I N E M A   Z E R O     /     P R O   0.3");
+        body.addView(brand);
+        gap(body,12);
+        TextView hero=headline("Una sala.\nInfinitas historias.",31);
+        body.addView(hero);
+        TextView subtitle=text("Convierte tu móvil en tu propio cine compartido. Tus invitados solo necesitan Wi-Fi local.",15,0xffb8c5df);
+        subtitle.setLineSpacing(dp(3),1.07f);
+        body.addView(subtitle);
+        gap(body,17);
+        TextView banner=text("●  SIN DATOS EN LOS MÓVILES INVITADOS  ·  SIN CUENTAS",11,0xff91f6de);
+        banner.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        banner.setPadding(dp(13),dp(13),dp(13),dp(13));
+        banner.setBackground(rounded(0xff16392f,0xff286a5d,12));
+        body.addView(banner);
+        gap(body,22);
 
-        chosenText = text("Ningún archivo seleccionado", 14, Color.WHITE);
-        body.addView(chosenText);
-        browseButton = button("Seleccionar MP4 del móvil");
-        browseButton.setOnClickListener(v -> chooseVideo()); body.addView(browseButton);
-        Button demoButton = button("▶ Probar vídeo de demostración (sin Internet)");
-        demoButton.setOnClickListener(v -> loadDemo());
-        body.addView(demoButton);
+        LinearLayout content=panel(body);
+        content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
+        content.addView(headline("¿Qué vemos hoy?",22));
+        content.addView(text("Archivos MP4 · Vídeos HTTPS directos · HLS .m3u8 sin DRM",13,0xffa9b8d2));
+        gap(content,8);
+        chosenText=text("Todavía no has seleccionado ningún archivo",13,0xffd6e2f8);
+        chosenText.setPadding(dp(12),dp(12),dp(12),dp(12));
+        chosenText.setBackground(rounded(0xff0d1628,0xff2a3753,12));
+        content.addView(chosenText);
+        browseButton=button("▣  Elegir MP4 de mi móvil");
+        addButton(content,browseButton,false);
+        browseButton.setOnClickListener(v->chooseVideo());
+        Button demo=button("▶  Probar vídeo de demostración");
+        addButton(content,demo,false);
+        demo.setOnClickListener(v->loadDemo());
+        gap(content,17);
+        content.addView(kicker("O PEGA UN ENLACE ONLINE"));
+        urlInput=new EditText(this);
+        urlInput.setTextSize(14);
+        urlInput.setTextColor(0xfff7f8ff);
+        urlInput.setHintTextColor(0xff7f94b5);
+        urlInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        urlInput.setSingleLine(false);
+        urlInput.setMinLines(2);urlInput.setMaxLines(4);
+        urlInput.setPadding(dp(15),dp(14),dp(15),dp(14));
+        urlInput.setBackground(rounded(0xff0d1628,0xff33435e,13));
+        urlInput.setHint("https://ejemplo.com/video.mp4\nhttps://ejemplo.com/master.m3u8");
+        urlInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("url",""));
+        LinearLayout.LayoutParams input=new LinearLayout.LayoutParams(-1,-2);
+        input.topMargin=dp(9);
+        content.addView(urlInput,input);
+        content.addView(text("Los enlaces de páginas web, YouTube y vídeos con DRM no son compatibles. La APK solo acepta fuentes directas.",12,0xff9caec9));
 
-        urlInput = new EditText(this);
-        urlInput.setSingleLine(false); urlInput.setMinLines(2); urlInput.setMaxLines(3);
-        urlInput.setTextColor(Color.WHITE); urlInput.setHintTextColor(0xff8298b4);
-        urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        urlInput.setHint("O enlace directo: https://ejemplo.com/video.mp4");
-        urlInput.setText(getSharedPreferences("form", MODE_PRIVATE).getString("url", ""));
-        body.addView(urlInput);
-
-        body.addView(text("2. Activa el punto de acceso Wi-Fi del móvil (o usa una misma red Wi-Fi).", 14, 0xffaec2db));
-        Button hotspot = button("Abrir ajustes de punto de acceso");
-        hotspot.setOnClickListener(v -> {
-            try { startActivity(new Intent("android.settings.TETHER_SETTINGS")); }
-            catch (Exception e) { startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS)); }
+        LinearLayout net=panel(body);
+        net.addView(kicker("02  /  CONEXIÓN LOCAL"));
+        net.addView(headline("Cerca es mejor",22));
+        net.addView(text("Activa tu punto de acceso o conecta todos los dispositivos a la misma Wi-Fi.",14,0xffb8c5df));
+        Button hotspot=button("⌁  Abrir ajustes de punto de acceso");
+        addButton(net,hotspot,false);
+        hotspot.setOnClickListener(v->{
+            try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}
+            catch(Exception e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}
         });
-        body.addView(hotspot);
+        net.addView(text("Para vídeos online, el anfitrión debe conservar acceso a Internet (por ejemplo, datos móviles). Los invitados no lo necesitan.",12,0xff93a8c9));
 
-        body.addView(text("3. Inicia la sala y comparte su dirección con tu familia.", 14, 0xffaec2db));
-        Button start = button("▶ Iniciar sala");
-        start.setOnClickListener(v -> startRoom()); body.addView(start);
-        Button stop = button("■ Detener sala");
-        stop.setOnClickListener(v -> {
-            Intent command = new Intent(this, ShareService.class).setAction(ShareService.ACTION_STOP);
+        LinearLayout live=panel(body);
+        live.addView(kicker("03  /  TU SALA"));
+        live.addView(headline("Enciende el cine",22));
+        live.addView(text("Inicia la emisión y comparte el QR con quienes quieras invitar.",13,0xffb8c5df));
+        Button start=button("▶  INICIAR EMISIÓN");
+        addButton(live,start,true);
+        start.setOnClickListener(v->startRoom());
+        Button stop=button("■  Detener emisión");
+        addButton(live,stop,false);
+        stop.setOnClickListener(v->{
+            Intent command=new Intent(this,ShareService.class).setAction(ShareService.ACTION_STOP);
             startService(command);
         });
-        body.addView(stop);
-        statusText = text("Estado: detenido", 16, 0xff7de7b7);
-        statusText.setTypeface(Typeface.DEFAULT, Typeface.BOLD); body.addView(statusText);
-        linkText = text("Enlace: no disponible", 15, Color.WHITE);
-        linkText.setTextIsSelectable(true); body.addView(linkText);
-        qrView = new ImageView(this);
+        gap(live,15);
+        statusText=text("● SALA DETENIDA",14,0xffa9f7d8);
+        statusText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        statusText.setPadding(dp(14),dp(14),dp(14),dp(14));
+        statusText.setBackground(rounded(0xff123a34,0xff2d6d60,12));
+        live.addView(statusText);
+        gap(live,8);
+        linkText=text("Cuando inicies la sala, aquí aparecerá tu enlace privado.",13,0xffd3ddf3);
+        linkText.setTextIsSelectable(true);
+        linkText.setPadding(dp(14),dp(11),dp(14),dp(11));
+        linkText.setBackground(rounded(0xff0d1628,0xff2a3753,12));
+        live.addView(linkText);
+        qrView=new ImageView(this);
         qrView.setVisibility(View.GONE);
-        LinearLayout.LayoutParams qrLayout = new LinearLayout.LayoutParams(dp(220), dp(220));
-        qrLayout.gravity = Gravity.CENTER_HORIZONTAL;
-        body.addView(qrView, qrLayout);
-        copyButton = button("Copiar enlace privado");
+        qrView.setPadding(dp(14),dp(14),dp(14),dp(14));
+        qrView.setBackground(rounded(Color.WHITE,0xffe9e9ff,16));
+        LinearLayout.LayoutParams qrLayout=new LinearLayout.LayoutParams(dp(235),dp(235));
+        qrLayout.gravity=Gravity.CENTER_HORIZONTAL;
+        qrLayout.topMargin=dp(18);
+        qrLayout.bottomMargin=dp(12);
+        live.addView(qrView,qrLayout);
+        copyButton=button("▢  Copiar enlace privado");
+        addButton(live,copyButton,false);
         copyButton.setEnabled(false);
-        copyButton.setOnClickListener(v -> {
-            if (currentRoomUrl != null) {
+        copyButton.setOnClickListener(v->{
+            if(currentRoomUrl!=null){
                 ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
-                    .setPrimaryClip(ClipData.newPlainText("Sala CINEMA ZERO", currentRoomUrl));
-                Toast.makeText(this, "Enlace copiado", Toast.LENGTH_SHORT).show();
+                    .setPrimaryClip(ClipData.newPlainText("Sala CINEMA ZERO",currentRoomUrl));
+                Toast.makeText(this,"Enlace copiado",Toast.LENGTH_SHORT).show();
             }
         });
-        body.addView(copyButton);
-        Button shareButton = button("Compartir invitación");
-        shareButton.setOnClickListener(v -> {
-            if (currentRoomUrl == null) {
-                Toast.makeText(this, "Inicia la sala primero", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            Intent send = new Intent(Intent.ACTION_SEND);
+        Button share=button("↗  Compartir invitación");
+        addButton(live,share,false);
+        share.setOnClickListener(v->{
+            if(currentRoomUrl==null){Toast.makeText(this,"Inicia la sala primero",Toast.LENGTH_SHORT).show();return;}
+            Intent send=new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
-            send.putExtra(Intent.EXTRA_TEXT,
-                "Únete a mi sala CINEMA ZERO desde la misma red Wi-Fi:\n" + currentRoomUrl);
-            startActivity(Intent.createChooser(send, "Compartir acceso privado"));
+            send.putExtra(Intent.EXTRA_TEXT,"Únete a mi sala CINEMA ZERO desde la misma Wi-Fi:\n"+currentRoomUrl);
+            startActivity(Intent.createChooser(send,"Compartir acceso privado"));
         });
-        body.addView(shareButton);
-        Button open = button("Ver sala desde este móvil");
-        open.setOnClickListener(v -> {
-            if (currentRoomUrl == null) { Toast.makeText(this, "Inicia la sala primero", Toast.LENGTH_SHORT).show(); return; }
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(currentRoomUrl)));
-        }); body.addView(open);
-        body.addView(text("El otro móvil abre el enlace en Chrome. No hace falta instalar esta APK en él. Puede que Android muestre «Wi-Fi sin Internet»: debe mantener la conexión local.", 13, 0xffa6b6ce));
-        body.addView(text("Prototipo experimental · Para MP4 con H.264/AAC · Sin Netflix, YouTube ni DRM · Solo Wi-Fi de confianza", 12, 0xff8799ae));
+        Button open=button("⛶  Entrar al reproductor");
+        addButton(live,open,true);
+        open.setOnClickListener(v->{
+            if(currentRoomUrl==null){Toast.makeText(this,"Inicia la sala primero",Toast.LENGTH_SHORT).show();return;}
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(currentRoomUrl)));
+        });
+        gap(body,10);
+        body.addView(kicker("CINEMA ZERO  ·  0.3 PRO  ·  SIN SERVIDORES EXTERNOS"));
+        body.addView(text("La calidad máxima depende del vídeo original y de la red local. HD no se fuerza ni se inventa. Sin reproducción de DRM.",12,0xff8e9fbe));
     }
 
     private void loadDemo() {

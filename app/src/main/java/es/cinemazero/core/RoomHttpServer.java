@@ -93,6 +93,42 @@ public final class RoomHttpServer implements AutoCloseable {
                     .replace("__ROOM_FORMAT__", isYoutube ? "youtube" : (isHls ? "hls" : "mp4"))
                     .replace("__YOUTUBE_ID__", isYoutube ? room.youtubeId : "");
                 respondBytes(output, 200, "OK", "text/html; charset=utf-8", body.getBytes(StandardCharsets.UTF_8), head);
+            } else if (path.equals("/api/join/" + room.token) && method.equals("POST")) {
+                if (!sameOriginControl(headers)) {
+                    respondText(output,403,"Forbidden","Origen no autorizado");return;
+                }
+                Map<String,String> joinForm=readFormBody(input,headers,96);
+                if(joinForm==null){
+                    respondText(output,400,"Bad Request","Código de entrada incorrecto");return;
+                }
+                try{
+                    String session=room.access.join(joinForm.get("code"),s.getInetAddress().getHostAddress());
+                    byte[] json="{\"joined\":true}".getBytes(StandardCharsets.UTF_8);
+                    Map<String,String> extra=new LinkedHashMap<>();
+                    // HTTP is restricted to the trusted LAN. HttpOnly prevents JS reading
+                    // the cookie; Secure is incompatible with an offline http:// hotspot.
+                    extra.put("Set-Cookie","cz_session="+session+
+                        "; Path=/; HttpOnly; SameSite=Lax; Max-Age=10800");
+                    head(output,200,"OK","application/json; charset=utf-8",json.length,extra);
+                    output.write(json);
+                }catch(SecurityException denied){
+                    respondText(output,403,"Forbidden","Código incorrecto o demasiados intentos");
+                }
+            } else if (!path.equals("/favicon.ico") &&
+                       !room.access.authenticated(headers.get("cookie"))) {
+                respondText(output,401,"Unauthorized","Entra en la sala con tu código privado");
+                return;
+            } else if (path.equals("/api/permissions/" + room.token) && method.equals("POST")) {
+                if(!sameOriginControl(headers)||!room.access.isOwner(headers.get("x-cinema-owner"))){
+                    respondText(output,403,"Forbidden","Solo el anfitrión puede modificar permisos");return;
+                }
+                Map<String,String> q=readFormBody(input,headers,96);
+                if(q==null||!("true".equals(q.get("allow"))||"false".equals(q.get("allow")))){
+                    respondText(output,400,"Bad Request","Permiso inválido");return;
+                }
+                room.setGuestControls("true".equals(q.get("allow")),true);
+                respondBytes(output,200,"OK","application/json; charset=utf-8",
+                    room.snapshot().toJson().getBytes(StandardCharsets.UTF_8),false);
             } else if (path.equals("/api/state/" + room.token) && !method.equals("POST")) {
                 respondBytes(output, 200, "OK", "application/json; charset=utf-8",
                     room.snapshot().toJson().getBytes(StandardCharsets.UTF_8), head);
@@ -118,13 +154,18 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 Map<String,String> query=parseForm(new String(body,StandardCharsets.UTF_8));
                 try {
-                    SharedRoom.Snapshot info=room.heartbeat(query.get("id"),query.get("status"));
+                    SharedRoom.Snapshot info=room.heartbeat(query.get("id"),query.get("status"),
+                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")));
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         info.toJson().getBytes(StandardCharsets.UTF_8),false);
                 } catch (IllegalArgumentException invalid) {
                     respondText(output,400,"Bad Request","Estado de invitado incorrecto");
                 }
             } else if (path.equals("/api/control/" + room.token) && method.equals("POST")) {
+                boolean owner=room.access.isOwner(headers.get("x-cinema-owner"));
+                if(!room.canControl(owner)){
+                    respondText(output,403,"Forbidden","Solo el anfitrión controla la sala");return;
+                }
                 // A custom header prevents cross-site HTML forms from changing the shared state.
                 // Cross-origin fetch with this header requires an OPTIONS preflight, which we do not allow.
                 if (!"1".equals(headers.get("x-cinema-control"))) {
@@ -189,6 +230,27 @@ public final class RoomHttpServer implements AutoCloseable {
         } catch (RuntimeException ignored) {
             // Do not kill the HTTP thread pool if a malformed request arrives.
         }
+    }
+
+    private static boolean sameOriginControl(Map<String,String> headers){
+        if(!"1".equals(headers.get("x-cinema-control")))return false;
+        String origin=headers.get("origin");
+        return origin==null||originMatches(origin,headers.get("host"));
+    }
+    private static Map<String,String> readFormBody(InputStream in,Map<String,String> headers,int max)
+            throws IOException {
+        int length;
+        try{length=Integer.parseInt(headers.getOrDefault("content-length","-1"));}
+        catch(NumberFormatException invalid){return null;}
+        if(length<=0||length>max)return null;
+        byte[] data=new byte[length];
+        int got=0;
+        while(got<length){
+            int count=in.read(data,got,length-got);
+            if(count<0)throw new EOFException("Formulario incompleto");
+            got+=count;
+        }
+        return parseForm(new String(data,StandardCharsets.UTF_8));
     }
 
     private void relayHls(OutputStream out, URI uri, String range, boolean headOnly, boolean playlist) throws IOException {

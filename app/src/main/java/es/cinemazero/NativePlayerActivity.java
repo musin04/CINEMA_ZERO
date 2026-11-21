@@ -120,6 +120,12 @@ public final class NativePlayerActivity extends Activity {
         if(kind==FormatSupport.Kind.DASH)media.setMimeType(MimeTypes.APPLICATION_MPD);
         player.setMediaItem(media.build());
         player.prepare();
+        // Rotation recreates the Activity; retain its playhead, but resume
+        // only after an explicit Play gesture, not with unexpected audio.
+        if(savedInstanceState!=null){
+            long previous=Math.max(0,savedInstanceState.getLong("video_position",0));
+            if(previous>0)player.seekTo(previous);
+        }
         // Explicit user interaction is required for playback; no autoplay.
         ui.post(refresh);
     }
@@ -176,15 +182,36 @@ public final class NativePlayerActivity extends Activity {
                 dragging=false;scheduleHide();
             }
         });
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        skipBack=button("−10s");addControl(row,skipBack);
-        play=button("▶ Play");play.setTextColor(0xffd6d0ff);addControl(row,play);
-        skipAhead=button("+10s");addControl(row,skipAhead);
-        Button jump=button("Saltos 10s");addControl(row,jump);
-        Button speed=button("1×");addControl(row,speed);
-        Button quality=button("Calidad Auto");addControl(row,quality);
-        Button fit=button("Encajar");addControl(row,fit);
-        controls.addView(row);
+        skipBack=button("−10s");
+        play=button("▶ Play");play.setTextColor(0xffd6d0ff);
+        skipAhead=button("+10s");
+        Button jump=button("Saltos 10s");
+        Button speed=button("1×");
+        Button quality=button("Calidad Auto");
+        Button fit=button("Encajar");
+        // Portrait: spacious two-row controls, not seven tiny 50dp buttons.
+        // Landscape: single horizontal scroll strip keeps video height usable.
+        if(getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE){
+            android.widget.HorizontalScrollView strip=new android.widget.HorizontalScrollView(this);
+            strip.setHorizontalScrollBarEnabled(false);
+            strip.setFillViewport(true);
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+            for(Button action:new Button[]{skipBack,play,skipAhead,jump,speed,quality,fit}){
+                LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(dp(116),dp(43));
+                item.setMargins(dp(3),0,dp(3),0);row.addView(action,item);
+            }
+            strip.addView(row,new android.widget.HorizontalScrollView.LayoutParams(-2,dp(43)));
+            controls.addView(strip,new LinearLayout.LayoutParams(-1,dp(45)));
+        }else{
+            LinearLayout transport=new LinearLayout(this);transport.setGravity(Gravity.CENTER);
+            addControl(transport,skipBack);addControl(transport,play);addControl(transport,skipAhead);
+            controls.addView(transport);
+            LinearLayout settings=new LinearLayout(this);settings.setGravity(Gravity.CENTER);
+            addControl(settings,jump);addControl(settings,speed);
+            addControl(settings,quality);addControl(settings,fit);
+            LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(-1,-2);
+            settingsParams.topMargin=dp(8);controls.addView(settings,settingsParams);
+        }
 
         LinearLayout auxiliary=new LinearLayout(this);auxiliary.setGravity(Gravity.CENTER_VERTICAL);
         auxiliary.setPadding(dp(5),dp(9),dp(5),0);
@@ -269,6 +296,10 @@ public final class NativePlayerActivity extends Activity {
     private void scheduleHide(){
         ui.removeCallbacks(autoHide);
         if(!locked&&player!=null&&player.isPlaying())ui.postDelayed(autoHide,4500);
+    }
+    @Override protected void onSaveInstanceState(Bundle out){
+        if(player!=null)out.putLong("video_position",Math.max(0,player.getCurrentPosition()));
+        super.onSaveInstanceState(out);
     }
     @Override protected void onPause(){super.onPause();if(player!=null)player.pause();}
     @Override protected void onResume(){super.onResume();enterSystemImmersive();}

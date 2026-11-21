@@ -24,7 +24,8 @@ public final class DashRelayTest {
         check(denied,"unsupported MPD should fail closed: "+mpd.substring(0,Math.min(60,mpd.length())));
     }
     public static void main(String[] args)throws Exception{
-        DashRelay relay=new DashRelay("012345678901234567890123456789abcdef0123");
+        DashRelay relay=new DashRelay("012345678901234567890123456789abcdef0123",
+            "private-test-signing-secret-0123456789",1L);
         URI remote=new URI("https://example.com/media/master.mpd");
         String rewritten=relay.rewrite(xml("segment-$Number$.m4s"),remote);
         check(rewritten.contains("/dash/012345678901234567890123456789abcdef0123/item/"),
@@ -47,6 +48,12 @@ public final class DashRelayTest {
         try{relay.parseItem(signed.replaceFirst(".$","0")+"/segment-1.m4s");}
         catch(IOException expected){invalid=true;}
         check(invalid,"forged HMAC blocked");
+        invalid=false;
+        try{new DashRelay("012345678901234567890123456789abcdef0123",
+            "DIFFERENT-PRIVATE-SECRET-0123456789",1L)
+            .parseItem(signed+"/segment-7.m4s");}
+        catch(IOException expected){invalid=true;}
+        check(invalid,"guest cannot forge segments using the public room URL token");
         invalid=false;
         try{relay.parseItem(signed+"/%2e%2e/secret");}catch(IOException expected){invalid=true;}
         check(invalid,"encoded traversal blocked");

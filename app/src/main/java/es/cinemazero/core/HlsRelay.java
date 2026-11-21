@@ -23,9 +23,17 @@ public final class HlsRelay {
         Pattern.compile("URI=\\\"([^\\\"]+)\\\"");
     private static final Pattern KEY_METHOD =
         Pattern.compile("(?:^|,)METHOD=([^,]+)");
-    private final String token;
-
-    public HlsRelay(String token) { this.token = token; }
+    private final String token, signingKey;
+    private static String generateSecret(){
+        byte[] secret=new byte[32];new java.security.SecureRandom().nextBytes(secret);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+    }
+    public HlsRelay(String token){this(token,generateSecret());}
+    public HlsRelay(String token,String secret){
+        this.token=java.util.Objects.requireNonNull(token);
+        if(secret==null||secret.length()<32)throw new IllegalArgumentException("Clave de segmentos inválida");
+        this.signingKey=secret;
+    }
 
     public static boolean isPlaylist(String url) {
         try {
@@ -154,7 +162,7 @@ public final class HlsRelay {
     private String sign(String encoded) throws IOException {
         try {
             Mac hmac=Mac.getInstance("HmacSHA256");
-            hmac.init(new SecretKeySpec(token.getBytes(StandardCharsets.US_ASCII),"HmacSHA256"));
+            hmac.init(new SecretKeySpec(signingKey.getBytes(StandardCharsets.US_ASCII),"HmacSHA256"));
             byte[] digest=hmac.doFinal(encoded.getBytes(StandardCharsets.US_ASCII));
             StringBuilder hex=new StringBuilder();
             for(int i=0;i<16;i++) hex.append(String.format(Locale.ROOT,"%02x",digest[i]&255));

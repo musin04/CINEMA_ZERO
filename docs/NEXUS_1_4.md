@@ -7,7 +7,7 @@
 | Subsistema | Cambios en el código | Alcance verificable |
 |---|---|---|
 | Source Engine | Se distinguen formato/contenedor de códecs; MKV, MPEG-TS y DASH se incorporan a la cola, receptor TV Media3 y flujos del anfitrión | El soporte de decodificación depende del hardware y pistas |
-| DASH VOD LAN | `DashRelay` rehace MPD estáticos no cifrados, firma las bases de segmentos con HMAC y versión de fuente; DASH.js se empaqueta localmente y se sirve por sesión PIN; el televisor usa Media3 | Solo MPD estáticos con `BaseURL` de directorio, sin DRM ni referencias externas |
+| DASH VOD LAN | `DashRelay` rehace MPD estáticos no cifrados, firma las bases de segmentos con HMAC usando un secreto aleatorio **distinto** del token público de la sala y versión de fuente; DASH.js se empaqueta localmente y se sirve por sesión PIN; el televisor usa Media3 | Solo MPD estáticos con `BaseURL` de directorio, sin DRM ni referencias externas |
 | Importación Android | `ACTION_SEND` texto/vídeo, `ACTION_VIEW`, `content://`, `file://`, URL HTTPS compatibles; consulta nombre/MIME, copia cancelable con límite 1,5 GB y reserva de almacenamiento | No modifica archivos de origen y no obtiene permisos globales de almacenamiento |
 | Inspección de medios | `MediaExtractor` detecta pistas MIME de vídeo/audio, ancho, alto y FPS cuando el contenedor expone los metadatos | Inspección real, no garantía de que el receptor pueda decodificar |
 | Capacidades | Web: `canPlayType` MP4/WebM y MSE/HLS; Android TV se anuncia como Media3 `probe`. Se comparten como indicadores de compatibilidad en la lista de participantes | **Hints, no negociación/transcodificación automática funcional** |

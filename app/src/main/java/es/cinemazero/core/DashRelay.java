@@ -23,8 +23,11 @@ import org.xml.sax.InputSource;
 public final class DashRelay {
     private static final int MAX_MPD=2*1024*1024;
     private final String token,signingKey;
-    public DashRelay(String token){this(token,1L);}
-    public DashRelay(String token,long sourceEpoch){this.token=Objects.requireNonNull(token);this.signingKey=token+":"+sourceEpoch;}
+    public DashRelay(String token,String secret,long sourceEpoch){
+        this.token=Objects.requireNonNull(token);
+        if(secret==null||secret.length()<32)throw new IllegalArgumentException("Clave DASH inválida");
+        this.signingKey=secret+":"+sourceEpoch;
+    }
     private String signature(String raw)throws IOException{
         try{
             Mac mac=Mac.getInstance("HmacSHA256");

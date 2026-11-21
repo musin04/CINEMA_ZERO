@@ -24,6 +24,11 @@ public final class RoomHttpServer implements AutoCloseable {
         dashPlayer=library.clone();
     }
     private final HlsRelay hlsRelay;
+    private final String relaySigningSecret=generateRelaySecret();
+    private static String generateRelaySecret(){
+        byte[] bytes=new byte[32];new java.security.SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
     private final RoomSocketBridge sockets;
     private volatile LiveSession liveSession;
     public void setLiveSession(LiveSession session){this.liveSession=session;}
@@ -37,7 +42,7 @@ public final class RoomHttpServer implements AutoCloseable {
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = new byte[0];
         this.sockets = new RoomSocketBridge(room);
-        this.hlsRelay = new HlsRelay(room.token);
+        this.hlsRelay = new HlsRelay(room.token,relaySigningSecret);
     }
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate, byte[] hlsPlayer) {
         this.room = Objects.requireNonNull(room);
@@ -369,7 +374,7 @@ public final class RoomHttpServer implements AutoCloseable {
                        (method.equals("GET")||head)) {
                 try{
                     String signed=rawPath.substring(("/dash/"+room.token+"/item/").length());
-                    URI segment=new DashRelay(room.token,room.queue.epoch()).parseItem(signed);
+                    URI segment=new DashRelay(room.token,relaySigningSecret,room.queue.epoch()).parseItem(signed);
                     streamRemote(output,segment.toString(),headers.get("range"),head);
                 }catch(IOException invalid){
                     respondText(output,403,"Forbidden","Segmento DASH no autorizado o incompatible");
@@ -460,7 +465,7 @@ public final class RoomHttpServer implements AutoCloseable {
             URI effective=HlsRelay.validateUri(remote.getURL().toString());
             String rewritten;
             try{
-                rewritten=new DashRelay(room.token,epoch).rewrite(
+                rewritten=new DashRelay(room.token,relaySigningSecret,epoch).rewrite(
                     new String(original,StandardCharsets.UTF_8),effective);
             }catch(IOException unsupported){
                 respondText(out,415,"Unsupported Media Type",unsupported.getMessage());return;

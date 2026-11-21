@@ -181,7 +181,7 @@ public final class MainActivity extends Activity {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(13),0,0,0);
         meta.addView(headline("CINEMA ZERO",18));
-        meta.addView(kicker("STUDIO   /   0.5   ·   WATCH PARTY"));
+        meta.addView(kicker("IMMERSIVE   /   0.6   ·   WATCH PARTY"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         body.addView(header);
         gap(body,20);
@@ -332,7 +332,7 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(currentRoomUrl)));
         });
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  0.5 STUDIO  ·  CINE COMPARTIDO"));
+        body.addView(kicker("CINEMA ZERO  ·  0.6 IMMERSIVE  ·  CINE COMPARTIDO"));
         body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 

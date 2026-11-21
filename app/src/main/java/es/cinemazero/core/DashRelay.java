@@ -22,12 +22,13 @@ import org.xml.sax.InputSource;
  */
 public final class DashRelay {
     private static final int MAX_MPD=2*1024*1024;
-    private final String token;
-    public DashRelay(String token){this.token=Objects.requireNonNull(token);}
+    private final String token,signingKey;
+    public DashRelay(String token){this(token,1L);}
+    public DashRelay(String token,long sourceEpoch){this.token=Objects.requireNonNull(token);this.signingKey=token+":"+sourceEpoch;}
     private String signature(String raw)throws IOException{
         try{
             Mac mac=Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(token.getBytes(StandardCharsets.US_ASCII),"HmacSHA256"));
+            mac.init(new SecretKeySpec(signingKey.getBytes(StandardCharsets.US_ASCII),"HmacSHA256"));
             byte[] hash=mac.doFinal(raw.getBytes(StandardCharsets.US_ASCII));
             StringBuilder out=new StringBuilder();
             for(int i=0;i<16;i++)out.append(String.format(Locale.ROOT,"%02x",hash[i]&255));

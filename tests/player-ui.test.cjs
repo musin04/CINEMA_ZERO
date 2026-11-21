@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagToggle','diagClose','liveSection','liveVideo','liveJoin','liveLeave','liveInfo','liveState']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagToggle','diagClose','liveSection','liveVideo','liveJoin','liveLeave','liveInfo','liveState','tvModeToggle']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -28,7 +28,12 @@ function makeMock(format, options={}) {
    add(x){(this.children||=[]).push(x)},
    play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true},
    canPlayType(){return 'maybe'},paused:true,currentTime:0,duration:120,
-   requestFullscreen(){this.calledNative=true;return Promise.resolve()}
+   requestFullscreen(){this.calledNative=true;return Promise.resolve()},
+   focus(){document.activeElement=this},scrollIntoView(){this.scrolled=true},
+   getClientRects(){return this.hidden?[]:[this.getBoundingClientRect()]},
+   getBoundingClientRect(){const order=['tvModeToggle','play','pause','sync','full'];
+    const index=Math.max(0,order.indexOf(id));
+    return {left:20+index*130,right:130+index*130,top:100,bottom:160};}
   };
   elements.set(id,el);return el;
  }
@@ -61,6 +66,7 @@ function makeMock(format, options={}) {
    return yt;
  }};
  const document={getElementById:element,
+  querySelectorAll(){return ['tvModeToggle','play','pause','sync','full'].map(element)},
   createElement(tag){return {tag,src:'',onload:null,onerror:null,children:[],className:'',
    textContent:'',disabled:false,setAttribute(name,value){this[name]=value},
    append(...children){this.children.push(...children)},
@@ -518,6 +524,23 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();live.runIntervals();await tick();
  assert(!live.element('liveSection').hidden,'room browser discovers host LIVE SHARE');
  assert(live.element('liveInfo').textContent.includes('720'),'LIVE quality is advertised');
+ const remote=makeMock('mp4');
+ await tick();await tick();
+ remote.element('tvModeToggle').onclick();
+ assert(remote.element('body').classList.contains('tv-mode'),'10-foot layout enables manually');
+ assert.equal(remote.element('tvModeToggle')['aria-pressed'],'true','TV mode accessible state');
+ remote.document.activeElement=remote.element('play');
+ let prevented=false;
+ remote.listen.keydown({key:'ArrowRight',preventDefault(){prevented=true}});
+ assert(prevented,'D-pad navigation prevents page scroll');
+ assert.equal(remote.document.activeElement.id,'pause','remote right moves to nearest button');
+ remote.document.activeElement=remote.element('pinInput');
+ remote.document.activeElement.tagName='INPUT';
+ remote.listen.keydown({key:'ArrowRight',preventDefault(){throw Error('input must not be hijacked')}});
+ assert.equal(remote.document.activeElement.id,'pinInput','remote avoids active text fields');
+ remote.element('tvModeToggle').onclick();
+ assert(!remote.element('body').classList.contains('tv-mode'),'TV mode can be turned off');
+ assert.equal(remote.element('tvModeToggle')['aria-pressed'],'false','TV mode restores accessible state');
  const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true});
  await tick();await tick();liveRtc.runIntervals();await tick();
  await liveRtc.element('liveJoin').onclick();

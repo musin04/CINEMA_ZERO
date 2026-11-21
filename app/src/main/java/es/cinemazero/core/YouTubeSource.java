@@ -2,8 +2,6 @@ package es.cinemazero.core;
 
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
@@ -42,7 +40,7 @@ public final class YouTubeSource {
             if (query != null) for (String pair : query.split("&")) {
                 String[] kv = pair.split("=", 2);
                 if (kv.length == 2 && kv[0].equals("v")) {
-                    id = URLDecoder.decode(kv[1], StandardCharsets.UTF_8);
+                    id = kv[1]; // IDs are ASCII; reject encoded input instead of depending on newer Android URLDecoder overloads.
                     break;
                 }
             }

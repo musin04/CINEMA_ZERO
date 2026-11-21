@@ -15,6 +15,8 @@ public final class RoomAccess {
     private static final long ATTEMPT_WINDOW=60_000L;
     private final Map<String,Long> sessions=new LinkedHashMap<>();
     private final Map<String,String> participantSessions=new HashMap<>();
+    private final Map<String,String> sessionAddresses=new HashMap<>();
+    private final Map<String,Long> blockedAddresses=new HashMap<>();
     private final Map<String,java.util.LinkedHashSet<String>> livePeers=new HashMap<>();
     private final Map<String,Failures> failedByAddress=new HashMap<>();
     public final String pin;
@@ -39,12 +41,15 @@ public final class RoomAccess {
         participantSessions.values().removeIf(token->!sessions.containsKey(token));
         livePeers.keySet().removeIf(token->!sessions.containsKey(token));
         failedByAddress.entrySet().removeIf(item->item.getValue().resetAt<now);
+        sessionAddresses.keySet().removeIf(id->!sessions.containsKey(id));
+        blockedAddresses.entrySet().removeIf(item->item.getValue()<=now);
     }
     /** PIN is *additional* to the 160-bit room URL token, never a replacement. */
     public synchronized String join(String candidate,String address){
         long now=System.currentTimeMillis();prune(now);
         if(address==null)address="?";
         if(address.length()>70)address=address.substring(0,70);
+        if(blockedAddresses.containsKey(address))throw new SecurityException("Invitado expulsado temporalmente");
         Failures failures=failedByAddress.get(address);
         if(failures!=null&&failures.count>=6)throw new SecurityException("Demasiados intentos");
         if(!equalConstantTime(pin,candidate)){
@@ -59,6 +64,7 @@ public final class RoomAccess {
         if(sessions.size()>=64)throw new SecurityException("Sala llena");
         String session=randomHex(24);
         sessions.put(session,now+TTL);
+        sessionAddresses.put(session,address);
         return session;
     }
     private String sessionToken(String rawCookie){
@@ -108,6 +114,11 @@ public final class RoomAccess {
         String token=participantSessions.remove(client);
         if(token==null)return java.util.Collections.emptySet();
         sessions.remove(token);
+        String address=sessionAddresses.remove(token);
+        if(address!=null){
+            if(blockedAddresses.size()>=64)blockedAddresses.clear();
+            blockedAddresses.put(address,System.currentTimeMillis()+10*60*1000L);
+        }
         participantSessions.values().removeIf(value->token.equals(value));
         java.util.Set<String> peers=livePeers.remove(token);
         return peers==null?java.util.Collections.emptySet():

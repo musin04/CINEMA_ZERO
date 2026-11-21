@@ -15,6 +15,27 @@ public final class SharedRoom {
     public final File localFile;
     public final String remoteUrl;
     public final String youtubeId;
+    public final RoomQueue queue;
+    public synchronized RoomQueue.Item currentSource(){return queue.current();}
+    public synchronized Snapshot queueCommand(String action,String url,String title,long id){
+        long before=queue.epoch();
+        switch(action){
+            case "add":queue.add(title,url);break;
+            case "remove":queue.remove(id);break;
+            case "up":queue.move(id,-1);break;
+            case "down":queue.move(id,1);break;
+            case "next":queue.next();break;
+            case "previous":queue.previous();break;
+            case "auto-on":queue.setAutoNext(true);break;
+            case "auto-off":queue.setAutoNext(false);break;
+            default:throw new IllegalArgumentException("Acción de cola inválida");
+        }
+        if(queue.epoch()!=before){
+            anchorTime=0;anchorNano=System.nanoTime();
+            playing=true;ended=false;
+        }
+        revision++;return snapshot();
+    }
     private boolean playing = false;
     private boolean ended = false; // terminal state, not inferred from an ever-growing clock
     private double anchorTime = 0.0;
@@ -84,6 +105,7 @@ public final class SharedRoom {
         this.localFile = localFile;
         this.remoteUrl = remoteUrl;
         this.youtubeId = YouTubeSource.parseVideoId(remoteUrl);
+        this.queue=new RoomQueue(this.title,localFile,remoteUrl);
         byte[] secret = new byte[20];
         new SecureRandom().nextBytes(secret);
         StringBuilder key = new StringBuilder(40);
@@ -116,7 +138,9 @@ public final class SharedRoom {
         people.append(']');
         return new Snapshot(playing, ended, positionNow(), revision,
             clients.size(), readyClients, playingClients, blockedClients,
-            guestControlsAllowed,people.toString());
+            guestControlsAllowed,people.toString(),
+            queue.current().sourceJson(),queue.toJson(),queue.index(),queue.autoNext(),
+            queue.epoch(),queue.revision());
     }
 
     /** Client requests are serialized; the server owns the playback clock. */
@@ -158,9 +182,16 @@ public final class SharedRoom {
                 break;
             case "end":
                 if (ended || expectedRevision != revision || time <= 0) return snapshot();
-                anchorTime = Math.max(0, Math.min(86400, time));
-                playing = false;
-                ended = true;
+                // Never loop back to the beginning implicitly. Advance at most
+                // once per matching source/revision if another item exists.
+                if(queue.autoNext()&&queue.next()){
+                    anchorTime=0;
+                    anchorNano=System.nanoTime();
+                    playing=true;ended=false;
+                }else{
+                    anchorTime=Math.max(0, Math.min(86400, time));
+                    playing=false;ended=true;
+                }
                 break;
             default:
                 throw new IllegalArgumentException("Control desconocido");
@@ -187,10 +218,14 @@ public final class SharedRoom {
         public final long revision;
         public final int connected, ready, playingClients, blocked;
         public final boolean guestControls;
-        public final String participantsJson;
+        public final String participantsJson,sourceJson,queueJson;
+        public final int queueIndex;
+        public final boolean autoNext;
+        public final long sourceEpoch,queueRevision,serverMillis;
         private Snapshot(boolean playing, boolean ended, double position, long revision,
                          int connected, int ready, int playingClients, int blocked,
-                         boolean guestControls,String participantsJson) {
+                         boolean guestControls,String participantsJson,String sourceJson,
+                         String queueJson,int queueIndex,boolean autoNext,long sourceEpoch,long queueRevision) {
             this.playing=playing;
             this.ended=ended;
             this.position=position;
@@ -201,13 +236,21 @@ public final class SharedRoom {
             this.blocked=blocked;
             this.guestControls=guestControls;
             this.participantsJson=participantsJson;
+            this.sourceJson=sourceJson;
+            this.queueJson=queueJson;
+            this.queueIndex=queueIndex;
+            this.autoNext=autoNext;
+            this.sourceEpoch=sourceEpoch;
+            this.queueRevision=queueRevision;
+            this.serverMillis=System.currentTimeMillis();
         }
         public String toJson() {
             return String.format(Locale.US,
-                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s}",
+                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s,\"source\":%s,\"queue\":%s,\"queueIndex\":%d,\"autoNext\":%s,\"sourceEpoch\":%d,\"queueRevision\":%d,\"serverMillis\":%d}",
                 playing ? "true" : "false", ended ? "true" : "false", position, revision,
                 connected, ready, playingClients, blocked, guestControls ? "true" : "false",
-                participantsJson);
+                participantsJson,sourceJson,queueJson,queueIndex,autoNext?"true":"false",
+                sourceEpoch,queueRevision,serverMillis);
         }
     }
 }

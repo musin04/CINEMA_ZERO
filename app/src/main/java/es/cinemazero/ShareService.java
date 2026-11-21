@@ -22,6 +22,7 @@ public final class ShareService extends Service {
     public static final String EXTRA_PROJECTION = "capture";
     public static final String EXTRA_QUALITY = "quality";
     public static final String EXTRA_MICROPHONE = "microphone";
+    public static final String EXTRA_INTERNAL_AUDIO = "internalAudio";
     public static final String EXTRA_KIND = "kind";
     public static final String EXTRA_PATH = "path";
     public static final String EXTRA_TITLE = "title";
@@ -197,6 +198,7 @@ public final class ShareService extends Service {
             startVisibleNotification(true);
             host=new LiveRtcHost(this,capture,intent.getIntExtra(EXTRA_QUALITY,1),
                 intent.getBooleanExtra(EXTRA_MICROPHONE,false),
+                intent.getBooleanExtra(EXTRA_INTERNAL_AUDIO,false),
                 ()->stopLive(true));
             host.start();
             synchronized(this){

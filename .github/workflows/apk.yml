@@ -85,6 +85,27 @@ jobs:
           sha256sum app/src/main/assets/dash.min.js
       - name: Build Android 15 compatible debug APK with API 36 tooling
         run: gradle --no-daemon :app:assembleDebug --stacktrace
+      - name: Build non-debuggable unsigned Release APK
+        run: gradle --no-daemon :app:assembleRelease --stacktrace
+      - name: Validate release build is non-debuggable
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
+          test -x "$AAPT"
+          "$AAPT" dump badging app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/nexus-release-badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/nexus-release-badging.txt"; then
+            echo "::error::Release must not be debuggable"
+            exit 1
+          fi
+      - name: Preserve non-installable unsigned release for owner signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-RELEASE-UNSIGNED-DO-NOT-INSTALL
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Publish installation APK
         if: success()
         uses: actions/upload-artifact@v4

@@ -126,6 +126,10 @@ public final class NativePlayerActivity extends Activity {
         buildInterface(getIntent().getStringExtra(EXTRA_TITLE),kind);
         player=new ExoPlayer.Builder(this).build();
         player.setRepeatMode(Player.REPEAT_MODE_OFF);
+        // Never surprise the viewer with automatic subtitles; explicitly
+        // selecting an embedded or external track enables them on demand.
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build());
         video.setPlayer(player);
         player.addListener(new Player.Listener(){
             @Override public void onPlaybackStateChanged(int state){

@@ -260,6 +260,8 @@ body.theater-open .stage .immersive-rail:focus-visible,.stage:fullscreen .immers
  }
 }
 
+body.theater-open .stage.video-cover video,.stage:fullscreen.video-cover video{object-fit:cover!important}
+body.theater-open .stage .theater-extra[hidden],.stage:fullscreen .theater-extra[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -308,6 +310,7 @@ body.theater-open .stage .immersive-rail:focus-visible,.stage:fullscreen .immers
    <select id="quality" class="quality" aria-label="Calidad de imagen"><option value="-1">Calidad auto</option></select>
    <button class="btn btn-quiet" id="sync" title="Sincronizar mi reproducción">↻ Sync</button>
    <button class="btn btn-quiet" id="full" title="Ampliar sin perder los controles">⛶ Modo cine</button>
+   <button class="btn btn-quiet theater-extra" id="fitMode" type="button" aria-pressed="false" title="Alternar encajar o rellenar (puede recortar el vídeo)">▣ Encajar</button>
    <button class="btn btn-quiet theater-extra" id="dockPin" type="button" aria-pressed="false" title="Mantener controles visibles">◎ Fijar</button>
    <button class="btn btn-quiet theater-extra" id="dockLock" type="button" title="Bloquear y ocultar controles">▣ Bloquear</button>
    <button class="btn btn-quiet theater-extra" id="theaterExit" type="button" title="Salir de pantalla cine">✕ Salir</button>
@@ -615,6 +618,14 @@ function exitCinema(){
   try{const promise=document.exitFullscreen();if(promise&&promise.catch)promise.catch(()=>{})}catch(e){}
  }
 }
+el('fitMode').hidden=isYouTube;
+el('fitMode').onclick=()=>{
+ if(isYouTube)return;
+ const cover=!stage.classList.contains('video-cover');
+ stage.classList.toggle('video-cover',cover);
+ el('fitMode').setAttribute('aria-pressed',cover?'true':'false');
+ el('fitMode').textContent=cover?'▧ Rellenar':'▣ Encajar';
+};
 function enterCinema(){
  // Keep the IFrame itself unobstructed; video occupies every available pixel
  // except a thin, separately placed edge rail to open our own controls.

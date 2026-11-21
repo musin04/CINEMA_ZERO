@@ -40,9 +40,27 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
+        acceptSharedYouTube(getIntent());
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 110);
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        acceptSharedYouTube(intent);
+    }
+    private void acceptSharedYouTube(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        if (!"text/plain".equals(intent.getType())) return;
+        String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
+        String url = es.cinemazero.core.YouTubeSource.findSharedUrl(shared);
+        if (url != null) {
+            urlInput.setText(url);
+            chosenText.setText("✓ Enlace de YouTube recibido. Inicia la sala cuando esté lista la red.");
+            Toast.makeText(this, "YouTube recibido desde Compartir", Toast.LENGTH_LONG).show();
         }
     }
 

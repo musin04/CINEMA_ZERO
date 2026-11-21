@@ -564,7 +564,7 @@ public final class MainActivity extends Activity {
         mic.setText("Incluir micrófono (no audio interno protegido)");
         mic.setChecked(selectedLiveMic);
         choices.addView(mic);
-        new AlertDialog.Builder(this)
+        new android.app.AlertDialog.Builder(this)
             .setTitle("LIVE SHARE · transmisión local")
             .setMessage("La pantalla podrá verse por los invitados autorizados. Elige calidad y confirma la solicitud del sistema Android.")
             .setView(choices)

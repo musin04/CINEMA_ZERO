@@ -3,6 +3,9 @@ package es.cinemazero.core;
 import java.io.File;
 import java.security.SecureRandom;
 import java.util.Locale;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Iterator;
 
 /** Session state and source, no Android dependencies. */
 public final class SharedRoom {
@@ -15,6 +18,35 @@ public final class SharedRoom {
     private double anchorTime = 0.0;
     private long anchorNano = System.nanoTime();
     private long revision = 0;
+    // Ephemeral LAN presence only. No accounts, IP addresses or persistence.
+    private static final long PRESENCE_TTL_NANOS = 15_000_000_000L;
+    private final Map<String, ClientPresence> clients = new LinkedHashMap<>();
+    private static final class ClientPresence {
+        String state;
+        long seenAt;
+        ClientPresence(String state, long seenAt) { this.state = state; this.seenAt = seenAt; }
+    }
+    private void expireClients(long now) {
+        Iterator<ClientPresence> iterator = clients.values().iterator();
+        while (iterator.hasNext()) {
+            if (now - iterator.next().seenAt > PRESENCE_TTL_NANOS) iterator.remove();
+        }
+    }
+    public synchronized Snapshot heartbeat(String client, String state) {
+        if (client == null || !client.matches("[A-Za-z0-9_-]{12,64}") ||
+            state == null || !(state.equals("loading") || state.equals("ready") ||
+                state.equals("playing") || state.equals("blocked") || state.equals("error"))) {
+            throw new IllegalArgumentException("Estado del invitado invalido");
+        }
+        long now = System.nanoTime();
+        expireClients(now);
+        if (!clients.containsKey(client) && clients.size() >= 32) {
+            throw new IllegalArgumentException("Sala con demasiados clientes");
+        }
+        clients.put(client, new ClientPresence(state, now));
+        return snapshot();
+    }
+
 
     public SharedRoom(String title, File localFile, String remoteUrl) {
         if ((localFile == null) == (remoteUrl == null)) {
@@ -43,7 +75,15 @@ public final class SharedRoom {
     }
 
     public synchronized Snapshot snapshot() {
-        return new Snapshot(playing, positionNow(), revision);
+        expireClients(System.nanoTime());
+        int playingClients = 0, readyClients = 0, blockedClients = 0;
+        for (ClientPresence client : clients.values()) {
+            if ("playing".equals(client.state)) playingClients++;
+            if ("ready".equals(client.state) || "playing".equals(client.state)) readyClients++;
+            if ("blocked".equals(client.state)) blockedClients++;
+        }
+        return new Snapshot(playing, positionNow(), revision,
+            clients.size(), readyClients, playingClients, blockedClients);
     }
 
     /** Client requests are serialized; state is shared with every participant. */
@@ -83,15 +123,22 @@ public final class SharedRoom {
         public final boolean playing;
         public final double position;
         public final long revision;
-        private Snapshot(boolean playing, double position, long revision) {
-            this.playing = playing;
-            this.position = position;
-            this.revision = revision;
+        public final int connected, ready, playingClients, blocked;
+        private Snapshot(boolean playing, double position, long revision,
+                         int connected, int ready, int playingClients, int blocked) {
+            this.playing=playing;
+            this.position=position;
+            this.revision=revision;
+            this.connected=connected;
+            this.ready=ready;
+            this.playingClients=playingClients;
+            this.blocked=blocked;
         }
         public String toJson() {
             return String.format(Locale.US,
-                "{\"playing\":%s,\"position\":%.3f,\"revision\":%d}",
-                playing ? "true" : "false", position, revision);
+                "{\"playing\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d}",
+                playing ? "true" : "false", position, revision,
+                connected, ready, playingClients, blocked);
         }
     }
 }

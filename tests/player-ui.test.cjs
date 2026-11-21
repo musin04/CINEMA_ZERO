@@ -442,6 +442,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(queue.getShared().sourceEpoch,2,'source epoch increments after switch');
  assert(queue.element('queueMeta').textContent.includes('2/3'),'queue index follows host next');
 
+ // The HTML snapshot may have been rendered before a host source switch.
+ const lateJoin=makeMock('mp4',{queue:true});
+ const lateState=lateJoin.getShared();
+ lateJoin.setShared({...lateState,revision:6,sourceEpoch:2,queueIndex:1,
+  source:{id:12,title:'Siguiente YouTube',format:'youtube',youtubeId:'M7lc1UVf-VE'},
+  queue:lateState.queue.map(t=>({...t,current:t.id===12}))});
+ await tick();await tick();await tick();
+ assert.equal(lateJoin.element('youtubeHolder').hidden,false,
+  'late join reconstructs current YouTube player instead of stale MP4 HTML');
+ assert(lateJoin.yt(),'late join initializes the current YouTube source');
+
  const realtime=makeMock('mp4',{queue:true,websocket:true});
  await tick();await tick();
  assert.equal(realtime.sockets.length,1,'authenticated browser opens LAN WebSocket');
@@ -460,9 +471,16 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  realtime.sockets[0].close();
  assert(realtime.element('queueConnection').textContent.includes('HTTP'),
   'connection loss activates fallback status');
+ assert(realtime.pendingTimeouts().includes(700),
+  'unexpected WebSocket closure schedules first exponential reconnection');
+ realtime.runTimeouts(700);
+ assert.equal(realtime.sockets.length,2,'reconnect creates fresh authenticated socket');
+ realtime.sockets[1].open();
+ assert(realtime.element('queueConnection').textContent.includes('Tiempo real'),
+  'WebSocket reconnect restores live transport');
 
  const h=makeMock('hls');
  await tick();
- assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8','native HLS fallback unchanged');
+ assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8?source=initial','HLS source is pinned against host queue switching');
  console.log('PASS player-ui: shorts/end, autoplay/controls, configurable seek, immersive theater and local media');
 })().catch(error=>{console.error(error);process.exitCode=1});

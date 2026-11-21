@@ -99,7 +99,7 @@ function makeMock(format) {
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
-   setShared(s){shared=s},listen:listeners,presence,
+   setShared(s){shared=s},getShared(){return shared},listen:listeners,presence,
    blockNextPlay(value){shouldBlock=value},
    fireYouTubeState(state){ytState=state;ytOptions.events.onStateChange({data:state})},
    fireAutoplayBlocked(){ytOptions.events.onAutoplayBlocked()},
@@ -216,8 +216,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();
  assert.equal(short.posts.at(-1).action,'end','YouTube ENDED sends terminal signal');
  assert.equal(short.posts.at(-1).revision,'4','end carries original room revision');
- assert.equal(short.shared.ended,true,'room stops at end of the video');
- assert.equal(short.shared.playing,false,'room no longer playing after ENDED');
+ assert.equal(short.getShared().ended,true,'room stops at end of the video');
+ assert.equal(short.getShared().playing,false,'room no longer playing after ENDED');
  assert(short.element('partyState').textContent.includes('finalizado'),'ended status is visible');
  assert(short.element('play').textContent.includes('de nuevo'),'the play button becomes Replay');
  const seekCountAtEnd=short.getSeekCalls();
@@ -231,8 +231,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  short.element('play').onclick(); // user explicitly chooses replay
  await tick();await tick();
  assert.equal(short.posts.at(-1).action,'replay','replay is explicit, never automatic');
- assert.equal(short.shared.ended,false,'replay resets terminal state');
- assert.equal(short.shared.playing,true,'replay restarts shared playback');
+ assert.equal(short.getShared().ended,false,'replay resets terminal state');
+ assert.equal(short.getShared().playing,true,'replay restarts shared playback');
  assert(short.getSeekCalls()>seekCountAtEnd,'explicit replay seeks to start once');
 
  const shortDelayed=makeMock('youtube');
@@ -256,7 +256,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  m.element('sync').onclick();await tick();await tick();
  m.element('movie').onended();
  await tick();await tick();
- assert.equal(m.shared.ended,true,'MP4 ended event terminates shared room');
+ assert.equal(m.getShared().ended,true,'MP4 ended event terminates shared room');
  assert.equal(m.posts.at(-1).action,'end','MP4 completion reports end once');
  const mp4Count=m.posts.length;
  m.element('sync').onclick();await tick();await tick();

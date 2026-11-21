@@ -420,6 +420,7 @@ public final class TvRoomActivity extends Activity {
                     Map<String,String> presence=new LinkedHashMap<>();
                     presence.put("id",presenceId);presence.put("name","Android TV");
                     presence.put("status",playingBeforePoll?"playing":"ready");
+                    presence.put("caps","engine=media3,mp4=probe,webm=probe,mkv=probe,ts=probe,dash=probe,hls=probe");
                     try{post(target.baseUrl()+"/api/presence/"+target.token,session,presence);}
                     catch(IOException ignored){}
                 }

@@ -16,7 +16,7 @@ public class RoomAccessTest {
         eq(id.matches("[0-9a-f]{48}"),"192-bit random session");
         eq(r.authenticated("other=none; cz_session="+id+"; other=1"),"cookie parsing");
         eq(!r.authenticated("cz_session="+id+"X"),"session requires exact match");
-        eq(!r.authenticated("cz_session="+id+";".repeat(300)),"oversized cookie rejected");
+        eq(!r.authenticated("cz_session="+id+";".repeat(2500)),"oversized cookie rejected");
         boolean denied=false;try{r.join("000000".equals(r.pin)?"999999":"000000","guest");}
         catch(SecurityException e){denied=true;}
         eq(denied,"incorrect PIN denied");

@@ -686,11 +686,17 @@ async function apply(shared,force=false){
   if(!mediaError)show('Preparando la fuente de vídeo…');
   return;
  }
- if(!dragging&&Date.now()-localSeekingAt>550&&!liveNow()){
+ // Never seek an unprepared or buffering YouTube iframe on every poll.
+ // This was preventing first playback on slower phones by continually
+ // resetting the playback buffer before the browser had started the video.
+ let youtubeBuffering=false;
+ if(isYouTube&&yt&&mediaReady){
+  try{youtubeBuffering=yt.getPlayerState()===3}catch(e){}
+ }
+ if(joined&&localVerified&&!localBlocked&&!youtubeBuffering&&
+    !dragging&&Date.now()-localSeekingAt>800&&!liveNow()){
   const delta=Math.abs(timeNow()-shared.position);
-  // Player time is a local measurement. Only the server's anchored clock
-  // is used to correct drift; paused/blocked clients do not rewrite it.
-  if((force&&delta>1.0)||delta>2.4||(revisionChanged&&delta>.9)){
+  if((force&&delta>1.2)||delta>3||(revisionChanged&&delta>1.2)){
    localSeekingAt=Date.now();
    seekLocal(limitTime(shared.position));
   }

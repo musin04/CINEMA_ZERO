@@ -49,8 +49,31 @@ public class RoomHttpServerSmokeTest {
             byte[] action="action=play&time=6".getBytes(StandardCharsets.UTF_8);
             play.setFixedLengthStreamingMode(action.length);
             play.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
+            play.setRequestProperty("X-Cinema-Control","1");
             try(OutputStream out=play.getOutputStream()){out.write(action);}
             eq(play.getResponseCode()==200,"command 200");play.disconnect();
+            HttpURLConnection forged=connect(base+"/api/control/"+room.token,"POST");
+            forged.setDoOutput(true);
+            forged.setFixedLengthStreamingMode(action.length);
+            try(OutputStream out=forged.getOutputStream()){out.write(action);}
+            eq(forged.getResponseCode()==403,"cross-site form cannot change playback");forged.disconnect();
+            HttpURLConnection foreign=connect(base+"/api/control/"+room.token,"POST");
+            foreign.setDoOutput(true);
+            foreign.setFixedLengthStreamingMode(action.length);
+            foreign.setRequestProperty("X-Cinema-Control","1");
+            foreign.setRequestProperty("Origin","https://attacker.invalid");
+            try(OutputStream out=foreign.getOutputStream()){out.write(action);}
+            eq(foreign.getResponseCode()==403,"foreign origin rejected");foreign.disconnect();
+            HttpURLConnection head=connect(base+"/media/"+room.token,"HEAD");
+            eq(head.getResponseCode()==200,"head media 200");
+            eq("2048".equals(head.getHeaderField("Content-Length")),"head length");head.disconnect();
+            HttpURLConnection multirange=connect(base+"/media/"+room.token,"GET");
+            multirange.setRequestProperty("Range","bytes=0-1,3-4");
+            eq(multirange.getResponseCode()==416,"multirange rejected");multirange.disconnect();
+            HttpURLConnection zero=connect(base+"/media/"+room.token,"GET");
+            zero.setRequestProperty("Range","bytes=0-0");
+            eq(zero.getResponseCode()==206,"one-byte range");
+            eq(zero.getInputStream().readAllBytes().length==1,"one-byte data");zero.disconnect();
             Thread.sleep(200);
             HttpURLConnection state=connect(base+"/api/state/"+room.token,"GET");
             String json=new String(state.getInputStream().readAllBytes(), StandardCharsets.UTF_8);

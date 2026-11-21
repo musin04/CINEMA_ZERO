@@ -7,7 +7,7 @@ const html=read('app/src/main/assets/watch.html');
 const host=read('app/src/main/java/es/cinemazero/ShareService.java');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const advertiser=read('app/src/main/java/es/cinemazero/RoomAdvertiser.java');
-const banner=fs.readFileSync('app/src/main/res/drawable-xhdpi/cinema_tv_banner.png');
+const banner=read('app/src/main/res/drawable/cinema_tv_banner.xml');
 let count=0;
 function check(ok,msg){count++;assert(ok,msg)}
 check(/android.hardware.touchscreen" android:required="false"/.test(manifest),
@@ -15,9 +15,9 @@ check(/android.hardware.touchscreen" android:required="false"/.test(manifest),
 check(/CATEGORY_LEANBACK_LAUNCHER|android.intent.category.LEANBACK_LAUNCHER/.test(manifest),
  'TV launcher declared');
 check(/android:banner="@drawable\/cinema_tv_banner"/.test(manifest),'TV banner linked in manifest');
-check(banner.subarray(1,4).toString()==='PNG','banner is valid PNG resource');
-check(banner.readUInt32BE(16)===320&&banner.readUInt32BE(20)===180,
- 'TV launcher 320x180 raster banner');
+check(/<vector\b/.test(banner),'Android TV launcher uses Android-native vector drawable');
+check(/android:width="320dp"/.test(banner)&&/android:height="180dp"/.test(banner),
+ 'TV launcher uses correct 320x180 vector aspect ratio');
 check(/android.permission.CHANGE_WIFI_MULTICAST_STATE/.test(manifest),
  'mDNS discovery permission');
 check(/new NsdManager.DiscoveryListener/.test(tv),'TV discovers Wi-Fi sessions');

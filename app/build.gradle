@@ -2,7 +2,27 @@ plugins {
     id 'com.android.application'
 }
 
+// The release keystore is NEVER checked in. A privileged manual workflow can
+// inject these four environment values; ordinary CI creates only unsigned release.
+def nexusStore = System.getenv('NEXUS_KEYSTORE_PATH')
+def nexusStorePassword = System.getenv('NEXUS_KEYSTORE_PASSWORD')
+def nexusAlias = System.getenv('NEXUS_KEY_ALIAS')
+def nexusKeyPassword = System.getenv('NEXUS_KEY_PASSWORD')
+def nexusSigningReady = [nexusStore,nexusStorePassword,nexusAlias,nexusKeyPassword].every { it != null && !it.isBlank() }
+
 android {
+    signingConfigs {
+        if (nexusSigningReady) {
+            create('nexusRelease') {
+                storeFile file(nexusStore)
+                storePassword nexusStorePassword
+                keyAlias nexusAlias
+                keyPassword nexusKeyPassword
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
+    }
     // Bundle the small offline demo already present in the repository.
     sourceSets {
         main {
@@ -15,11 +35,19 @@ android {
     defaultConfig {
         applicationId 'es.cinemazero'
         minSdk 26
-        targetSdk 35
-        versionCode 13
-        versionName '1.3.0'
+        targetSdk 36
+        versionCode 14
+        versionName '1.4.0'
     }
 
+    buildTypes {
+        release {
+            debuggable false
+            minifyEnabled false
+            if (nexusSigningReady) signingConfig signingConfigs.nexusRelease
+            // Without owner-provided keystore, the release APK stays UNSIGNED.
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

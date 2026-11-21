@@ -420,6 +420,7 @@ public final class TvRoomActivity extends Activity {
                     Map<String,String> presence=new LinkedHashMap<>();
                     presence.put("id",presenceId);presence.put("name","Android TV");
                     presence.put("status",playingBeforePoll?"playing":"ready");
+                    presence.put("caps","engine=media3,mp4=probe,webm=probe,mkv=probe,ts=probe,dash=probe,hls=probe");
                     try{post(target.baseUrl()+"/api/presence/"+target.token,session,presence);}
                     catch(IOException ignored){}
                 }
@@ -468,7 +469,8 @@ public final class TvRoomActivity extends Activity {
             " · control compartido":" · controla el anfitrión"));
         if(activeSource!=sourceId){
             activeSource=sourceId;player.stop();player.clearMediaItems();
-            if(format.equals("mp4")||format.equals("webm")||format.equals("hls")){
+            if(format.equals("mp4")||format.equals("webm")||format.equals("hls")||
+                format.equals("dash")||format.equals("mkv")||format.equals("ts")){
                 DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory()
                     .setConnectTimeoutMs(2500).setReadTimeoutMs(4000)
                     .setDefaultRequestProperties(Collections.singletonMap("Cookie",cookie));
@@ -483,16 +485,19 @@ public final class TvRoomActivity extends Activity {
                     }
                 });
                 MediaItem.Builder item=new MediaItem.Builder()
-                    .setUri(format.equals("hls")?endpoint.hlsUrl(sourceId):endpoint.mediaUrl(sourceId));
+                    .setUri(format.equals("hls")?endpoint.hlsUrl(sourceId):
+                        format.equals("dash")?endpoint.dashUrl(sourceId):endpoint.mediaUrl(sourceId));
+                if(format.equals("dash"))item.setMimeType(MimeTypes.APPLICATION_MPD);
                 if(format.equals("hls"))item.setMimeType(MimeTypes.APPLICATION_M3U8);
                 player.setMediaItem(item.build());
                 player.prepare();
                 message("Fuente cargada · sincronizando reproducción");
             }else if(format.equals("youtube")){
-                message("YouTube requiere su reproductor oficial. Este receptor TV nativo reproduce MP4, WebM y HLS.");
+                message("YouTube requiere su reproductor oficial. Este receptor TV admite MP4, WebM, MKV, TS, HLS y DASH cuando el códec es compatible.");
             }else message("Formato "+format+" no compatible con el receptor TV.");
         }
-        if(!(format.equals("mp4")||format.equals("webm")||format.equals("hls")))return;
+        if(!(format.equals("mp4")||format.equals("webm")||format.equals("hls")||
+             format.equals("dash")||format.equals("mkv")||format.equals("ts")))return;
         boolean shouldPlay=state.optBoolean("playing",false)&&!state.optBoolean("ended",false);
         long target=(long)(state.optDouble("position",0)*1000);
         if(shouldPlay)target+=Math.min(250,Math.max(0,roundTrip/2));
@@ -528,6 +533,7 @@ public final class TvRoomActivity extends Activity {
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action",action);data.put("time","0");
+                data.put("commandId",UUID.randomUUID().toString().replace("-",""));
                 post(url,session,data);
                 ui.post(()->{if(gen==generation)pollRoom(true);});
             }catch(IOException failure){

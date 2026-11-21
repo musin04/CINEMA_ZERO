@@ -33,11 +33,15 @@ public final class FormatSupportTest {
             ok(FormatSupport.nativePreviewCandidate(k),"native "+k);
         }
         ok(FormatSupport.nativePreviewCandidate(FormatSupport.Kind.DASH),"DASH host Media3");
-        ok(!FormatSupport.browserGuestCandidate(FormatSupport.Kind.DASH),"DASH guest not implemented");
+        ok(FormatSupport.browserGuestCandidate(FormatSupport.Kind.DASH),"DASH candidate via signed VOD relay; requires MSE and codecs");
         ok(FormatSupport.browserGuestCandidate(FormatSupport.Kind.HLS),"HLS existing browser relay");
         ok(!FormatSupport.nativePreviewCandidate(FormatSupport.Kind.YOUTUBE),"YouTube never Media3 extraction");
         ok(FormatSupport.mime(FormatSupport.Kind.WEBM).equals("video/webm"),"HTTP WebM MIME");
         ok(FormatSupport.mime(FormatSupport.Kind.MP4).equals("video/mp4"),"HTTP MP4 MIME");
+        ok(FormatSupport.fromMime("video/x-matroska")==FormatSupport.Kind.MATROSKA,"MKV content URI MIME");
+        ok(FormatSupport.fromMime("video/mp2t")==FormatSupport.Kind.MPEG_TS,"MPEG-TS share MIME");
+        ok(FormatSupport.fromMime("video/mp4; codecs=avc1")==FormatSupport.Kind.MP4,"provider MIME parameters");
+        ok(FormatSupport.fromMime("application/octet-stream")==FormatSupport.Kind.UNKNOWN,"generic MIME is not a codec proof");
         System.out.println("PASS FormatSupportTest: "+checks+" checks");
     }
 }

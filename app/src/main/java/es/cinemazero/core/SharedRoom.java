@@ -41,6 +41,7 @@ public final class SharedRoom {
     private double anchorTime = 0.0;
     private long anchorNano = System.nanoTime();
     private long revision = 0;
+    private final java.util.LinkedHashMap<String,Long> recentCommands=new java.util.LinkedHashMap<>();
     private boolean guestControlsAllowed=false;
 
     public synchronized void setGuestControls(boolean allow,boolean owner){
@@ -50,16 +51,32 @@ public final class SharedRoom {
     public synchronized boolean canControl(boolean owner){
         return owner||guestControlsAllowed;
     }
+    /** Expel only a currently active guest; never expel a host identity. */
+    public synchronized Snapshot kickParticipant(String client){
+        if(client==null||!client.matches("[A-Za-z0-9_-]{12,64}"))
+            throw new IllegalArgumentException("Participante inválido");
+        ClientPresence presence=clients.get(client);
+        if(presence==null)throw new IllegalArgumentException("Participante no conectado");
+        if(presence.owner)throw new SecurityException("No puedes expulsar al anfitrión");
+        clients.remove(client);
+        return snapshot();
+    }
+    public synchronized boolean isGuest(String client){
+        ClientPresence who=clients.get(client);
+        return who!=null&&!who.owner;
+    }
     // Ephemeral LAN presence only. No accounts, IP addresses or persistence.
     private static final long PRESENCE_TTL_NANOS = 15_000_000_000L;
     private final Map<String, ClientPresence> clients = new LinkedHashMap<>();
     private static final class ClientPresence {
         String state;
         String name;
+        String capabilities;
         boolean owner;
         long seenAt;
-        ClientPresence(String state, String name, boolean owner, long seenAt) {
-            this.state = state;this.name=name;this.owner=owner;this.seenAt=seenAt;
+        ClientPresence(String state, String name, String capabilities, boolean owner, long seenAt) {
+            this.state = state;this.name=name;this.capabilities=capabilities;
+            this.owner=owner;this.seenAt=seenAt;
         }
     }
     private void expireClients(long now) {
@@ -72,6 +89,14 @@ public final class SharedRoom {
         return heartbeat(client,state,"Invitado",false);
     }
     public synchronized Snapshot heartbeat(String client, String state, String name, boolean owner) {
+        return heartbeat(client,state,name,owner,"unknown");
+    }
+    /** Capabilities indicate container/decoder candidates, never guaranteed codec success. */
+    public synchronized Snapshot heartbeat(String client,String state,String name,
+                                           boolean owner,String capabilities) {
+        if(capabilities==null||capabilities.isEmpty())capabilities="unknown";
+        if(capabilities.length()>160||!capabilities.matches("[a-zA-Z0-9_,:;=.\\-]+"))
+            throw new IllegalArgumentException("Capacidades inválidas");
         if (client == null || !client.matches("[A-Za-z0-9_-]{12,64}") ||
             state == null || !(state.equals("loading") || state.equals("ready") ||
                 state.equals("playing") || state.equals("blocked") || state.equals("error"))) {
@@ -87,7 +112,7 @@ public final class SharedRoom {
         if (!clients.containsKey(client) && clients.size() >= 32) {
             throw new IllegalArgumentException("Sala con demasiados clientes");
         }
-        clients.put(client, new ClientPresence(state,name,owner,now));
+        clients.put(client, new ClientPresence(state,name,capabilities,owner,now));
         return snapshot();
     }
 
@@ -133,6 +158,7 @@ public final class SharedRoom {
             people.append("{\"id\":").append(json(entry.getKey()))
                 .append(",\"name\":").append(json(participant.name))
                 .append(",\"state\":").append(json(participant.state))
+                .append(",\"capabilities\":").append(json(participant.capabilities))
                 .append(",\"owner\":").append(participant.owner).append('}');
         }
         people.append(']');
@@ -153,6 +179,14 @@ public final class SharedRoom {
      * Delayed end events must never stop an intentional replay or seek.
      */
     public synchronized Snapshot command(String action, double time, long expectedRevision) {
+        return command(action,time,expectedRevision,null);
+    }
+    /** At-most-once per optional client request ID, even after network retry. */
+    public synchronized Snapshot command(String action,double time,long expectedRevision,String id) {
+        if(id!=null){
+            if(!id.matches("[a-zA-Z0-9_-]{16,64}"))throw new IllegalArgumentException("ID inválido");
+            if(recentCommands.containsKey(id))return snapshot();
+        }
         if (action == null || Double.isNaN(time) || Double.isInfinite(time)) {
             throw new IllegalArgumentException("Control inválido");
         }
@@ -197,6 +231,13 @@ public final class SharedRoom {
                 throw new IllegalArgumentException("Control desconocido");
         }
         revision++;
+        if(id!=null){
+            if(recentCommands.size()>=256){
+                String oldest=recentCommands.keySet().iterator().next();
+                recentCommands.remove(oldest);
+            }
+            recentCommands.put(id,revision);
+        }
         return snapshot();
     }
 

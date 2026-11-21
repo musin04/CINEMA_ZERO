@@ -502,6 +502,36 @@ body.tv-mode .footer{font-size:15px}
  #tvModeToggle{font-size:11px;min-height:38px;padding:6px 10px}
 }
 @media(prefers-reduced-motion:reduce){body.tv-mode *{animation:none!important;transition:none!important}}
+
+/* NEXUS 1.4 visual system: consistent premium dark surfaces and accessible inputs. */
+:root{--void:#050811;--surface:#10192a;--surface2:#18233a;--violet:#a99aff;
+ --aqua:#76eedb;--white:#f6f7ff;--muted:#aab5c9}
+body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparent 76%),#050811}
+.app{max-width:1390px}
+.topbar{padding:5px 0 19px;border-bottom:1px solid #ffffff16;margin-bottom:28px}
+.identity{letter-spacing:.12em}.mark{border-radius:15px;box-shadow:0 9px 35px #8e7bfc40}
+.ver{border-color:#7567bd;background:#292441;color:#ddd6ff}
+.hero{margin-bottom:24px}.hero h1{font-weight:900;letter-spacing:-.053em}
+.stage{border:1px solid #51618b77;background:linear-gradient(142deg,#1b2640,#0d1628 62%,#0b1020);
+ box-shadow:0 30px 90px #0008,inset 0 1px #ffffff12}
+.queue-section,.room-people,.live-section,.diag-panel,.info{
+ border:1px solid #374762!important;background:linear-gradient(156deg,#151f33,#10192a)!important;
+ border-radius:20px!important;box-shadow:0 12px 32px #0002;
+}
+.stat{border-color:#364965;background:linear-gradient(150deg,#152138,#10192b);border-radius:17px}
+.btn{border-color:#495d78;border-radius:13px;font-weight:800;
+ transition:background-color .16s ease,border-color .16s ease,transform .12s ease}
+.btn-primary{background:linear-gradient(110deg,#bdabff,#868dff);color:#10152c}
+.btn:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{
+ outline:3px solid #7ef0da;outline-offset:3px;box-shadow:0 0 0 5px #0c1a30}
+.gate-panel{border-color:#536195;background:linear-gradient(140deg,#1e2844,#0c1425)}
+.diag-issues{margin:11px 0 0;padding:13px 15px;border:1px solid #586a80;
+ border-radius:13px;background:#152437;color:#d6e6f3;font-size:13px;line-height:1.6}
+@media(min-width:740px){.stage{padding:clamp(17px,2vw,27px)}
+ .stage-name{font-size:16px}.hero p{max-width:730px}}
+@media(max-width:480px){.app{padding-inline:12px}.topbar{gap:9px}.top-right{gap:7px}
+ .btn{min-height:46px}.queue-section,.room-people,.live-section,.diag-panel{border-radius:16px!important}}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
 </style>
 </head>
 <body>
@@ -519,10 +549,10 @@ body.tv-mode .footer{font-size:15px}
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">WATCH PARTY 1.3</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">NEXUS 1.4</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
- <div class="kicker">CINEMA ZERO / PRIVATE SCREENING</div>
+ <div class="kicker">NEXUS · CINE COMPARTIDO MULTIDISPOSITIVO</div>
  <h1>__ROOM_TITLE__</h1>
  <p>Una experiencia audiovisual para compartir. Imagen protagonista, controles precisos y sincronización local.</p>
 </div>
@@ -613,11 +643,12 @@ body.tv-mode .footer{font-size:15px}
 </section>
 <section class="room-people" aria-label="Participantes y permisos de sala">
  <div class="people-heading"><div>
-  <span class="people-kicker">SALA PRIVADA · WIFI LOCAL</span>
+  <span class="people-kicker">NEXUS · CAPACIDADES DE RECEPTORES</span>
   <h2>Participantes</h2>
   <p id="roomRole">Comprobando permisos de sala…</p>
  </div><button class="btn btn-quiet" id="renameGuest" type="button">✎ Mi nombre</button></div>
  <div id="participants" class="people-list" aria-live="polite">Esperando participantes…</div>
+ <div id="kickGuestTools" class="owner-tools" hidden aria-label="Administrar invitados conectados"></div>
  <div id="ownerTools" class="owner-tools" hidden>
   <span id="controlModeLabel">Control reservado al anfitrión</span>
   <button id="toggleGuestControls" class="btn btn-quiet" type="button">Permitir controles invitados</button>
@@ -632,6 +663,7 @@ body.tv-mode .footer{font-size:15px}
 <section class="diag-panel" id="diagPanel" hidden aria-label="Diagnóstico técnico">
  <div class="people-heading"><div><span class="people-kicker">MODO TÉCNICO</span><h2>Diagnóstico de calidad</h2></div><button class="btn btn-quiet" id="diagClose" type="button">Cerrar</button></div>
  <div id="diagGrid" class="diag-grid" aria-live="off"></div>
+ <p id="diagIssues" class="diag-issues" role="status">Analizando compatibilidad y conexión…</p>
  <p class="queue-connection">FPS y frames perdidos: solo si el navegador proporciona estadísticas. Bitrate HLS: valor anunciado del nivel, no medición de red.</p>
 </section>
 <div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button id="diagToggle" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="diagPanel">⚙ Diagnóstico técnico</button></div>
@@ -640,7 +672,7 @@ body.tv-mode .footer{font-size:15px}
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · 1.1 WATCH PARTY · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · NEXUS 1.4 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -653,7 +685,7 @@ const el=id=>document.getElementById(id);
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');
 const connection=el('connection'),status=el('status'),statusText=el('statusText');
-let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,yt=null;
+let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,dash=null,yt=null;
 let mediaReady=false,mediaError=null,playingAt=0,muted=false,lastPlayCommandAt=0;
 let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
@@ -693,12 +725,27 @@ function renderPeople(shared){
  el('participants').textContent=people.length?people.map(p=>
   (p.owner?'🎬 ':'● ')+String(p.name||'Invitado')+' · '+
   ({playing:'Reproduciendo',ready:'Preparado',blocked:'Bloqueado',
-    error:'Error',loading:'Conectando'}[p.state]||'Conectado')
+    error:'Error',loading:'Conectando'}[p.state]||'Conectado')+
+  (String(p.capabilities||'').startsWith('engine=media3')?' · Media3':
+   format==='dash'&&String(p.capabilities||'').includes('dash=no')?' · ⚠ sin DASH':
+   format==='mkv'||format==='ts'?' · ⚠ comprobar códecs':'')
  ).join('   ·   '):'Esperando participantes…';
  el('roomRole').textContent=isHost?'Eres el anfitrión · acceso privado':
   'Eres invitado · controles '+(shared.guestControls?'permitidos':'del anfitrión');
  el('ownerTools').hidden=!isHost;
+ const kickTools=el('kickGuestTools');
+ kickTools.hidden=!isHost||!people.some(p=>!p.owner);
  if(isHost){
+  const buttons=people.filter(p=>!p.owner&&/^[a-zA-Z0-9_-]{12,64}$/.test(p.id||''))
+   .map(p=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='btn btn-quiet';
+    button.textContent='Expulsar · '+String(p.name||'Invitado');
+    button.setAttribute('aria-label','Expulsar a '+String(p.name||'Invitado'));
+    button.onclick=()=>kickGuest(p.id,p.name);
+    return button;
+   });
+  kickTools.replaceChildren(...buttons);
   const allow=shared.guestControls===true;
   el('controlModeLabel').textContent=allow?'Los invitados pueden controlar la reproducción':
    'Solo el anfitrión puede controlar la reproducción';
@@ -713,6 +760,22 @@ function renderPeople(shared){
  // Guests can still use Play to ACTIVATE their own device if playback
  // already started. They cannot start a paused room remotely.
  el('play').disabled=!can&&!shared.playing;
+}
+async function kickGuest(client,name){
+ if(!roomAuthorized||!isHost)return;
+ if(typeof window.confirm==='function'&&!window.confirm(
+   '¿Expulsar a '+String(name||'este invitado')+
+   '? Se cerrará su sesión actual y se bloqueará su dirección LAN 10 minutos.'))return;
+ try{
+  const response=await fetch('/api/kick/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},
+   body:new URLSearchParams({id:client}),credentials:'same-origin',cache:'no-store'
+  });
+  if(!response.ok)throw Error('HTTP '+response.status);
+  await apply(await response.json(),true);
+  show('Invitado expulsado; la sesión y sus retransmisiones LIVE han sido revocadas.');
+ }catch(e){show('No se pudo expulsar: '+String(e.message||e),true)}
 }
 async function enterPrivateRoom(code){
  if(joinAttemptInProgress)return;
@@ -915,7 +978,11 @@ function refreshDiagnostics(){
   if(level&&Number.isFinite(level.bitrate))bitrate=fmt(level.bitrate/1000)+' kb/s (nivel)';
  }
  rows.push(['FPS aproximados',fps],['Frames perdidos',drops],['Búfer disponible',buffer],
- ['Bitrate HLS anunciado',bitrate],['Transporte',realtimeOnline?'WebSocket':'HTTP respaldo'],
+ ['Bitrate HLS anunciado',bitrate],
+ ['Códec decodificado',isYouTube?'Gestionado por YouTube':'No expuesto por este navegador'],
+ ['Memoria JS',Number.isFinite(window.performance?.memory?.usedJSHeapSize)?
+   fmt(window.performance.memory.usedJSHeapSize/1048576)+' MiB (solo JS)':'—'],
+ ['Capacidades declaradas',browserCapabilities()],['Transporte',realtimeOnline?'WebSocket':'HTTP respaldo'],
  ['RTT estimado',measuredHalfRttMs?fmt(measuredHalfRttMs*2)+' ms':'—'],
  ['LIVE WebRTC',livePc?(livePc.connectionState||'conectando'):'Inactivo'],
  ['LIVE resolución',livePc&&liveVideo.videoWidth&&liveVideo.videoHeight?
@@ -923,6 +990,16 @@ function refreshDiagnostics(){
  ['Estadísticas LIVE',liveRtcStats],
  ['Fuente / revisión',String(activeSourceId??'—')+' / '+String(lastRevision>=0?lastRevision:'—')],
  ['Estado',mediaError?'Error: '+mediaError:localEnded?'Finalizado':localBlocked?'Reproducción bloqueada':!mediaReady?'Cargando':pausedNow()?'Pausado':'Reproduciendo']);
+ let advice='No se han detectado problemas en las métricas disponibles. Esto no equivale a una prueba de todos los códecs.';
+ if(mediaError)advice='Error de fuente: '+mediaError;
+ else if(format==='mkv'||format==='ts')advice='Este contenedor requiere Media3 y códecs compatibles: abre CINEMA ZERO en Android/TV o convierte fuera de la app.';
+ else if(localBlocked)advice='El navegador bloquea la reproducción automática con audio: pulsa Activar este dispositivo.';
+ else if(!mediaReady)advice='Reproductor cargando: revisa fuente y soporte del dispositivo si persiste.';
+ else if(livePc&&['failed','disconnected'].includes(livePc.connectionState))
+  advice='LIVE SHARE perdió su enlace WebRTC. Comprueba la Wi-Fi y vuelve a entrar.';
+ else if(measuredHalfRttMs>500)advice='Latencia elevada de la sala local: revisa señal Wi-Fi y aislamiento de clientes.';
+ else if(!realtimeOnline)advice='WebSocket no activo. La sala utiliza HTTP de respaldo; revisa la red si se perciben retrasos.';
+ el('diagIssues').textContent=advice;
  el('diagGrid').replaceChildren(...rows.map(([k,v])=>{
   const cell=document.createElement('div');cell.className='diag-cell';cell.textContent=k+': '+v;return cell;
  }));
@@ -1117,7 +1194,8 @@ async function sendPresence(force=false){
  if(!force&&now-lastPresenceAt<2600)return;
  lastPresenceAt=now;
  try{
-  const body=new URLSearchParams({id:presenceId,status:localState(),name:displayName});
+  const body=new URLSearchParams({id:presenceId,status:localState(),
+   name:displayName,caps:browserCapabilities()});
   const result=await fetch('/api/presence/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
     'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
@@ -1261,9 +1339,18 @@ function setSourceInfo(){
   return;
  }
  el('source').textContent=format==='hls'?'Vídeo HLS · calidad adaptativa':
-  format==='webm'?'WebM compartido':'Vídeo local / MP4';
+  format==='webm'?'WebM compartido':format==='dash'?'MPEG-DASH adaptativo':
+   format==='mkv'?'Matroska MKV · Media3':format==='ts'?'MPEG-TS · Media3':'Vídeo local / MP4';
  el('mode').textContent=format==='hls'?'El anfitrión retransmite los segmentos':'Sin Internet para los invitados';
- el('modeChip').textContent=format==='hls'?'HLS LIVE':format==='webm'?'WEBM':'MP4 LOCAL';
+ el('modeChip').textContent=format==='hls'?'HLS LIVE':format==='dash'?'DASH VOD':
+   format==='webm'?'WEBM':format==='mkv'?'MKV':format==='ts'?'MPEG-TS':'MP4 LOCAL';
+ if(format==='dash'){
+  el('sourceHelp').textContent='MPEG-DASH VOD sin DRM: el anfitrión sirve el manifiesto y segmentos firmados por LAN, sin CDN externo para el invitado.';
+  el('mode').textContent='DASH.js local · MPD y segmentos firmados';
+ }else if(format==='mkv'||format==='ts'){
+  el('sourceHelp').textContent='Contenedor Media3: no se convierte automáticamente ni garantiza compatibilidad en navegadores. Requiere códecs admitidos por el receptor.';
+  el('mode').textContent='Conecta un receptor Android Media3';
+ }
  if(format!=='hls')el('quality').hidden=true;
 }
 function ytError(code){
@@ -1355,11 +1442,54 @@ function initializeHls(){
  js.onerror=()=>setMediaError('La biblioteca HLS no está disponible en esta APK.');
  document.head.appendChild(js);
 }
+function initializeDash(){
+ const generation=sourceGeneration;
+ const url='/dash/'+token+'/master.mpd?source='+String(activeSourceId||'initial');
+ if(!(window.MediaSource||window.ManagedMediaSource)){
+  setMediaError('Este navegador no admite DASH Media Source; usa el receptor Android con Media3.');return;
+ }
+ const js=document.createElement('script');js.src='/vendor/dash.min.js';
+ js.onload=()=>{
+  if(generation!==sourceGeneration)return;
+  try{
+   if(!window.dashjs||!window.dashjs.MediaPlayer)throw Error('DASH.js no está disponible');
+   dash=window.dashjs.MediaPlayer().create();
+   const events=window.dashjs.MediaPlayer.events||{};
+   if(events.ERROR)dash.on(events.ERROR,data=>{
+    if(generation===sourceGeneration)
+     setMediaError('DASH no reproducible: '+String(data&&data.error?data.error:'revisa pistas y red'));
+   });
+   dash.initialize(video,url,false);
+   show('Preparando DASH VOD a través del servidor local…');
+  }catch(e){dash=null;setMediaError('No se pudo abrir DASH: '+String(e.message||e));}
+ };
+ js.onerror=()=>setMediaError('DASH.js no incluido en esta compilación.');
+ document.head.appendChild(js);
+}
+function browserCapabilities(){
+ const check=mime=>{
+  try{return String(video.canPlayType(mime)||'no').replace(/[^a-z]/gi,'').slice(0,10)||'no'}
+  catch(e){return 'no'}
+ };
+ return ['mp4='+check('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
+  'webm='+check('video/webm; codecs="vp8, vorbis"'),
+  'hls='+(video.canPlayType('application/vnd.apple.mpegurl')?'native':'js'),
+  'dash='+(window.MediaSource||window.ManagedMediaSource?'mse':'no')].join(',');
+}
 function initialize(){
  setSourceInfo();
  if(isYouTube){initializeYoutube();return}
  if(format==='hls'){initializeHls();return}
- video.src='/media/'+token+'?source='+String(activeSourceId||'initial');
+ if(format==='dash'){initializeDash();return}
+ if(format==='mkv'||format==='ts'){
+  setMediaError('El contenedor '+format.toUpperCase()+' no se reproduce de forma fiable en este navegador. Conecta un receptor Android Media3 que admita sus códecs.');
+  el('sourceNotes').textContent='Esta fuente se entrega sin conversión. Para MKV/TS los receptores Media3 pueden funcionar según los códecs; en un navegador utiliza MP4/WebM compatibles.';
+  return;
+ }
+ if(format==='mp4'||format==='webm'){
+  video.src='/media/'+token+'?source='+String(activeSourceId||'initial');return;
+ }
+ setMediaError('Formato multimedia no reconocido por este dispositivo.');
 }
 
 /**
@@ -1375,6 +1505,7 @@ function switchSource(next){
  sourceGeneration++;
  const previouslyVerified=localVerified;
  if(hls){try{hls.destroy()}catch(e){}hls=null}
+ if(dash){try{dash.reset()}catch(e){}dash=null}
  if(yt&&typeof yt.destroy==='function'){try{yt.destroy()}catch(e){}}
  yt=null;
  if(video.pause)try{video.pause()}catch(e){}
@@ -1409,7 +1540,7 @@ video.onplaying=()=>onPlaybackConfirmed();
 video.onended=()=>finishLocal();
 video.ontimeupdate=updateProgress;
 video.onresize=()=>{if(!isYouTube)el('resolution').textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
-video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. Prueba MP4 H.264/AAC o HLS sin DRM.')};
+video.onerror=()=>{if(!isYouTube)setMediaError('Este dispositivo no puede decodificar la fuente. Comprueba contenedor, códec, MIME y permisos (MP4 H.264/AAC, HLS o DASH VOD sin DRM).')};
 
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
@@ -1595,7 +1726,8 @@ async function command(action,t,revision=null){
   show('El anfitrión ha reservado los controles de la sala.',true);return;
  }
  try{
-  const data=new URLSearchParams({action:action,time:String(Math.max(0,t))});
+  const commandId='cmd'+Date.now().toString(36)+Math.random().toString(36).slice(2,18);
+   const data=new URLSearchParams({action:action,time:String(Math.max(0,t)),commandId});
   if(action==='end'&&Number.isSafeInteger(revision)){
    data.set('revision',String(revision));
   }
@@ -1869,6 +2001,7 @@ window.addEventListener('focus',()=>{poll(true);openRealtime()});
 window.addEventListener('pagehide',()=>{
  leaveLive();
  if(hls){hls.destroy();hls=null}
+ if(dash){try{dash.reset()}catch(e){}dash=null}
  if(reconnectTimer!==null)clearTimeout(reconnectTimer);
  if(realtime){const socket=realtime;realtime=null;try{socket.close()}catch(e){}}
 });

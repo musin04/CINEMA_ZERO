@@ -29,7 +29,8 @@ public final class RoomQueue {
         }
         public String sourceJson(){
             return "{\"id\":"+id+",\"title\":"+quote(title)+",\"format\":"+quote(format)+
-                ",\"youtubeId\":"+quote(youtubeId==null?"":youtubeId)+"}";
+                ",\"youtubeId\":"+quote(youtubeId==null?"":youtubeId)+
+                ",\"mime\":"+quote(FormatSupport.mime(FormatSupport.detect(file!=null?file.getName():url)))+"}";
         }
     }
     private final List<Item> entries=new ArrayList<>();
@@ -48,6 +49,9 @@ public final class RoomQueue {
         switch(FormatSupport.detect(source)){
             case WEBM:return "webm";
             case HLS:return "hls";
+            case DASH:return "dash";
+            case MATROSKA:return "mkv";
+            case MPEG_TS:return "ts";
             case MP4:return "mp4";
             default:return "unknown";
         }
@@ -70,7 +74,7 @@ public final class RoomQueue {
         if(url==null||url.length()>1800)throw new IllegalArgumentException("Enlace excesivo");
         String youtube=YouTubeSource.parseVideoId(url);
         String format=youtube==null?webFormat(url):"youtube";
-        if(format.equals("unknown"))throw new IllegalArgumentException("Solo enlaces YouTube, MP4, WebM o HLS .m3u8");
+        if(format.equals("unknown"))throw new IllegalArgumentException("Solo enlaces YouTube, MP4, WebM, MKV, TS, HLS o DASH");
         if(youtube==null){
             try{
                 URI safe=HlsRelay.validateUri(url);

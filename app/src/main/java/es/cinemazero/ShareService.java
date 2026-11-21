@@ -113,6 +113,20 @@ public final class ShareService extends Service {
                     }
                 }
                 RoomHttpServer server = new RoomHttpServer(newRoom, PORT, template, hlsPlayer);
+                // DASH.js is served entirely over the private host LAN; no CDN required.
+                try(InputStream js=getAssets().open("dash.min.js");
+                    ByteArrayOutputStream library=new ByteArrayOutputStream()){
+                    byte[] block=new byte[16384];int n;
+                    while((n=js.read(block))!=-1){
+                        if(library.size()+n>4_000_000)throw new IOException("DASH.js excesivo");
+                        library.write(block,0,n);
+                    }
+                    server.setDashPlayer(library.toByteArray());
+                }catch(java.io.FileNotFoundException libraryNotBundled){
+                    // Local IDE builds may not have run CI's npm bundling yet.
+                    // Keep MP4/HLS/YouTube/Live/TV running instead of aborting the room.
+                    // The guest DASH decoder explicitly reports that its JS asset is absent.
+                }
                 server.start();
                 if (epoch != generation.get()) { server.close(); return; }
                 synchronized (this) { roomServer=server;activeRoom=newRoom; }

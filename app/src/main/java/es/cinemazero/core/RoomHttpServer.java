@@ -18,11 +18,22 @@ public final class RoomHttpServer implements AutoCloseable {
     private ServerSocket listening;
     private Thread listener;
     private final byte[] hlsPlayer;
+    private volatile byte[] dashPlayer=new byte[0];
+    public void setDashPlayer(byte[] library){
+        if(library==null||library.length>4_000_000)throw new IllegalArgumentException("DASH.js demasiado grande");
+        dashPlayer=library.clone();
+    }
     private final HlsRelay hlsRelay;
+    private final String relaySigningSecret=generateRelaySecret();
+    private static String generateRelaySecret(){
+        byte[] bytes=new byte[32];new java.security.SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
     private final RoomSocketBridge sockets;
     private volatile LiveSession liveSession;
     public void setLiveSession(LiveSession session){this.liveSession=session;}
     private boolean isHls(){return "hls".equals(room.currentSource().format);}
+    private boolean isDash(){return "dash".equals(room.currentSource().format);}
     private boolean isYoutube(){return "youtube".equals(room.currentSource().format);}
 
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate) {
@@ -31,7 +42,7 @@ public final class RoomHttpServer implements AutoCloseable {
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = new byte[0];
         this.sockets = new RoomSocketBridge(room);
-        this.hlsRelay = new HlsRelay(room.token);
+        this.hlsRelay = new HlsRelay(room.token,relaySigningSecret);
     }
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate, byte[] hlsPlayer) {
         this.room = Objects.requireNonNull(room);
@@ -97,11 +108,15 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/presence/"+room.token)||
                 path.equals("/api/control/"+room.token)||
                 path.equals("/api/permissions/"+room.token)||
+                path.equals("/api/kick/"+room.token)||
                 path.equals("/api/queue/"+room.token)||
                 path.equals("/api/live/"+room.token)||
                 path.equals("/ws/"+room.token)||
                 path.equals("/media/"+room.token)||
-                path.equals("/vendor/hls.min.js")||path.equals("/favicon.ico")||
+                path.equals("/vendor/hls.min.js")||path.equals("/vendor/dash.min.js")||
+                path.equals("/favicon.ico")||
+                (isDash()&&path.equals("/dash/"+room.token+"/master.mpd"))||
+                (isDash()&&path.startsWith("/dash/"+room.token+"/item/"))||
                 (isHls()&&path.equals("/hls/"+room.token+"/master.m3u8"))||
                 (isHls()&&path.startsWith("/hls/"+room.token+"/item/"));
             if(!known){respondText(output,404,"Not Found","Sala no encontrada");return;}
@@ -179,6 +194,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     try{
                         String action=form.get("action"),id=form.get("id");
                         if("offer".equals(action)){
+                            room.access.bindLivePeer(headers.get("cookie"),id);
                             String data=form.get("data");
                             if(data==null||data.length()>14000)throw new IllegalArgumentException("SDP grande");
                             String sdp=decodeLive(data,10000);
@@ -192,7 +208,9 @@ public final class RoomHttpServer implements AutoCloseable {
                             int line=Integer.parseInt(form.getOrDefault("line","-1"));
                             if(line<0||line>32)throw new IllegalArgumentException("MLine inválido");
                             bridge.candidate(id,mid,line,decodeLive(form.get("data"),2048));
-                        }else if("leave".equals(action))bridge.leave(id);
+                        }else if("leave".equals(action)){
+                            bridge.leave(id);room.access.removeLivePeer(headers.get("cookie"),id);
+                        }
                         else throw new IllegalArgumentException("Acción inválida");
                         respondBytes(output,200,"OK","application/json",
                             "{\"ok\":true}".getBytes(StandardCharsets.UTF_8),false);
@@ -202,6 +220,23 @@ public final class RoomHttpServer implements AutoCloseable {
                         respondText(output,409,"Conflict","Live Share no disponible");return;
                     }
                 }
+            } else if (path.equals("/api/kick/"+room.token) && method.equals("POST")) {
+                if(!sameOriginControl(headers)||
+                    !room.access.isOwner(headers.get("x-cinema-owner"))){
+                    respondText(output,403,"Forbidden","Solo anfitrión expulsa invitados");return;
+                }
+                Map<String,String> form=readFormBody(input,headers,160);
+                String client=form==null?null:form.get("id");
+                if(client==null||!room.isGuest(client)||!room.access.hasParticipant(client)){
+                    respondText(output,404,"Not Found","Invitado no conectado o no expulsable");return;
+                }
+                // Remove active HTTP/WS credentials and LIVE WebRTC peer streams.
+                java.util.Set<String> peers=room.access.revokeParticipant(client);
+                LiveSession live=liveSession;
+                if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){}}
+                SharedRoom.Snapshot result=room.kickParticipant(client);
+                respondBytes(output,200,"OK","application/json; charset=utf-8",
+                    result.toJson().getBytes(StandardCharsets.UTF_8),false);
             } else if (path.equals("/api/queue/"+room.token) && method.equals("POST")) {
                 if(!sameOriginControl(headers)||
                    !room.access.isOwner(headers.get("x-cinema-owner"))){
@@ -242,7 +277,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 int length;
                 try { length = Integer.parseInt(headers.getOrDefault("content-length", "-1")); }
                 catch (NumberFormatException e) { length = -1; }
-                if (length < 1 || length > 256) {
+                if (length < 1 || length > 512) {
                     respondText(output, 400, "Bad Request", "Estado demasiado largo"); return;
                 }
                 byte[] body = new byte[length];
@@ -254,12 +289,16 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 Map<String,String> query=parseForm(new String(body,StandardCharsets.UTF_8));
                 try {
+                    room.access.bindPresence(headers.get("cookie"),query.get("id"));
                     SharedRoom.Snapshot info=room.heartbeat(query.get("id"),query.get("status"),
-                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")));
+                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),
+                        query.get("caps"));
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         info.toJson().getBytes(StandardCharsets.UTF_8),false);
                 } catch (IllegalArgumentException invalid) {
                     respondText(output,400,"Bad Request","Estado de invitado incorrecto");
+                } catch (SecurityException denied){
+                    respondText(output,403,"Forbidden","Identidad de invitado en uso");
                 }
             } else if (path.equals("/api/control/" + room.token) && method.equals("POST")) {
                 boolean owner=room.access.isOwner(headers.get("x-cinema-owner"));
@@ -295,7 +334,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         try { expected = Long.parseLong(q.getOrDefault("revision", "-1")); }
                         catch (NumberFormatException invalid) { expected = -1L; }
                     }
-                    SharedRoom.Snapshot result = room.command(q.get("action"), t, expected);
+                    SharedRoom.Snapshot result = room.command(q.get("action"), t, expected,q.get("commandId"));
                     respondBytes(output, 200, "OK", "application/json; charset=utf-8", result.toJson().getBytes(StandardCharsets.UTF_8), false);
                 } catch (IllegalArgumentException e) {
                     respondText(output, 400, "Bad Request", "Control incorrecto");
@@ -315,6 +354,31 @@ public final class RoomHttpServer implements AutoCloseable {
                 if (active.youtubeId!=null) { respondText(output, 404, "Not Found", "YouTube funciona mediante su reproductor oficial"); return; }
                 if (active.file != null) streamLocal(output,active.file,headers.get("range"),head);
                 else streamRemote(output,active.url,headers.get("range"),head);
+            } else if (path.equals("/vendor/dash.min.js") && (method.equals("GET")||head)) {
+                byte[] library=dashPlayer;
+                if(library.length==0)respondText(output,404,"Not Found","DASH.js no incluido");
+                else respondBytes(output,200,"OK","text/javascript; charset=utf-8",library,head);
+            } else if (isDash()&&path.equals("/dash/"+room.token+"/master.mpd")&&
+                       (method.equals("GET")||head)) {
+                RoomQueue.Item active;
+                long epoch;
+                synchronized(room){active=room.currentSource();epoch=room.queue.epoch();}
+                if(!matchesRequestedSource(rawPath,active.id,epoch)){
+                    respondText(output,410,"Gone","La fuente DASH ha cambiado");return;
+                }
+                if(active.url==null||active.youtubeId!=null){
+                    respondText(output,415,"Unsupported Media Type","DASH requiere origen HTTPS");return;
+                }
+                relayDashManifest(output,HlsRelay.validateUri(active.url),head,epoch);
+            } else if (isDash()&&path.startsWith("/dash/"+room.token+"/item/")&&
+                       (method.equals("GET")||head)) {
+                try{
+                    String signed=rawPath.substring(("/dash/"+room.token+"/item/").length());
+                    URI segment=new DashRelay(room.token,relaySigningSecret,room.queue.epoch()).parseItem(signed);
+                    streamRemote(output,segment.toString(),headers.get("range"),head);
+                }catch(IOException invalid){
+                    respondText(output,403,"Forbidden","Segmento DASH no autorizado o incompatible");
+                }
             } else if (path.equals("/vendor/hls.min.js") && (method.equals("GET") || head)) {
                 if (hlsPlayer.length == 0) respondText(output, 404, "Not Found", "HLS no incluido");
                 else respondBytes(output, 200, "OK", "text/javascript; charset=utf-8", hlsPlayer, head);
@@ -385,6 +449,30 @@ public final class RoomHttpServer implements AutoCloseable {
             got+=count;
         }
         return parseForm(new String(data,StandardCharsets.UTF_8));
+    }
+
+    private void relayDashManifest(OutputStream out,URI source,boolean headOnly,long epoch)throws IOException{
+        HttpURLConnection remote=null;
+        try{
+            remote=HlsRelay.open(source,"GET",null);
+            if(remote.getResponseCode()!=200){
+                respondText(out,502,"Bad Gateway","Manifiesto DASH no disponible");return;
+            }
+            byte[] original;
+            try(InputStream body=remote.getInputStream()){
+                original=HlsRelay.readPlaylist(body); // 2 MiB strict limit
+            }
+            URI effective=HlsRelay.validateUri(remote.getURL().toString());
+            String rewritten;
+            try{
+                rewritten=new DashRelay(room.token,relaySigningSecret,epoch).rewrite(
+                    new String(original,StandardCharsets.UTF_8),effective);
+            }catch(IOException unsupported){
+                respondText(out,415,"Unsupported Media Type",unsupported.getMessage());return;
+            }
+            respondBytes(out,200,"OK","application/dash+xml; charset=utf-8",
+                rewritten.getBytes(StandardCharsets.UTF_8),headOnly);
+        }finally{if(remote!=null)remote.disconnect();}
     }
 
     private void relayHls(OutputStream out, URI uri, String range, boolean headOnly, boolean playlist) throws IOException {

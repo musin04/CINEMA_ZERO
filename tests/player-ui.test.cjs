@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagToggle','diagClose','liveSection','liveVideo','liveJoin','liveLeave','liveInfo','liveState','tvModeToggle']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagIssues','kickGuestTools','diagToggle','diagClose','liveSection','liveVideo','liveJoin','liveLeave','liveInfo','liveState','tvModeToggle']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -48,7 +48,7 @@ function makeMock(format, options={}) {
    {id:12,title:'Siguiente YouTube',format:'youtube',current:false}
   ]
  };
- let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],sockets=[],ytOptions=null,
+ let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],kickActions=[],sockets=[],ytOptions=null,
   ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[],rtcPeers=[],livePosts=[];
  const mockYT={Player:function(id,options){
@@ -171,6 +171,12 @@ function makeMock(format, options={}) {
    }
    return {ok:true,async json(){return {...shared}}};
   }
+  if(String(url).includes('/api/kick/')){
+   kickActions.push(Object.fromEntries(request.body.entries()));
+   shared.participants=shared.participants.filter(p=>p.id!==kickActions[kickActions.length-1].id);
+   shared.revision++;
+   return {ok:true,async json(){return {...shared}}};
+  }
   if(String(url).includes('/api/permissions/')){
    const payload=Object.fromEntries(request.body.entries());
    permissionChanges.push(payload);
@@ -216,7 +222,7 @@ function makeMock(format, options={}) {
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
    .replace('__SOURCE_ID__',options.queue?'11':'1');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
- return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,sockets,
+ return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,kickActions,sockets,
    rtcPeers,livePosts,
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
@@ -561,6 +567,18 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');
  assert.equal(liveRtc.rtcPeers[0].connectionState,'closed','viewer cleanup closes WebRTC connection');
+ const admin=makeMock('mp4',{websocket:true});
+ await tick();await tick();
+ const adminData={...admin.getShared(),revision:12,
+  participants:[{id:'guest_1234567890abcdef',name:'Invitado',state:'ready',owner:false},
+   {id:'host_1234567890abcdef',name:'Anfitrión',state:'playing',owner:true}]};
+ admin.setShared(adminData);
+ admin.sockets[0].open();admin.sockets[0].state(adminData);await tick();await tick();
+ assert(!admin.element('kickGuestTools').hidden,'owner can see guest removal controls');
+ assert.equal(admin.element('kickGuestTools').children.length,1,'host never gets an expel button');
+ await admin.element('kickGuestTools').children[0].onclick();await tick();
+ assert.equal(admin.kickActions.length,1,'host submits authenticated kick request');
+ assert.equal(admin.kickActions[0].id,'guest_1234567890abcdef','only target guest removed');
  const realtime=makeMock('mp4',{queue:true,websocket:true});
  await tick();await tick();
  assert.equal(realtime.sockets.length,1,'authenticated browser opens LAN WebSocket');

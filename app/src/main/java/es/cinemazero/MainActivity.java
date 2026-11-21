@@ -58,16 +58,64 @@ public final class MainActivity extends Activity {
         setIntent(intent);
         acceptSharedYouTube(intent);
     }
+    /** Android Shares and VIEW: bounded import, or direct HTTPS/YouTube media links. */
     private void acceptSharedYouTube(Intent intent) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
-        if (!"text/plain".equals(intent.getType())) return;
-        String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
-        String url = es.cinemazero.core.YouTubeSource.findSharedUrl(shared);
-        if (url != null) {
-            urlInput.setText(url);
-            chosenText.setText("✓ Enlace de YouTube recibido. Inicia la sala cuando esté lista la red.");
-            Toast.makeText(this, "YouTube recibido desde Compartir", Toast.LENGTH_LONG).show();
+        if(intent==null)return;
+        final String action=intent.getAction();
+        Uri incoming=null;
+        if(Intent.ACTION_SEND.equals(action)){
+            if("text/plain".equals(intent.getType())){
+                String text=intent.getStringExtra(Intent.EXTRA_TEXT);
+                String youtube=es.cinemazero.core.YouTubeSource.findSharedUrl(text);
+                String candidate=youtube!=null?youtube:findSupportedLink(text);
+                if(candidate!=null){
+                    urlInput.setText(candidate);
+                    chosenText.setText("✓ Enlace recibido desde Compartir · "+
+                        FormatSupport.label(FormatSupport.detect(candidate)));
+                    return;
+                }
+            }
+            if(Build.VERSION.SDK_INT>=33)
+                incoming=intent.getParcelableExtra(Intent.EXTRA_STREAM,Uri.class);
+            else incoming=(Uri)intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        }else if(Intent.ACTION_VIEW.equals(action)) {
+            incoming=intent.getData();
         }
+        if(incoming==null)return;
+        final String scheme=incoming.getScheme();
+        if("https".equalsIgnoreCase(scheme)){
+            String raw=incoming.toString();
+            try{
+                if(FormatSupport.detect(raw)!=FormatSupport.Kind.UNKNOWN){
+                    urlInput.setText(raw);
+                    chosenText.setText("✓ Enlace multimedia abierto · "+
+                        FormatSupport.label(FormatSupport.detect(raw)));return;
+                }
+            }catch(IllegalArgumentException invalid){
+                chosenText.setText("Enlace externo rechazado: "+invalid.getMessage());return;
+            }
+        }else if("content".equalsIgnoreCase(scheme)||"file".equalsIgnoreCase(scheme)){
+            importMediaUri(incoming);
+            return;
+        }
+        chosenText.setText("No se reconoce este tipo de contenido. Comparte un archivo local o enlace HTTPS directo.");
+    }
+    private String findSupportedLink(String message){
+        if(message==null||message.length()>6000)return null;
+        java.util.regex.Matcher links=java.util.regex.Pattern.compile("https://[^\\s<>]+").matcher(message);
+        while(links.find()){
+            String candidate=links.group();
+            while(candidate.endsWith(".")||candidate.endsWith(",")||candidate.endsWith(")")||
+                candidate.endsWith(";")||candidate.endsWith("!"))
+                candidate=candidate.substring(0,candidate.length()-1);
+            try{
+                if(FormatSupport.nativePreviewCandidate(FormatSupport.detect(candidate))){
+                    es.cinemazero.core.HlsRelay.validateUri(candidate);
+                    return candidate;
+                }
+            }catch(Exception ignored){}
+        }
+        return null;
     }
 
     private int dp(float number) { return Math.round(number * getResources().getDisplayMetrics().density); }
@@ -143,7 +191,7 @@ public final class MainActivity extends Activity {
         if (sourceMode == null || urlInput == null) return;
         String raw = urlInput.getText().toString().trim();
         String label;
-        if (raw.isEmpty()) label = localPath == null ? "○  ESPERANDO TU VÍDEO" : "●  ARCHIVO MP4 LOCAL SELECCIONADO";
+        if (raw.isEmpty()) label = localPath == null ? "○  ESPERANDO TU VÍDEO" : "●  "+FormatSupport.label(FormatSupport.detect(localPath))+"  ·  ORIGINAL IMPORTADO";
         else {
             try {
                 String videoId = es.cinemazero.core.YouTubeSource.parseVideoId(raw);
@@ -151,7 +199,7 @@ public final class MainActivity extends Activity {
                 else if (FormatSupport.detect(raw)==FormatSupport.Kind.HLS)
                     label = "●  HLS ADAPTATIVO  ·  SALA COMPARTIDA";
                 else if(FormatSupport.detect(raw)==FormatSupport.Kind.DASH)
-                    label = "●  DASH  ·  REPRODUCCIÓN MEDIA3 EN ANFITRIÓN";
+                    label = "●  DASH VOD SIN DRM  ·  DASH.JS + MEDIA3";
                 else if(raw.startsWith("https://"))
                     label = "●  "+FormatSupport.label(FormatSupport.detect(raw))+"  ·  COMPROBAR COMPATIBILIDAD";
                 else label = "⚠  INTRODUCE UN ENLACE HTTPS";
@@ -191,8 +239,8 @@ public final class MainActivity extends Activity {
         LinearLayout meta=new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(13),0,0,0);
-        meta.addView(headline("CINEMA ZERO",18));
-        meta.addView(kicker("RELIABILITY   /   0.7   ·   WATCH PARTY"));
+        meta.addView(headline("CINEMA ZERO NEXUS",18));
+        meta.addView(kicker("NEXUS  1.4.0   /   SOURCE ENGINE 2.0"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         body.addView(header);
         gap(body,20);
@@ -202,10 +250,10 @@ public final class MainActivity extends Activity {
         feature.setPadding(dp(23),dp(25),dp(23),dp(23));
         feature.setBackground(gradient(
             new int[]{0xff2b2860,0xff191f42,0xff121c33},24,0xff45446f));
-        feature.addView(kicker("TU SALA DE CINE PERSONAL"));
+        feature.addView(kicker("SISTEMA NEXUS · CINE PRIVADO"));
         gap(feature,8);
-        feature.addView(headline("Una sala.\nTodas las historias.",32));
-        TextView intro=text("Reproduce vídeos con tu familia a través de Wi-Fi. Diseño cinematográfico, control compartido y un modo cine sin perder los botones.",14,0xffc0c9e5);
+        feature.addView(headline("Toda una experiencia.\nUna sola sala.",32));
+        TextView intro=text("Comparte MP4, WebM, MKV, TS, HLS, DASH VOD y YouTube oficial. NEXUS detecta capacidades, sincroniza sesiones y mantiene los controles a tu alcance.",14,0xffc0c9e5);
         intro.setLineSpacing(dp(4),1.08f);
         feature.addView(intro);
         gap(feature,15);
@@ -220,7 +268,7 @@ public final class MainActivity extends Activity {
         LinearLayout content=panel(body);
         content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
         content.addView(headline("¿Qué vemos hoy?",22));
-        content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube",13,0xffa9b8d2));
+        content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube · NEXUS",13,0xffa9b8d2));
         gap(content,8);
         chosenText=text("Todavía no has seleccionado ningún archivo",13,0xffd6e2f8);
         chosenText.setPadding(dp(12),dp(12),dp(12),dp(12));
@@ -229,6 +277,11 @@ public final class MainActivity extends Activity {
         browseButton=button("▣  Importar vídeo de mi móvil");
         addButton(content,browseButton,false);
         browseButton.setOnClickListener(v->chooseVideo());
+        cancelImportButton=button("■  Cancelar importación");
+        addButton(content,cancelImportButton,false);
+        cancelImportButton.setEnabled(false);
+        cancelImportButton.setOnClickListener(v->{cancelImport=true;
+            chosenText.setText("Cancelación solicitada. Se eliminará la copia temporal.");});
         Button preview=button("▶  VISTA PREVIA PRO · Media3");
         addButton(content,preview,true);
         preview.setOnClickListener(v->openNativePreview());
@@ -410,8 +463,8 @@ public final class MainActivity extends Activity {
             .setAction(ShareService.ACTION_LIVE_STOP)));
         cast.addView(text("Android solicitará autorización para cada sesión. El audio interno de apps protegidas no se captura; el micrófono es opcional y requiere permiso. El QR privado de la sala permanece igual.",12,0xff9eacc6));
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  1.3 MÓVIL + TABLET + ANDROID TV"));
-        body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
+        body.addView(kicker("CINEMA ZERO NEXUS  ·  1.4 SOURCE ENGINE + ANDROID TV"));
+        body.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
     }
 
     private void loadDemo() {
@@ -506,68 +559,117 @@ public final class MainActivity extends Activity {
             return;
         }
         if (requestCode != REQUEST_VIDEO || resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        if (importing) return;
-        Uri uri = data.getData();
-        String fileName = "video.mp4";
-        long lengthHint = -1;
-        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                int nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                int sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE);
-                if (nameIndex >= 0 && cursor.getString(nameIndex) != null) fileName = cursor.getString(nameIndex);
-                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) lengthHint = cursor.getLong(sizeIndex);
+        importMediaUri(data.getData());
+    }
+
+    private static final long MAX_IMPORTED_BYTES=1_500_000_000L;
+    private volatile boolean cancelImport;
+    private Button cancelImportButton;
+    private String inspectLocalMedia(File file){
+        android.media.MediaExtractor extractor=new android.media.MediaExtractor();
+        String video="—",audio="—",size="—",fps="—";
+        try{
+            extractor.setDataSource(file.getAbsolutePath());
+            int tracks=extractor.getTrackCount();
+            for(int i=0;i<Math.min(32,tracks);i++){
+                android.media.MediaFormat track=extractor.getTrackFormat(i);
+                String mime=track.containsKey(android.media.MediaFormat.KEY_MIME)?
+                    track.getString(android.media.MediaFormat.KEY_MIME):"";
+                if(mime!=null&&mime.startsWith("video/")){
+                    video=mime;
+                    if(track.containsKey(android.media.MediaFormat.KEY_WIDTH)&&
+                        track.containsKey(android.media.MediaFormat.KEY_HEIGHT))
+                        size=track.getInteger(android.media.MediaFormat.KEY_WIDTH)+"×"+
+                            track.getInteger(android.media.MediaFormat.KEY_HEIGHT);
+                    if(track.containsKey(android.media.MediaFormat.KEY_FRAME_RATE))
+                        fps=track.getInteger(android.media.MediaFormat.KEY_FRAME_RATE)+" fps";
+                }else if(mime!=null&&mime.startsWith("audio/"))audio=mime;
             }
-        } catch (Exception ignored) {}
-        String mime = getContentResolver().getType(uri);
-        FormatSupport.Kind importedKind=FormatSupport.detect(fileName);
-        if(!FormatSupport.canImportLocal(importedKind)){
-            chosenText.setText("Usa MP4, WebM, MKV o MPEG-TS. El contenedor no garantiza compatibilidad de códecs.");
+        }catch(Exception unsupported){
+            return "Pistas no identificadas; el archivo puede requerir otro decodificador.";
+        }finally{try{extractor.release();}catch(Exception ignored){}}
+        return "Vídeo "+video+" · audio "+audio+" · "+size+" · "+fps;
+    }
+    private void importMediaUri(Uri uri){
+        if(importing){chosenText.setText("Ya hay una importación en curso; puedes cancelarla.");return;}
+        if(uri==null||(!"content".equalsIgnoreCase(uri.getScheme())&&
+            !"file".equalsIgnoreCase(uri.getScheme()))){
+            chosenText.setText("Solo se aceptan archivos content:// o file:// compartidos.");return;
+        }
+        String name="vídeo";
+        long hint=-1;
+        try(Cursor cursor=getContentResolver().query(uri,null,null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst()){
+                int n=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                int s=cursor.getColumnIndex(OpenableColumns.SIZE);
+                if(n>=0&&!cursor.isNull(n))name=cursor.getString(n);
+                if(s>=0&&!cursor.isNull(s))hint=cursor.getLong(s);
+            }
+        }catch(Exception ignored){}
+        if("vídeo".equals(name)&&uri.getLastPathSegment()!=null)
+            name=uri.getLastPathSegment();
+        name=name.replaceAll("[\\p{Cc}\\p{Cf}]"," ").trim();
+        if(name.length()>100)name=name.substring(0,100);
+        String mime=null;
+        try{mime=getContentResolver().getType(uri);}catch(Exception ignored){}
+        FormatSupport.Kind kind=FormatSupport.detect(name);
+        if(!FormatSupport.canImportLocal(kind))kind=FormatSupport.fromMime(mime);
+        if(!FormatSupport.canImportLocal(kind)){
+            chosenText.setText("Formato local no admitido. Comparte MP4, WebM, MKV o MPEG-TS.");
             return;
         }
-        final String selectedExtension;
-        switch(importedKind){
-            case WEBM: selectedExtension=".webm";break;
-            case MATROSKA: selectedExtension=".mkv";break;
-            case MPEG_TS: selectedExtension=".ts";break;
-            default: selectedExtension=".mp4";break;
+        final String suffix=kind==FormatSupport.Kind.WEBM?".webm":
+            kind==FormatSupport.Kind.MATROSKA?".mkv":
+            kind==FormatSupport.Kind.MPEG_TS?".ts":".mp4";
+        final String title=name;final long expected=hint;
+        if(expected>MAX_IMPORTED_BYTES){
+            chosenText.setText("El archivo supera el límite local de 1,5 GB.");return;
         }
-        final String pickedTitle = fileName;
-        final long expected = lengthHint;
-        importing = true;
-        browseButton.setEnabled(false);
-        chosenText.setText("Importando " + pickedTitle + "…");
-        fileCopy.execute(() -> {
-            File target = new File(getCacheDir(), "cinema-video-" + System.currentTimeMillis() + selectedExtension);
-            try {
-                if (expected > 1_500_000_000L) throw new IOException("Archivo superior a 1,5 GB");
-                try (InputStream source = getContentResolver().openInputStream(uri);
-                     OutputStream dest = new BufferedOutputStream(new FileOutputStream(target))) {
-                    if (source == null) throw new IOException("No se pudo leer el vídeo");
-                    byte[] block = new byte[128 * 1024];
-                    int amount; long total = 0;
-                    while ((amount = source.read(block)) != -1) {
-                        total += amount;
-                        if (total > 1_500_000_000L) throw new IOException("El vídeo supera el límite de 1,5 GB");
-                        dest.write(block, 0, amount);
+        if(expected>0&&expected+64_000_000L>getCacheDir().getUsableSpace()){
+            chosenText.setText("Espacio insuficiente para importar sin agotar el almacenamiento.");return;
+        }
+        importing=true;cancelImport=false;
+        if(browseButton!=null)browseButton.setEnabled(false);
+        if(cancelImportButton!=null)cancelImportButton.setEnabled(true);
+        chosenText.setText("Importando "+title+" · cancelar si necesitas…");
+        fileCopy.execute(()->{
+            File target=new File(getCacheDir(),"cinema-video-"+System.currentTimeMillis()+suffix);
+            try{
+                try(InputStream in=getContentResolver().openInputStream(uri);
+                    OutputStream out=new BufferedOutputStream(new FileOutputStream(target))){
+                    if(in==null)throw new IOException("No se pudo leer el archivo compartido");
+                    byte[] block=new byte[128*1024];int n;long total=0;
+                    while((n=in.read(block))!=-1){
+                        if(cancelImport)throw new IOException("Importación cancelada");
+                        total+=n;
+                        if(total>MAX_IMPORTED_BYTES)throw new IOException("Archivo superior a 1,5 GB");
+                        if(getCacheDir().getUsableSpace()<64_000_000L)
+                            throw new IOException("Espacio insuficiente; copia detenida de forma segura");
+                        out.write(block,0,n);
                     }
-                    if (total == 0) throw new IOException("Archivo vacío");
+                    if(total==0)throw new IOException("Archivo vacío");
                 }
-                localPath = target.getAbsolutePath();
-                localTitle = pickedTitle;
-                ui.post(() -> {
+                if(cancelImport)throw new IOException("Importación cancelada");
+                String properties=inspectLocalMedia(target);
+                // Old cache copies are not automatically removed while an active
+                // room may still be serving them; clean up only if not in use.
+                ui.post(()->{
+                    localPath=target.getAbsolutePath();localTitle=title;
                     urlInput.setText("");
-                    chosenText.setText("✓ Archivo importado: " + pickedTitle +
-                        (FormatSupport.browserGuestCandidate(importedKind)
-                            ? " · comprueba sus códecs en el navegador invitado"
-                            : " · solo reproducción Media3 local"));
+                    chosenText.setText("✓ "+title+" · "+properties+
+                        " · compatibilidad final depende del receptor");
                     updateSourceMode();
-                    importing = false; browseButton.setEnabled(true);
+                    importing=false;
+                    if(browseButton!=null)browseButton.setEnabled(true);
+                    if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
                 });
-            } catch (Exception e) {
+            }catch(Exception failure){
                 target.delete();
-                ui.post(() -> {
-                    chosenText.setText("Error al importar: " + e.getMessage());
-                    importing = false; browseButton.setEnabled(true);
+                ui.post(()->{
+                    chosenText.setText("Importación detenida: "+failure.getMessage());
+                    importing=false;
+                    if(browseButton!=null)browseButton.setEnabled(true);
+                    if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
                 });
             }
         });
@@ -639,10 +741,12 @@ public final class MainActivity extends Activity {
                 return;
             }
             FormatSupport.Kind kindDetected=FormatSupport.detect(raw);
-            if(youtubeId==null&&!FormatSupport.browserGuestCandidate(kindDetected)){
-                statusText.setText("Este formato ("+FormatSupport.label(kindDetected)+") solo está habilitado en la vista previa Media3 del anfitrión. El navegador invitado requiere conversión o soporte web.");
+            if(youtubeId==null&&!FormatSupport.nativePreviewCandidate(kindDetected)){
+                statusText.setText("Contenedor no identificado o incompatible: selecciona MP4, WebM, MKV, TS, HLS o DASH.");
                 return;
             }
+            if(!FormatSupport.browserGuestCandidate(kindDetected))
+                Toast.makeText(this,"Esta fuente requiere un receptor Media3 compatible. La web indicará su limitación.",Toast.LENGTH_LONG).show();
             kind = "url"; path = raw;
             title = youtubeId == null ? "Vídeo compartido" : "YouTube · Ver juntos";
             if (youtubeId != null) {
@@ -652,10 +756,12 @@ public final class MainActivity extends Activity {
             }
         } else if (localPath != null && new File(localPath).isFile()) {
             FormatSupport.Kind localKind=FormatSupport.detect(localPath);
-            if(!FormatSupport.browserGuestCandidate(localKind)){
-                statusText.setText("MKV y MPEG-TS se reproducen en Media3, pero no se pueden compartir directamente con Chrome. Usa «Vista previa PRO» o convierte a MP4/WebM.");
+            if(!FormatSupport.nativePreviewCandidate(localKind)){
+                statusText.setText("Formato local no compatible con Media3.");
                 return;
             }
+            if(!FormatSupport.browserGuestCandidate(localKind))
+                Toast.makeText(this,"Los receptores Android Media3 pueden abrir este archivo; algunos navegadores no. Comprueba los códecs.",Toast.LENGTH_LONG).show();
             kind = "file"; path = localPath; title = localTitle;
         } else {
             statusText.setText("Selecciona un vídeo compatible o pega una URL HTTPS directa."); return;

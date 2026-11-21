@@ -131,8 +131,9 @@ public final class DashRelay {
             walk(root,source.resolve("."),true);
             TransformerFactory transformers=TransformerFactory.newInstance();
             transformers.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING,true);
-            transformers.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD,"");
-            transformers.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET,"");
+            // Android's XMLConstants does not expose ACCESS_EXTERNAL_*.
+            // Transformation consumes only our already-hardened in-memory DOM;
+            // no stylesheets, DTDs or external sources are resolved.
             Transformer transformer=transformers.newTransformer();
             transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION,"no");
             transformer.setOutputProperty(OutputKeys.ENCODING,"UTF-8");

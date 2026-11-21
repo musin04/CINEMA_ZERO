@@ -246,7 +246,8 @@ public final class ShareService extends Service {
     }
     private synchronized void hideTvRoom(){
         mainHandler.removeCallbacks(hideTvRunnable);
-        hideTvRoom();activeRoom=null;
+        if(roomAdvertiser!=null){roomAdvertiser.close();roomAdvertiser=null;}
+        // The timeout callback must release the advertiser, never recurse.
         getSharedPreferences("session",MODE_PRIVATE).edit()
             .putLong("tvDiscoverUntil",0).apply();
     }

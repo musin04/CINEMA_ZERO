@@ -59,8 +59,23 @@ public final class LiveSignalingHttpTest {
                 String id="viewer123456789012345";
                 String offer=Base64.getEncoder().encodeToString("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96".getBytes(StandardCharsets.UTF_8));
                 String send="action=offer&id="+id+"&data="+URLEncoder.encode(offer,"UTF-8");
-                HttpURLConnection evil=post(url,cookie,send,false);
-                check(evil.getResponseCode()==403,"foreign origin cannot send offer");evil.disconnect();
+                // HttpURLConnection may omit Origin: use a real socket to test CSRF.
+                try(Socket evil=new Socket("127.0.0.1",server.port())){
+                    evil.setSoTimeout(3500);
+                    byte[] bytes=send.getBytes(StandardCharsets.UTF_8);
+                    String request="POST /api/live/"+room.token+" HTTP/1.1\r\n"+
+                        "Host: 127.0.0.1:"+server.port()+"\r\n"+
+                        "Origin: http://evil.invalid\r\n"+
+                        "Cookie: "+cookie+"\r\n"+
+                        "X-Cinema-Control: 1\r\n"+
+                        "Content-Length: "+bytes.length+"\r\n"+
+                        "Connection: close\r\n\r\n"+send;
+                    evil.getOutputStream().write(request.getBytes(StandardCharsets.UTF_8));
+                    String first=new BufferedReader(new InputStreamReader(
+                        evil.getInputStream(),StandardCharsets.UTF_8)).readLine();
+                    check(first!=null&&first.startsWith("HTTP/1.1 403"),
+                        "foreign origin cannot send offer");
+                }
                 HttpURLConnection invalid=post(url,cookie,"action=offer&id=short&data="+offer,true);
                 check(invalid.getResponseCode()==400,"short guessed viewer id rejected");invalid.disconnect();
                 HttpURLConnection valid=post(url,cookie,send,true);

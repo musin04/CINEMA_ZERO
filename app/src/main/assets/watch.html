@@ -417,8 +417,15 @@ function join(){
 el('join').onclick=join;
 el('play').onclick=()=>{
  joined=true;overlay.hidden=true;
+ // Joining an already playing room must never rewind everybody to this device's position.
+ if(lastState&&lastState.playing){
+  if(mediaReady&&!liveNow())seekLocal(limitTime(lastState.position));
+  if(mediaReady)playingLocal();
+  poll(true);
+  return;
+ }
  if(mediaReady)playingLocal();
- command('play',timeNow());
+ command('play',lastState?lastState.position:timeNow());
 };
 el('pause').onclick=()=>{const position=timeNow();pausedLocal();command('pause',position)};
 el('back').onclick=()=>{if(!liveNow())command('seek',limitTime(timeNow()-10))};

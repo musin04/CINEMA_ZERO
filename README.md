@@ -1,4 +1,4 @@
-# CINEMA ZERO 0.7.0 RELIABILITY — reproducción verificable en dos móviles
+# CINEMA ZERO 0.8.0 — Fin de vídeo estable y repetición controlada
 
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
 
@@ -21,6 +21,24 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## ACTUALIZACIÓN 0.8.0 — Termina y se detiene, sin bucles
+
+**Fallo de 0.7:** cuando un Short o un vídeo acababa, el servidor mantenía el reloj en marcha. El cliente intentaba saltar a una posición imposible (más allá de la duración) y ciertos reproductores regresaban a los primeros segundos una y otra vez.
+
+### Comportamiento nuevo
+- La sala tiene un estado explícito `ended` independiente de `playing`, y el tiempo se congela al final.
+- YouTube informa el estado oficial `onStateChange(ENDED=0)`; MP4 y HLS utilizan el evento nativo `ended`.
+- Se detecta también el final al sobrepasar la duración conocida, por si YouTube no emitiera el evento en un navegador.
+- La orden `end` se acepta **solo para la revisión actual** del reloj compartido; los eventos atrasados después de una repetición no pueden detenerla.
+- Los participantes reciben el estado **Vídeo finalizado** y jamás vuelven a reproducir solos. El botón pasa a **↺ Reproducir de nuevo**, una acción explícita que reinicia el reloj desde 00:00 para todos.
+- Se evita enviar `seekTo(duration)` una y otra vez al reproductor, que podía reiniciar los primeros segundos de algunos Shorts.
+- La reproducción original MP4/HLS y los controles de pausa/avance se mantienen. Si un usuario arrastra la línea de tiempo a una posición anterior, la sala sale del estado finalizado.
+
+### Pruebas
+- JVM: finalización idempotente, reloj detenido, `replay`, rechazo de finales atrasados, controlador HTTP.
+- Node: YouTube ENDED, vídeo corto sin bucles, MP4 `ended`, repetición manual, evento final atrasado y regresiones de los controles.
+- **Pendiente de validar físicamente:** fin natural de un Short y de un vídeo largo en dos teléfonos, seguidos de un replay manual. Una compilación verde no sustituye esta prueba.
 
 ## ACTUALIZACIÓN 0.7.0 — Primera reproducción fiable y diagnóstico real
 

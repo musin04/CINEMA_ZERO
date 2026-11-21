@@ -322,7 +322,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(y.element('controlModeLabel').textContent.includes('invitados'),'permission status updated');
  const m=makeMock('mp4');
  await tick();
- assert.equal(m.element('movie').src,'/media/testroom','MP4 source unchanged');
+ assert.equal(m.element('movie').src,'/media/testroom?source=initial','MP4 origin stays local and cache-busting supports queue switching');
  m.element('movie').onloadedmetadata();
  m.element('activateNow').onclick();
  await tick();await tick();

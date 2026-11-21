@@ -20,6 +20,8 @@ public final class RoomHttpServer implements AutoCloseable {
     private final byte[] hlsPlayer;
     private final HlsRelay hlsRelay;
     private final RoomSocketBridge sockets;
+    private volatile LiveSession liveSession;
+    public void setLiveSession(LiveSession session){this.liveSession=session;}
     private boolean isHls(){return "hls".equals(room.currentSource().format);}
     private boolean isYoutube(){return "youtube".equals(room.currentSource().format);}
 
@@ -96,6 +98,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/control/"+room.token)||
                 path.equals("/api/permissions/"+room.token)||
                 path.equals("/api/queue/"+room.token)||
+                path.equals("/api/live/"+room.token)||
                 path.equals("/ws/"+room.token)||
                 path.equals("/media/"+room.token)||
                 path.equals("/vendor/hls.min.js")||path.equals("/favicon.ico")||
@@ -148,6 +151,57 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 sockets.handle(s,input,output,headers);
                 return;
+            } else if (path.equals("/api/live/"+room.token) && (method.equals("GET")||head||method.equals("POST"))) {
+                LiveSession bridge=liveSession;
+                if(method.equals("GET")||head){
+                    Map<String,String> query=parseForm(rawPath.contains("?")?
+                        rawPath.substring(rawPath.indexOf('?')+1):"");
+                    String json;
+                    if("poll".equals(query.get("op"))){
+                        if(!validLiveId(query.get("id"))){
+                            respondText(output,400,"Bad Request","Participante inválido");return;
+                        }
+                        json=bridge==null?"{\"active\":false}":bridge.poll(query.get("id"));
+                    }else json=bridge==null?"{\"active\":false,\"audio\":\"off\"}":bridge.statusJson();
+                    respondBytes(output,200,"OK","application/json; charset=utf-8",
+                        json.getBytes(StandardCharsets.UTF_8),head);
+                }else{
+                    if(!sameOriginControl(headers)){
+                        respondText(output,403,"Forbidden","Origen de señalización no autorizado");return;
+                    }
+                    Map<String,String> form=readFormBody(input,headers,18000);
+                    if(form==null||!validLiveId(form.get("id"))){
+                        respondText(output,400,"Bad Request","Señalización inválida");return;
+                    }
+                    if(bridge==null){
+                        respondText(output,409,"Conflict","El anfitrión no está compartiendo pantalla");return;
+                    }
+                    try{
+                        String action=form.get("action"),id=form.get("id");
+                        if("offer".equals(action)){
+                            String data=form.get("data");
+                            if(data==null||data.length()>14000)throw new IllegalArgumentException("SDP grande");
+                            String sdp=decodeLive(data,10000);
+                            if(!sdp.contains("v=0")||!sdp.contains("m=video"))
+                                throw new IllegalArgumentException("SDP inválido");
+                            bridge.offer(id,sdp);
+                        }else if("ice".equals(action)){
+                            String mid=form.getOrDefault("mid","");
+                            if(!mid.matches("[a-zA-Z0-9_-]{0,16}"))
+                                throw new IllegalArgumentException("MID inválido");
+                            int line=Integer.parseInt(form.getOrDefault("line","-1"));
+                            if(line<0||line>32)throw new IllegalArgumentException("MLine inválido");
+                            bridge.candidate(id,mid,line,decodeLive(form.get("data"),2048));
+                        }else if("leave".equals(action))bridge.leave(id);
+                        else throw new IllegalArgumentException("Acción inválida");
+                        respondBytes(output,200,"OK","application/json",
+                            "{\"ok\":true}".getBytes(StandardCharsets.UTF_8),false);
+                    }catch(IllegalArgumentException invalid){
+                        respondText(output,400,"Bad Request","Señalización rechazada");return;
+                    }catch(IllegalStateException busy){
+                        respondText(output,409,"Conflict","Live Share no disponible");return;
+                    }
+                }
             } else if (path.equals("/api/queue/"+room.token) && method.equals("POST")) {
                 if(!sameOriginControl(headers)||
                    !room.access.isOwner(headers.get("x-cinema-owner"))){
@@ -301,6 +355,17 @@ public final class RoomHttpServer implements AutoCloseable {
         }
     }
 
+    private static boolean validLiveId(String id){
+        return id!=null&&id.matches("[a-zA-Z0-9_-]{16,64}");
+    }
+    private static String decodeLive(String base64,int maxBytes){
+        if(base64==null)throw new IllegalArgumentException("Datos ausentes");
+        byte[] bytes;
+        try{bytes=Base64.getDecoder().decode(base64);}
+        catch(IllegalArgumentException bad){throw new IllegalArgumentException("Base64 inválido");}
+        if(bytes.length==0||bytes.length>maxBytes)throw new IllegalArgumentException("Datos excesivos");
+        return new String(bytes,StandardCharsets.UTF_8);
+    }
     private static boolean sameOriginControl(Map<String,String> headers){
         if(!"1".equals(headers.get("x-cinema-control")))return false;
         String origin=headers.get("origin");

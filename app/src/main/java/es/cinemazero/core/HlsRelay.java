@@ -39,7 +39,8 @@ public final class HlsRelay {
             if (value == null || value.length() > MAX_URL) throw new IOException("URL excesiva");
             URI uri = new URI(value).normalize();
             if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null ||
-                uri.getRawUserInfo() != null || uri.getPort() < -1) {
+                uri.getRawUserInfo() != null || uri.getPort() < -1 ||
+                obviousPrivateHost(uri.getHost())) {
                 throw new IOException("Solo se permiten destinos HTTPS publicos");
             }
             // Preserve percent-encoded HLS signatures and query values byte for byte.
@@ -48,6 +49,23 @@ public final class HlsRelay {
         } catch (URISyntaxException | IllegalArgumentException e) {
             throw new IOException("URL HTTPS invalida", e);
         }
+    }
+
+    private static boolean obviousPrivateHost(String host){
+        if(host==null)return true;
+        String lower=host.toLowerCase(Locale.ROOT);
+        if(lower.equals("localhost")||lower.endsWith(".localhost")||
+            lower.endsWith(".local")||lower.endsWith(".internal")||
+            lower.endsWith(".test"))return true;
+        if(!lower.matches("(?:[0-9]{1,3}\\\\.){3}[0-9]{1,3}"))return false;
+        String[] octets=lower.split("\\\\.");
+        int a,b,c;
+        try{a=Integer.parseInt(octets[0]);b=Integer.parseInt(octets[1]);c=Integer.parseInt(octets[2]);}
+        catch(NumberFormatException invalid){return true;}
+        return a==0||a==10||a==127||a>=224||
+            (a==100&&b>=64&&b<=127)||(a==169&&b==254)||
+            (a==172&&b>=16&&b<=31)||(a==192&&(b==168||b==0))||
+            (a==198&&(b==18||b==19||b==51))||(a==203&&b==0&&c==113);
     }
 
     public static void rejectPrivateNetwork(URI uri) throws IOException {

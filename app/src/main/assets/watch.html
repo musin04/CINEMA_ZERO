@@ -646,6 +646,7 @@ let diagOpen=false,frameSample=null;
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
+let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 
 function roomControlsAllowed(){
  return isHost||!lastState||lastState.guestControls!==false;
@@ -880,6 +881,8 @@ function refreshDiagnostics(){
  ['Bitrate HLS anunciado',bitrate],['Transporte',realtimeOnline?'WebSocket':'HTTP respaldo'],
  ['RTT estimado',measuredHalfRttMs?fmt(measuredHalfRttMs*2)+' ms':'—'],
  ['LIVE WebRTC',livePc?(livePc.connectionState||'conectando'):'Inactivo'],
+ ['LIVE resolución',livePc&&liveVideo.videoWidth&&liveVideo.videoHeight?
+  liveVideo.videoWidth+' × '+liveVideo.videoHeight:'—'],
  ['Estadísticas LIVE',liveRtcStats],
  ['Fuente / revisión',String(activeSourceId??'—')+' / '+String(lastRevision>=0?lastRevision:'—')],
  ['Estado',mediaError?'Error: '+mediaError:localEnded?'Finalizado':localBlocked?'Reproducción bloqueada':!mediaReady?'Cargando':pausedNow()?'Pausado':'Reproduciendo']);
@@ -1005,7 +1008,7 @@ function leaveLive(send=true){
  if(livePc){try{livePc.close()}catch(e){}livePc=null}
  liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;
  liveAnswerSet=false;liveOfferAccepted=false;livePeerId='';
- livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';
+ livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';rtcSample=null;rtcSampleAt=0;
  el('liveJoin').textContent='▶ Ver pantalla en directo';
  el('liveLeave').hidden=true;
  if(send&&id)livePost({action:'leave',id}).catch(()=>{});
@@ -1013,19 +1016,30 @@ function leaveLive(send=true){
 el('liveJoin').onclick=()=>joinLive();
 el('liveLeave').onclick=()=>{leaveLive();liveState('Has salido del directo');};
 async function sampleRtcStats(){
- if(!diagOpen||!livePc)return;
+ if(!diagOpen||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
+ rtcStatsBusy=true;rtcSampleAt=Date.now();
  try{
   let details=[];
   const report=await livePc.getStats();
   report.forEach(s=>{
-   if(s.type==='inbound-rtp'&&s.kind==='video'){
-    details=['FPS: '+(Number.isFinite(s.framesPerSecond)?Math.round(s.framesPerSecond):'—'),
+   if(s.type==='inbound-rtp'&&(s.kind==='video'||s.mediaType==='video')){
+    let measured='—';
+    if(Number.isFinite(s.bytesReceived)&&Number.isFinite(s.timestamp)){
+     if(rtcSample&&rtcSample.ssrc===s.ssrc&&s.timestamp>rtcSample.time&&
+        s.bytesReceived>=rtcSample.bytes){
+      measured=Math.round((s.bytesReceived-rtcSample.bytes)*8/(s.timestamp-rtcSample.time))+' kbps';
+     }
+     rtcSample={ssrc:s.ssrc,time:s.timestamp,bytes:s.bytesReceived};
+    }
+    details=['Tráfico recibido: '+measured,
+     'FPS: '+(Number.isFinite(s.framesPerSecond)?Math.round(s.framesPerSecond):'—'),
      'Pérdidas: '+(s.packetsLost??'—'),
      'Jitter: '+(Number.isFinite(s.jitter)?Math.round(s.jitter*1000)+' ms':'—')];
    }
   });
   liveRtcStats=details.join(' · ')||'—';
  }catch(e){liveRtcStats='No disponible'}
+ finally{rtcStatsBusy=false}
 }
 function localState(){
  if(mediaError)return 'error';

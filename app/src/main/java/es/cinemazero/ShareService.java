@@ -122,6 +122,10 @@ public final class ShareService extends Service {
                         library.write(block,0,n);
                     }
                     server.setDashPlayer(library.toByteArray());
+                }catch(java.io.FileNotFoundException libraryNotBundled){
+                    // Local IDE builds may not have run CI's npm bundling yet.
+                    // Keep MP4/HLS/YouTube/Live/TV running instead of aborting the room.
+                    // The guest DASH decoder explicitly reports that its JS asset is absent.
                 }
                 server.start();
                 if (epoch != generation.get()) { server.close(); return; }

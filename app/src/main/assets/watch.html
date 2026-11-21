@@ -582,8 +582,10 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 </div>
 <script>
 'use strict';
-const token='__ROOM_TOKEN__',format='__ROOM_FORMAT__',youtubeId='__YOUTUBE_ID__';
-const isYouTube=format==='youtube';
+const token='__ROOM_TOKEN__';
+let format='__ROOM_FORMAT__',youtubeId='__YOUTUBE_ID__';
+let isYouTube=format==='youtube';
+let activeSourceId=null,sourceGeneration=0,lastQueueFingerprint='';
 const el=id=>document.getElementById(id);
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');
@@ -612,6 +614,8 @@ const presenceId=/^[a-zA-Z0-9_-]{12,64}$/.test(existingId)?existingId:
 remember('cz_client_'+token,presenceId);
 let displayName=saved('cz_name_'+token)||'Invitado';
 let roomAuthorized=false,isHost=false,playerInitialized=false,joinAttemptInProgress=false;
+let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
+let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
 
 function roomControlsAllowed(){
  return isHost||!lastState||lastState.guestControls!==false;
@@ -696,6 +700,74 @@ el('toggleGuestControls').onclick=async()=>{
 };
 
 
+
+
+/** Only the owner can change the room's ordered playlist. */
+function renderQueue(shared){
+ if(!Array.isArray(shared.queue))return; // 1.0 mock/backwards compatibility
+ const fingerprint=String(shared.queueRevision)+'/'+String(shared.sourceEpoch)+'/'+isHost;
+ el('queueMeta').textContent=shared.queue.length+' vídeos · '+
+  'Ahora '+(Number(shared.queueIndex)+1)+'/'+shared.queue.length+
+  ' · Siguiente '+(shared.autoNext?'automático':'manual');
+ el('queueHost').hidden=!isHost;
+ el('queueAuto').textContent=shared.autoNext?'Autoavance: sí':'Autoavance: no';
+ if(fingerprint===lastQueueFingerprint)return;
+ lastQueueFingerprint=fingerprint;
+ const container=el('queueItems');
+ const rows=[];
+ shared.queue.forEach((track,index)=>{
+  const line=document.createElement('div');
+  line.className='queue-item'+(track.current?' current':'');
+  const name=document.createElement('span');
+  name.className='queue-item-title';
+  name.textContent=(track.current?'▶ ':'')+(index+1)+'. '+String(track.title||'Vídeo');
+  const kind=document.createElement('span');kind.className='queue-item-format';
+  kind.textContent=String(track.format||'');
+  line.append(name,kind);
+  if(isHost){
+   for(const [title,action,disabled] of [
+    ['↑','up',index===0],['↓','down',index===shared.queue.length-1],
+    ['✕','remove',shared.queue.length===1]]){
+    const button=document.createElement('button');button.type='button';
+    button.textContent=title;button.disabled=disabled;
+    button.setAttribute('aria-label',action+' '+String(track.title||'Vídeo'));
+    button.onclick=()=>queueCommand(action,{id:track.id});
+    line.append(button);
+   }
+  }
+  rows.push(line);
+ });
+ container.replaceChildren(...rows);
+}
+async function queueCommand(action,other={}){
+ if(!roomAuthorized||!isHost){show('Solo el anfitrión gestiona la lista.',true);return}
+ const body=new URLSearchParams({action});
+ if(Number.isSafeInteger(other.id))body.set('id',String(other.id));
+ if(typeof other.title==='string')body.set('title',other.title);
+ if(typeof other.url==='string')body.set('url',other.url);
+ try{
+  const response=await fetch('/api/queue/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},
+   body,credentials:'same-origin',cache:'no-store'
+  });
+  if(!response.ok){
+   const message=typeof response.text==='function'?await response.text():'';
+   throw Error(message||'Servidor rechazó la operación ('+response.status+')');
+  }
+  await apply(await response.json(),true);
+ }catch(e){show('No se pudo modificar la cola: '+e.message,true)}
+}
+el('queueAdd').onclick=()=>{
+ const url=String(el('queueUrl').value||'').trim();
+ const title=String(el('queueTitle').value||'').trim();
+ if(!url){show('Pega una URL HTTPS de vídeo para añadirla.',true);return}
+ queueCommand('add',{url,title});
+ el('queueUrl').value='';el('queueTitle').value='';
+};
+el('queueNext').onclick=()=>queueCommand('next');
+el('queuePrevious').onclick=()=>queueCommand('previous');
+el('queueAuto').onclick=()=>queueCommand(lastState&&lastState.autoNext?'auto-off':'auto-on');
 
 function localState(){
  if(mediaError)return 'error';
@@ -985,6 +1057,7 @@ async function apply(shared,force=false){
  const revisionChanged=shared.revision!==lastRevision;
  lastRevision=shared.revision;
  renderPeople(shared);
+ renderQueue(shared);
  if(shared.ended){
   // Terminal state must be applied before any drift correction or play attempt.
   localEndRevision=Math.max(localEndRevision,shared.revision);

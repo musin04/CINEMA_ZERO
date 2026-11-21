@@ -87,6 +87,19 @@ public final class RoomHttpServer implements AutoCloseable {
             }
             String path = rawPath.split("\\?", 2)[0];
             boolean head = "HEAD".equals(method);
+            // An unrecognized path must be 404 regardless of session cookies:
+            // otherwise the auth gate would reveal whether arbitrary endpoints exist.
+            boolean known=path.equals("/room/"+room.token)||
+                path.equals("/api/join/"+room.token)||
+                path.equals("/api/state/"+room.token)||
+                path.equals("/api/presence/"+room.token)||
+                path.equals("/api/control/"+room.token)||
+                path.equals("/api/permissions/"+room.token)||
+                path.equals("/media/"+room.token)||
+                path.equals("/vendor/hls.min.js")||path.equals("/favicon.ico")||
+                (isHls&&path.equals("/hls/"+room.token+"/master.m3u8"))||
+                (isHls&&path.startsWith("/hls/"+room.token+"/item/"));
+            if(!known){respondText(output,404,"Not Found","Sala no encontrada");return;}
             if (path.equals("/room/" + room.token) && !method.equals("POST")) {
                 String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
                     .replace("__ROOM_TITLE__", escapeHtml(room.title))

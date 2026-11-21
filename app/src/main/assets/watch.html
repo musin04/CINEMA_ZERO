@@ -262,6 +262,21 @@ body.theater-open .stage .immersive-rail:focus-visible,.stage:fullscreen .immers
 
 body.theater-open .stage.video-cover video,.stage:fullscreen.video-cover video{object-fit:cover!important}
 body.theater-open .stage .theater-extra[hidden],.stage:fullscreen .theater-extra[hidden]{display:none!important}
+body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+ flex-basis:calc(34px + env(safe-area-inset-bottom))!important;
+ min-height:calc(34px + env(safe-area-inset-bottom))!important;
+ padding-bottom:env(safe-area-inset-bottom)!important
+}
+body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
+ padding-left:max(14px,env(safe-area-inset-left))!important;
+ padding-right:max(14px,env(safe-area-inset-right))!important
+}
+@media(orientation:landscape) and (max-height:550px){
+ body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+  flex-basis:calc(24px + env(safe-area-inset-bottom))!important;
+  min-height:calc(24px + env(safe-area-inset-bottom))!important
+ }
+}
 </style>
 </head>
 <body>
@@ -670,7 +685,7 @@ el('dockLock').onclick=()=>{
 };
 // YouTube lives in a cross-origin iframe: parent page cannot receive taps
 // inside the iframe. The 34px edge rail always remains accessible instead.
-screen.onclick=()=>{if(focusActive&&!isYouTube){
+screen.onclick=()=>{if(focusActive&&!isYouTube&&!controlsLocked){
  if(stage.classList.contains('controls-visible'))cinemaHideControls();
  else cinemaShowControls();
 }};

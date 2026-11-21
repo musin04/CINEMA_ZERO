@@ -511,6 +511,12 @@ public final class TvRoomActivity extends Activity {
                 }
             });
             webReceiver.setWebViewClient(new WebViewClient(){
+                @Override public void onPageFinished(WebView view,String url){
+                    if(webReceiverActive&&endpoint!=null&&url.startsWith(endpoint.roomUrl())){
+                        // Use the existing ten-foot focus style and D-pad navigation.
+                        view.evaluateJavascript("if(typeof setTvMode==='function')setTvMode(true);",null);
+                    }
+                }
                 @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
                     if(!request.isForMainFrame())return false; // official YouTube iframe
                     Uri next=request.getUrl();

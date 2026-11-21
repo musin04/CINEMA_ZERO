@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090c15">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>__ROOM_TITLE__ · CINEMA ZERO</title>
 <style>
 :root{color-scheme:dark;--bg:#080b14;--panel:#141a2a;--border:#283348;--text:#eff3ff;--muted:#a3b0cb;--accent:#8b8bff;--teal:#65eac8;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -58,6 +58,10 @@ footer{color:#7f8ba6;font-size:.76rem;margin:21px 0 0;line-height:1.7}
 @media(max-width:700px){nav{margin-bottom:23px}.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:1/-1}.controls button{flex:1 1 auto}.controls .spacer{display:none}#quality{flex:1;max-width:none}#play{flex:1 1 100%}.stage{border-radius:18px}.video-container{border-radius:12px}}
 @media(max-width:420px){.shell{padding:16px 10px 36px}.video-meta{flex-direction:column;align-items:flex-start}.timeline{gap:7px}.brand{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.youtube-holder{position:absolute;inset:0;z-index:1;background:#000}
+.youtube-holder iframe{width:100%;height:100%;border:0}
+.video-container.youtube-mode{min-height:200px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body><div class="shell">
@@ -67,6 +71,7 @@ footer{color:#7f8ba6;font-size:.76rem;margin:21px 0 0;line-height:1.7}
 <section class="stage" aria-label="Reproductor compartido">
 <div class="video-container">
 <video id="movie" playsinline preload="metadata" aria-label="Vídeo de la sala"></video>
+<div id="youtubeHolder" class="youtube-holder" hidden><div id="youtubePlayer"></div></div>
 <div class="overlay" id="overlay"><div class="overlay-inner"><div class="overlay-icon" aria-hidden="true">✦</div><h2>Todo listo para ver juntos</h2><p>Pulsa para activar la reproducción y el sonido en este dispositivo.</p><button id="join" class="primary">▶ Entrar al cine</button></div></div>
 </div>
 <div class="video-meta"><strong id="source">Cargando contenido…</strong><span id="mode">Conexión local segura por enlace privado</span></div>
@@ -90,40 +95,120 @@ footer{color:#7f8ba6;font-size:.76rem;margin:21px 0 0;line-height:1.7}
 </div>
 <aside class="info"><h2>✦ Ver juntos, sin gastar datos en el móvil invitado</h2><p>Conéctate al Wi-Fi del anfitrión, incluso cuando aparezca «sin Internet». El anfitrión necesita conexión exterior únicamente si el vídeo es online. Los controles afectan a toda la sala; «Entrar al cine» solo activa tu propia reproducción.</p></aside>
 </main>
-<footer>CINEMA ZERO · 0.3 PRO · Vídeo sin transcodificación: la calidad máxima depende del origen, de la señal Wi-Fi y del dispositivo. No admite contenidos protegidos con DRM.</footer>
+<footer>CINEMA ZERO · 0.4 PRO · Vídeo sin transcodificación: la calidad máxima depende del origen, de la señal Wi-Fi y del dispositivo. No admite contenidos protegidos con DRM.</footer>
 </div>
 <script>
 'use strict';
-const token='__ROOM_TOKEN__',format='__ROOM_FORMAT__';
+const token='__ROOM_TOKEN__',format='__ROOM_FORMAT__',youtubeId='__YOUTUBE_ID__';
+const isYouTube=format==='youtube';
 const video=document.getElementById('movie'),seek=document.getElementById('seek');
 const statusEl=document.getElementById('status'),conn=document.getElementById('connection');
 const overlay=document.getElementById('overlay'),quality=document.getElementById('quality');
 const party=document.getElementById('partyState'),latency=document.getElementById('latency');
 const elapsed=document.getElementById('elapsed'),duration=document.getElementById('duration');
-const resolution=document.getElementById('resolution');
-let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,mediaReady=false;
-function stamp(t){if(!Number.isFinite(t))return '--:--';const n=Math.floor(Math.max(0,t));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
-function show(msg,warn=false){statusEl.textContent=msg;statusEl.classList.toggle('warn',warn)}
-function isLive(){return !Number.isFinite(video.duration)||video.duration===Infinity}
-function updateTime(){elapsed.textContent=stamp(video.currentTime);duration.textContent=isLive()?'EN DIRECTO':stamp(video.duration);const live=isLive();seek.disabled=live;if(!live){seek.max=String(video.duration);if(!dragging)seek.value=String(video.currentTime)}}
+const resolution=document.getElementById('resolution'),ytHolder=document.getElementById('youtubeHolder');
+let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null;
+let hls=null,mediaReady=false,yt=null;
+function stamp(t){
+ if(!Number.isFinite(t))return '--:--';
+ const n=Math.floor(Math.max(0,t));
+ return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+}
+function show(message,warn=false){statusEl.textContent=message;statusEl.classList.toggle('warn',warn)}
+function getTime(){
+ try{return isYouTube?(yt&&mediaReady?yt.getCurrentTime()||0:0):(video.currentTime||0)}
+ catch(e){return 0}
+}
+function getDuration(){
+ try{return isYouTube?(yt&&mediaReady?yt.getDuration()||0:0):video.duration}
+ catch(e){return 0}
+}
+function isLive(){const d=getDuration();return !Number.isFinite(d)||d===Infinity}
+function isPaused(){
+ if(isYouTube){
+  try{return !(yt&&mediaReady&&yt.getPlayerState()===1)}catch(e){return true}
+ }
+ return video.paused;
+}
+function playLocal(){
+ if(isYouTube){if(yt&&mediaReady){try{yt.playVideo()}catch(e){}}return}
+ video.play().catch(()=>show('Toca el reproductor para autorizar el sonido.',true));
+}
+function pauseLocal(){
+ if(isYouTube){if(yt&&mediaReady){try{yt.pauseVideo()}catch(e){}}return}
+ video.pause();
+}
+function seekLocal(t){
+ const target=Math.max(0,Number.isFinite(t)?t:0);
+ if(isYouTube){if(yt&&mediaReady)try{yt.seekTo(target,true)}catch(e){};return}
+ try{video.currentTime=target}catch(e){}
+}
+function updateTime(){
+ const d=getDuration();
+ elapsed.textContent=stamp(getTime());
+ duration.textContent=isLive()?'EN DIRECTO':stamp(d);
+ const seekable=Number.isFinite(d)&&d>0;
+ seek.disabled=!seekable;
+ if(seekable){seek.max=String(d);if(!dragging)seek.value=String(getTime())}
+}
 function onReady(){mediaReady=true;updateTime();poll(true)}
-async function setup(){
- document.getElementById('source').textContent=format==='hls'?'Emisión HLS adaptativa':'Vídeo HD · Fuente original';
+function youtubeError(code){
+ const reason=code===153?'YouTube exige identificar la página (error 153). Prueba desde Chrome con acceso a Internet compartido.'
+  :code===101||code===150?'El autor no permite reproducir este vídeo incrustado.'
+  :code===100?'Vídeo privado, eliminado o no disponible.'
+  :code===2?'El enlace de YouTube es incorrecto.'
+  :'YouTube no pudo reproducir el vídeo (error '+code+').';
+ show(reason,true);
+}
+function setupYoutube(){
+ if(!/^[A-Za-z0-9_-]{11}$/.test(youtubeId)){show('Identificador de YouTube no válido.',true);return}
+ video.hidden=true;ytHolder.hidden=false;
+ document.querySelector('.video-container').classList.add('youtube-mode');
+ quality.hidden=true;
+ document.getElementById('source').textContent='YouTube · reproductor oficial';
+ document.getElementById('mode').textContent='Internet compartido del anfitrión';
+ document.querySelector('.info h2').textContent='YouTube necesita Internet, pero no datos propios';
+ document.querySelector('.info p').textContent='Conecta el móvil invitado al punto de acceso del anfitrión y verifica que puede abrir youtube.com. Los dos navegadores cargan el vídeo desde YouTube; CINEMA ZERO solo sincroniza los controles por la Wi-Fi local. No retransmite, guarda ni descifra sus vídeos. Utiliza los botones de la sala para reproducir, pausar y avanzar para todos.';
+ document.querySelector('footer').textContent='CINEMA ZERO 0.4 PRO · YouTube IFrame Player oficial · YouTube puede restringir la reproducción de ciertos vídeos. Internet compartido obligatorio en todos los participantes.';
+ // A public referrer and the real page origin identify this player to YouTube.
+ window.onYouTubeIframeAPIReady=function(){
+  yt=new window.YT.Player('youtubePlayer',{
+   width:'100%',height:'100%',videoId:youtubeId,
+   playerVars:{playsinline:1,controls:1,rel:0,origin:window.location.origin},
+   events:{
+    onReady:()=>{mediaReady=true;resolution.textContent='Calidad gestionada por YouTube';poll(true)},
+    onError:e=>youtubeError(e.data),
+    onAutoplayBlocked:()=>show('Toca Reproducir en esta página o en el reproductor de YouTube.',true),
+    onStateChange:()=>updateTime()
+   }
+  });
+ };
+ const script=document.createElement('script');
+ script.src='https://www.youtube.com/iframe_api';
+ script.onerror=()=>show('No se puede acceder a YouTube. Comprueba que este móvil tenga Internet mediante el hotspot.',true);
+ document.head.appendChild(script);
+ setTimeout(()=>{if(!mediaReady)show('YouTube no ha respondido. Verifica que este móvil tenga Internet y que el vídeo permita incrustación.',true)},12000);
+}
+function setup(){
+ if(isYouTube){setupYoutube();return}
+ document.getElementById('source').textContent=format==='hls'?'Emisión HLS adaptativa':'Vídeo · Fuente original';
  document.getElementById('mode').textContent=format==='hls'?'HLS online → Wi-Fi local':'Vídeo compartido → Wi-Fi local';
  if(format!=='hls'){video.src='/media/'+token;return}
  const url='/hls/'+token+'/master.m3u8';
  if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;return}
  const lib=document.createElement('script');lib.src='/vendor/hls.min.js';
  lib.onload=()=>{
-   if(!window.Hls||!Hls.isSupported()){show('Tu navegador no admite este formato HLS.',true);return}
-   hls=new Hls({enableWorker:false,lowLatencyMode:false,capLevelToPlayerSize:true,maxBufferLength:30});
-   hls.on(Hls.Events.MANIFEST_PARSED,(_,data)=>{
-     quality.replaceChildren(new Option('Calidad auto','-1'));
-     data.levels.forEach((l,i)=>quality.add(new Option((l.height?l.height+'p':'Pista '+(i+1))+' · '+Math.round((l.bitrate||0)/1000)+' kbps',String(i))));
-     mediaReady=true;poll(true);
-   });
-   hls.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal){show('HLS: '+data.details+' (revisa la URL y si está protegido).',true);if(data.type===Hls.ErrorTypes.NETWORK_ERROR)hls.startLoad();}});
-   hls.loadSource(url);hls.attachMedia(video);
+  if(!window.Hls||!Hls.isSupported()){show('Tu navegador no admite HLS.',true);return}
+  hls=new Hls({enableWorker:false,lowLatencyMode:false,capLevelToPlayerSize:true,maxBufferLength:30});
+  hls.on(Hls.Events.MANIFEST_PARSED,(_,data)=>{
+   quality.replaceChildren(new Option('Calidad auto','-1'));
+   data.levels.forEach((l,i)=>quality.add(new Option((l.height?l.height+'p':'Pista '+(i+1))+' · '+Math.round((l.bitrate||0)/1000)+' kbps',String(i))));
+   mediaReady=true;poll(true);
+  });
+  hls.on(Hls.Events.ERROR,(_,data)=>{
+   if(data.fatal){show('HLS: '+data.details,true);if(data.type===Hls.ErrorTypes.NETWORK_ERROR)hls.startLoad()}
+  });
+  hls.loadSource(url);hls.attachMedia(video);
  };
  lib.onerror=()=>show('Falta el módulo HLS. Usa la APK compilada desde GitHub Actions.',true);
  document.head.appendChild(lib);
@@ -131,65 +216,85 @@ async function setup(){
 quality.onchange=()=>{if(hls)hls.currentLevel=Number(quality.value)};
 video.onloadedmetadata=onReady;
 video.ontimeupdate=updateTime;
-video.onresize=()=>{resolution.textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
-video.onerror=()=>show('No se puede reproducir esta fuente. Prueba MP4 H.264/AAC o HLS sin DRM.',true);
-function clampPosition(t){if(!Number.isFinite(t))return 0;const d=video.duration;return Math.max(0,Number.isFinite(d)?Math.min(t,d):t)}
+video.onresize=()=>{if(!isYouTube)resolution.textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
+video.onerror=()=>{if(!isYouTube)show('No se puede reproducir esta fuente MP4/HLS.',true)};
+function clampPosition(t){
+ if(!Number.isFinite(t))return 0;
+ const d=getDuration();return Math.max(0,Number.isFinite(d)&&d>0?Math.min(t,d):t);
+}
 async function apply(s,force=false){
  if(!s||!Number.isFinite(s.position))return;
  lastState=s;const revised=s.revision!==lastRevision;lastRevision=s.revision;
- const drift=Math.abs((video.currentTime||0)-s.position);
- if(mediaReady&&!dragging&&!isLive()&&(force?drift>.5:drift>1.4||(revised&&drift>.45))){
-   try{video.currentTime=clampPosition(s.position)}catch(e){}
- }
+ const drift=Math.abs(getTime()-s.position);
+ if(mediaReady&&!dragging&&!isLive()&&(force?drift>.6:drift>1.8||(revised&&drift>.65)))seekLocal(clampPosition(s.position));
  party.textContent=s.playing?'● Reproduciendo juntos':'Ⅱ En pausa';
- if(!s.playing){if(!video.paused)video.pause();show('La sala está en pausa.');return}
- if(!joined){if(!video.paused)video.pause();show('Pulsa «Entrar al cine» para activar el sonido en este móvil.');return}
+ updateTime();
+ if(!s.playing){
+  if(!isPaused())pauseLocal();
+  show('La sala está en pausa.');return;
+ }
+ if(!joined){
+  if(!isPaused())pauseLocal();
+  show('Pulsa «Entrar al cine» para activar el vídeo y el sonido.');return;
+ }
  if(!mediaReady){show('Preparando el vídeo…');return}
- if(video.paused){try{await video.play();show('Reproduciendo · Sincronización activa')}catch(e){show('Toca «Entrar al cine» para autorizar la reproducción.',true)}}
- else show('Reproduciendo · Sincronización activa');
+ if(isPaused()){
+  playLocal();
+  show(isYouTube?'YouTube · Si el navegador bloquea el inicio, pulsa Play en el vídeo.':'Reproduciendo · Sincronización activa');
+ } else show('Reproduciendo · Sincronización activa');
 }
 async function poll(force=false){
  if(polling)return;polling=true;const start=performance.now();
  try{
- const r=await fetch('/api/state/'+token,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
- const s=await r.json();conn.textContent='● EN LÍNEA';conn.className='connection online';
- latency.textContent=Math.round(performance.now()-start)+' ms · Local';
- await apply(s,force);
- }catch(e){conn.textContent='● SIN CONEXIÓN';conn.className='connection offline';show('Conexión local interrumpida. Comprueba el Wi-Fi del anfitrión.',true)}
- finally{polling=false}
+  const r=await fetch('/api/state/'+token,{cache:'no-store'});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const s=await r.json();
+  conn.textContent='● SALA ACTIVA';conn.className='connection online';
+  latency.textContent=Math.round(performance.now()-start)+' ms · Red local';
+  await apply(s,force);
+ }catch(e){
+  conn.textContent='● SIN CONEXIÓN';conn.className='connection offline';
+  show('Sin conexión con el anfitrión. Comprueba la Wi-Fi local.',true);
+ }finally{polling=false}
 }
 async function command(action,time){
  try{
- const form=new URLSearchParams({action:action,time:String(Math.max(0,time))});
- const r=await fetch('/api/control/'+token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},body:form,cache:'no-store'});
- if(!r.ok)throw Error('HTTP '+r.status);await apply(await r.json(),true)
- }catch(e){show('No se pudo cambiar la sala: '+e.message,true)}
+  const form=new URLSearchParams({action,time:String(Math.max(0,time))});
+  const r=await fetch('/api/control/'+token,{
+   method:'POST',
+   headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
+   body:form,cache:'no-store'
+  });
+  if(!r.ok)throw Error('HTTP '+r.status);
+  await apply(await r.json(),true);
+ }catch(e){show('No se pudo sincronizar la sala: '+e.message,true)}
 }
 document.getElementById('join').onclick=()=>{
  joined=true;overlay.classList.add('hidden');
- if(mediaReady&&lastState&&lastState.playing)video.play().catch(()=>show('Toca Reproducir para activar audio.',true));
+ if(mediaReady&&lastState&&lastState.playing)playLocal();
  poll(true);
 };
 document.getElementById('play').onclick=()=>{
  joined=true;overlay.classList.add('hidden');
- if(mediaReady)video.play().catch(()=>{});
- command('play',video.currentTime||0);
+ if(mediaReady)playLocal();
+ command('play',getTime());
 };
-document.getElementById('pause').onclick=()=>{video.pause();command('pause',video.currentTime||0)};
-document.getElementById('back').onclick=()=>{if(!isLive())command('seek',clampPosition(video.currentTime-10))};
-document.getElementById('forward').onclick=()=>{if(!isLive())command('seek',clampPosition(video.currentTime+10))};
+document.getElementById('pause').onclick=()=>{pauseLocal();command('pause',getTime())};
+document.getElementById('back').onclick=()=>{if(!isLive())command('seek',clampPosition(getTime()-10))};
+document.getElementById('forward').onclick=()=>{if(!isLive())command('seek',clampPosition(getTime()+10))};
 document.getElementById('sync').onclick=()=>poll(true);
 document.getElementById('full').onclick=()=>{
  if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen();return}
- if(video.requestFullscreen)video.requestFullscreen().catch(()=>{});
- else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();
+ const node=isYouTube?ytHolder:video;
+ if(node.requestFullscreen)node.requestFullscreen().catch(()=>{});
+ else if(!isYouTube&&video.webkitEnterFullscreen)video.webkitEnterFullscreen();
 };
 seek.onpointerdown=()=>dragging=true;
 seek.oninput=()=>{dragging=true;elapsed.textContent=stamp(Number(seek.value))};
 seek.onchange=()=>{dragging=false;if(!isLive())command('seek',Number(seek.value))};
 window.onfocus=()=>poll(true);
 window.addEventListener('pagehide',()=>{if(hls){hls.destroy();hls=null}});
-setInterval(()=>{if(!document.hidden)poll()},1000);
+setInterval(()=>{if(!document.hidden){poll();updateTime()}},1000);
 setup();poll();
 </script>
 </body></html>

@@ -27,6 +27,7 @@ jobs:
           javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/*.java
           java -ea -cp .test-classes RoomHttpServerSmokeTest
           java -ea -cp .test-classes HlsRelayTest
+          java -ea -cp .test-classes YouTubeSourceTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'

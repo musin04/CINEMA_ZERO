@@ -10,6 +10,7 @@ public final class SharedRoom {
     public final String title;
     public final File localFile;
     public final String remoteUrl;
+    public final String youtubeId;
     private boolean playing = false;
     private double anchorTime = 0.0;
     private long anchorNano = System.nanoTime();
@@ -28,6 +29,7 @@ public final class SharedRoom {
         this.title = title == null || title.trim().isEmpty() ? "Nuestra sala" : title.trim();
         this.localFile = localFile;
         this.remoteUrl = remoteUrl;
+        this.youtubeId = YouTubeSource.parseVideoId(remoteUrl);
         byte[] secret = new byte[20];
         new SecureRandom().nextBytes(secret);
         StringBuilder key = new StringBuilder(40);

@@ -40,9 +40,27 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
+        acceptSharedYouTube(getIntent());
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 110);
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        acceptSharedYouTube(intent);
+    }
+    private void acceptSharedYouTube(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        if (!"text/plain".equals(intent.getType())) return;
+        String shared = intent.getStringExtra(Intent.EXTRA_TEXT);
+        String url = es.cinemazero.core.YouTubeSource.findSharedUrl(shared);
+        if (url != null) {
+            urlInput.setText(url);
+            chosenText.setText("✓ Enlace de YouTube recibido. Inicia la sala cuando esté lista la red.");
+            Toast.makeText(this, "YouTube recibido desde Compartir", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -123,7 +141,7 @@ public final class MainActivity extends Activity {
         scroll.addView(body);setContentView(scroll);
 
         // App hero and product identity
-        TextView brand=kicker("✦  C I N E M A   Z E R O     /     P R O   0.3");
+        TextView brand=kicker("✦  C I N E M A   Z E R O     /     P R O   0.4");
         body.addView(brand);
         gap(body,12);
         TextView hero=headline("Una sala.\nInfinitas historias.",31);
@@ -142,7 +160,7 @@ public final class MainActivity extends Activity {
         LinearLayout content=panel(body);
         content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
         content.addView(headline("¿Qué vemos hoy?",22));
-        content.addView(text("Archivos MP4 · Vídeos HTTPS directos · HLS .m3u8 sin DRM",13,0xffa9b8d2));
+        content.addView(text("MP4 local · HLS sin DRM · YouTube con conexión compartida",13,0xffa9b8d2));
         gap(content,8);
         chosenText=text("Todavía no has seleccionado ningún archivo",13,0xffd6e2f8);
         chosenText.setPadding(dp(12),dp(12),dp(12),dp(12));
@@ -165,12 +183,12 @@ public final class MainActivity extends Activity {
         urlInput.setMinLines(2);urlInput.setMaxLines(4);
         urlInput.setPadding(dp(15),dp(14),dp(15),dp(14));
         urlInput.setBackground(rounded(0xff0d1628,0xff33435e,13));
-        urlInput.setHint("https://ejemplo.com/video.mp4\nhttps://ejemplo.com/master.m3u8");
+        urlInput.setHint("https://youtube.com/watch?v=...\nhttps://ejemplo.com/master.m3u8");
         urlInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("url",""));
         LinearLayout.LayoutParams input=new LinearLayout.LayoutParams(-1,-2);
         input.topMargin=dp(9);
         content.addView(urlInput,input);
-        content.addView(text("Los enlaces de páginas web, YouTube y vídeos con DRM no son compatibles. La APK solo acepta fuentes directas.",12,0xff9caec9));
+        content.addView(text("YouTube: enlace normal, Shorts o directo compatible. Los invitados necesitan Internet compartido por tu hotspot; no consumen su propia tarifa. MP4/HLS siguen funcionando sin Internet en invitados.",12,0xff9caec9));
 
         LinearLayout net=panel(body);
         net.addView(kicker("02  /  CONEXIÓN LOCAL"));
@@ -182,7 +200,7 @@ public final class MainActivity extends Activity {
             try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}
             catch(Exception e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}
         });
-        net.addView(text("Para vídeos online, el anfitrión debe conservar acceso a Internet (por ejemplo, datos móviles). Los invitados no lo necesitan.",12,0xff93a8c9));
+        net.addView(text("MP4/HLS: solo el anfitrión necesita Internet. YouTube: el invitado debe poder acceder a YouTube mediante el hotspot del anfitrión. No sirve una Wi-Fi sin salida exterior.",12,0xff93a8c9));
 
         LinearLayout live=panel(body);
         live.addView(kicker("03  /  TU SALA"));
@@ -244,8 +262,8 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(currentRoomUrl)));
         });
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  0.3 PRO  ·  SIN SERVIDORES EXTERNOS"));
-        body.addView(text("La calidad máxima depende del vídeo original y de la red local. HD no se fuerza ni se inventa. Sin reproducción de DRM.",12,0xff8e9fbe));
+        body.addView(kicker("CINEMA ZERO  ·  0.4 PRO  ·  YOUTUBE WATCH PARTY"));
+        body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 
     private void loadDemo() {
@@ -348,7 +366,20 @@ public final class MainActivity extends Activity {
         String kind, path, title;
         if (!raw.isEmpty()) {
             if (!raw.startsWith("https://")) { statusText.setText("Usa una URL directa HTTPS válida."); return; }
-            kind = "url"; path = raw; title = "Vídeo compartido";
+            String youtubeId;
+            try {
+                youtubeId = es.cinemazero.core.YouTubeSource.parseVideoId(raw);
+            } catch (IllegalArgumentException invalid) {
+                statusText.setText(invalid.getMessage());
+                return;
+            }
+            kind = "url"; path = raw;
+            title = youtubeId == null ? "Vídeo compartido" : "YouTube · Ver juntos";
+            if (youtubeId != null) {
+                Toast.makeText(this,
+                  "YouTube requiere Internet compartido para cada invitado",
+                  Toast.LENGTH_LONG).show();
+            }
         } else if (localPath != null && new File(localPath).isFile()) {
             kind = "file"; path = localPath; title = localTitle;
         } else {

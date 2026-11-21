@@ -92,11 +92,16 @@ public final class ShareService extends Service {
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stopPending = PendingIntent.getService(this, 1,
+            new Intent(this, ShareService.class).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("CINEMA ZERO · Compartiendo vídeo")
             .setContentText("Toca para ver la sala y detener la emisión")
             .setContentIntent(pending)
+            .addAction(new Notification.Action.Builder(
+                android.R.drawable.ic_media_pause, "Detener", stopPending).build())
             .setOngoing(true).build();
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);

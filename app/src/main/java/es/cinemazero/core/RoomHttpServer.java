@@ -77,6 +77,11 @@ public final class RoomHttpServer implements AutoCloseable {
                 respondBytes(output, 200, "OK", "application/json; charset=utf-8",
                     room.snapshot().toJson().getBytes(StandardCharsets.UTF_8), head);
             } else if (path.equals("/api/control/" + room.token) && method.equals("POST")) {
+                // A custom header prevents cross-site HTML forms from changing the shared state.
+                // Cross-origin fetch with this header requires an OPTIONS preflight, which we do not allow.
+                if (!"1".equals(headers.get("x-cinema-control"))) {
+                    respondText(output, 403, "Forbidden", "Control solo desde la sala"); return;
+                }
                 String origin = headers.get("origin");
                 // Same-origin access only; requests from arbitrary websites are rejected.
                 if (origin != null && !originMatches(origin, headers.get("host"))) {
@@ -232,7 +237,9 @@ public final class RoomHttpServer implements AutoCloseable {
          .append("Content-Type: ").append(type.replace("\r", "").replace("\n", "")).append("\r\n")
          .append("Connection: close\r\nCache-Control: no-store\r\n")
          .append("Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n")
-         .append("X-Frame-Options: DENY\r\n");
+         .append("X-Frame-Options: DENY\r\n")
+         .append("Content-Security-Policy: default-src 'none'; connect-src 'self'; media-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n")
+         .append("Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n");
         for (Map.Entry<String, String> item : extra.entrySet())
             b.append(item.getKey()).append(": ").append(item.getValue().replace("\r", "").replace("\n", "")).append("\r\n");
         if (size >= 0) b.append("Content-Length: ").append(size).append("\r\n");

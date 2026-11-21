@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_PROJECTION=1002, REQUEST_MICROPHONE=1003;
     private int selectedLiveQuality=1;
     private boolean selectedLiveMic=false;
+    private boolean selectedLiveInternal=false;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
     private EditText urlInput;
@@ -496,7 +497,7 @@ public final class MainActivity extends Activity {
         addButton(cast,stopLive,false);
         stopLive.setOnClickListener(v->startService(new Intent(this,ShareService.class)
             .setAction(ShareService.ACTION_LIVE_STOP)));
-        cast.addView(text("Android solicitará autorización para cada sesión. El audio interno de apps protegidas no se captura; el micrófono es opcional y requiere permiso. El QR privado de la sala permanece igual.",12,0xff9eacc6));
+        cast.addView(text("Android solicitará autorización para cada sesión. Puedes elegir micrófono o audio interno permitido (Android 10+). El canal PCM/WebRTC es experimental, no captura apps protegidas y puede presentar retraso. El QR privado permanece igual.",12,0xff9eacc6));
         gap(body,10);
         body.addView(kicker("CINEMA ZERO NEXUS  ·  1.4 SOURCE ENGINE + ANDROID TV"));
         body.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
@@ -587,7 +588,8 @@ public final class MainActivity extends Activity {
                     .setAction(ShareService.ACTION_LIVE_START)
                     .putExtra(ShareService.EXTRA_PROJECTION,data)
                     .putExtra(ShareService.EXTRA_QUALITY,selectedLiveQuality)
-                    .putExtra(ShareService.EXTRA_MICROPHONE,selectedLiveMic);
+                    .putExtra(ShareService.EXTRA_MICROPHONE,selectedLiveMic)
+                    .putExtra(ShareService.EXTRA_INTERNAL_AUDIO,selectedLiveInternal);
                 try{startService(start);statusText.setText("LIVE: iniciando captura WebRTC…");}
                 catch(Exception error){statusText.setText("Error al iniciar LIVE: "+error.getMessage());}
             }else statusText.setText("LIVE cancelado: Android no concedió la captura.");
@@ -727,18 +729,30 @@ public final class MainActivity extends Activity {
         modes.setAdapter(adapter);modes.setSelection(selectedLiveQuality);
         choices.addView(modes);
         CheckBox mic=new CheckBox(this);
-        mic.setText("Incluir micrófono (no audio interno protegido)");
+        mic.setText("Incluir micrófono");
         mic.setChecked(selectedLiveMic);
         choices.addView(mic);
+        CheckBox internal=new CheckBox(this);
+        internal.setText("Audio interno de apps que permiten captura (Android 10+) · experimental");
+        internal.setChecked(selectedLiveInternal&&Build.VERSION.SDK_INT>=29);
+        internal.setEnabled(Build.VERSION.SDK_INT>=29);
+        choices.addView(internal);
+        mic.setOnCheckedChangeListener((view,checked)->{
+            if(checked)internal.setChecked(false);
+        });
+        internal.setOnCheckedChangeListener((view,checked)->{
+            if(checked)mic.setChecked(false);
+        });
         new android.app.AlertDialog.Builder(this)
             .setTitle("LIVE SHARE · transmisión local")
-            .setMessage("La pantalla podrá verse por los invitados autorizados. Elige calidad y confirma la solicitud del sistema Android.")
+            .setMessage("La pantalla podrá verse por invitados autorizados. Audio interno solo de apps que permitan ser capturadas y mediante canal WebRTC experimental (no se garantiza sincronía). Elige calidad y acepta la captura Android.")
             .setView(choices)
             .setNegativeButton("Cancelar",null)
             .setPositiveButton("Solicitar captura",(dialog,which)->{
                 selectedLiveQuality=modes.getSelectedItemPosition();
                 selectedLiveMic=mic.isChecked();
-                if(selectedLiveMic&&android.os.Build.VERSION.SDK_INT>=23&&
+                selectedLiveInternal=internal.isChecked()&&Build.VERSION.SDK_INT>=29;
+                if((selectedLiveMic||selectedLiveInternal)&&android.os.Build.VERSION.SDK_INT>=23&&
                    checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
                     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_MICROPHONE);
                 }else requestProjection();
@@ -756,8 +770,8 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode,permissions,grants);
         if(requestCode==REQUEST_MICROPHONE){
             if(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED){
-                selectedLiveMic=false;
-                Toast.makeText(this,"Micrófono denegado: LIVE continuará solo con vídeo",Toast.LENGTH_LONG).show();
+                selectedLiveMic=false;selectedLiveInternal=false;
+                Toast.makeText(this,"Permiso de audio denegado: LIVE continuará solo con vídeo",Toast.LENGTH_LONG).show();
             }
             requestProjection();
         }

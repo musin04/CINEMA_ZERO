@@ -16,12 +16,27 @@ public final class RoomHttpServer implements AutoCloseable {
     private volatile boolean running;
     private ServerSocket listening;
     private Thread listener;
+    private final byte[] hlsPlayer;
+    private final HlsRelay hlsRelay;
+    private final boolean isHls;
 
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate) {
         this.room = Objects.requireNonNull(room);
         this.requestedPort = port;
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
+        this.hlsPlayer = new byte[0];
+        this.isHls = room.remoteUrl != null && HlsRelay.isPlaylist(room.remoteUrl);
+        this.hlsRelay = new HlsRelay(room.token);
     }
+    public RoomHttpServer(SharedRoom room, int port, String htmlTemplate, byte[] hlsPlayer) {
+        this.room = Objects.requireNonNull(room);
+        this.requestedPort = port;
+        this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
+        this.hlsPlayer = Objects.requireNonNull(hlsPlayer);
+        this.isHls = room.remoteUrl != null && HlsRelay.isPlaylist(room.remoteUrl);
+        this.hlsRelay = new HlsRelay(room.token);
+    }
+
     public synchronized void start() throws IOException {
         if (running) return;
         listening = new ServerSocket(requestedPort, 50, InetAddress.getByName("0.0.0.0"));
@@ -71,7 +86,8 @@ public final class RoomHttpServer implements AutoCloseable {
             boolean head = "HEAD".equals(method);
             if (path.equals("/room/" + room.token) && !method.equals("POST")) {
                 String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
-                    .replace("__ROOM_TITLE__", escapeHtml(room.title));
+                    .replace("__ROOM_TITLE__", escapeHtml(room.title))
+                    .replace("__ROOM_FORMAT__", isHls ? "hls" : "mp4");
                 respondBytes(output, 200, "OK", "text/html; charset=utf-8", body.getBytes(StandardCharsets.UTF_8), head);
             } else if (path.equals("/api/state/" + room.token) && !method.equals("POST")) {
                 respondBytes(output, 200, "OK", "application/json; charset=utf-8",
@@ -109,6 +125,21 @@ public final class RoomHttpServer implements AutoCloseable {
             } else if (path.equals("/media/" + room.token) && (method.equals("GET") || head)) {
                 if (room.localFile != null) streamLocal(output, headers.get("range"), head);
                 else streamRemote(output, headers.get("range"), head);
+            } else if (path.equals("/vendor/hls.min.js") && (method.equals("GET") || head)) {
+                if (hlsPlayer.length == 0) respondText(output, 404, "Not Found", "HLS no incluido");
+                else respondBytes(output, 200, "OK", "text/javascript; charset=utf-8", hlsPlayer, head);
+            } else if (isHls && (method.equals("GET") || head) &&
+                       path.equals("/hls/" + room.token + "/master.m3u8")) {
+                relayHls(output, HlsRelay.validateUri(room.remoteUrl), headers.get("range"), head, true);
+            } else if (isHls && (method.equals("GET") || head) &&
+                       path.startsWith("/hls/" + room.token + "/item/")) {
+                String signed = path.substring(("/hls/" + room.token + "/item/").length());
+                try {
+                    URI target = hlsRelay.parseItem(signed);
+                    relayHls(output, target, headers.get("range"), head, HlsRelay.isPlaylist(target.toString()));
+                } catch (IOException invalid) {
+                    respondText(output, 403, "Forbidden", "Segmento HLS no autorizado");
+                }
             } else if (path.equals("/favicon.ico")) {
                 respondBytes(output, 204, "No Content", "text/plain", new byte[0], head);
             } else {
@@ -119,6 +150,87 @@ public final class RoomHttpServer implements AutoCloseable {
             // A participant can close the video at any moment. The server remains active.
         } catch (RuntimeException ignored) {
             // Do not kill the HTTP thread pool if a malformed request arrives.
+        }
+    }
+
+    private void relayHls(OutputStream out, URI uri, String range, boolean headOnly, boolean playlist) throws IOException {
+        HttpURLConnection remote = null;
+        try {
+            remote = HlsRelay.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
+            int code = remote.getResponseCode();
+            if (code != 200 && code != 206) {
+                respondText(out, 502, "Bad Gateway", "Fuente HLS no disponible (HTTP " + code + ")");
+                return;
+            }
+            // Some CDNs use generic MIME types. The extension is more reliable for HLS manifests.
+            String mime = remote.getContentType();
+            boolean manifest = playlist || (mime != null && (
+                mime.toLowerCase(Locale.ROOT).contains("mpegurl") ||
+                mime.toLowerCase(Locale.ROOT).contains("vnd.apple.mpegurl")));
+            if (manifest) {
+                if (headOnly) {
+                    head(out, 200, "OK", "application/vnd.apple.mpegurl; charset=utf-8", -1L,
+                         Collections.emptyMap());
+                    return;
+                }
+                byte[] input;
+                try (InputStream stream = remote.getInputStream()) {
+                    input = HlsRelay.readPlaylist(stream);
+                }
+                String rewritten;
+                try {
+                    URI effective = HlsRelay.validateUri(remote.getURL().toString());
+                    rewritten = hlsRelay.rewritePlaylist(new String(input, StandardCharsets.UTF_8), effective);
+                } catch (IOException error) {
+                    respondText(out, 415, "Unsupported Media Type", error.getMessage());
+                    return;
+                }
+                respondBytes(out, 200, "OK", "application/vnd.apple.mpegurl; charset=utf-8",
+                             rewritten.getBytes(StandardCharsets.UTF_8), false);
+                return;
+            }
+            String path = uri.getPath().toLowerCase(Locale.ROOT);
+            String type = path.endsWith(".ts") ? "video/mp2t" :
+                (path.endsWith(".m4s") || path.endsWith(".mp4") || path.endsWith(".cmfv")) ?
+                "video/mp4" : "application/octet-stream";
+            Map<String, String> extra = new LinkedHashMap<>();
+            extra.put("Accept-Ranges", remote.getHeaderField("Accept-Ranges") == null ? "bytes" :
+                            remote.getHeaderField("Accept-Ranges"));
+            String contentRange = remote.getHeaderField("Content-Range");
+            if (contentRange != null && code == 206) extra.put("Content-Range", contentRange);
+            long size = remote.getContentLengthLong();
+            head(out, code, code == 206 ? "Partial Content" : "OK", type, size, extra);
+            if (headOnly) return;
+            try (InputStream stream = remote.getInputStream()) {
+                transferRemote(out, stream, size);
+            }
+        } catch (IOException error) {
+            // This response is only possible before headers were written.
+            // IOException after response start will simply close the socket.
+            if (remote == null) respondText(out, 502, "Bad Gateway", "No se pudo conectar con fuente HTTPS");
+            else throw error;
+        } finally {
+            if (remote != null) remote.disconnect();
+        }
+    }
+
+    private static void transferRemote(OutputStream out, InputStream source, long size) throws IOException {
+        byte[] data = new byte[64 * 1024];
+        int got;
+        if (size < 0) {
+            while ((got = source.read(data)) != -1) {
+                out.write(Integer.toHexString(got).getBytes(StandardCharsets.US_ASCII));
+                out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+                out.write(data, 0, got);
+                out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+            }
+            out.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+        } else {
+            long left = size;
+            while (left > 0 && (got = source.read(data, 0, (int)Math.min(data.length, left))) != -1) {
+                out.write(data, 0, got);
+                left -= got;
+            }
         }
     }
 
@@ -175,16 +287,7 @@ public final class RoomHttpServer implements AutoCloseable {
             if (!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo() != null) {
                 respondText(out, 400, "Bad Request", "El origen debe ser HTTPS"); return;
             }
-            remote = (HttpURLConnection) url.openConnection();
-            remote.setInstanceFollowRedirects(false);
-            remote.setRequestMethod(headOnly ? "HEAD" : "GET");
-            remote.setConnectTimeout(12000);
-            remote.setReadTimeout(25000);
-            remote.setRequestProperty("Accept-Encoding", "identity");
-            remote.setRequestProperty("User-Agent", "CinemaZero/0.1");
-            if (range != null && range.startsWith("bytes=") && range.length() < 120) {
-                remote.setRequestProperty("Range", range);
-            }
+            remote = HlsRelay.open(HlsRelay.validateUri(url.toString()), headOnly ? "HEAD" : "GET", range);
             int status = remote.getResponseCode();
             if (status != 200 && status != 206) {
                 respondText(out, 502, "Bad Gateway", "El origen no ofrece un MP4 directo reproducible (HTTP " + status + ")");
@@ -238,7 +341,7 @@ public final class RoomHttpServer implements AutoCloseable {
          .append("Connection: close\r\nCache-Control: no-store\r\n")
          .append("Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n")
          .append("X-Frame-Options: DENY\r\n")
-         .append("Content-Security-Policy: default-src 'none'; connect-src 'self'; media-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n")
+         .append("Content-Security-Policy: default-src 'none'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n")
          .append("Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n");
         for (Map.Entry<String, String> item : extra.entrySet())
             b.append(item.getKey()).append(": ").append(item.getValue().replace("\r", "").replace("\n", "")).append("\r\n");

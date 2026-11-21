@@ -103,10 +103,14 @@ public final class RoomHttpServer implements AutoCloseable {
                 (isHls()&&path.startsWith("/hls/"+room.token+"/item/"));
             if(!known){respondText(output,404,"Not Found","Sala no encontrada");return;}
             if (path.equals("/room/" + room.token) && !method.equals("POST")) {
+                // Render one atomic active source snapshot, including its unique
+                // item ID, so late-join requests never fetch a different movie.
+                RoomQueue.Item active=room.currentSource();
                 String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
                     .replace("__ROOM_TITLE__", escapeHtml(room.title))
-                    .replace("__ROOM_FORMAT__", room.currentSource().format)
-                    .replace("__YOUTUBE_ID__", room.currentSource().youtubeId==null?"":room.currentSource().youtubeId);
+                    .replace("__ROOM_FORMAT__", active.format)
+                    .replace("__YOUTUBE_ID__",active.youtubeId==null?"":active.youtubeId)
+                    .replace("__SOURCE_ID__",Long.toString(active.id));
                 respondBytes(output, 200, "OK", "text/html; charset=utf-8", body.getBytes(StandardCharsets.UTF_8), head);
             } else if (path.equals("/api/join/" + room.token) && method.equals("POST")) {
                 if (!sameOriginControl(headers)) {

@@ -153,6 +153,13 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(m.element('stage').classList.contains('controls-visible'),'tap on MP4 video reveals controls');
  m.element('screen').onclick();
  assert(!m.element('stage').classList.contains('controls-visible'),'second MP4 tap hides controls');
+ m.element('controlReveal').onclick();
+ m.element('dockLock').onclick();
+ m.element('screen').onclick();
+ assert(!m.element('stage').classList.contains('controls-visible'),'screen taps cannot unlock control lock');
+ m.element('controlReveal').onclick();
+ assert(m.element('stage').classList.contains('controls-visible'),'only the rail unlocks controls');
+
  const h=makeMock('hls');
  await tick();
  assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8','native HLS fallback unchanged');

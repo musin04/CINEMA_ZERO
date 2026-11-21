@@ -134,6 +134,149 @@ body.theater-open .timeline,.stage:fullscreen .timeline{margin:0 0 5px}
  body.theater-open .quality,.stage:fullscreen .quality{min-height:32px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+/* CINEMA ZERO 0.6 — immersive, viewport-native theater.
+   The rail and dock are separate siblings below the player, never overlays on
+   YouTube content. For third-party iframes, pointer events remain untouched. */
+.immersive-rail{display:none}
+.theater-extra{display:none}
+body.theater-open{overflow:hidden!important}
+body.theater-open .stage, .stage:fullscreen{
+ position:fixed!important;inset:0!important;z-index:99999!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ margin:0!important;padding:0!important;min-height:0!important;
+ background:#000!important;display:flex!important;flex-direction:column!important;
+ border:0!important;border-radius:0!important;gap:0!important;box-shadow:none!important;
+ overflow:hidden!important;overscroll-behavior:contain
+}
+body.theater-open .stage .stage-head,.stage:fullscreen .stage-head{display:none!important}
+body.theater-open .stage .stage-media,.stage:fullscreen .stage-media{
+ flex:1 1 0%!important;min-height:0!important;min-width:0!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;max-height:none!important;overflow:hidden!important;
+ background:#000
+}
+body.theater-open .stage .screen,.stage:fullscreen .screen{
+ position:relative!important;flex:1 1 auto!important;width:100%!important;
+ height:100%!important;min-height:0!important;min-width:0!important;
+ max-width:100%!important;max-height:100%!important;aspect-ratio:auto!important;
+ border-radius:0!important;box-shadow:none!important;background:#000!important
+}
+body.theater-open .stage video,.stage:fullscreen video{
+ width:100%!important;height:100%!important;object-fit:contain!important;
+ max-width:100%!important;max-height:100%!important
+}
+body.theater-open .stage .youtube-holder,.stage:fullscreen .youtube-holder{
+ inset:0!important;width:100%!important;height:100%!important;
+ z-index:1!important
+}
+body.theater-open .stage .youtube-holder iframe,.stage:fullscreen .youtube-holder iframe{
+ width:100%!important;height:100%!important;display:block!important;
+ max-width:100%!important;max-height:100%!important
+}
+body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
+ display:none!important;flex:0 0 auto!important;
+ width:100%!important;max-width:none!important;max-height:min(45dvh,240px)!important;
+ overflow-y:auto!important;overscroll-behavior:contain!important;
+ border:0!important;border-top:1px solid #3c4865!important;
+ background:linear-gradient(180deg,#182033,#0b1020)!important;
+ margin:0!important;padding:10px 14px 8px!important;
+ border-radius:0!important;box-shadow:0 -10px 35px #0008!important
+}
+body.theater-open .stage.controls-visible .toolbar,.stage:fullscreen.controls-visible .toolbar{
+ display:block!important
+}
+body.theater-open .stage .toolbar-top,.stage:fullscreen .toolbar-top{margin:0 0 8px!important}
+body.theater-open .stage .timeline,.stage:fullscreen .timeline{margin:0 0 7px!important}
+body.theater-open .stage .controls,.stage:fullscreen .controls{display:flex!important;flex-wrap:wrap!important;gap:7px!important}
+body.theater-open .stage .controls .btn,.stage:fullscreen .controls .btn{
+ flex:0 0 auto!important;min-height:38px!important;padding:7px 12px!important;
+ font-size:12px!important;grid-column:auto!important
+}
+body.theater-open .stage .controls .play,.stage:fullscreen .controls .play{min-width:120px!important}
+body.theater-open .stage .controls .quality,.stage:fullscreen .controls .quality{
+ min-height:38px!important;max-width:158px!important;flex:0 1 auto!important;
+ grid-column:auto!important
+}
+body.theater-open .stage .toolbar .spacer,.stage:fullscreen .toolbar .spacer{display:block!important;flex:1!important}
+body.theater-open .stage #full,.stage:fullscreen #full{display:none!important}
+body.theater-open .stage .theater-extra,.stage:fullscreen .theater-extra{display:inline-flex!important;align-items:center;justify-content:center}
+body.theater-open .stage .status,.stage:fullscreen .status{display:none!important}
+body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+ display:flex!important;flex:0 0 34px!important;width:100%!important;
+ min-height:34px!important;align-items:center!important;justify-content:center!important;
+ gap:9px!important;padding:0 14px!important;margin:0!important;
+ border:0!important;border-top:1px solid #262b35!important;border-radius:0!important;
+ background:#05070b!important;color:#8792ab!important;
+ box-shadow:none!important;font-size:11px!important;letter-spacing:.08em!important;
+ font-weight:750!important;line-height:1!important;touch-action:manipulation
+}
+.immersive-rail .rail-grip{
+ width:42px;height:4px;background:linear-gradient(90deg,#7875a9,#b0aafa);
+ border-radius:20px;display:block
+}
+.immersive-rail:hover{background:#141b2c!important;color:#eef2ff!important}
+body.theater-open .stage .immersive-rail[aria-expanded=true],
+.stage:fullscreen .immersive-rail[aria-expanded=true]{
+ background:#151d31!important;border-color:#495574!important;color:#e1e7ff!important
+}
+body.theater-open .stage .close-theater,.stage:fullscreen .close-theater{display:none!important}
+body.theater-open .stage .btn:focus-visible,.stage:fullscreen .btn:focus-visible,
+body.theater-open .stage .immersive-rail:focus-visible,.stage:fullscreen .immersive-rail:focus-visible{outline:3px solid #67f0d4;outline-offset:-3px}
+@media(max-width:730px){
+ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{padding:8px 8px 6px!important}
+ body.theater-open .stage .controls,.stage:fullscreen .controls{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}
+ body.theater-open .stage .controls .btn,.stage:fullscreen .controls .btn{
+  min-width:0!important;width:100%!important;grid-column:span 1!important;
+  font-size:10px!important;padding:7px 4px!important
+ }
+ body.theater-open .stage .controls .play,.stage:fullscreen .controls .play{grid-column:span 2!important}
+ body.theater-open .stage .controls .quality,.stage:fullscreen .controls .quality{
+  width:100%!important;max-width:none!important;grid-column:span 2!important;font-size:11px!important
+ }
+ body.theater-open .stage .controls .spacer,.stage:fullscreen .controls .spacer{display:none!important}
+ body.theater-open .stage .controls #sound,.stage:fullscreen .controls #sound{grid-column:span 2!important}
+ body.theater-open .stage .controls #theaterExit,.stage:fullscreen .controls #theaterExit{grid-column:span 2!important}
+}
+@media(orientation:landscape) and (max-height:550px){
+ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
+  max-height:38dvh!important;padding:4px 8px!important
+ }
+ body.theater-open .stage .toolbar-top,.stage:fullscreen .toolbar-top{display:none!important}
+ body.theater-open .stage .timeline,.stage:fullscreen .timeline{margin:2px 0!important;min-height:17px!important}
+ body.theater-open .stage .controls,.stage:fullscreen .controls{
+  display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;gap:5px!important
+ }
+ body.theater-open .stage .controls .btn,.stage:fullscreen .controls .btn{
+  flex:0 0 auto!important;width:auto!important;min-height:32px!important;
+  padding:6px 9px!important;white-space:nowrap!important;font-size:10px!important
+ }
+ body.theater-open .stage .controls .play,.stage:fullscreen .controls .play{min-width:90px!important}
+ body.theater-open .stage .controls .quality,.stage:fullscreen .controls .quality{
+  flex:0 0 125px!important;width:125px!important;min-height:32px!important
+ }
+ body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+  flex-basis:24px!important;min-height:24px!important
+ }
+}
+
+body.theater-open .stage.video-cover video,.stage:fullscreen.video-cover video{object-fit:cover!important}
+body.theater-open .stage .theater-extra[hidden],.stage:fullscreen .theater-extra[hidden]{display:none!important}
+body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+ flex-basis:calc(34px + env(safe-area-inset-bottom))!important;
+ min-height:calc(34px + env(safe-area-inset-bottom))!important;
+ padding-bottom:env(safe-area-inset-bottom)!important
+}
+body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
+ padding-left:max(14px,env(safe-area-inset-left))!important;
+ padding-right:max(14px,env(safe-area-inset-right))!important
+}
+@media(orientation:landscape) and (max-height:550px){
+ body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+  flex-basis:calc(24px + env(safe-area-inset-bottom))!important;
+  min-height:calc(24px + env(safe-area-inset-bottom))!important
+ }
+}
 </style>
 </head>
 <body>
@@ -162,7 +305,7 @@ body.theater-open .timeline,.stage:fullscreen .timeline{margin:0 0 5px}
    </div>
   </div>
  </div>
- <div class="toolbar">
+ <div class="toolbar" id="cinemaDock">
   <div class="toolbar-top">
    <div class="source"><span class="source-mark" aria-hidden="true">▶</span><span id="source">Preparando contenido…</span></div>
    <span class="format" id="mode">Compartiendo con tu familia</span>
@@ -182,8 +325,15 @@ body.theater-open .timeline,.stage:fullscreen .timeline{margin:0 0 5px}
    <select id="quality" class="quality" aria-label="Calidad de imagen"><option value="-1">Calidad auto</option></select>
    <button class="btn btn-quiet" id="sync" title="Sincronizar mi reproducción">↻ Sync</button>
    <button class="btn btn-quiet" id="full" title="Ampliar sin perder los controles">⛶ Modo cine</button>
+   <button class="btn btn-quiet theater-extra" id="fitMode" type="button" aria-pressed="false" title="Alternar encajar o rellenar (puede recortar el vídeo)">▣ Encajar</button>
+   <button class="btn btn-quiet theater-extra" id="dockPin" type="button" aria-pressed="false" title="Mantener controles visibles">◎ Fijar</button>
+   <button class="btn btn-quiet theater-extra" id="dockLock" type="button" title="Bloquear y ocultar controles">▣ Bloquear</button>
+   <button class="btn btn-quiet theater-extra" id="theaterExit" type="button" title="Salir de pantalla cine">✕ Salir</button>
   </div>
  </div>
+ <button id="controlReveal" class="immersive-rail" type="button" aria-label="Mostrar controles de cine" aria-expanded="false">
+  <span class="rail-grip" aria-hidden="true"></span><span id="railCaption" class="rail-label">Toca para controles</span>
+ </button>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
 <section class="stats" aria-label="Datos de reproducción">
@@ -209,6 +359,8 @@ const connection=el('connection'),status=el('status'),statusText=el('statusText'
 let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,yt=null;
 let mediaReady=false,mediaError=null,playingAt=0,muted=false,lastPlayCommandAt=0;
 let focusActive=false,localSeekingAt=0;
+let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
+
 
 function stamp(time){
  if(!Number.isFinite(time))return '--:--';
@@ -443,29 +595,115 @@ seek.onpointerdown=()=>dragging=true;
 seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value))};
 seek.onchange=()=>{dragging=false;if(!liveNow())command('seek',Number(seek.value))};
 
-function exitCinema(){
- focusActive=false;document.body.classList.remove('theater-open');
- if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
- el('full').setAttribute('aria-pressed','false');
+function cinemaClearTimer(){
+ if(cinemaHideTimer!==null){clearTimeout(cinemaHideTimer);cinemaHideTimer=null}
 }
+function cinemaHideControls(){
+ if(!focusActive)return;
+ cinemaClearTimer();
+ stage.classList.remove('controls-visible');
+ el('controlReveal').setAttribute('aria-expanded','false');
+ el('controlReveal').setAttribute('aria-label',controlsLocked?'Desbloquear y mostrar controles':'Mostrar controles de cine');
+ el('railCaption').textContent=controlsLocked?'Bloqueado · tocar para abrir':'Toca para controles';
+}
+function cinemaScheduleHide(){
+ cinemaClearTimer();
+ if(!focusActive||controlsPinned||controlsLocked)return;
+ cinemaHideTimer=setTimeout(()=>cinemaHideControls(),3500);
+}
+function cinemaShowControls(){
+ if(!focusActive)return;
+ controlsLocked=false;
+ stage.classList.add('controls-visible');
+ el('controlReveal').setAttribute('aria-expanded','true');
+ el('controlReveal').setAttribute('aria-label','Ocultar controles de cine');
+ el('railCaption').textContent='Ocultar controles';
+ cinemaScheduleHide();
+}
+function exitCinema(){
+ cinemaClearTimer();
+ focusActive=false;controlsPinned=false;controlsLocked=false;nativeFullscreenSeen=false;
+ stage.classList.remove('controls-visible');
+ document.body.classList.remove('theater-open');
+ el('controlReveal').setAttribute('aria-expanded','false');
+ el('full').setAttribute('aria-pressed','false');
+ el('dockPin').setAttribute('aria-pressed','false');
+ el('dockPin').textContent='◎ Fijar';
+ if(document.fullscreenElement===stage&&document.exitFullscreen){
+  try{const promise=document.exitFullscreen();if(promise&&promise.catch)promise.catch(()=>{})}catch(e){}
+ }
+}
+el('fitMode').hidden=isYouTube;
+el('fitMode').onclick=()=>{
+ if(isYouTube)return;
+ const cover=!stage.classList.contains('video-cover');
+ stage.classList.toggle('video-cover',cover);
+ el('fitMode').setAttribute('aria-pressed',cover?'true':'false');
+ el('fitMode').textContent=cover?'▧ Rellenar':'▣ Encajar';
+};
 function enterCinema(){
- focusActive=true;document.body.classList.add('theater-open');
+ // Keep the IFrame itself unobstructed; video occupies every available pixel
+ // except a thin, separately placed edge rail to open our own controls.
+ focusActive=true;controlsPinned=false;controlsLocked=false;
+ document.body.classList.add('theater-open');
+ stage.classList.remove('controls-visible');
  el('full').setAttribute('aria-pressed','true');
- // Fullscreen API needs a secure context. CSS cinema mode works over local HTTP,
- // keeping room controls visible instead of entering YouTube iframe fullscreen.
- if(window.isSecureContext&&document.fullscreenEnabled&&stage.requestFullscreen){
-  stage.requestFullscreen().catch(()=>{});
+ el('dockPin').setAttribute('aria-pressed','false');
+ el('dockPin').textContent='◎ Fijar';
+ cinemaHideControls();
+ // Fullscreen API is restricted on many http://192.168.x.y origins.
+ // Attempt only when exposed; otherwise our 100dvh CSS theater is functional.
+ if(document.fullscreenEnabled&&stage.requestFullscreen){
+  try {
+   const promise=stage.requestFullscreen();
+   if(promise&&promise.catch)promise.catch(()=>{});
+  }catch(e){}
  }
 }
 el('full').onclick=()=>{if(focusActive)exitCinema();else enterCinema()};
 el('closeTheater').onclick=exitCinema;
+el('theaterExit').onclick=exitCinema;
+el('controlReveal').onclick=()=>{
+ if(!focusActive)return;
+ if(stage.classList.contains('controls-visible'))cinemaHideControls();
+ else cinemaShowControls();
+};
+el('dockPin').onclick=()=>{
+ if(!focusActive)return;
+ controlsPinned=!controlsPinned;controlsLocked=false;
+ el('dockPin').setAttribute('aria-pressed',controlsPinned?'true':'false');
+ el('dockPin').textContent=controlsPinned?'● Fijado':'◎ Fijar';
+ if(controlsPinned){cinemaClearTimer();stage.classList.add('controls-visible');}
+ else cinemaScheduleHide();
+};
+el('dockLock').onclick=()=>{
+ if(!focusActive)return;
+ controlsPinned=false;controlsLocked=true;
+ el('dockPin').setAttribute('aria-pressed','false');
+ el('dockPin').textContent='◎ Fijar';
+ cinemaHideControls();
+};
+// YouTube lives in a cross-origin iframe: parent page cannot receive taps
+// inside the iframe. The 34px edge rail always remains accessible instead.
+screen.onclick=()=>{if(focusActive&&!isYouTube&&!controlsLocked){
+ if(stage.classList.contains('controls-visible'))cinemaHideControls();
+ else cinemaShowControls();
+}};
+el('cinemaDock').onpointerdown=()=>cinemaScheduleHide();
 document.addEventListener('fullscreenchange',()=>{
- if(!document.fullscreenElement&&focusActive&&window.isSecureContext){exitCinema()}
+ if(document.fullscreenElement===stage){nativeFullscreenSeen=true;return}
+ if(nativeFullscreenSeen&&focusActive)exitCinema();
 });
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'&&focusActive){exitCinema();return}
  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
- if(event.key==='f'||event.key==='F'){event.preventDefault();if(focusActive)exitCinema();else enterCinema()}
+ if(event.key==='f'||event.key==='F'){
+  event.preventDefault();if(focusActive)exitCinema();else enterCinema();
+ }else if(focusActive&&(event.key==='c'||event.key==='C')){
+  event.preventDefault();
+  if(stage.classList.contains('controls-visible'))cinemaHideControls();
+  else cinemaShowControls();
+ }
 });
 window.addEventListener('focus',()=>poll(true));
 window.addEventListener('pagehide',()=>{if(hls){hls.destroy();hls=null}});

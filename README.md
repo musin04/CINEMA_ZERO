@@ -1,4 +1,4 @@
-# CINEMA ZERO 0.5.0 STUDIO — Modo cine, YouTube limpio y controles siempre visibles
+# CINEMA ZERO 0.6.0 IMMERSIVE — vídeo protagonista y controles inteligentes
 
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
 
@@ -21,6 +21,28 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## NUEVO en 0.6.0 IMMERSIVE — pantalla adaptable y controles ocultables
+
+- Al pulsar **⛶ Modo cine** el vídeo se extiende automáticamente a todo el espacio del navegador; funciona en **vertical, horizontal, móviles y escritorio**, con `100dvh`, flexbox y `object-fit:contain`.
+- Entra en modo cine **sin iconos ni barras de control sobre el vídeo**: el panel se oculta por defecto y, al mostrarse, **se coloca debajo del reproductor**, nunca encima del iframe de YouTube.
+- Queda una **pestaña inferior discreta** («Toca para controles»). Tócala para desplegar la barra; se oculta sola tras 3,5 segundos de inactividad.
+- En MP4/HLS también puedes **tocar el propio vídeo** para mostrar u ocultar el panel. Para YouTube, la pestaña inferior es necesaria porque el iframe es de otro origen y Chrome no entrega sus toques a CINEMA ZERO.
+- **◎ Fijar** mantiene los controles abiertos; **▣ Bloquear** los oculta y evita aperturas accidentales hasta tocar la pestaña de desbloqueo; **✕ Salir** devuelve al modo normal.
+- Los vídeos MP4/HLS tienen además **▣ Encajar / ▧ Rellenar**: el primer modo conserva la imagen sin recortes; el segundo llena el área visible con el posible recorte de bordes. YouTube conserva su relación de aspecto y nunca se recorta o tapa el iframe.
+- Si el navegador permite `Element.requestFullscreen()`, se solicita pantalla completa de CINEMA ZERO; **si no**, entra en un modo inmersivo CSS que ocupa toda el área web disponible. En URL HTTP de red local el navegador puede seguir mostrando su barra de direcciones o la barra del sistema, porque no podemos ocultarlas desde una web sin sus permisos.
+- La resolución de vídeo **no se convierte** ni aumenta artificialmente. La adaptación es visual, sin deformación: calidad máxima según origen y pantalla.
+
+### Prueba recomendada: 4 orientaciones
+1. Instala la versión `0.6.0` de la ejecución verde de `main` y abre el enlace QR.
+2. Pulsa **⛶ Modo cine**: deben desaparecer los controles; solo queda la discreta pestaña del borde inferior.
+3. Toca la pestaña: se despliega la barra. Sin tocar nada, verifica que desaparece a los ~3,5 segundos.
+4. Pulsa **Fijar** para que la barra no desaparezca; luego **Bloquear** para ocultarla y exigir tocar la pestaña para recuperarla.
+5. Gira el dispositivo en vertical/horizontal y confirma que el vídeo se adapta, sin deformarse, con el panel contraído o abierto.
+6. Comprueba que funciona igual en YouTube (a través de hotspot con Internet), MP4 local y HLS compatible. Solo MP4/HLS admiten la opción de rellenar con recorte.
+7. Si pulsar pantalla completa no oculta la barra del sistema Android, es una limitación del navegador en HTTP local; **no debe aparecer ningún botón de YouTube encima del vídeo creado por CINEMA ZERO**.
+
+Las pruebas de UI simuladas en Node son una red de seguridad, no equivalen a verificar físicamente todos los navegadores. La política de YouTube obliga a respetar su branding, avisos, anuncios y funcionalidad.
 
 ## NUEVO en 0.5.0 STUDIO — interfaz profesional y modo cine
 

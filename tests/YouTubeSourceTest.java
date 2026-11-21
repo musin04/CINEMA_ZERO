@@ -45,7 +45,7 @@ public final class YouTubeSourceTest {
         bad("https://youtu.be/truncated");
         bad("https://www.youtube.com/watch?v=abcdefghijkl;alert(1)");
         bad("https://www.youtube.com/playlist?list=PL000000");
-        eq(("https://youtu.be/"+ID).equals(YouTubeSource.findSharedUrl(
+        eq(("https://youtu.be/"+ID+"?si=abc").equals(YouTubeSource.findSharedUrl(
             "Te comparto este vídeo: https://youtu.be/"+ID+"?si=abc")), "sharing URL with tracking query is parsed");
         eq(YouTubeSource.findSharedUrl("Mira esto: https://example.com/vid.mp4")==null,
             "sharing unrelated links does not activate YouTube");

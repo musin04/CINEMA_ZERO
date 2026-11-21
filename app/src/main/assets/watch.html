@@ -543,7 +543,103 @@ let localVerified=false,localBlocked=false,primePending=false,lastPresenceAt=0;
 let activationAttemptAt=0;
 let localEnded=false, endReportedRevision=-1, localEndRevision=-1;
 let skipStep=10;
-const presenceId='cz'+Date.now().toString(36)+Math.random().toString(36).slice(2,14);
+const fragments=new URLSearchParams((window.location.hash||'').replace(/^#/,''));
+function saved(key){try{return window.sessionStorage?.getItem(key)||''}catch(e){return ''}}
+function remember(key,value){try{window.sessionStorage?.setItem(key,value)}catch(e){}}
+let joinPin=fragments.get('pin')||saved('cz_pin_'+token);
+let ownerKey=fragments.get('owner')||saved('cz_owner_'+token);
+if(fragments.get('pin'))remember('cz_pin_'+token,joinPin);
+if(fragments.get('owner'))remember('cz_owner_'+token,ownerKey);
+if(window.history&&window.history.replaceState&&window.location.pathname){
+ try{window.history.replaceState(null,'',window.location.pathname)}catch(e){}
+}
+const existingId=saved('cz_client_'+token);
+const presenceId=/^[a-zA-Z0-9_-]{12,64}$/.test(existingId)?existingId:
+ 'cz'+Date.now().toString(36)+Math.random().toString(36).slice(2,16);
+remember('cz_client_'+token,presenceId);
+let displayName=saved('cz_name_'+token)||'Invitado';
+let roomAuthorized=false,isHost=false,playerInitialized=false,joinAttemptInProgress=false;
+
+function roomControlsAllowed(){
+ return isHost||!lastState||lastState.guestControls!==false;
+}
+function renderPeople(shared){
+ const people=Array.isArray(shared.participants)?shared.participants:[];
+ el('participants').textContent=people.length?people.map(p=>
+  (p.owner?'🎬 ':'● ')+String(p.name||'Invitado')+' · '+
+  ({playing:'Reproduciendo',ready:'Preparado',blocked:'Bloqueado',
+    error:'Error',loading:'Conectando'}[p.state]||'Conectado')
+ ).join('   ·   '):'Esperando participantes…';
+ el('roomRole').textContent=isHost?'Eres el anfitrión · acceso privado':
+  'Eres invitado · controles '+(shared.guestControls?'permitidos':'del anfitrión');
+ el('ownerTools').hidden=!isHost;
+ if(isHost){
+  const allow=shared.guestControls===true;
+  el('controlModeLabel').textContent=allow?'Los invitados pueden controlar la reproducción':
+   'Solo el anfitrión puede controlar la reproducción';
+  el('toggleGuestControls').textContent=allow?'Restringir al anfitrión':'Permitir controles invitados';
+ }
+ const can=roomControlsAllowed();
+ for(const id of ['pause','back','forward','jumpStep']){
+  el(id).disabled=!can;
+ }
+ el('seek').disabled=!can||el('seek').disabled;
+ // Guests can still use Play to ACTIVATE their own device if playback
+ // already started. They cannot start a paused room remotely.
+ el('play').disabled=!can&&!(shared.playing||shared.ended===false&&localVerified);
+}
+async function enterPrivateRoom(code){
+ if(joinAttemptInProgress)return;
+ if(!/^[0-9]{6}$/.test(code||'')){
+  el('accessGate').hidden=false;
+  el('pinMessage').textContent='Introduce los 6 números que facilita el anfitrión.';
+  return;
+ }
+ joinAttemptInProgress=true;
+ el('pinMessage').textContent='Verificando acceso…';
+ try{
+  const response=await fetch('/api/join/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey||''},
+   body:new URLSearchParams({code}),credentials:'same-origin',cache:'no-store'
+  });
+  if(!response.ok)throw Error('Código incorrecto o acceso limitado ('+response.status+')');
+  const data=await response.json();
+  if(data.joined!==true)throw Error('El acceso no se ha autorizado');
+  roomAuthorized=true;isHost=data.owner===true;
+  joinPin=code;remember('cz_pin_'+token,code);
+  el('accessGate').hidden=true;
+  if(!playerInitialized){playerInitialized=true;initialize();}
+  poll(true);
+  sendPresence(true);
+ }catch(error){
+  roomAuthorized=false;
+  el('accessGate').hidden=false;
+  el('pinMessage').textContent=error.message||'No se pudo acceder a la sala.';
+ }finally{joinAttemptInProgress=false}
+}
+el('enterRoom').onclick=()=>enterPrivateRoom(String(el('pinInput').value||'').trim());
+el('renameGuest').onclick=()=>{
+ const result=window.prompt?window.prompt('Nombre visible en la sala (máximo 28 caracteres)',displayName):null;
+ if(result===null)return;
+ const sanitized=result.trim().replace(/[\u0000-\u001f]/g,'').slice(0,28);
+ if(!sanitized)return;
+ displayName=sanitized;remember('cz_name_'+token,displayName);sendPresence(true);
+};
+el('toggleGuestControls').onclick=async()=>{
+ if(!isHost)return;
+ const desired=!(lastState&&lastState.guestControls===true);
+ try{
+  const res=await fetch('/api/permissions/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},
+   body:new URLSearchParams({allow:desired?'true':'false'}),
+   credentials:'same-origin',cache:'no-store'
+  });
+  if(!res.ok)throw Error('Permisos denegados');
+  await apply(await res.json(),true);
+ }catch(error){show('No se pudieron cambiar los permisos: '+error.message,true)}
+};
 
 
 
@@ -584,10 +680,11 @@ async function sendPresence(force=false){
  if(!force&&now-lastPresenceAt<2600)return;
  lastPresenceAt=now;
  try{
-  const body=new URLSearchParams({id:presenceId,status:localState()});
+  const body=new URLSearchParams({id:presenceId,status:localState(),name:displayName});
   const result=await fetch('/api/presence/'+token,{
-   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
-   body,cache:'no-store'
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
+   body,credentials:'same-origin',cache:'no-store'
   });
   if(!result.ok)throw Error('presence '+result.status);
  }catch(e){/* Diagnostics must never block playback or video rendering. */}
@@ -831,6 +928,7 @@ async function apply(shared,force=false){
  lastState=shared;
  const revisionChanged=shared.revision!==lastRevision;
  lastRevision=shared.revision;
+ renderPeople(shared);
  if(shared.ended){
   // Terminal state must be applied before any drift correction or play attempt.
   localEndRevision=Math.max(localEndRevision,shared.revision);
@@ -952,10 +1050,15 @@ async function apply(shared,force=false){
  }
 }
 async function poll(force=false){
- if(polling)return;
+ if(!roomAuthorized||polling)return;
  polling=true;const started=performance.now();
  try{
   const response=await fetch('/api/state/'+token,{cache:'no-store'});
+  if(response.status===401){
+   roomAuthorized=false;
+   await enterPrivateRoom(joinPin);
+   return;
+  }
   if(!response.ok)throw Error('HTTP '+response.status);
   const shared=await response.json();
   connection.textContent='SALA CONECTADA';connection.className='connection online';
@@ -968,13 +1071,19 @@ async function poll(force=false){
  }finally{polling=false}
 }
 async function command(action,t,revision=null){
+ if(!roomAuthorized){show('Acceso a la sala pendiente',true);return}
+ if(!roomControlsAllowed()){
+  show('El anfitrión ha reservado los controles de la sala.',true);return;
+ }
  try{
   const data=new URLSearchParams({action:action,time:String(Math.max(0,t))});
   if(action==='end'&&Number.isSafeInteger(revision)){
    data.set('revision',String(revision));
   }
   const response=await fetch('/api/control/'+token,{
-   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},body:data,cache:'no-store'
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
+   body:data,credentials:'same-origin',cache:'no-store'
   });
   if(!response.ok)throw Error('HTTP '+response.status);
   await apply(await response.json(),true);
@@ -1010,6 +1119,9 @@ function activateHere(){
 el('join').onclick=activateHere;
 el('activateNow').onclick=activateHere;
 el('play').onclick=()=>{
+ if(!roomControlsAllowed()&&!lastState?.playing){
+  show('Solo el anfitrión puede iniciar esta sala.',true);return;
+ }
  if(!mediaReady){activationPanel();show('Vídeo todavía no disponible.',true);return}
  joined=true;localBlocked=false;primePending=false;
  overlay.hidden=true;
@@ -1030,17 +1142,21 @@ el('play').onclick=()=>{
  playingLocal();
  command('play',lastState?lastState.position:timeNow());
 };
-el('pause').onclick=()=>{const position=timeNow();pausedLocal();command('pause',position)};
+el('pause').onclick=()=>{
+ if(!roomControlsAllowed())return;
+ const position=timeNow();pausedLocal();command('pause',position)
+};
 el('back').onclick=()=>{
- if(liveNow())return;
+ if(!roomControlsAllowed()||liveNow())return;
  const pos=lastState&&lastState.ended?Math.max(0,lastState.position-skipStep):timeNow()-skipStep;
  command('seek',limitTime(pos));
 };
 el('forward').onclick=()=>{
- if(liveNow()||(lastState&&lastState.ended))return;
+ if(!roomControlsAllowed()||liveNow()||(lastState&&lastState.ended))return;
  command('seek',limitTime(timeNow()+skipStep));
 };
 el('jumpStep').onclick=()=>{
+ if(!roomControlsAllowed())return;
  skipStep=skipStep===5?10:(skipStep===10?30:5);
  el('back').textContent='−'+skipStep+'s';
  el('forward').textContent='+'+skipStep+'s';
@@ -1062,6 +1178,7 @@ seek.onpointerdown=()=>dragging=true;
 seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value))};
 seek.onchange=()=>{
  dragging=false;
+ if(!roomControlsAllowed()){poll(true);return}
  if(!liveNow())command('seek',Number(seek.value));
 };
 
@@ -1178,6 +1295,8 @@ document.addEventListener('keydown',event=>{
 window.addEventListener('focus',()=>poll(true));
 window.addEventListener('pagehide',()=>{if(hls){hls.destroy();hls=null}});
 setInterval(()=>{if(!document.hidden){poll();updateProgress();sendPresence()}},1000);
-activationPanel();initialize();poll();
+activationPanel();
+if(joinPin){el('pinInput').value=joinPin;enterPrivateRoom(joinPin)}
+else{el('accessGate').hidden=false;el('pinMessage').textContent='Escribe el código de 6 números que aparece en el móvil del anfitrión.'}
 </script>
 </body></html>

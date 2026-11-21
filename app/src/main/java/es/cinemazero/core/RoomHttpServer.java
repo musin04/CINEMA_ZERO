@@ -18,11 +18,17 @@ public final class RoomHttpServer implements AutoCloseable {
     private ServerSocket listening;
     private Thread listener;
     private final byte[] hlsPlayer;
+    private volatile byte[] dashPlayer=new byte[0];
+    public void setDashPlayer(byte[] library){
+        if(library==null||library.length>4_000_000)throw new IllegalArgumentException("DASH.js demasiado grande");
+        dashPlayer=library.clone();
+    }
     private final HlsRelay hlsRelay;
     private final RoomSocketBridge sockets;
     private volatile LiveSession liveSession;
     public void setLiveSession(LiveSession session){this.liveSession=session;}
     private boolean isHls(){return "hls".equals(room.currentSource().format);}
+    private boolean isDash(){return "dash".equals(room.currentSource().format);}
     private boolean isYoutube(){return "youtube".equals(room.currentSource().format);}
 
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate) {
@@ -101,7 +107,10 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/live/"+room.token)||
                 path.equals("/ws/"+room.token)||
                 path.equals("/media/"+room.token)||
-                path.equals("/vendor/hls.min.js")||path.equals("/favicon.ico")||
+                path.equals("/vendor/hls.min.js")||path.equals("/vendor/dash.min.js")||
+                path.equals("/favicon.ico")||
+                (isDash()&&path.equals("/dash/"+room.token+"/master.mpd"))||
+                (isDash()&&path.startsWith("/dash/"+room.token+"/item/"))||
                 (isHls()&&path.equals("/hls/"+room.token+"/master.m3u8"))||
                 (isHls()&&path.startsWith("/hls/"+room.token+"/item/"));
             if(!known){respondText(output,404,"Not Found","Sala no encontrada");return;}
@@ -315,6 +324,31 @@ public final class RoomHttpServer implements AutoCloseable {
                 if (active.youtubeId!=null) { respondText(output, 404, "Not Found", "YouTube funciona mediante su reproductor oficial"); return; }
                 if (active.file != null) streamLocal(output,active.file,headers.get("range"),head);
                 else streamRemote(output,active.url,headers.get("range"),head);
+            } else if (path.equals("/vendor/dash.min.js") && (method.equals("GET")||head)) {
+                byte[] library=dashPlayer;
+                if(library.length==0)respondText(output,404,"Not Found","DASH.js no incluido");
+                else respondBytes(output,200,"OK","text/javascript; charset=utf-8",library,head);
+            } else if (isDash()&&path.equals("/dash/"+room.token+"/master.mpd")&&
+                       (method.equals("GET")||head)) {
+                RoomQueue.Item active;
+                long epoch;
+                synchronized(room){active=room.currentSource();epoch=room.queue.epoch();}
+                if(!matchesRequestedSource(rawPath,active.id,epoch)){
+                    respondText(output,410,"Gone","La fuente DASH ha cambiado");return;
+                }
+                if(active.url==null||active.youtubeId!=null){
+                    respondText(output,415,"Unsupported Media Type","DASH requiere origen HTTPS");return;
+                }
+                relayDashManifest(output,HlsRelay.validateUri(active.url),head,epoch);
+            } else if (isDash()&&path.startsWith("/dash/"+room.token+"/item/")&&
+                       (method.equals("GET")||head)) {
+                try{
+                    String signed=rawPath.substring(("/dash/"+room.token+"/item/").length());
+                    URI segment=new DashRelay(room.token,room.queue.epoch()).parseItem(signed);
+                    streamRemote(output,segment.toString(),headers.get("range"),head);
+                }catch(IOException invalid){
+                    respondText(output,403,"Forbidden","Segmento DASH no autorizado o incompatible");
+                }
             } else if (path.equals("/vendor/hls.min.js") && (method.equals("GET") || head)) {
                 if (hlsPlayer.length == 0) respondText(output, 404, "Not Found", "HLS no incluido");
                 else respondBytes(output, 200, "OK", "text/javascript; charset=utf-8", hlsPlayer, head);
@@ -385,6 +419,30 @@ public final class RoomHttpServer implements AutoCloseable {
             got+=count;
         }
         return parseForm(new String(data,StandardCharsets.UTF_8));
+    }
+
+    private void relayDashManifest(OutputStream out,URI source,boolean headOnly,long epoch)throws IOException{
+        HttpURLConnection remote=null;
+        try{
+            remote=HlsRelay.open(source,"GET",null);
+            if(remote.getResponseCode()!=200){
+                respondText(out,502,"Bad Gateway","Manifiesto DASH no disponible");return;
+            }
+            byte[] original;
+            try(InputStream body=remote.getInputStream()){
+                original=HlsRelay.readPlaylist(body); // 2 MiB strict limit
+            }
+            URI effective=HlsRelay.validateUri(remote.getURL().toString());
+            String rewritten;
+            try{
+                rewritten=new DashRelay(room.token,epoch).rewrite(
+                    new String(original,StandardCharsets.UTF_8),effective);
+            }catch(IOException unsupported){
+                respondText(out,415,"Unsupported Media Type",unsupported.getMessage());return;
+            }
+            respondBytes(out,200,"OK","application/dash+xml; charset=utf-8",
+                rewritten.getBytes(StandardCharsets.UTF_8),headOnly);
+        }finally{if(remote!=null)remote.disconnect();}
     }
 
     private void relayHls(OutputStream out, URI uri, String range, boolean headOnly, boolean playlist) throws IOException {

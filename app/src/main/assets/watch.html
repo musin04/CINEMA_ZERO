@@ -676,7 +676,9 @@ function activationPanel(){
  cta.textContent='▶ Preparar vídeo y sonido';
 }
 async function sendPresence(force=false){
- if(!mediaReady&&!mediaError)return;
+ // Announce loading devices too; otherwise a participant isn't visible until
+ // the browser has decoded the video, which can take time on slow Wi-Fi.
+ if(!roomAuthorized)return;
  const now=Date.now();
  if(!force&&now-lastPresenceAt<2600)return;
  lastPresenceAt=now;

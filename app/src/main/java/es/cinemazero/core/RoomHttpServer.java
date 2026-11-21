@@ -303,7 +303,10 @@ public final class RoomHttpServer implements AutoCloseable {
         Map<String, String> extra = new LinkedHashMap<>();
         extra.put("Accept-Ranges", "bytes");
         if (partial) extra.put("Content-Range", "bytes " + first + "-" + last + "/" + length);
-        head(out, partial ? 206 : 200, partial ? "Partial Content" : "OK", "video/mp4", last - first + 1, extra);
+        // Keep the correct container MIME: Chrome can decode WebM only if the
+        // video codecs and the Content-Type agree. MKV/TS remain host-preview only.
+        String mediaType=FormatSupport.mime(FormatSupport.detect(file.getName()));
+        head(out, partial ? 206 : 200, partial ? "Partial Content" : "OK", mediaType, last - first + 1, extra);
         if (head) return;
         try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
             raf.seek(first);

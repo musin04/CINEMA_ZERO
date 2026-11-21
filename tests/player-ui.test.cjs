@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -264,6 +264,20 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();
  assert.equal(shortDelayed.posts.length,newRevisionActions,'late ENDED with stale local clock cannot end fresh replay');
 
+ const jumps=makeMock('mp4');
+ await tick();await tick();
+ jumps.element('movie').onloadedmetadata();
+ jumps.element('movie').currentTime=75;
+ jumps.element('jumpStep').onclick(); // from 10 to 30 seconds
+ assert.equal(jumps.element('back').textContent,'−30s','back skip interval is configurable');
+ assert.equal(jumps.element('forward').textContent,'+30s','forward skip interval is configurable');
+ jumps.element('back').onclick();await tick();await tick();
+ assert.equal(jumps.posts.at(-1).action,'seek','skip uses shared seek');
+ assert.equal(Number(jumps.posts.at(-1).time),45,'configured -30 second seek');
+ jumps.element('jumpStep').onclick(); // from 30 to 5 seconds
+ assert.equal(jumps.element('forward').textContent,'+5s','5s skip selector');
+ jumps.element('forward').onclick();await tick();await tick();
+ assert.equal(Number(jumps.posts.at(-1).time),80,'configured +5 second seek');
  const m=makeMock('mp4');
  await tick();
  assert.equal(m.element('movie').src,'/media/testroom','MP4 source unchanged');
@@ -304,5 +318,5 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const h=makeMock('hls');
  await tick();
  assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8','native HLS fallback unchanged');
- console.log('PASS player-ui: Shorts/YouTube ENDED, MP4 completion, explicit replay, delayed-end safety, activation and immersion');
+ console.log('PASS player-ui: shorts/end, autoplay/controls, configurable seek, immersive theater and local media');
 })().catch(error=>{console.error(error);process.exitCode=1});

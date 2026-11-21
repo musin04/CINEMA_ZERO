@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#070a13">
+<meta name="theme-color" content="#080b12">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>__ROOM_TITLE__ — CINEMA ZERO</title>
 <style>
@@ -335,18 +335,71 @@ body.theater-open .stage .status,.stage:fullscreen .status{order:3!important}
  body.theater-open .stage .activation-copy,.stage:fullscreen .activation-copy{display:none}
 }
 
+
+/* Original CINEMA ZERO Studio 0.9 visual system, with reduced visual noise. */
+:root{--void:#080a11;--surface:#121720;--surface2:#1b2430;
+ --white:#f4f6fb;--muted:#a6b1c1;--violet:#a4a8ff;--aqua:#8ce6ca}
+body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent 80%),#080a11!important}
+.app{max-width:1280px}
+.topbar{margin-bottom:27px}
+.mark{border:1px solid #8f9ef65e;background:linear-gradient(135deg,#cbd2ff,#7c86ee);color:#111827;box-shadow:0 6px 25px #7c82fc32}
+.identity{letter-spacing:.16em}
+.hero h1{font-size:clamp(29px,4.8vw,53px);letter-spacing:-.045em}
+.hero p{color:#a4b1c2}
+.kicker{letter-spacing:.13em;color:#bac4e8}
+.kicker::before{background:#b4bcff}
+.stage{background:#111722;border-color:#303a48;border-radius:22px;box-shadow:0 24px 70px #0008;padding:clamp(9px,1.7vw,18px)}
+.stage-name{letter-spacing:.035em}
+.stage-dot{background:#76dbb7;box-shadow:0 0 15px #56bd9566}
+.screen{background:#000;border-radius:10px}
+.toolbar{background:transparent}
+.btn{background:#202b39;border-color:#364454;color:#eef3ff;border-radius:10px;min-height:43px}
+.btn:hover{background:#2d3d51}
+.btn-primary{background:linear-gradient(120deg,#a7b3ff,#798eed);border-color:#b6c4ff;color:#101525;box-shadow:none}
+.btn-primary:hover{background:#c0c9ff}
+.seek{accent-color:#9baef7}
+.time{font-variant-numeric:tabular-nums}
+.status{background:#151e29;border-color:#324051;color:#c5d2e6}
+.stat,.info{background:#111923;border-color:#283547}
+.stat-label{color:#a3b2c6}
+.stat-value{color:#f4f6fb}
+.activation-card{background:#182435;border-color:#526782}
+.connection.online{background:#15332c;border-color:#305e54}
+#jumpStep{font-variant-numeric:tabular-nums;white-space:nowrap}
+.overlay{background:linear-gradient(145deg,#131b2a,#05080e)}
+.overlay-icon{color:#9fb0ff}
+.overlay h2{letter-spacing:-.035em}
+@media(prefers-reduced-motion:no-preference){
+ .stage,.stat,.info{animation:cinemaEnter .45s ease-out both}
+ .stat:nth-child(2),.info:nth-child(2){animation-delay:.055s}
+ .stat:nth-child(3){animation-delay:.10s}
+ .stat:nth-child(4){animation-delay:.145s}
+ .connection::before{animation:cinemaPulse 2.3s ease-in-out infinite}
+ @keyframes cinemaEnter{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes cinemaPulse{50%{opacity:.45}}
+}
+@media(max-width:730px){
+ .app{padding:15px 10px 30px}
+ .hero h1{font-size:clamp(28px,8vw,39px)}
+ .stage{border-radius:16px}
+ .controls{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .controls #jumpStep{grid-column:span 2}
+}
+@media(orientation:landscape) and (max-height:530px){
+ body.theater-open .stage .controls #jumpStep,.stage:fullscreen .controls #jumpStep{display:none}
+}
 </style>
 </head>
 <body>
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">STUDIO 0.7</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">MEDIA3 STUDIO 0.9</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
- <div class="kicker">Tu cine privado · Wi-Fi local</div>
+ <div class="kicker">CINEMA ZERO / PRIVATE SCREENING</div>
  <h1>__ROOM_TITLE__</h1>
- <p>Una sola sesión. Una experiencia visual compartida. Reproduce, sincroniza y disfruta sin cuentas adicionales.</p>
+ <p>Una experiencia audiovisual para compartir. Imagen protagonista, controles precisos y sincronización local.</p>
 </div>
 <main>
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
@@ -387,6 +440,7 @@ body.theater-open .stage .status,.stage:fullscreen .status{order:3!important}
    <button class="btn btn-quiet" id="forward" title="Avanzar 10 segundos">+10 s</button>
    <span class="spacer"></span>
    <button class="btn btn-quiet" id="sound" title="Silenciar este dispositivo">♫ Sonido</button>
+   <button class="btn btn-quiet" id="jumpStep" type="button" title="Alternar saltos de 5, 10 o 30 segundos">±10s</button>
    <select id="quality" class="quality" aria-label="Calidad de imagen"><option value="-1">Calidad auto</option></select>
    <button class="btn btn-quiet" id="sync" title="Sincronizar mi reproducción">↻ Sync</button>
    <button class="btn btn-quiet" id="full" title="Ampliar sin perder los controles">⛶ Modo cine</button>
@@ -412,7 +466,7 @@ body.theater-open .stage .status,.stage:fullscreen .status{order:3!important}
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · 0.7 RELIABILITY · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · 0.9 MEDIA3 STUDIO · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -429,6 +483,7 @@ let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscr
 let localVerified=false,localBlocked=false,primePending=false,lastPresenceAt=0;
 let activationAttemptAt=0;
 let localEnded=false, endReportedRevision=-1, localEndRevision=-1;
+let skipStep=10;
 const presenceId='cz'+Date.now().toString(36)+Math.random().toString(36).slice(2,14);
 
 
@@ -919,12 +974,21 @@ el('play').onclick=()=>{
 el('pause').onclick=()=>{const position=timeNow();pausedLocal();command('pause',position)};
 el('back').onclick=()=>{
  if(liveNow())return;
- const pos=lastState&&lastState.ended?Math.max(0,lastState.position-10):timeNow()-10;
+ const pos=lastState&&lastState.ended?Math.max(0,lastState.position-skipStep):timeNow()-skipStep;
  command('seek',limitTime(pos));
 };
 el('forward').onclick=()=>{
  if(liveNow()||(lastState&&lastState.ended))return;
- command('seek',limitTime(timeNow()+10));
+ command('seek',limitTime(timeNow()+skipStep));
+};
+el('jumpStep').onclick=()=>{
+ skipStep=skipStep===5?10:(skipStep===10?30:5);
+ el('back').textContent='−'+skipStep+'s';
+ el('forward').textContent='+'+skipStep+'s';
+ el('jumpStep').textContent='±'+skipStep+'s';
+ el('back').setAttribute('aria-label','Retroceder '+skipStep+' segundos');
+ el('forward').setAttribute('aria-label','Avanzar '+skipStep+' segundos');
+ if(focusActive)cinemaScheduleHide();
 };
 el('sync').onclick=()=>poll(true);
 el('sound').onclick=()=>{

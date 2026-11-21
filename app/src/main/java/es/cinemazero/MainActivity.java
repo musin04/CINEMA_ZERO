@@ -21,6 +21,7 @@ import android.widget.*;
 import java.io.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import es.cinemazero.core.FormatSupport;
 
 public final class MainActivity extends Activity {
     private static final int REQUEST_VIDEO = 1001;
@@ -143,10 +144,12 @@ public final class MainActivity extends Activity {
             try {
                 String videoId = es.cinemazero.core.YouTubeSource.parseVideoId(raw);
                 if (videoId != null) label = "●  YOUTUBE OFICIAL  ·  INTERNET COMPARTIDO";
-                else if (es.cinemazero.core.HlsRelay.isPlaylist(raw))
-                    label = "●  HLS ADAPTATIVO  ·  RETRANSMISIÓN LOCAL";
-                else if (raw.startsWith("https://"))
-                    label = "●  FUENTE DIRECTA HTTPS  ·  VÍDEO LOCAL";
+                else if (FormatSupport.detect(raw)==FormatSupport.Kind.HLS)
+                    label = "●  HLS ADAPTATIVO  ·  SALA COMPARTIDA";
+                else if(FormatSupport.detect(raw)==FormatSupport.Kind.DASH)
+                    label = "●  DASH  ·  REPRODUCCIÓN MEDIA3 EN ANFITRIÓN";
+                else if(raw.startsWith("https://"))
+                    label = "●  "+FormatSupport.label(FormatSupport.detect(raw))+"  ·  COMPROBAR COMPATIBILIDAD";
                 else label = "⚠  INTRODUCE UN ENLACE HTTPS";
             } catch (IllegalArgumentException bad) {
                 label = "⚠  REVISA EL ENLACE DE YOUTUBE";
@@ -209,15 +212,19 @@ public final class MainActivity extends Activity {
         LinearLayout content=panel(body);
         content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
         content.addView(headline("¿Qué vemos hoy?",22));
-        content.addView(text("MP4 local · HLS sin DRM · YouTube con conexión compartida",13,0xffa9b8d2));
+        content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube",13,0xffa9b8d2));
         gap(content,8);
         chosenText=text("Todavía no has seleccionado ningún archivo",13,0xffd6e2f8);
         chosenText.setPadding(dp(12),dp(12),dp(12),dp(12));
         chosenText.setBackground(rounded(0xff0d1628,0xff2a3753,12));
         content.addView(chosenText);
-        browseButton=button("▣  Elegir MP4 de mi móvil");
+        browseButton=button("▣  Importar vídeo de mi móvil");
         addButton(content,browseButton,false);
         browseButton.setOnClickListener(v->chooseVideo());
+        Button preview=button("▶  VISTA PREVIA PRO · Media3");
+        addButton(content,preview,true);
+        preview.setOnClickListener(v->openNativePreview());
+        content.addView(text("Media3 reproduce MKV, TS, DASH y HLS en el anfitrión cuando los códecs lo permiten. Para compartir por QR, el invitado debe tener soporte web: MP4, WebM o HLS. DASH/MKV/TS no se convierten automáticamente.",12,0xffa9b8d2));
         Button demo=button("▶  Probar vídeo de demostración");
         addButton(content,demo,false);
         demo.setOnClickListener(v->loadDemo());
@@ -332,7 +339,7 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(currentRoomUrl)));
         });
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  0.7 RELIABILITY  ·  CINE COMPARTIDO"));
+        body.addView(kicker("CINEMA ZERO  ·  0.9 MEDIA3 STUDIO  ·  CINE COMPARTIDO"));
         body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 
@@ -372,8 +379,46 @@ public final class MainActivity extends Activity {
     private void chooseVideo() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("video/*");
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{
+            "video/*","video/mp4","video/webm","video/x-matroska",
+            "video/mp2t","application/octet-stream"});
         startActivityForResult(i, REQUEST_VIDEO);
+    }
+    /** Host-only Media3 preview; it never claims the guest browser can decode MKV/TS/DASH. */
+    private void openNativePreview() {
+        if (importing) { Toast.makeText(this,"Termina la importación primero",Toast.LENGTH_SHORT).show(); return; }
+        String raw=urlInput.getText().toString().trim();
+        String source;
+        String description;
+        if (!raw.isEmpty()) {
+            try{
+                if(es.cinemazero.core.YouTubeSource.parseVideoId(raw)!=null){
+                    Toast.makeText(this,"YouTube usa su reproductor oficial en la sala",Toast.LENGTH_LONG).show();
+                    return;
+                }
+            }catch(IllegalArgumentException bad){
+                statusText.setText(bad.getMessage());return;
+            }
+            if(!raw.startsWith("https://")){
+                statusText.setText("Media3 solo acepta URLs HTTPS directas.");return;
+            }
+            if(!FormatSupport.nativePreviewCandidate(FormatSupport.detect(raw))){
+                statusText.setText("Enlace sin formato reconocible. Usa MP4, WebM, MKV, TS, HLS .m3u8 o DASH .mpd.");
+                return;
+            }
+            source=raw;description="Vista previa · "+FormatSupport.label(FormatSupport.detect(raw));
+        }else if(localPath!=null&&new File(localPath).isFile()){
+            source=Uri.fromFile(new File(localPath)).toString();
+            description=localTitle==null?"Vídeo del móvil":localTitle;
+        }else{
+            statusText.setText("Selecciona un archivo o introduce un enlace antes de previsualizar.");
+            return;
+        }
+        Intent player=new Intent(this,NativePlayerActivity.class);
+        player.putExtra(NativePlayerActivity.EXTRA_URI,source);
+        player.putExtra(NativePlayerActivity.EXTRA_TITLE,description);
+        startActivity(player);
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -391,8 +436,17 @@ public final class MainActivity extends Activity {
             }
         } catch (Exception ignored) {}
         String mime = getContentResolver().getType(uri);
-        if (!(fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4") || "video/mp4".equals(mime))) {
-            chosenText.setText("Selecciona un archivo MP4. Otros formatos no están garantizados."); return;
+        FormatSupport.Kind importedKind=FormatSupport.detect(fileName);
+        if(!FormatSupport.canImportLocal(importedKind)){
+            chosenText.setText("Usa MP4, WebM, MKV o MPEG-TS. El contenedor no garantiza compatibilidad de códecs.");
+            return;
+        }
+        final String selectedExtension;
+        switch(importedKind){
+            case WEBM: selectedExtension=".webm";break;
+            case MATROSKA: selectedExtension=".mkv";break;
+            case MPEG_TS: selectedExtension=".ts";break;
+            default: selectedExtension=".mp4";break;
         }
         final String pickedTitle = fileName;
         final long expected = lengthHint;
@@ -400,7 +454,7 @@ public final class MainActivity extends Activity {
         browseButton.setEnabled(false);
         chosenText.setText("Importando " + pickedTitle + "…");
         fileCopy.execute(() -> {
-            File target = new File(getCacheDir(), "cinema-video-" + System.currentTimeMillis() + ".mp4");
+            File target = new File(getCacheDir(), "cinema-video-" + System.currentTimeMillis() + selectedExtension);
             try {
                 if (expected > 1_500_000_000L) throw new IOException("Archivo superior a 1,5 GB");
                 try (InputStream source = getContentResolver().openInputStream(uri);
@@ -419,7 +473,10 @@ public final class MainActivity extends Activity {
                 localTitle = pickedTitle;
                 ui.post(() -> {
                     urlInput.setText("");
-                    chosenText.setText("✓ MP4 cargado: " + pickedTitle);
+                    chosenText.setText("✓ Archivo importado: " + pickedTitle +
+                        (FormatSupport.browserGuestCandidate(importedKind)
+                            ? " · comprueba sus códecs en el navegador invitado"
+                            : " · solo reproducción Media3 local"));
                     updateSourceMode();
                     importing = false; browseButton.setEnabled(true);
                 });
@@ -445,6 +502,11 @@ public final class MainActivity extends Activity {
                 statusText.setText(invalid.getMessage());
                 return;
             }
+            FormatSupport.Kind kindDetected=FormatSupport.detect(raw);
+            if(youtubeId==null&&!FormatSupport.browserGuestCandidate(kindDetected)){
+                statusText.setText("Este formato ("+FormatSupport.label(kindDetected)+") solo está habilitado en la vista previa Media3 del anfitrión. El navegador invitado requiere conversión o soporte web.");
+                return;
+            }
             kind = "url"; path = raw;
             title = youtubeId == null ? "Vídeo compartido" : "YouTube · Ver juntos";
             if (youtubeId != null) {
@@ -453,9 +515,14 @@ public final class MainActivity extends Activity {
                   Toast.LENGTH_LONG).show();
             }
         } else if (localPath != null && new File(localPath).isFile()) {
+            FormatSupport.Kind localKind=FormatSupport.detect(localPath);
+            if(!FormatSupport.browserGuestCandidate(localKind)){
+                statusText.setText("MKV y MPEG-TS se reproducen en Media3, pero no se pueden compartir directamente con Chrome. Usa «Vista previa PRO» o convierte a MP4/WebM.");
+                return;
+            }
             kind = "file"; path = localPath; title = localTitle;
         } else {
-            statusText.setText("Selecciona primero un MP4 o pega una URL directa."); return;
+            statusText.setText("Selecciona un vídeo compatible o pega una URL HTTPS directa."); return;
         }
         getSharedPreferences("form", MODE_PRIVATE).edit().putString("url", raw).apply();
         Intent command = new Intent(this, ShareService.class).setAction(ShareService.ACTION_START)

@@ -10,14 +10,14 @@ android {
         }
     }
     namespace 'es.cinemazero'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'es.cinemazero'
         minSdk 26
         targetSdk 35
-        versionCode 8
-        versionName '0.8.0'
+        versionCode 9
+        versionName '0.9.0'
     }
 
     compileOptions {
@@ -28,4 +28,9 @@ android {
 
 dependencies {
     implementation 'com.google.zxing:core:3.5.4'
+    def media3Version = '1.11.1'
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-dash:$media3Version"
+    implementation "androidx.media3:media3-ui:$media3Version"
 }

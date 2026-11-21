@@ -64,8 +64,11 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         WindowManager wm=(WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
         Point size=new Point();
         wm.getDefaultDisplay().getRealSize(size);
-        int large=Math.max(1,Math.max(size.x,size.y));
-        double scale=Math.min(1.0,max[profile]/(double)large);
+        int smaller=Math.max(1,Math.min(size.x,size.y));
+        int larger=Math.max(1,Math.max(size.x,size.y));
+        // 720p means 720 on the shorter side; cap long edge to 1920.
+        double scale=Math.min(1.0,Math.min(max[profile]/(double)smaller,
+            1920.0/larger));
         width=Math.max(2,((int)(size.x*scale)/2)*2);
         height=Math.max(2,((int)(size.y*scale)/2)*2);
     }
@@ -240,8 +243,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         for(Viewer v:new ArrayList<>(viewers.values())){v.peer.close();v.peer.dispose();}
         viewers.clear();
         if(capturer!=null){
-            try{capturer.stopCapture();}catch(InterruptedException stopped){Thread.currentThread().interrupt();}
-            catch(RuntimeException ignored){}
+            try{capturer.stopCapture();}catch(RuntimeException ignored){}
             capturer.dispose();capturer=null;
         }
         if(surface!=null){surface.dispose();surface=null;}

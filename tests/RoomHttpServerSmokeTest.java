@@ -251,9 +251,17 @@ public class RoomHttpServerSmokeTest {
             try(OutputStream out=previous.getOutputStream()){out.write(back);}
             eq(previous.getResponseCode()==200,"host previous restores local MP4");
             previous.disconnect();
-            HttpURLConnection restored=connect(base+"/media/"+room.token,"GET");
+            // Once the current video changes, delayed byte-range requests must
+            // not receive bytes belonging to a different queue item.
+            HttpURLConnection staleMedia=connect(base+"/media/"+room.token+"?source=2","GET");
+            eq(staleMedia.getResponseCode()==410,"stale source ID rejected");
+            staleMedia.disconnect();
+            HttpURLConnection staleInitial=connect(base+"/media/"+room.token+"?source=initial","GET");
+            eq(staleInitial.getResponseCode()==410,"initial source alias expires after switch");
+            staleInitial.disconnect();
+            HttpURLConnection restored=connect(base+"/media/"+room.token+"?source=1","GET");
             restored.setRequestProperty("Range","bytes=0-2");
-            eq(restored.getResponseCode()==206,"local media resumes serving after queued YouTube");
+            eq(restored.getResponseCode()==206,"current source ID serves local video after queued YouTube");
             eq(restored.getInputStream().readAllBytes().length==3,"restored local range bytes");
             restored.disconnect();
             System.out.println("PASS: media, CSRF, presence, clock, playlist HTTP, Shorts, stale END and replay");

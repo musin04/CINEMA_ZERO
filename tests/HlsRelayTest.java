@@ -1,0 +1,55 @@
+import es.cinemazero.core.HlsRelay;
+import java.io.IOException;
+import java.net.URI;
+
+/** HLS URL rewriting and security tests: pure JDK, no network services. */
+public final class HlsRelayTest {
+    private static int assertions;
+    private static void ok(boolean yes,String name) {
+        assertions++;
+        if(!yes)throw new AssertionError(name);
+    }
+    private static void rejects(RunnableIo action,String name)throws Exception {
+        boolean denied=false;try{action.run();}catch(IOException e){denied=true;}
+        ok(denied,name);
+    }
+    @FunctionalInterface private interface RunnableIo { void run() throws Exception; }
+    public static void main(String[] args)throws Exception {
+        HlsRelay relay=new HlsRelay("00112233445566778899aabbccddeeff00112233");
+        String master="#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=2200000,RESOLUTION=1280x720\n720/playlist.m3u8\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"es\",URI=\"audio/es.m3u8\"\n";
+        String base="https://cdn.example.org/path/master.m3u8?token=abc%2F123";
+        String rewritten=relay.rewritePlaylist(master,URI.create(base));
+        ok(rewritten.startsWith("#EXTM3U"),"valid HLS marker preserved");
+        ok(rewritten.contains("URI=\"/hls/00112233"),"attribute URI proxied");
+        ok(!rewritten.contains("720/playlist.m3u8"),"variant URL rewritten");
+        String[] lines=rewritten.split("\n");
+        String variant=null;
+        for(String line:lines)if(line.startsWith("/hls/"))variant=line;
+        ok(variant!=null,"variant path exists");
+        String signed=variant.substring(variant.indexOf("/item/")+6);
+        URI remote=relay.parseItem(signed);
+        ok("https://cdn.example.org/path/720/playlist.m3u8".equals(remote.toString()),"variant is resolved against base");
+        ok(relay.itemPath(remote).equals(variant),"signed href round trip");
+        rejects(()->relay.parseItem(signed+"f"),"tampered HLS signature rejected");
+        rejects(()->relay.parseItem("not-a-valid-signature"),"unsigned path rejected");
+        String media="#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nsegment%201.ts?auth=x%2Fy\n#EXT-X-ENDLIST\n";
+        String out=relay.rewritePlaylist(media,URI.create("https://cdn.example.org/season/list.m3u8"));
+        ok(out.contains("/item/"),"signed segment included");
+        String item=out.split("\n")[3];
+        URI segment=relay.parseItem(item.substring(item.indexOf("/item/")+6));
+        ok(segment.toString().equals("https://cdn.example.org/season/segment%201.ts?auth=x%2Fy"),
+            "percent-encoding and query preserved");
+        rejects(()->relay.rewritePlaylist("#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key\"\nsegment.ts\n",
+            URI.create(base)),"encrypted HLS not relayed");
+        rejects(()->relay.rewritePlaylist("<html>Access Denied</html>",URI.create(base)),
+            "fake HLS manifest rejected");
+        rejects(()->HlsRelay.validateUri("http://cdn.example.org/movie.m3u8"),"http forbidden");
+        rejects(()->HlsRelay.validateUri("https://user:pass@cdn.example.org/secret"),"credentials forbidden");
+        rejects(()->HlsRelay.rejectPrivateNetwork(URI.create("https://127.0.0.1/secret")),"loopback forbidden");
+        rejects(()->HlsRelay.rejectPrivateNetwork(URI.create("https://192.168.1.1/secret")),"LAN forbidden");
+        rejects(()->HlsRelay.rejectPrivateNetwork(URI.create("https://localhost/secret")),"localhost forbidden");
+        ok(HlsRelay.isPlaylist("https://example.org/video/master.m3u8?token=abc"),"HLS detection with query");
+        ok(!HlsRelay.isPlaylist("https://example.org/video/clip.mp4"),"MP4 detection");
+        System.out.println("PASS HlsRelayTest: "+assertions+" assertions");
+    }
+}

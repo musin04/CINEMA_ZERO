@@ -35,6 +35,7 @@ jobs:
           java -ea -cp .test-classes RoomWebSocketTest
           java -ea -cp .test-classes LiveSignalingHttpTest
           java -ea -cp .test-classes TvRoomLinkTest
+          java -ea -cp .test-classes DashRelayTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
@@ -73,6 +74,15 @@ jobs:
           cp "$RUNNER_TEMP/cinema-hls/node_modules/hls.js/dist/hls.min.js" app/src/main/assets/hls.min.js
           test -s app/src/main/assets/hls.min.js
           sha256sum app/src/main/assets/hls.min.js
+      - name: Bundle DASH.js for browser guests without CDN
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/cinema-dash"
+          npm install --prefix "$RUNNER_TEMP/cinema-dash" --no-audit --no-fund --no-save --ignore-scripts dashjs@5.3.0
+          cp "$RUNNER_TEMP/cinema-dash/node_modules/dashjs/dist/modern/umd/dash.all.min.js" app/src/main/assets/dash.min.js
+          test -s app/src/main/assets/dash.min.js
+          test "$(stat -c %s app/src/main/assets/dash.min.js)" -le 4000000
+          sha256sum app/src/main/assets/dash.min.js
       - name: Build Android 15 compatible debug APK with API 36 tooling
         run: gradle --no-daemon :app:assembleDebug --stacktrace
       - name: Publish installation APK

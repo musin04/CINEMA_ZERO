@@ -103,7 +103,9 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 try{
                     String session=room.access.join(joinForm.get("code"),s.getInetAddress().getHostAddress());
-                    byte[] json="{\"joined\":true}".getBytes(StandardCharsets.UTF_8);
+                    byte[] json=("{\"joined\":true,\"owner\":"+
+                        (room.access.isOwner(headers.get("x-cinema-owner"))?"true":"false")+
+                        "}").getBytes(StandardCharsets.UTF_8);
                     Map<String,String> extra=new LinkedHashMap<>();
                     // HTTP is restricted to the trusted LAN. HttpOnly prevents JS reading
                     // the cookie; Secure is incompatible with an offline http:// hotspot.

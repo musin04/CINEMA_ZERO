@@ -1,4 +1,4 @@
-# CINEMA ZERO 0.3.0 PRO — Cine local sin datos para invitados
+# CINEMA ZERO 0.4.0 PRO — Cine compartido con YouTube
 
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
 
@@ -10,7 +10,7 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Una misma red Wi-Fi o el punto de acceso Wi-Fi del anfitrión.
 - Importación de vídeo MP4 del teléfono (copia temporal hasta 1,5 GB).
 - **Demostración offline incluida**: botón para cargar un MP4 de muestra sin descargas ni Internet.
-- URL **HTTPS directa a MP4 o HLS .m3u8** (proxy/retransmisión del anfitrión, sujeto a compatibilidad del origen).
+- URL **HTTPS directa a MP4 o HLS .m3u8** (proxy del anfitrión); URL pública de **YouTube** (reproducción oficial independiente, con Internet compartido por hotspot).
 - Vídeo y sonido en el navegador invitado, si el dispositivo admite el códec.
 - QR de acceso privado generado en el móvil, sin servicios de terceros.
 - **Compartir invitación** mediante el menú Android; solo el anfitrión instala la APK.
@@ -21,6 +21,30 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
 - Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
 - Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
+
+## NUEVO en 0.4.0: salas YouTube con reproductor oficial
+
+Pega un enlace de un vídeo de YouTube: `https://www.youtube.com/watch?v=M7lc1UVf-VE` (vídeo de ejemplo de la documentación oficial). El sistema reconoce además enlaces `youtu.be`, `/shorts/` y `/live/` y abre el **YouTube IFrame Player API**, que controla reproducción, pausa y saltos mediante la sala local.
+
+### Requisito fundamental
+**Un invitado sin datos móviles propios sí puede participar, pero debe tener Internet a través del punto de acceso del anfitrión.** Si no consigue abrir `youtube.com` usando esa Wi-Fi, tampoco podrá reproducir YouTube en CINEMA ZERO.
+
+- A diferencia de MP4/HLS, **los vídeos de YouTube NO pasan por el proxy local**; YouTube sirve el contenido directamente a cada navegador.
+- La sincronización Play/Pause/Seek viaja por la red local de CINEMA ZERO; puede existir desfase según conexión y buffering.
+- El reproductor oficial conserva controles, restricciones, anuncios y decisiones de calidad de YouTube. No es un descargador ni un sistema offline.
+- Algunos vídeos no permiten inserción (errores 101/150), son privados (100) o fallan por identificación del reproductor (153). CINEMA ZERO muestra una explicación.
+- No se requiere una clave de Google Cloud para el IFrame Player de vídeos públicos, pero el servicio de YouTube puede aplicar restricciones.
+
+### Cómo usarlo
+1. Activa **datos móviles** y un **punto de acceso Wi-Fi con Internet compartido** en tu realme.
+2. Conecta el otro teléfono a ese hotspot. Comprueba en su Chrome que puede abrir **youtube.com**; no necesita SIM ni datos propios.
+3. En CINEMA ZERO pega `https://www.youtube.com/watch?v=M7lc1UVf-VE`, pulsa **INICIAR EMISIÓN** y escanea el QR en ambos navegadores.
+4. Pulsa **Entrar al cine** y después **Reproducir para todos**. Usa los controles de CINEMA ZERO para sincronizar; los controles internos de YouTube pueden modificar solo el reproductor local.
+5. Prueba pausa, saltos y pantalla completa en ambos equipos.
+
+**Privacidad:** al reproducir YouTube, cada dispositivo conecta con Google/YouTube y se aplican las políticas de privacidad y tratamiento de datos de esos servicios. CINEMA ZERO no solicita credenciales de YouTube.
+
+Documentación oficial: https://developers.google.com/youtube/iframe_api_reference y https://developers.google.com/youtube/terms/developer-policies
 
 ## Novedades de 0.3.0 PRO
 
@@ -48,7 +72,7 @@ HLS tiene segmentos, playlists y rendiciones; la disponibilidad efectiva, el aud
 ## Qué NO hace
 
 - No comparte automáticamente la pantalla ni el sonido de cualquier aplicación; LIVE SHARE sigue pendiente.
-- No funciona como retransmisión universal de YouTube, Netflix, Disney+ ni vídeo DRM.
+- No retransmite, descarga ni sirve archivos de YouTube desde el anfitrión. El modo YouTube utiliza un reproductor oficial en **cada dispositivo** y exige conectividad exterior. No es compatible con Netflix/Disney+/DRM.
 - No convierte un enlace de YouTube en un MP4 descargable. No evita suscripciones ni derechos de autor.
 - No crea Internet gratis ni impide que un hotspot normal pueda compartir Internet por sí mismo.
 - No garantiza que todos los móviles tengan los mismos códecs; recomendable MP4 H.264 + AAC.

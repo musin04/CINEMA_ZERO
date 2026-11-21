@@ -35,8 +35,9 @@ function makeMock(format, options={}) {
  let shared={playing:true,ended:false,position:42,revision:1,guestControls:false,participants:[]};
  if(options.queue)shared={
   ...shared,revision:5,position:10,queueRevision:1,sourceEpoch:1,autoNext:true,
-  queueIndex:0,
-  source:{id:11,title:'Primer vídeo',format:'mp4',youtubeId:''},
+  queueIndex:options.staleStart?1:0,
+  source:options.staleStart?{id:12,title:'Segundo vídeo activo',format:'mp4',youtubeId:''}:
+   {id:11,title:'Primer vídeo',format:'mp4',youtubeId:''},
   queue:[
    {id:11,title:'Primer vídeo',format:'mp4',current:true},
    {id:12,title:'Siguiente YouTube',format:'youtube',current:false}
@@ -174,7 +175,7 @@ function makeMock(format, options={}) {
    .replace('__ROOM_TOKEN__','testroom')
    .replace('__ROOM_FORMAT__',format)
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
-   .replace('__SOURCE_ID__','11');
+   .replace('__SOURCE_ID__',options.queue?'11':'1');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,sockets,
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
@@ -385,7 +386,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(y.element('controlModeLabel').textContent.includes('invitados'),'permission status updated');
  const m=makeMock('mp4');
  await tick();
- assert.equal(m.element('movie').src,'/media/testroom?source=initial','MP4 origin stays local and cache-busting supports queue switching');
+ assert.equal(m.element('movie').src,'/media/testroom?source=1','MP4 origin stays local and cache-busting supports queue switching');
  m.element('movie').onloadedmetadata();
  m.element('activateNow').onclick();
  await tick();await tick();
@@ -421,6 +422,12 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(m.element('stage').classList.contains('controls-visible'),'only the rail unlocks controls');
 
 
+ const lateJoin=makeMock('mp4',{queue:true,staleStart:true});
+ await tick();await tick();await tick();
+ assert.equal(lateJoin.element('movie').src,'/media/testroom?source=12',
+  'late join reloads source B even when both sources are MP4');
+ assert(lateJoin.element('queueMeta').textContent.includes('2/2'),
+  'late join restores exact playlist position');
  const queue=makeMock('mp4',{queue:true});
  await tick();await tick();await tick();
  assert.equal(queue.element('queueItems').children.length,2,'queue shows two room tracks');
@@ -491,6 +498,6 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
  const h=makeMock('hls');
  await tick();
- assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8?source=initial','HLS source is pinned against host queue switching');
+ assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8?source=1','HLS source is pinned against host queue switching');
  console.log('PASS player-ui: shorts/end, autoplay/controls, configurable seek, immersive theater and local media');
 })().catch(error=>{console.error(error);process.exitCode=1});

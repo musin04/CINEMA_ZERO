@@ -211,7 +211,52 @@ public class RoomHttpServerSmokeTest {
             eq(endedJson.contains("\"ended\":true")&&endedJson.contains("\"playing\":false"),
                "HTTP clients observe terminal state");
             finish.disconnect();
-            System.out.println("PASS: media, CSRF, presence, clock, completed Shorts, stale END and explicit replay");
+            // Playlist API is owner-only, independent of guest playback permissions.
+            byte[] queued=("action=add&title=Un+Short&url="+
+                java.net.URLEncoder.encode("https://www.youtube.com/shorts/M7lc1UVf-VE","UTF-8"))
+                .getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection addQueue=connect(base+"/api/queue/"+room.token,"POST");
+            addQueue.setDoOutput(true);addQueue.setFixedLengthStreamingMode(queued.length);
+            addQueue.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=addQueue.getOutputStream()){out.write(queued);}
+            eq(addQueue.getResponseCode()==200,"host adds YouTube to queue");
+            String queueJson=new String(addQueue.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+            eq(queueJson.contains("\"format\":\"youtube\""),"queue advertises official YouTube");
+            eq(queueJson.contains("\"autoNext\":true"),"auto-next defaults to enabled");
+            addQueue.disconnect();
+            owner="";byte[] step="action=next".getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection forbiddenNext=connect(base+"/api/queue/"+room.token,"POST");
+            forbiddenNext.setDoOutput(true);forbiddenNext.setFixedLengthStreamingMode(step.length);
+            forbiddenNext.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=forbiddenNext.getOutputStream()){out.write(step);}
+            eq(forbiddenNext.getResponseCode()==403,"guest cannot skip host-managed queue");
+            forbiddenNext.disconnect();
+            owner=room.access.ownerSecret;
+            HttpURLConnection queueNext=connect(base+"/api/queue/"+room.token,"POST");
+            queueNext.setDoOutput(true);queueNext.setFixedLengthStreamingMode(step.length);
+            queueNext.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=queueNext.getOutputStream()){out.write(step);}
+            eq(queueNext.getResponseCode()==200,"host next changes source");
+            String current=new String(queueNext.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+            eq(current.contains("\"queueIndex\":1")&&
+                current.contains("\"sourceEpoch\":2"),"source and revision advanced together");
+            queueNext.disconnect();
+            HttpURLConnection youtubeMedia=connect(base+"/media/"+room.token,"GET");
+            eq(youtubeMedia.getResponseCode()==404,"queued YouTube never proxied as video");
+            youtubeMedia.disconnect();
+            byte[] back="action=previous".getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection previous=connect(base+"/api/queue/"+room.token,"POST");
+            previous.setDoOutput(true);previous.setFixedLengthStreamingMode(back.length);
+            previous.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=previous.getOutputStream()){out.write(back);}
+            eq(previous.getResponseCode()==200,"host previous restores local MP4");
+            previous.disconnect();
+            HttpURLConnection restored=connect(base+"/media/"+room.token,"GET");
+            restored.setRequestProperty("Range","bytes=0-2");
+            eq(restored.getResponseCode()==206,"local media resumes serving after queued YouTube");
+            eq(restored.getInputStream().readAllBytes().length==3,"restored local range bytes");
+            restored.disconnect();
+            System.out.println("PASS: media, CSRF, presence, clock, playlist HTTP, Shorts, stale END and replay");
         } finally {Files.deleteIfExists(temp);}
         // WebM must be sent with its actual MIME type (not video/mp4).
         // This checks HTTP delivery only; browser video codec support is separate.

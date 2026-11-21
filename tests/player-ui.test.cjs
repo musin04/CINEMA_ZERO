@@ -173,7 +173,8 @@ function makeMock(format, options={}) {
  const script=scripts[0][1]
    .replace('__ROOM_TOKEN__','testroom')
    .replace('__ROOM_FORMAT__',format)
-   .replace('__YOUTUBE_ID__','M7lc1UVf-VE');
+   .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
+   .replace('__SOURCE_ID__','11');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,sockets,
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
@@ -452,6 +453,15 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(lateJoin.element('youtubeHolder').hidden,false,
   'late join reconstructs current YouTube player instead of stale MP4 HTML');
  assert(lateJoin.yt(),'late join initializes the current YouTube source');
+ const mp4Join=makeMock('mp4',{queue:true});
+ const mp4State=mp4Join.getShared();
+ mp4Join.setShared({...mp4State,revision:6,sourceEpoch:2,queueIndex:1,
+  source:{id:13,title:'Segunda película MP4',format:'mp4',youtubeId:''},
+  queue:[{id:11,title:'Primera película',format:'mp4',current:false},
+   {id:13,title:'Segunda película',format:'mp4',current:true}]});
+ await tick();await tick();await tick();
+ assert.equal(mp4Join.element('movie').src,'/media/testroom?source=13',
+  'late join switches between different MP4 sources, not just different formats');
 
  const realtime=makeMock('mp4',{queue:true,websocket:true});
  await tick();await tick();

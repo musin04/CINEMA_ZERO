@@ -10,7 +10,7 @@ android {
         }
     }
     namespace 'es.cinemazero'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'es.cinemazero'

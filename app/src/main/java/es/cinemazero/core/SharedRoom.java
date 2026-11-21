@@ -41,6 +41,7 @@ public final class SharedRoom {
     private double anchorTime = 0.0;
     private long anchorNano = System.nanoTime();
     private long revision = 0;
+    private final java.util.LinkedHashMap<String,Long> recentCommands=new java.util.LinkedHashMap<>();
     private boolean guestControlsAllowed=false;
 
     public synchronized void setGuestControls(boolean allow,boolean owner){
@@ -164,6 +165,14 @@ public final class SharedRoom {
      * Delayed end events must never stop an intentional replay or seek.
      */
     public synchronized Snapshot command(String action, double time, long expectedRevision) {
+        return command(action,time,expectedRevision,null);
+    }
+    /** At-most-once per optional client request ID, even after network retry. */
+    public synchronized Snapshot command(String action,double time,long expectedRevision,String id) {
+        if(id!=null){
+            if(!id.matches("[a-zA-Z0-9_-]{16,64}"))throw new IllegalArgumentException("ID inválido");
+            if(recentCommands.containsKey(id))return snapshot();
+        }
         if (action == null || Double.isNaN(time) || Double.isInfinite(time)) {
             throw new IllegalArgumentException("Control inválido");
         }
@@ -208,6 +217,13 @@ public final class SharedRoom {
                 throw new IllegalArgumentException("Control desconocido");
         }
         revision++;
+        if(id!=null){
+            if(recentCommands.size()>=256){
+                String oldest=recentCommands.keySet().iterator().next();
+                recentCommands.remove(oldest);
+            }
+            recentCommands.put(id,revision);
+        }
         return snapshot();
     }
 

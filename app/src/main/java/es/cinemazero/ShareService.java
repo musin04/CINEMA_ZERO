@@ -28,6 +28,7 @@ public final class ShareService extends Service {
     private static final int PORT = 8765;
     private final ExecutorService tasks = Executors.newSingleThreadExecutor();
     private RoomHttpServer roomServer;
+    private RoomAdvertiser roomAdvertiser;
     private LiveRtcHost liveHost;
     private final AtomicInteger generation = new AtomicInteger();
 
@@ -104,7 +105,15 @@ public final class ShareService extends Service {
                 RoomHttpServer server = new RoomHttpServer(newRoom, PORT, template, hlsPlayer);
                 server.start();
                 if (epoch != generation.get()) { server.close(); return; }
-                synchronized (this) { roomServer = server; }
+                synchronized (this) {
+                    roomServer = server;
+                    try {
+                        // Discovery is optional: QR always works if a router blocks mDNS.
+                        roomAdvertiser = new RoomAdvertiser(this,newRoom.title,server.port(),newRoom.token);
+                    } catch(RuntimeException ignored) {
+                        roomAdvertiser = null;
+                    }
+                }
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
                 getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putBoolean("live",false).remove("liveError").apply();
@@ -195,6 +204,7 @@ public final class ShareService extends Service {
     }
     private synchronized void stopEngineOnly() {
         stopLive(false);
+        if(roomAdvertiser!=null){roomAdvertiser.close();roomAdvertiser=null;}
         if (roomServer != null) { roomServer.close(); roomServer = null; }
     }
     private void stopSharing() {

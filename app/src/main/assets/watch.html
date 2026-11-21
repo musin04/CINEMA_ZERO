@@ -2,299 +2,467 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#090c15">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070a13">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>__ROOM_TITLE__ · CINEMA ZERO</title>
+<title>__ROOM_TITLE__ — CINEMA ZERO</title>
 <style>
-:root{color-scheme:dark;--bg:#080b14;--panel:#141a2a;--border:#283348;--text:#eff3ff;--muted:#a3b0cb;--accent:#8b8bff;--teal:#65eac8;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
-body{background:radial-gradient(ellipse 75% 32% at 50% -8%,rgba(105,94,247,.25),transparent 76%),radial-gradient(ellipse 50% 30% at 103% 42%,rgba(8,192,182,.08),transparent 80%),var(--bg);line-height:1.48}
-button,select{font:inherit}button{cursor:pointer;touch-action:manipulation}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
-.shell{width:min(1100px,100%);padding:24px clamp(14px,4vw,38px) 48px;margin:auto}
-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 34px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:12px;color:#fff;font-weight:900;letter-spacing:.13em;font-size:14px}
-.brand-logo{display:grid;place-items:center;width:39px;height:39px;border-radius:13px;background:linear-gradient(145deg,#a798ff,#666afc);box-shadow:0 0 28px #7670fe5c;color:#111426;font-size:20px}
-.connection{border-radius:999px;border:1px solid #46517a;background:#1c2540;color:#d0d4ff;padding:8px 13px;font-size:.76rem;font-weight:750;letter-spacing:.04em}
-.connection.online{border-color:#297c68;background:#10382f;color:#a5ffe6}
-.connection.offline{border-color:#875056;background:#3e222b;color:#ffc1c7}
-.hero{margin-bottom:26px}
-.eyebrow{font-size:11px;letter-spacing:.23em;text-transform:uppercase;font-weight:850;color:#a5a1ff}
-h1{font-size:clamp(29px,5vw,48px);letter-spacing:-.048em;line-height:1.1;margin:10px 0 12px;overflow-wrap:anywhere;font-weight:850}
-.lead{margin:0;max-width:650px;color:var(--muted);font-size:clamp(.92rem,2vw,1.03rem)}
-.stage{background:#0f1522;border:1px solid var(--border);border-radius:24px;padding:clamp(10px,2vw,18px);box-shadow:0 28px 80px #0008;overflow:hidden}
-.video-container{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#161e32,#05070d);border-radius:16px;overflow:hidden}
-.video-container::before{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid #ffffff13;border-radius:16px;z-index:2}
-video{width:100%;height:100%;display:block;background:transparent;object-fit:contain}
-.overlay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#04061145,#040611d0);z-index:3;padding:20px;text-align:center;transition:opacity .2s}
-.overlay.hidden{display:none}
-.overlay-inner{width:min(380px,95%)}.overlay-icon{font-size:46px;margin-bottom:8px}
-.overlay h2{font-size:clamp(21px,3.5vw,30px);margin:0 0 7px;letter-spacing:-.04em}
-.overlay p{font-size:.9rem;color:#d0d6ea;margin:0 0 22px}
-.primary{background:linear-gradient(120deg,#9d94ff,#777bff);border:1px solid #ada2ff;color:#0e102a;box-shadow:0 8px 24px #6f69fb55}
-.primary:hover{filter:brightness(1.08)}
-button{border:1px solid #45506b;color:#f0f2fd;background:#20283c;border-radius:12px;padding:12px 15px;min-height:44px;font-weight:750;transition:transform .13s,background .13s}
-button:active{transform:scale(.98)}button:hover:not(.primary){background:#303a56}
-button:disabled{opacity:.45;cursor:not-allowed}
-.video-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:15px 5px 13px;flex-wrap:wrap}
-.video-meta strong{font-size:.9rem}.video-meta span{font-size:.76rem;color:#95a8c6}
-.timeline{display:flex;align-items:center;gap:14px;margin:4px 4px 14px}
-.timeline span{color:#b3c0d8;font-variant-numeric:tabular-nums;font-size:.79rem;white-space:nowrap}
-#seek{width:100%;accent-color:var(--accent);cursor:pointer}
-.controls{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:0 4px 5px}
-.controls #play{background:#2a2a55;border-color:#5c5b9b}
-.spacer{flex:1}
-#quality{border:1px solid #43506a;background:#20283c;color:white;border-radius:12px;min-height:44px;padding:8px;max-width:145px}
-#status{margin:20px 0 0;padding:15px 17px;border:1px solid #34436b;border-radius:13px;background:#19233d;color:#d9e3ff;min-height:54px;font-size:.9rem}
-#status.warn{background:#3b242e;border-color:#904d55;color:#ffe1e1}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
-.stat{background:#131b2b;border:1px solid #2a3549;border-radius:15px;padding:15px}
-.stat-label{display:block;color:#a0abc2;font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;font-weight:800}
-.stat-value{display:block;margin-top:8px;font-size:.87rem;font-weight:750;overflow-wrap:anywhere}
-.info{padding:20px 22px;border:1px solid #303b54;background:#111a2d;border-radius:16px}
-.info h2{font-size:1rem;margin:0 0 8px}.info p{color:var(--muted);font-size:.88rem;margin:0;line-height:1.65}
-footer{color:#7f8ba6;font-size:.76rem;margin:21px 0 0;line-height:1.7}
-@media(max-width:700px){nav{margin-bottom:23px}.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:1/-1}.controls button{flex:1 1 auto}.controls .spacer{display:none}#quality{flex:1;max-width:none}#play{flex:1 1 100%}.stage{border-radius:18px}.video-container{border-radius:12px}}
-@media(max-width:420px){.shell{padding:16px 10px 36px}.video-meta{flex-direction:column;align-items:flex-start}.timeline{gap:7px}.brand{font-size:12px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.youtube-holder{position:absolute;inset:0;z-index:1;background:#000}
-.youtube-holder iframe{width:100%;height:100%;border:0}
-.video-container.youtube-mode{min-height:200px}
+:root{color-scheme:dark;--void:#070a13;--surface:#111827;--surface2:#182238;--line:rgba(181,200,255,.14);--white:#f6f8ff;--muted:#9daac1;--violet:#a09aff;--aqua:#67f0d4;--danger:#ffa7ae;--radius:22px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html,body{margin:0;min-height:100%;background:var(--void);color:var(--white)}
+body{line-height:1.48;background:radial-gradient(ellipse 84% 42% at 49% -14%,#383360aa,transparent 73%),radial-gradient(ellipse 45% 26% at 95% 22%,#143f4940,transparent 80%),#080b14}
+button,input,select{font:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
+a{color:#bbb9ff}
 [hidden]{display:none!important}
+.app{max-width:1230px;margin:auto;padding:24px clamp(14px,3.3vw,46px) 50px}
+.topbar{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:37px}
+.identity{display:flex;gap:13px;align-items:center;font-size:13px;font-weight:900;letter-spacing:.18em}
+.mark{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:14px;background:linear-gradient(140deg,#bdb1ff,#687dff);color:#101128;box-shadow:0 10px 30px #7872ff3a;font-size:19px}
+.top-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.ver{font-size:10px;font-weight:850;letter-spacing:.13em;color:#a2aacf;border:1px solid #414762;border-radius:30px;padding:6px 10px}
+.connection{display:inline-flex;gap:8px;align-items:center;padding:9px 12px;border-radius:99px;border:1px solid #565176;background:#25223b;color:#ded9ff;font-size:11px;letter-spacing:.045em;font-weight:800}
+.connection::before{content:"";width:7px;height:7px;background:#aaa1ff;border-radius:50%;box-shadow:0 0 10px #978dff}
+.connection.online{border-color:#347763;background:#15362e;color:#9ff6d8}
+.connection.online::before{background:#64ebc7;box-shadow:0 0 10px #64ebc7}
+.connection.offline{border-color:#855060;background:#3a232d;color:#ffb9bd}
+.connection.offline::before{background:#ffa5b6;box-shadow:0 0 10px #ffa5b6}
+.hero{max-width:850px;margin:0 0 27px}
+.kicker{display:flex;align-items:center;gap:9px;color:#afa6ff;font-size:11px;font-weight:900;letter-spacing:.22em;text-transform:uppercase}
+.kicker::before{content:"";width:25px;height:1px;background:#afa6ff}
+h1{margin:12px 0 10px;font-size:clamp(31px,5.5vw,58px);font-weight:900;line-height:1.07;letter-spacing:-.055em;overflow-wrap:anywhere}
+.hero p{margin:0;color:#a4afc6;max-width:650px;font-size:clamp(13px,1.7vw,16px)}
+.stage{position:relative;border:1px solid #35405b;border-radius:26px;background:linear-gradient(160deg,#171d2e,#0d1321 64%);box-shadow:0 25px 100px #0008,0 1px 0 #ffffff10 inset;padding:clamp(10px,1.9vw,20px);overflow:hidden}
+.stage-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 4px 15px}
+.stage-title{display:flex;align-items:center;gap:10px;min-width:0}
+.stage-dot{width:10px;height:10px;border-radius:50%;background:#95a0ff;box-shadow:0 0 22px #8e8cff96;flex:none}
+.stage-name{font-size:13px;font-weight:850;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.stage-sub{font-size:11px;color:#92a2bf}
+.stage-actions{display:flex;gap:9px;align-items:center}
+.mode-chip{color:#bbb4ff;background:#2a2750;border:1px solid #4f4a81;border-radius:8px;padding:5px 9px;font-weight:800;font-size:10px;letter-spacing:.09em}
+.btn-small{border:1px solid #404e67;color:#dbe5fd;background:#26334b;border-radius:10px;padding:8px 11px;font-size:12px;font-weight:800;min-height:38px}
+.stage-media{width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
+.screen{position:relative;width:100%;aspect-ratio:16/9;background:#02040a;border-radius:15px;overflow:hidden;box-shadow:0 12px 55px #0009}
+video{height:100%;width:100%;display:block;object-fit:contain;background:#02040a}
+.youtube-holder{position:absolute;inset:0;background:#000}
+.youtube-holder iframe{width:100%;height:100%;border:0}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:linear-gradient(140deg,#111c33,#070a15);z-index:3;text-align:center}
+.overlay-icon{font-size:40px;display:block;color:#a49aff}
+.overlay h2{margin:10px 0 8px;font-size:clamp(20px,3vw,29px);letter-spacing:-.045em}
+.overlay p{margin:0 0 19px;max-width:330px;font-size:13px;color:#aebad3}
+.btn{background:#252e44;border:1px solid #43516d;color:#eef4ff;border-radius:12px;font-size:13px;font-weight:800;min-height:46px;padding:11px 15px;transition:background .15s,transform .15s}
+.btn:hover{background:#354461}.btn:active{transform:scale(.98)}
+.btn-primary{background:linear-gradient(120deg,#b1a9ff,#827eff);border-color:#c1b8ff;color:#11142d;box-shadow:0 7px 24px #8079fa35}
+.btn-primary:hover{background:#bbb2ff}
+.btn-quiet{border-color:#37435a;background:#1a2537}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.toolbar{margin-top:13px;padding:0 4px 2px}
+.toolbar-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
+.source{display:flex;align-items:center;gap:9px;min-width:0;font-size:12px;font-weight:800;color:#eaf0ff}
+.source-mark{display:grid;place-items:center;width:25px;height:25px;border:1px solid #5a547e;border-radius:7px;background:#34304d;color:#e9e4ff;flex:none}
+.source span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.format{font-size:11px;color:#a3b3d1}
+.timeline{display:flex;align-items:center;gap:13px;margin:0 0 12px}
+.time{font-size:12px;color:#aebad3;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.seek{flex:1;width:0;accent-color:#9f99ff;min-height:22px;cursor:pointer}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.controls .play{padding-left:19px;padding-right:19px;min-width:164px}
+.spacer{flex:1}
+.quality{border:1px solid #48536e;background:#202b3e;color:#eff3ff;border-radius:11px;font-size:12px;min-height:46px;max-width:165px;padding:8px}
+.status{display:flex;gap:11px;align-items:flex-start;margin:17px 3px 0;border:1px solid #343d5f;border-radius:13px;padding:13px 14px;background:#1c2440;color:#d5dcff;font-size:12px;line-height:1.5}
+.status .status-indicator{width:7px;height:7px;margin-top:6px;background:#b1a5ff;box-shadow:0 0 14px #8d83ff;flex:none;border-radius:50%}
+.status.warn{background:#3a252e;color:#ffe2e4;border-color:#955563}
+.status.warn .status-indicator{background:#ffa7ae;box-shadow:none}
+.status-content{flex:1}
+.close-theater{display:none}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:17px 0}
+.stat{padding:16px 17px;border:1px solid #303c56;border-radius:15px;background:#141c2d}
+.stat-label{font-size:10px;font-weight:850;letter-spacing:.12em;text-transform:uppercase;color:#99a7c3}
+.stat-value{margin-top:7px;font-size:13px;font-weight:800;color:#e8eeff;word-break:break-word}
+.details{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}
+.info{padding:20px;border:1px solid #2c3953;background:#141c2d;border-radius:16px}
+.info h2{margin:0 0 8px;font-size:15px}
+.info p{margin:0;color:#a7b4cd;font-size:13px;line-height:1.75}
+.tips{display:flex;gap:10px;align-items:center;margin:12px 0 0;color:#99afd6;font-size:12px}
+.about-link{color:#c2b7ff;font-size:12px;text-decoration:none;font-weight:750}
+.about-link:hover{text-decoration:underline}
+.footer{font-size:11px;color:#8090ac;margin-top:25px;line-height:1.7}
+body.theater-open{overflow:hidden}
+body.theater-open .stage, .stage:fullscreen{
+ position:fixed;inset:0;z-index:9000;border:0;border-radius:0;margin:0;padding:calc(8px + env(safe-area-inset-top)) clamp(10px,2.2vw,30px) calc(10px + env(safe-area-inset-bottom));background:#040609;box-shadow:none;
+ display:flex;flex-direction:column;gap:0;min-height:0
+}
+body.theater-open .stage-head,.stage:fullscreen .stage-head{flex:none;margin:0 0 7px;min-height:32px}
+body.theater-open .stage-media,.stage:fullscreen .stage-media{flex:1;min-height:0;overflow:hidden}
+body.theater-open .screen,.stage:fullscreen .screen{width:min(100%,calc((100dvh - 220px)*1.77777778));max-width:100%;max-height:100%;aspect-ratio:16/9;height:auto;min-height:0;border-radius:4px}
+body.theater-open .toolbar,.stage:fullscreen .toolbar{width:100%;max-width:1240px;margin:0 auto;flex:none}
+body.theater-open .status,.stage:fullscreen .status{display:none}
+body.theater-open .close-theater,.stage:fullscreen .close-theater{display:inline-flex}
+body.theater-open #full,.stage:fullscreen #full{display:none}
+body.theater-open .format,.stage:fullscreen .format{display:none}
+body.theater-open .btn,.stage:fullscreen .btn{min-height:40px;padding:8px 12px}
+body.theater-open .quality,.stage:fullscreen .quality{min-height:40px}
+body.theater-open .toolbar-top,.stage:fullscreen .toolbar-top{margin:2px 0 6px}
+body.theater-open .timeline,.stage:fullscreen .timeline{margin:0 0 5px}
+@media(max-width:730px){
+ .app{padding:15px 11px 38px}.topbar{margin-bottom:24px}.identity{font-size:11px;letter-spacing:.12em}.mark{width:37px;height:37px}
+ .hero{margin-bottom:20px}.stage{padding:10px;border-radius:18px}.stage-head{margin:1px 3px 11px}.stage-sub{display:none}
+ .controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+ .controls .btn{font-size:11px;min-width:0;padding:9px 5px}
+ .controls .play{grid-column:span 2;min-width:0;padding:9px 8px}
+ .controls .spacer{display:none}.controls .quality{grid-column:span 2;max-width:none;width:100%;font-size:11px}
+ #full{grid-column:span 2}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:last-child{grid-column:span 2}
+ .details{grid-template-columns:1fr}
+ body.theater-open .stage,.stage:fullscreen{padding:calc(4px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom))}
+ body.theater-open .screen,.stage:fullscreen .screen{width:min(100%,calc((100dvh - 235px)*1.77777778))}
+ body.theater-open .stage-name,.stage:fullscreen .stage-name{max-width:43vw}
+ body.theater-open .controls,.stage:fullscreen .controls{gap:5px}
+ body.theater-open .controls .btn,.stage:fullscreen .controls .btn{min-height:38px}
+}
+@media(max-width:410px){.stage-name{font-size:11px}.mode-chip{display:none}.timeline{gap:7px}.time{font-size:10px}}
+@media(orientation:landscape) and (max-height:530px){
+ body.theater-open .stage,.stage:fullscreen{padding:2px 8px 3px}
+ body.theater-open .stage-head,.stage:fullscreen .stage-head{min-height:25px;margin-bottom:2px}
+ body.theater-open .stage-media,.stage:fullscreen .stage-media{align-items:center}
+ body.theater-open .screen,.stage:fullscreen .screen{width:min(100%,calc((100dvh - 135px)*1.77777778))}
+ body.theater-open .toolbar-top,.stage:fullscreen .toolbar-top{display:none}
+ body.theater-open .timeline,.stage:fullscreen .timeline{margin:2px 0}
+ body.theater-open .controls .btn,.stage:fullscreen .controls .btn{min-height:32px;padding:5px 8px}
+ body.theater-open .quality,.stage:fullscreen .quality{min-height:32px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
-<body><div class="shell">
-<nav><div class="brand"><div class="brand-logo" aria-hidden="true">▶</div><span>CINEMA ZERO</span></div><span class="connection" id="connection">● CONECTANDO</span></nav>
-<header class="hero"><div class="eyebrow">Watch party · Sin Internet para invitados</div><h1>__ROOM_TITLE__</h1><p class="lead">Una experiencia de cine compartida. El anfitrión transmite; vosotros disfrutáis juntos a través de Wi-Fi local.</p></header>
+<body>
+<div class="app">
+<header class="topbar">
+ <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
+ <div class="top-right"><span class="ver">STUDIO 0.5</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+</header>
+<div class="hero">
+ <div class="kicker">Tu cine privado · Wi-Fi local</div>
+ <h1>__ROOM_TITLE__</h1>
+ <p>Una sola sesión. Una experiencia visual compartida. Reproduce, sincroniza y disfruta sin cuentas adicionales.</p>
+</div>
 <main>
-<section class="stage" aria-label="Reproductor compartido">
-<div class="video-container">
-<video id="movie" playsinline preload="metadata" aria-label="Vídeo de la sala"></video>
-<div id="youtubeHolder" class="youtube-holder" hidden><div id="youtubePlayer"></div></div>
-<div class="overlay" id="overlay"><div class="overlay-inner"><div class="overlay-icon" aria-hidden="true">✦</div><h2>Todo listo para ver juntos</h2><p>Pulsa para activar la reproducción y el sonido en este dispositivo.</p><button id="join" class="primary">▶ Entrar al cine</button></div></div>
-</div>
-<div class="video-meta"><strong id="source">Cargando contenido…</strong><span id="mode">Conexión local segura por enlace privado</span></div>
-<div class="timeline"><span id="elapsed">00:00</span><input id="seek" type="range" min="0" max="100" step=".1" value="0" aria-label="Posición de reproducción"><span id="duration">00:00</span></div>
-<div class="controls">
-<button id="back" aria-label="Retroceder 10 segundos">−10 s</button>
-<button id="play">▶ Reproducir para todos</button>
-<button id="pause">Ⅱ Pausa</button>
-<button id="forward" aria-label="Avanzar 10 segundos">+10 s</button>
-<span class="spacer"></span>
-<select id="quality" aria-label="Calidad de vídeo" title="Calidad de la fuente"><option value="-1">Calidad auto</option></select>
-<button id="sync">↻ Sincronizar</button>
-<button id="full">⛶ Pantalla completa</button>
-</div>
-<div id="status" role="status" aria-live="polite">Conectando con la sala…</div>
+<section class="stage" id="stage" aria-label="Sala de cine y reproductor">
+ <div class="stage-head">
+  <div class="stage-title"><span class="stage-dot" aria-hidden="true"></span><div><div class="stage-name">CINEMA ZERO · Sala privada</div><div class="stage-sub">El anfitrión dirige. Todos ven juntos.</div></div></div>
+  <div class="stage-actions"><span id="modeChip" class="mode-chip">LOCAL</span><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
+ </div>
+ <div class="stage-media">
+  <div class="screen" id="screen">
+   <video id="movie" playsinline preload="metadata" aria-label="Vídeo compartido"></video>
+   <div id="youtubeHolder" class="youtube-holder" hidden><div id="youtubePlayer"></div></div>
+   <div class="overlay" id="overlay">
+    <div><span class="overlay-icon" aria-hidden="true">✦</span><h2>El cine empieza aquí</h2><p>Tu sala está conectando. El vídeo aparecerá cuando esté preparado.</p><button id="join" class="btn btn-primary">▶ Entrar al cine</button></div>
+   </div>
+  </div>
+ </div>
+ <div class="toolbar">
+  <div class="toolbar-top">
+   <div class="source"><span class="source-mark" aria-hidden="true">▶</span><span id="source">Preparando contenido…</span></div>
+   <span class="format" id="mode">Compartiendo con tu familia</span>
+  </div>
+  <div class="timeline">
+   <span class="time" id="elapsed">00:00</span>
+   <input id="seek" class="seek" type="range" min="0" max="100" step=".1" value="0" aria-label="Posición compartida del vídeo">
+   <span class="time" id="duration">00:00</span>
+  </div>
+  <div class="controls">
+   <button class="btn btn-quiet" id="back" title="Retroceder 10 segundos">−10 s</button>
+   <button class="btn btn-primary play" id="play">▶ Reproducir</button>
+   <button class="btn btn-quiet" id="pause">Ⅱ Pausar</button>
+   <button class="btn btn-quiet" id="forward" title="Avanzar 10 segundos">+10 s</button>
+   <span class="spacer"></span>
+   <button class="btn btn-quiet" id="sound" title="Silenciar este dispositivo">♫ Sonido</button>
+   <select id="quality" class="quality" aria-label="Calidad de imagen"><option value="-1">Calidad auto</option></select>
+   <button class="btn btn-quiet" id="sync" title="Sincronizar mi reproducción">↻ Sync</button>
+   <button class="btn btn-quiet" id="full" title="Ampliar sin perder los controles">⛶ Modo cine</button>
+  </div>
+ </div>
+ <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
-<div class="stats" aria-label="Estado de reproducción">
-<div class="stat"><span class="stat-label">Sala</span><span id="partyState" class="stat-value">Esperando…</span></div>
-<div class="stat"><span class="stat-label">Conexión</span><span id="latency" class="stat-value">Comprobando red local</span></div>
-<div class="stat"><span class="stat-label">Resolución</span><span id="resolution" class="stat-value">Según origen</span></div>
-</div>
-<aside class="info"><h2>✦ Ver juntos, sin gastar datos en el móvil invitado</h2><p>Conéctate al Wi-Fi del anfitrión, incluso cuando aparezca «sin Internet». El anfitrión necesita conexión exterior únicamente si el vídeo es online. Los controles afectan a toda la sala; «Entrar al cine» solo activa tu propia reproducción.</p></aside>
+<section class="stats" aria-label="Datos de reproducción">
+ <div class="stat"><div class="stat-label">Reproducción</div><div class="stat-value" id="partyState">Esperando vídeo</div></div>
+ <div class="stat"><div class="stat-label">Conexión local</div><div class="stat-value" id="latency">Sin medir</div></div>
+ <div class="stat"><div class="stat-label">Calidad real</div><div class="stat-value" id="resolution">Según la fuente</div></div>
+</section>
+<section class="details">
+ <div class="info"><h2>Diseñado para compartir momentos</h2><p id="sourceHelp">Para usar la sala, conecta los dispositivos a la misma Wi-Fi. Los botones de CINEMA ZERO sincronizan la reproducción entre participantes. El modo cine amplía la experiencia sin ocultar los controles.</p></div>
+ <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Abrir vídeo en YouTube</a></div></div>
+</section>
 </main>
-<footer>CINEMA ZERO · 0.4 PRO · Vídeo sin transcodificación: la calidad máxima depende del origen, de la señal Wi-Fi y del dispositivo. No admite contenidos protegidos con DRM.</footer>
+<footer class="footer">CINEMA ZERO · 0.5 STUDIO · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
 const token='__ROOM_TOKEN__',format='__ROOM_FORMAT__',youtubeId='__YOUTUBE_ID__';
 const isYouTube=format==='youtube';
-const video=document.getElementById('movie'),seek=document.getElementById('seek');
-const statusEl=document.getElementById('status'),conn=document.getElementById('connection');
-const overlay=document.getElementById('overlay'),quality=document.getElementById('quality');
-const party=document.getElementById('partyState'),latency=document.getElementById('latency');
-const elapsed=document.getElementById('elapsed'),duration=document.getElementById('duration');
-const resolution=document.getElementById('resolution'),ytHolder=document.getElementById('youtubeHolder');
-let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null;
-let hls=null,mediaReady=false,yt=null;
-function stamp(t){
- if(!Number.isFinite(t))return '--:--';
- const n=Math.floor(Math.max(0,t));
- return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+const el=id=>document.getElementById(id);
+const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
+const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');
+const connection=el('connection'),status=el('status'),statusText=el('statusText');
+let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,yt=null;
+let mediaReady=false,mediaError=null,playingAt=0,muted=false,lastPlayCommandAt=0;
+let focusActive=false,localSeekingAt=0;
+
+function stamp(time){
+ if(!Number.isFinite(time))return '--:--';
+ const sec=Math.floor(Math.max(0,time));
+ const hour=Math.floor(sec/3600),min=Math.floor((sec%3600)/60),seconds=sec%60;
+ const clock=String(min).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
+ return hour>0?String(hour)+':'+clock:clock;
 }
-function show(message,warn=false){statusEl.textContent=message;statusEl.classList.toggle('warn',warn)}
-function getTime(){
+function show(text,warn=false){
+ if(mediaError&&!warn)return;
+ statusText.textContent=text;status.classList.toggle('warn',warn);
+}
+function setMediaError(text){
+ mediaError=text;
+ show(text,true);
+}
+function timeNow(){
  try{return isYouTube?(yt&&mediaReady?yt.getCurrentTime()||0:0):(video.currentTime||0)}
  catch(e){return 0}
 }
-function getDuration(){
+function durationNow(){
  try{return isYouTube?(yt&&mediaReady?yt.getDuration()||0:0):video.duration}
  catch(e){return 0}
 }
-function isLive(){const d=getDuration();return !Number.isFinite(d)||d===Infinity}
-function isPaused(){
- if(isYouTube){
-  try{return !(yt&&mediaReady&&yt.getPlayerState()===1)}catch(e){return true}
- }
+function liveNow(){const d=durationNow();return !Number.isFinite(d)||d===Infinity}
+function pausedNow(){
+ if(isYouTube){try{return !(yt&&mediaReady&&yt.getPlayerState()===1)}catch(e){return true}}
  return video.paused;
 }
-function playLocal(){
- if(isYouTube){if(yt&&mediaReady){try{yt.playVideo()}catch(e){}}return}
- video.play().catch(()=>show('Toca el reproductor para autorizar el sonido.',true));
+function playingLocal(){
+ if(!mediaReady||mediaError)return;
+ if(isYouTube){try{yt.playVideo()}catch(e){};return}
+ video.play().catch(()=>show('Pulsa Reproducir para autorizar el audio en este navegador.',true));
 }
-function pauseLocal(){
- if(isYouTube){if(yt&&mediaReady){try{yt.pauseVideo()}catch(e){}}return}
+function pausedLocal(){
+ if(!mediaReady)return;
+ if(isYouTube){try{yt.pauseVideo()}catch(e){};return}
  video.pause();
 }
-function seekLocal(t){
- const target=Math.max(0,Number.isFinite(t)?t:0);
- if(isYouTube){if(yt&&mediaReady)try{yt.seekTo(target,true)}catch(e){};return}
- try{video.currentTime=target}catch(e){}
+function seekLocal(position){
+ if(!mediaReady)return;
+ const pos=Math.max(0,Number.isFinite(position)?position:0);
+ if(isYouTube){try{yt.seekTo(pos,true)}catch(e){};return}
+ try{video.currentTime=pos}catch(e){}
 }
-function updateTime(){
- const d=getDuration();
- elapsed.textContent=stamp(getTime());
- duration.textContent=isLive()?'EN DIRECTO':stamp(d);
- const seekable=Number.isFinite(d)&&d>0;
- seek.disabled=!seekable;
- if(seekable){seek.max=String(d);if(!dragging)seek.value=String(getTime())}
+function limitTime(t){
+ if(!Number.isFinite(t))return 0;
+ const d=durationNow();
+ return Math.max(0,Number.isFinite(d)&&d>0?Math.min(t,d):t);
 }
-function onReady(){mediaReady=true;updateTime();poll(true)}
-function youtubeError(code){
- const reason=code===153?'YouTube exige identificar la página (error 153). Prueba desde Chrome con acceso a Internet compartido.'
-  :code===101||code===150?'El autor no permite reproducir este vídeo incrustado.'
-  :code===100?'Vídeo privado, eliminado o no disponible.'
-  :code===2?'El enlace de YouTube es incorrecto.'
-  :'YouTube no pudo reproducir el vídeo (error '+code+').';
- show(reason,true);
+function updateProgress(){
+ const d=durationNow(),t=timeNow();
+ el('elapsed').textContent=stamp(t);
+ el('duration').textContent=liveNow()?'EN DIRECTO':stamp(d);
+ const canSeek=Number.isFinite(d)&&d>0&&mediaReady;
+ seek.disabled=!canSeek;
+ if(canSeek){seek.max=String(d);if(!dragging)seek.value=String(t)}
 }
-function setupYoutube(){
- if(!/^[A-Za-z0-9_-]{11}$/.test(youtubeId)){show('Identificador de YouTube no válido.',true);return}
+function setSourceInfo(){
+ if(isYouTube){
+  el('source').textContent='YouTube · reproductor oficial';
+  el('mode').textContent='Internet compartido en todos los dispositivos';
+  el('modeChip').textContent='YOUTUBE';
+  el('quality').hidden=true;
+  el('resolution').textContent='Adaptativa · YouTube';
+  el('externalLink').href='https://www.youtube.com/watch?v='+youtubeId;
+  el('externalLink').hidden=false;
+  el('sourceHelp').textContent='CINEMA ZERO controla la sesión, mientras que YouTube reproduce directamente en cada dispositivo. Puedes usar Reproducir, Pausar, +10 s, −10 s y Modo cine sin perder tus controles.';
+  el('sourceNotes').textContent='Cada invitado debe tener acceso a YouTube mediante el Internet compartido del anfitrión. Para cambiar subtítulos o ajustes propios de YouTube, abre el vídeo en YouTube. Su marca y anuncios permanecen visibles cuando corresponda.';
+  return;
+ }
+ el('source').textContent=format==='hls'?'Vídeo HLS · calidad adaptativa':'Vídeo local / MP4';
+ el('mode').textContent=format==='hls'?'El anfitrión retransmite los segmentos':'Sin Internet para los invitados';
+ el('modeChip').textContent=format==='hls'?'HLS LIVE':'MP4 LOCAL';
+ if(format==='mp4')el('quality').hidden=true;
+}
+function ytError(code){
+ const message=code===153?'YouTube no ha podido identificar el origen de la página (153). Comprueba Chrome y la red.'
+  :code===101||code===150?'Este vídeo no permite reproducción incrustada.'
+  :code===100?'Este vídeo es privado, está eliminado o no está disponible.'
+  :code===2?'El enlace del vídeo no es válido.'
+  :'YouTube ha rechazado la reproducción (error '+code+').';
+ setMediaError(message);
+}
+function initializeYoutube(){
+ if(!/^[a-zA-Z0-9_-]{11}$/.test(youtubeId)){setMediaError('Identificador YouTube inválido.');return}
  video.hidden=true;ytHolder.hidden=false;
- document.querySelector('.video-container').classList.add('youtube-mode');
- quality.hidden=true;
- document.getElementById('source').textContent='YouTube · reproductor oficial';
- document.getElementById('mode').textContent='Internet compartido del anfitrión';
- document.querySelector('.info h2').textContent='YouTube necesita Internet, pero no datos propios';
- document.querySelector('.info p').textContent='Conecta el móvil invitado al punto de acceso del anfitrión y verifica que puede abrir youtube.com. Los dos navegadores cargan el vídeo desde YouTube; CINEMA ZERO solo sincroniza los controles por la Wi-Fi local. No retransmite, guarda ni descifra sus vídeos. Utiliza los botones de la sala para reproducir, pausar y avanzar para todos.';
- document.querySelector('footer').textContent='CINEMA ZERO 0.4 PRO · YouTube IFrame Player oficial · YouTube puede restringir la reproducción de ciertos vídeos. Internet compartido obligatorio en todos los participantes.';
- // A public referrer and the real page origin identify this player to YouTube.
+ screen.classList.add('youtube-mode');
  window.onYouTubeIframeAPIReady=function(){
+  if(!window.YT||!window.YT.Player){setMediaError('No se pudo cargar la API de YouTube.');return}
   yt=new window.YT.Player('youtubePlayer',{
    width:'100%',height:'100%',videoId:youtubeId,
-   playerVars:{playsinline:1,controls:1,rel:0,origin:window.location.origin},
+   // controls=0 and fs=0 are official YouTube IFrame API parameters.
+   // Our custom controls remain outside the player, including in Cinema Mode.
+   playerVars:{playsinline:1,controls:0,fs:0,disablekb:1,rel:0,origin:window.location.origin},
    events:{
-    onReady:()=>{mediaReady=true;resolution.textContent='Calidad gestionada por YouTube';poll(true)},
-    onError:e=>youtubeError(e.data),
-    onAutoplayBlocked:()=>show('Toca Reproducir en esta página o en el reproductor de YouTube.',true),
-    onStateChange:()=>updateTime()
+    onReady:()=>{mediaReady=true;overlay.hidden=true;updateProgress();poll(true)},
+    onError:event=>ytError(event.data),
+    onAutoplayBlocked:()=>show('Toca Reproducir para autorizar la reproducción en este dispositivo.',true),
+    onStateChange:()=>updateProgress()
    }
   });
  };
- const script=document.createElement('script');
- script.src='https://www.youtube.com/iframe_api';
- script.onerror=()=>show('No se puede acceder a YouTube. Comprueba que este móvil tenga Internet mediante el hotspot.',true);
- document.head.appendChild(script);
- setTimeout(()=>{if(!mediaReady)show('YouTube no ha respondido. Verifica que este móvil tenga Internet y que el vídeo permita incrustación.',true)},12000);
+ const js=document.createElement('script');js.src='https://www.youtube.com/iframe_api';
+ js.onerror=()=>setMediaError('No se puede alcanzar YouTube. Comprueba el Internet compartido del móvil.');
+ document.head.appendChild(js);
+ setTimeout(()=>{if(!mediaReady&&!mediaError)show('YouTube tarda en responder. Comprueba la Wi-Fi y que el vídeo permita reproducción incrustada.',true)},12000);
 }
-function setup(){
- if(isYouTube){setupYoutube();return}
- document.getElementById('source').textContent=format==='hls'?'Emisión HLS adaptativa':'Vídeo · Fuente original';
- document.getElementById('mode').textContent=format==='hls'?'HLS online → Wi-Fi local':'Vídeo compartido → Wi-Fi local';
- if(format!=='hls'){video.src='/media/'+token;return}
- const url='/hls/'+token+'/master.m3u8';
- if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=url;return}
- const lib=document.createElement('script');lib.src='/vendor/hls.min.js';
- lib.onload=()=>{
-  if(!window.Hls||!Hls.isSupported()){show('Tu navegador no admite HLS.',true);return}
-  hls=new Hls({enableWorker:false,lowLatencyMode:false,capLevelToPlayerSize:true,maxBufferLength:30});
+function initializeHls(){
+ const master='/hls/'+token+'/master.m3u8';
+ if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=master;return}
+ const js=document.createElement('script');js.src='/vendor/hls.min.js';
+ js.onload=()=>{
+  if(!window.Hls||!Hls.isSupported()){setMediaError('Este navegador no permite reproducir HLS.');return}
+  hls=new Hls({enableWorker:false,capLevelToPlayerSize:true,lowLatencyMode:false,maxBufferLength:30});
   hls.on(Hls.Events.MANIFEST_PARSED,(_,data)=>{
-   quality.replaceChildren(new Option('Calidad auto','-1'));
-   data.levels.forEach((l,i)=>quality.add(new Option((l.height?l.height+'p':'Pista '+(i+1))+' · '+Math.round((l.bitrate||0)/1000)+' kbps',String(i))));
-   mediaReady=true;poll(true);
+   quality.replaceChildren(new Option('Calidad automática','-1'));
+   data.levels.forEach((level,i)=>quality.add(new Option((level.height?level.height+'p':'Pista '+(i+1))+' · '+Math.round((level.bitrate||0)/1000)+' kb/s',String(i))));
+   mediaReady=true;overlay.hidden=true;updateProgress();poll(true);
   });
   hls.on(Hls.Events.ERROR,(_,data)=>{
-   if(data.fatal){show('HLS: '+data.details,true);if(data.type===Hls.ErrorTypes.NETWORK_ERROR)hls.startLoad()}
+   if(data.fatal){setMediaError('No se pudo reproducir HLS ('+data.details+').')}
   });
-  hls.loadSource(url);hls.attachMedia(video);
+  hls.loadSource(master);hls.attachMedia(video);
  };
- lib.onerror=()=>show('Falta el módulo HLS. Usa la APK compilada desde GitHub Actions.',true);
- document.head.appendChild(lib);
+ js.onerror=()=>setMediaError('La biblioteca HLS no está disponible en esta APK.');
+ document.head.appendChild(js);
+}
+function initialize(){
+ setSourceInfo();
+ if(isYouTube){initializeYoutube();return}
+ if(format==='hls'){initializeHls();return}
+ video.src='/media/'+token;
 }
 quality.onchange=()=>{if(hls)hls.currentLevel=Number(quality.value)};
-video.onloadedmetadata=onReady;
-video.ontimeupdate=updateTime;
-video.onresize=()=>{if(!isYouTube)resolution.textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
-video.onerror=()=>{if(!isYouTube)show('No se puede reproducir esta fuente MP4/HLS.',true)};
-function clampPosition(t){
- if(!Number.isFinite(t))return 0;
- const d=getDuration();return Math.max(0,Number.isFinite(d)&&d>0?Math.min(t,d):t);
-}
-async function apply(s,force=false){
- if(!s||!Number.isFinite(s.position))return;
- lastState=s;const revised=s.revision!==lastRevision;lastRevision=s.revision;
- const drift=Math.abs(getTime()-s.position);
- if(mediaReady&&!dragging&&!isLive()&&(force?drift>.6:drift>1.8||(revised&&drift>.65)))seekLocal(clampPosition(s.position));
- party.textContent=s.playing?'● Reproduciendo juntos':'Ⅱ En pausa';
- updateTime();
- if(!s.playing){
-  if(!isPaused())pauseLocal();
-  show('La sala está en pausa.');return;
+video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();poll(true)};
+video.ontimeupdate=updateProgress;
+video.onresize=()=>{if(!isYouTube)el('resolution').textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
+video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. Prueba MP4 H.264/AAC o HLS sin DRM.')};
+
+async function apply(shared,force=false){
+ if(!shared||!Number.isFinite(shared.position))return;
+ lastState=shared;
+ const revisionChanged=shared.revision!==lastRevision;lastRevision=shared.revision;
+ el('partyState').textContent=shared.playing?'▶ Reproduciendo':'Ⅱ En pausa';
+ if(!mediaReady){if(!mediaError)show('Preparando la fuente de vídeo…');return}
+ if(!dragging&&Date.now()-localSeekingAt>550&&!liveNow()){
+  const delta=Math.abs(timeNow()-shared.position);
+  if((force&&delta>0.8)||delta>2.3||(revisionChanged&&delta>0.8)){
+   localSeekingAt=Date.now();seekLocal(limitTime(shared.position));
+  }
+ }
+ updateProgress();
+ if(!shared.playing){
+  lastPlayCommandAt=0;
+  if(!pausedNow())pausedLocal();
+  show('Sala pausada. Puedes reanudarla desde Reproducir.');
+  return;
  }
  if(!joined){
-  if(!isPaused())pauseLocal();
-  show('Pulsa «Entrar al cine» para activar el vídeo y el sonido.');return;
+  if(!pausedNow())pausedLocal();
+  show('Pulsa Reproducir para iniciar en este dispositivo.');
+  return;
  }
- if(!mediaReady){show('Preparando el vídeo…');return}
- if(isPaused()){
-  playLocal();
-  show(isYouTube?'YouTube · Si el navegador bloquea el inicio, pulsa Play en el vídeo.':'Reproduciendo · Sincronización activa');
- } else show('Reproduciendo · Sincronización activa');
+ if(pausedNow()){
+  // YouTube's buffering state (3) is not a pause; avoid retry storms.
+  let buffering=false;
+  if(isYouTube)try{buffering=yt.getPlayerState()===3}catch(e){}
+  if(!buffering&&Date.now()-lastPlayCommandAt>2800){
+   lastPlayCommandAt=Date.now();
+   playingLocal();
+  }
+ }
+ show('Reproducción compartida · sincronización local activa');
 }
 async function poll(force=false){
- if(polling)return;polling=true;const start=performance.now();
+ if(polling)return;
+ polling=true;const started=performance.now();
  try{
-  const r=await fetch('/api/state/'+token,{cache:'no-store'});
-  if(!r.ok)throw Error('HTTP '+r.status);
-  const s=await r.json();
-  conn.textContent='● SALA ACTIVA';conn.className='connection online';
-  latency.textContent=Math.round(performance.now()-start)+' ms · Red local';
-  await apply(s,force);
+  const response=await fetch('/api/state/'+token,{cache:'no-store'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const shared=await response.json();
+  connection.textContent='SALA CONECTADA';connection.className='connection online';
+  el('latency').textContent=Math.round(performance.now()-started)+' ms · LAN';
+  await apply(shared,force);
  }catch(e){
-  conn.textContent='● SIN CONEXIÓN';conn.className='connection offline';
-  show('Sin conexión con el anfitrión. Comprueba la Wi-Fi local.',true);
+  connection.textContent='SIN CONEXIÓN';connection.className='connection offline';
+  show('Se perdió la conexión con el anfitrión. Comprueba el Wi-Fi.',true);
  }finally{polling=false}
 }
-async function command(action,time){
+async function command(action,t){
  try{
-  const form=new URLSearchParams({action,time:String(Math.max(0,time))});
-  const r=await fetch('/api/control/'+token,{
-   method:'POST',
-   headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
-   body:form,cache:'no-store'
+  const data=new URLSearchParams({action:action,time:String(Math.max(0,t))});
+  const response=await fetch('/api/control/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},body:data,cache:'no-store'
   });
-  if(!r.ok)throw Error('HTTP '+r.status);
-  await apply(await r.json(),true);
- }catch(e){show('No se pudo sincronizar la sala: '+e.message,true)}
+  if(!response.ok)throw Error('HTTP '+response.status);
+  await apply(await response.json(),true);
+ }catch(e){show('No se pudo enviar el control compartido: '+e.message,true)}
 }
-document.getElementById('join').onclick=()=>{
- joined=true;overlay.classList.add('hidden');
- if(mediaReady&&lastState&&lastState.playing)playLocal();
+function join(){
+ joined=true;overlay.hidden=true;
+ if(lastState&&lastState.playing&&mediaReady)playingLocal();
  poll(true);
+}
+el('join').onclick=join;
+el('play').onclick=()=>{
+ joined=true;overlay.hidden=true;
+ if(mediaReady)playingLocal();
+ command('play',timeNow());
 };
-document.getElementById('play').onclick=()=>{
- joined=true;overlay.classList.add('hidden');
- if(mediaReady)playLocal();
- command('play',getTime());
-};
-document.getElementById('pause').onclick=()=>{pauseLocal();command('pause',getTime())};
-document.getElementById('back').onclick=()=>{if(!isLive())command('seek',clampPosition(getTime()-10))};
-document.getElementById('forward').onclick=()=>{if(!isLive())command('seek',clampPosition(getTime()+10))};
-document.getElementById('sync').onclick=()=>poll(true);
-document.getElementById('full').onclick=()=>{
- if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen();return}
- const node=isYouTube?ytHolder:video;
- if(node.requestFullscreen)node.requestFullscreen().catch(()=>{});
- else if(!isYouTube&&video.webkitEnterFullscreen)video.webkitEnterFullscreen();
+el('pause').onclick=()=>{const position=timeNow();pausedLocal();command('pause',position)};
+el('back').onclick=()=>{if(!liveNow())command('seek',limitTime(timeNow()-10))};
+el('forward').onclick=()=>{if(!liveNow())command('seek',limitTime(timeNow()+10))};
+el('sync').onclick=()=>poll(true);
+el('sound').onclick=()=>{
+ if(!mediaReady)return;
+ muted=!muted;
+ if(isYouTube){try{if(muted)yt.mute();else yt.unMute()}catch(e){}}
+ else video.muted=muted;
+ el('sound').textContent=muted?'♫ Silenciado':'♫ Sonido';
+ el('sound').setAttribute('aria-pressed',muted?'true':'false');
 };
 seek.onpointerdown=()=>dragging=true;
-seek.oninput=()=>{dragging=true;elapsed.textContent=stamp(Number(seek.value))};
-seek.onchange=()=>{dragging=false;if(!isLive())command('seek',Number(seek.value))};
-window.onfocus=()=>poll(true);
+seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value))};
+seek.onchange=()=>{dragging=false;if(!liveNow())command('seek',Number(seek.value))};
+
+function exitCinema(){
+ focusActive=false;document.body.classList.remove('theater-open');
+ if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ el('full').setAttribute('aria-pressed','false');
+}
+function enterCinema(){
+ focusActive=true;document.body.classList.add('theater-open');
+ el('full').setAttribute('aria-pressed','true');
+ // Fullscreen API needs a secure context. CSS cinema mode works over local HTTP,
+ // keeping room controls visible instead of entering YouTube iframe fullscreen.
+ if(window.isSecureContext&&document.fullscreenEnabled&&stage.requestFullscreen){
+  stage.requestFullscreen().catch(()=>{});
+ }
+}
+el('full').onclick=()=>{if(focusActive)exitCinema();else enterCinema()};
+el('closeTheater').onclick=exitCinema;
+document.addEventListener('fullscreenchange',()=>{
+ if(!document.fullscreenElement&&focusActive&&window.isSecureContext){exitCinema()}
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&focusActive){exitCinema();return}
+ if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
+ if(event.key==='f'||event.key==='F'){event.preventDefault();if(focusActive)exitCinema();else enterCinema()}
+});
+window.addEventListener('focus',()=>poll(true));
 window.addEventListener('pagehide',()=>{if(hls){hls.destroy();hls=null}});
-setInterval(()=>{if(!document.hidden){poll();updateTime()}},1000);
-setup();poll();
+setInterval(()=>{if(!document.hidden){poll();updateProgress()}},1000);
+initialize();poll();
 </script>
 </body></html>

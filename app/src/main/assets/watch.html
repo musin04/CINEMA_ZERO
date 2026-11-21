@@ -648,6 +648,7 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
   <p id="roomRole">Comprobando permisos de sala…</p>
  </div><button class="btn btn-quiet" id="renameGuest" type="button">✎ Mi nombre</button></div>
  <div id="participants" class="people-list" aria-live="polite">Esperando participantes…</div>
+ <div id="kickGuestTools" class="owner-tools" hidden aria-label="Administrar invitados conectados"></div>
  <div id="ownerTools" class="owner-tools" hidden>
   <span id="controlModeLabel">Control reservado al anfitrión</span>
   <button id="toggleGuestControls" class="btn btn-quiet" type="button">Permitir controles invitados</button>
@@ -732,7 +733,19 @@ function renderPeople(shared){
  el('roomRole').textContent=isHost?'Eres el anfitrión · acceso privado':
   'Eres invitado · controles '+(shared.guestControls?'permitidos':'del anfitrión');
  el('ownerTools').hidden=!isHost;
+ const kickTools=el('kickGuestTools');
+ kickTools.hidden=!isHost||!people.some(p=>!p.owner);
  if(isHost){
+  const buttons=people.filter(p=>!p.owner&&/^[a-zA-Z0-9_-]{12,64}$/.test(p.id||''))
+   .map(p=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='btn btn-quiet';
+    button.textContent='Expulsar · '+String(p.name||'Invitado');
+    button.setAttribute('aria-label','Expulsar a '+String(p.name||'Invitado'));
+    button.onclick=()=>kickGuest(p.id,p.name);
+    return button;
+   });
+  kickTools.replaceChildren(...buttons);
   const allow=shared.guestControls===true;
   el('controlModeLabel').textContent=allow?'Los invitados pueden controlar la reproducción':
    'Solo el anfitrión puede controlar la reproducción';
@@ -747,6 +760,22 @@ function renderPeople(shared){
  // Guests can still use Play to ACTIVATE their own device if playback
  // already started. They cannot start a paused room remotely.
  el('play').disabled=!can&&!shared.playing;
+}
+async function kickGuest(client,name){
+ if(!roomAuthorized||!isHost)return;
+ if(typeof window.confirm==='function'&&!window.confirm(
+   '¿Expulsar a '+String(name||'este invitado')+
+   '? Se cerrará su sesión actual y se bloqueará su dirección LAN 10 minutos.'))return;
+ try{
+  const response=await fetch('/api/kick/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},
+   body:new URLSearchParams({id:client}),credentials:'same-origin',cache:'no-store'
+  });
+  if(!response.ok)throw Error('HTTP '+response.status);
+  await apply(await response.json(),true);
+  show('Invitado expulsado; la sesión y sus retransmisiones LIVE han sido revocadas.');
+ }catch(e){show('No se pudo expulsar: '+String(e.message||e),true)}
 }
 async function enterPrivateRoom(code){
  if(joinAttemptInProgress)return;

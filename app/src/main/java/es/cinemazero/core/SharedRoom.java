@@ -10,6 +10,7 @@ import java.util.Iterator;
 /** Session state and source, no Android dependencies. */
 public final class SharedRoom {
     public final String token;
+    public final RoomAccess access=new RoomAccess();
     public final String title;
     public final File localFile;
     public final String remoteUrl;
@@ -19,13 +20,26 @@ public final class SharedRoom {
     private double anchorTime = 0.0;
     private long anchorNano = System.nanoTime();
     private long revision = 0;
+    private boolean guestControlsAllowed=false;
+
+    public synchronized void setGuestControls(boolean allow,boolean owner){
+        if(!owner)throw new SecurityException("Solo anfitrión");
+        guestControlsAllowed=allow;
+    }
+    public synchronized boolean canControl(boolean owner){
+        return owner||guestControlsAllowed;
+    }
     // Ephemeral LAN presence only. No accounts, IP addresses or persistence.
     private static final long PRESENCE_TTL_NANOS = 15_000_000_000L;
     private final Map<String, ClientPresence> clients = new LinkedHashMap<>();
     private static final class ClientPresence {
         String state;
+        String name;
+        boolean owner;
         long seenAt;
-        ClientPresence(String state, long seenAt) { this.state = state; this.seenAt = seenAt; }
+        ClientPresence(String state, String name, boolean owner, long seenAt) {
+            this.state = state;this.name=name;this.owner=owner;this.seenAt=seenAt;
+        }
     }
     private void expireClients(long now) {
         Iterator<ClientPresence> iterator = clients.values().iterator();
@@ -34,20 +48,27 @@ public final class SharedRoom {
         }
     }
     public synchronized Snapshot heartbeat(String client, String state) {
+        return heartbeat(client,state,"Invitado",false);
+    }
+    public synchronized Snapshot heartbeat(String client, String state, String name, boolean owner) {
         if (client == null || !client.matches("[A-Za-z0-9_-]{12,64}") ||
             state == null || !(state.equals("loading") || state.equals("ready") ||
                 state.equals("playing") || state.equals("blocked") || state.equals("error"))) {
             throw new IllegalArgumentException("Estado del invitado invalido");
         }
+        if(name==null)name="Invitado";
+        name=name.trim().replaceAll("[\\p{Cc}\\p{Cf}]", "");
+        if(name.isEmpty())name="Invitado";
+        if(name.length()>28)name=name.substring(0,28);
+        if(owner)name="Anfitrión";
         long now = System.nanoTime();
         expireClients(now);
         if (!clients.containsKey(client) && clients.size() >= 32) {
             throw new IllegalArgumentException("Sala con demasiados clientes");
         }
-        clients.put(client, new ClientPresence(state, now));
+        clients.put(client, new ClientPresence(state,name,owner,now));
         return snapshot();
     }
-
 
     public SharedRoom(String title, File localFile, String remoteUrl) {
         if ((localFile == null) == (remoteUrl == null)) {
@@ -83,8 +104,19 @@ public final class SharedRoom {
             if ("ready".equals(client.state) || "playing".equals(client.state)) readyClients++;
             if ("blocked".equals(client.state)) blockedClients++;
         }
+        StringBuilder people=new StringBuilder("[");
+        for(Map.Entry<String,ClientPresence> entry:clients.entrySet()){
+            ClientPresence participant=entry.getValue();
+            if(people.length()>1)people.append(',');
+            people.append("{"id":").append(json(entry.getKey()))
+                .append(","name":").append(json(participant.name))
+                .append(","state":").append(json(participant.state))
+                .append(","owner":").append(participant.owner).append('}');
+        }
+        people.append(']');
         return new Snapshot(playing, ended, positionNow(), revision,
-            clients.size(), readyClients, playingClients, blockedClients);
+            clients.size(), readyClients, playingClients, blockedClients,
+            guestControlsAllowed,people.toString());
     }
 
     /** Client requests are serialized; the server owns the playback clock. */
@@ -137,14 +169,28 @@ public final class SharedRoom {
         return snapshot();
     }
 
+    private static String json(String value){
+        StringBuilder out=new StringBuilder("\"");
+        for(int i=0;i<value.length();i++){
+            char c=value.charAt(i);
+            if(c=='\"'||c=='\\')out.append('\\');
+            if(c<32){out.append(' ');continue;}
+            out.append(c);
+        }
+        return out.append('\"').toString();
+    }
+
     public static final class Snapshot {
         public final boolean playing;
         public final boolean ended;
         public final double position;
         public final long revision;
         public final int connected, ready, playingClients, blocked;
+        public final boolean guestControls;
+        public final String participantsJson;
         private Snapshot(boolean playing, boolean ended, double position, long revision,
-                         int connected, int ready, int playingClients, int blocked) {
+                         int connected, int ready, int playingClients, int blocked,
+                         boolean guestControls,String participantsJson) {
             this.playing=playing;
             this.ended=ended;
             this.position=position;
@@ -153,12 +199,15 @@ public final class SharedRoom {
             this.ready=ready;
             this.playingClients=playingClients;
             this.blocked=blocked;
+            this.guestControls=guestControls;
+            this.participantsJson=participantsJson;
         }
         public String toJson() {
             return String.format(Locale.US,
-                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d}",
+                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s}",
                 playing ? "true" : "false", ended ? "true" : "false", position, revision,
-                connected, ready, playingClients, blocked);
+                connected, ready, playingClients, blocked, guestControls ? "true" : "false",
+                participantsJson);
         }
     }
 }

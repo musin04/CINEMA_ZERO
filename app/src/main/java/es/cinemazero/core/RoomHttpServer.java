@@ -103,6 +103,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/presence/"+room.token)||
                 path.equals("/api/control/"+room.token)||
                 path.equals("/api/permissions/"+room.token)||
+                path.equals("/api/kick/"+room.token)||
                 path.equals("/api/queue/"+room.token)||
                 path.equals("/api/live/"+room.token)||
                 path.equals("/ws/"+room.token)||
@@ -188,6 +189,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     try{
                         String action=form.get("action"),id=form.get("id");
                         if("offer".equals(action)){
+                            room.access.bindLivePeer(headers.get("cookie"),id);
                             String data=form.get("data");
                             if(data==null||data.length()>14000)throw new IllegalArgumentException("SDP grande");
                             String sdp=decodeLive(data,10000);
@@ -201,7 +203,9 @@ public final class RoomHttpServer implements AutoCloseable {
                             int line=Integer.parseInt(form.getOrDefault("line","-1"));
                             if(line<0||line>32)throw new IllegalArgumentException("MLine inválido");
                             bridge.candidate(id,mid,line,decodeLive(form.get("data"),2048));
-                        }else if("leave".equals(action))bridge.leave(id);
+                        }else if("leave".equals(action)){
+                            bridge.leave(id);room.access.removeLivePeer(headers.get("cookie"),id);
+                        }
                         else throw new IllegalArgumentException("Acción inválida");
                         respondBytes(output,200,"OK","application/json",
                             "{\"ok\":true}".getBytes(StandardCharsets.UTF_8),false);
@@ -211,6 +215,23 @@ public final class RoomHttpServer implements AutoCloseable {
                         respondText(output,409,"Conflict","Live Share no disponible");return;
                     }
                 }
+            } else if (path.equals("/api/kick/"+room.token) && method.equals("POST")) {
+                if(!sameOriginControl(headers)||
+                    !room.access.isOwner(headers.get("x-cinema-owner"))){
+                    respondText(output,403,"Forbidden","Solo anfitrión expulsa invitados");return;
+                }
+                Map<String,String> form=readFormBody(input,headers,160);
+                String client=form==null?null:form.get("id");
+                if(client==null||!room.isGuest(client)||!room.access.hasParticipant(client)){
+                    respondText(output,404,"Not Found","Invitado no conectado o no expulsable");return;
+                }
+                // Remove active HTTP/WS credentials and LIVE WebRTC peer streams.
+                java.util.Set<String> peers=room.access.revokeParticipant(client);
+                LiveSession live=liveSession;
+                if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){}}
+                SharedRoom.Snapshot result=room.kickParticipant(client);
+                respondBytes(output,200,"OK","application/json; charset=utf-8",
+                    result.toJson().getBytes(StandardCharsets.UTF_8),false);
             } else if (path.equals("/api/queue/"+room.token) && method.equals("POST")) {
                 if(!sameOriginControl(headers)||
                    !room.access.isOwner(headers.get("x-cinema-owner"))){
@@ -263,6 +284,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 Map<String,String> query=parseForm(new String(body,StandardCharsets.UTF_8));
                 try {
+                    room.access.bindPresence(headers.get("cookie"),query.get("id"));
                     SharedRoom.Snapshot info=room.heartbeat(query.get("id"),query.get("status"),
                         query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),
                         query.get("caps"));
@@ -270,6 +292,8 @@ public final class RoomHttpServer implements AutoCloseable {
                         info.toJson().getBytes(StandardCharsets.UTF_8),false);
                 } catch (IllegalArgumentException invalid) {
                     respondText(output,400,"Bad Request","Estado de invitado incorrecto");
+                } catch (SecurityException denied){
+                    respondText(output,403,"Forbidden","Identidad de invitado en uso");
                 }
             } else if (path.equals("/api/control/" + room.token) && method.equals("POST")) {
                 boolean owner=room.access.isOwner(headers.get("x-cinema-owner"));

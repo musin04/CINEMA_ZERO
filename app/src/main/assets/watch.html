@@ -665,37 +665,78 @@ video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. 
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
  lastState=shared;
- const revisionChanged=shared.revision!==lastRevision;lastRevision=shared.revision;
- el('partyState').textContent=shared.playing?'▶ Reproduciendo':'Ⅱ En pausa';
- if(!mediaReady){if(!mediaError)show('Preparando la fuente de vídeo…');return}
+ const revisionChanged=shared.revision!==lastRevision;
+ lastRevision=shared.revision;
+ const connected=Number.isFinite(shared.connected)?shared.connected:0;
+ const playingClients=Number.isFinite(shared.playingClients)?shared.playingClients:0;
+ const blockedClients=Number.isFinite(shared.blocked)?shared.blocked:0;
+ el('peers').textContent=connected+' conectados · '+playingClients+' reproduciendo';
+ const herePlaying=mediaReady&&!pausedNow();
+ if(!shared.playing){
+  el('partyState').textContent='Ⅱ Sala en pausa';
+ }else if(herePlaying){
+  el('partyState').textContent='▶ Reproduciendo aquí';
+ }else if(localBlocked){
+  el('partyState').textContent='⚠ Bloqueado en este móvil';
+ }else{
+  el('partyState').textContent='◷ Este móvil aún no reproduce';
+ }
+ activationPanel();
+ if(!mediaReady){
+  if(!mediaError)show('Preparando la fuente de vídeo…');
+  return;
+ }
  if(!dragging&&Date.now()-localSeekingAt>550&&!liveNow()){
   const delta=Math.abs(timeNow()-shared.position);
-  if((force&&delta>0.8)||delta>2.3||(revisionChanged&&delta>0.8)){
-   localSeekingAt=Date.now();seekLocal(limitTime(shared.position));
+  // Player time is a local measurement. Only the server's anchored clock
+  // is used to correct drift; paused/blocked clients do not rewrite it.
+  if((force&&delta>1.0)||delta>2.4||(revisionChanged&&delta>.9)){
+   localSeekingAt=Date.now();
+   seekLocal(limitTime(shared.position));
   }
  }
  updateProgress();
  if(!shared.playing){
   lastPlayCommandAt=0;
-  if(!pausedNow())pausedLocal();
-  show('Sala pausada. Puedes reanudarla desde Reproducir.');
+  if(!primePending&&!pausedNow())pausedLocal();
+  if(localVerified)show('Listo en este móvil. Esperando reproducción compartida.');
+  else show('Prepara este móvil una vez para activar su vídeo y sonido.');
   return;
  }
- if(!joined){
-  if(!pausedNow())pausedLocal();
-  show('Pulsa Reproducir para iniciar en este dispositivo.');
+ if(!joined||!localVerified){
+  // Allow autoplay only after a real user gesture in this browser.
+  // A remote Play command cannot grant permission on another device.
+  if(!pausedNow()&&!primePending)pausedLocal();
+  if(localBlocked)show('Reproducción bloqueada aquí. Pulsa Activar aquí en este móvil.',true);
+  else show('Sala iniciada · pulsa Activar aquí en este móvil para ver y escuchar.');
+  return;
+ }
+ if(localBlocked){
+  show('El navegador ha bloqueado el vídeo local. Pulsa Activar aquí.',true);
+  activationPanel();
   return;
  }
  if(pausedNow()){
-  // YouTube's buffering state (3) is not a pause; avoid retry storms.
   let buffering=false;
   if(isYouTube)try{buffering=yt.getPlayerState()===3}catch(e){}
-  if(!buffering&&Date.now()-lastPlayCommandAt>2800){
+  if(buffering){
+   show('YouTube está cargando en este móvil…');
+  }else if(Date.now()-lastPlayCommandAt>3500){
    lastPlayCommandAt=Date.now();
    playingLocal();
+   show('Solicitando inicio de reproducción a este móvil…');
+  }else{
+   show('Esperando confirmación real del reproductor local…');
   }
+  return;
  }
- show('Reproducción compartida · sincronización local activa');
+ if(connected>=2&&playingClients>=connected&&blockedClients===0){
+  show('Confirmado: '+playingClients+'/'+connected+' dispositivos reproduciendo.');
+ }else if(connected>=2){
+  show('Reproduciendo aquí · '+playingClients+'/'+connected+' dispositivos confirmados.');
+ }else{
+  show('Reproduciendo aquí · esperando a otros dispositivos.');
+ }
 }
 async function poll(force=false){
  if(polling)return;
@@ -707,6 +748,7 @@ async function poll(force=false){
   connection.textContent='SALA CONECTADA';connection.className='connection online';
   el('latency').textContent=Math.round(performance.now()-started)+' ms · LAN';
   await apply(shared,force);
+  sendPresence();
  }catch(e){
   connection.textContent='SIN CONEXIÓN';connection.className='connection offline';
   show('Se perdió la conexión con el anfitrión. Comprueba el Wi-Fi.',true);
@@ -722,22 +764,45 @@ async function command(action,t){
   await apply(await response.json(),true);
  }catch(e){show('No se pudo enviar el control compartido: '+e.message,true)}
 }
-function join(){
- joined=true;overlay.hidden=true;
- if(lastState&&lastState.playing&&mediaReady)playingLocal();
- poll(true);
-}
-el('join').onclick=join;
-el('play').onclick=()=>{
- joined=true;overlay.hidden=true;
- // Joining an already playing room must never rewind everybody to this device's position.
+function activateHere(){
+ if(!mediaReady){
+  activationPanel();
+  show('El vídeo todavía está cargando. Vuelve a tocar Activar cuando esté preparado.',true);
+  return;
+ }
+ joined=true;localBlocked=false;activationAttemptAt=Date.now();
+ overlay.hidden=true;
  if(lastState&&lastState.playing){
-  if(mediaReady&&!liveNow())seekLocal(limitTime(lastState.position));
-  if(mediaReady)playingLocal();
+  primePending=false;
+  if(!liveNow())seekLocal(limitTime(lastState.position));
+  playingLocal(); // Direct user gesture, not a request initiated by polling.
+  poll(true);
+ }else{
+  // Prime the browser's audio/video permission with this *local* gesture,
+  // then pause on the verified PLAYING event without altering the room.
+  primePending=true;
+  playingLocal();
+  show('Autorizando vídeo y sonido en este dispositivo…');
+ }
+ activationPanel();
+ sendPresence(true);
+}
+el('join').onclick=activateHere;
+el('activateNow').onclick=activateHere;
+el('play').onclick=()=>{
+ if(!mediaReady){activationPanel();show('Vídeo todavía no disponible.',true);return}
+ joined=true;localBlocked=false;primePending=false;
+ overlay.hidden=true;
+ if(lastState&&lastState.playing){
+  // Local join must NEVER broadcast the participant's stale playhead.
+  if(!liveNow())seekLocal(limitTime(lastState.position));
+  playingLocal();
   poll(true);
   return;
  }
- if(mediaReady)playingLocal();
+ // One shared command starts the room. Other devices that already
+ // authorized playback resume; blocked ones show an actionable prompt.
+ playingLocal();
  command('play',lastState?lastState.position:timeNow());
 };
 el('pause').onclick=()=>{const position=timeNow();pausedLocal();command('pause',position)};
@@ -868,7 +933,7 @@ document.addEventListener('keydown',event=>{
 });
 window.addEventListener('focus',()=>poll(true));
 window.addEventListener('pagehide',()=>{if(hls){hls.destroy();hls=null}});
-setInterval(()=>{if(!document.hidden){poll();updateProgress()}},1000);
-initialize();poll();
+setInterval(()=>{if(!document.hidden){poll();updateProgress();sendPresence()}},1000);
+activationPanel();initialize();poll();
 </script>
 </body></html>

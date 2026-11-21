@@ -428,7 +428,7 @@ let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
 let localVerified=false,localBlocked=false,primePending=false,lastPresenceAt=0;
 let activationAttemptAt=0;
-let localEnded=false, endReportedRevision=-1;
+let localEnded=false, endReportedRevision=-1, localEndRevision=-1;
 const presenceId='cz'+Date.now().toString(36)+Math.random().toString(36).slice(2,14);
 
 
@@ -517,6 +517,7 @@ function finishLocal(force=false){
   return;
  }
  if(!localEnded){
+  localEndRevision=lastState&&Number.isSafeInteger(lastState.revision)?lastState.revision:lastRevision;
   localEnded=true;primePending=false;
   pausedLocal();
   el('play').textContent='↺ Reproducir de nuevo';
@@ -712,6 +713,7 @@ async function apply(shared,force=false){
  lastRevision=shared.revision;
  if(shared.ended){
   // Terminal state must be applied before any drift correction or play attempt.
+  localEndRevision=Math.max(localEndRevision,shared.revision);
   localEnded=true;primePending=false;lastPlayCommandAt=0;
   if(mediaReady&&!pausedNow())pausedLocal();
   el('play').textContent='↺ Reproducir de nuevo';
@@ -723,8 +725,15 @@ async function apply(shared,force=false){
   return;
  }
  if(wasEnded){
-  // A deliberate replay/seek has created a newer server revision.
-  localEnded=false;endReportedRevision=-1;
+  // A stale poll can arrive after an ENDED event or its server acknowledgement.
+  // Only a newer server revision can unlock a finished player.
+  if(!Number.isSafeInteger(shared.revision)||shared.revision<=localEndRevision){
+   el('partyState').textContent='✓ Vídeo finalizado';
+   el('play').textContent='↺ Reproducir de nuevo';
+   show('Vídeo terminado. Esperando confirmación de la sala.');
+   return;
+  }
+  localEnded=false;endReportedRevision=-1;localEndRevision=-1;
   el('play').textContent='▶ Reproducir';
   if(mediaReady&&!liveNow())seekLocal(limitTime(shared.position));
   activationPanel();

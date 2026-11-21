@@ -191,7 +191,7 @@ public final class MainActivity extends Activity {
         if (sourceMode == null || urlInput == null) return;
         String raw = urlInput.getText().toString().trim();
         String label;
-        if (raw.isEmpty()) label = localPath == null ? "○  ESPERANDO TU VÍDEO" : "●  ARCHIVO MP4 LOCAL SELECCIONADO";
+        if (raw.isEmpty()) label = localPath == null ? "○  ESPERANDO TU VÍDEO" : "●  "+FormatSupport.label(FormatSupport.detect(localPath))+"  ·  ORIGINAL IMPORTADO";
         else {
             try {
                 String videoId = es.cinemazero.core.YouTubeSource.parseVideoId(raw);
@@ -199,7 +199,7 @@ public final class MainActivity extends Activity {
                 else if (FormatSupport.detect(raw)==FormatSupport.Kind.HLS)
                     label = "●  HLS ADAPTATIVO  ·  SALA COMPARTIDA";
                 else if(FormatSupport.detect(raw)==FormatSupport.Kind.DASH)
-                    label = "●  DASH  ·  REPRODUCCIÓN MEDIA3 EN ANFITRIÓN";
+                    label = "●  DASH VOD SIN DRM  ·  DASH.JS + MEDIA3";
                 else if(raw.startsWith("https://"))
                     label = "●  "+FormatSupport.label(FormatSupport.detect(raw))+"  ·  COMPROBAR COMPATIBILIDAD";
                 else label = "⚠  INTRODUCE UN ENLACE HTTPS";
@@ -239,8 +239,8 @@ public final class MainActivity extends Activity {
         LinearLayout meta=new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(13),0,0,0);
-        meta.addView(headline("CINEMA ZERO",18));
-        meta.addView(kicker("RELIABILITY   /   0.7   ·   WATCH PARTY"));
+        meta.addView(headline("CINEMA ZERO NEXUS",18));
+        meta.addView(kicker("NEXUS  1.4.0   /   SOURCE ENGINE 2.0"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         body.addView(header);
         gap(body,20);
@@ -250,10 +250,10 @@ public final class MainActivity extends Activity {
         feature.setPadding(dp(23),dp(25),dp(23),dp(23));
         feature.setBackground(gradient(
             new int[]{0xff2b2860,0xff191f42,0xff121c33},24,0xff45446f));
-        feature.addView(kicker("TU SALA DE CINE PERSONAL"));
+        feature.addView(kicker("SISTEMA NEXUS · CINE PRIVADO"));
         gap(feature,8);
-        feature.addView(headline("Una sala.\nTodas las historias.",32));
-        TextView intro=text("Reproduce vídeos con tu familia a través de Wi-Fi. Diseño cinematográfico, control compartido y un modo cine sin perder los botones.",14,0xffc0c9e5);
+        feature.addView(headline("Toda una experiencia.\nUna sola sala.",32));
+        TextView intro=text("Comparte MP4, WebM, MKV, TS, HLS, DASH VOD y YouTube oficial. NEXUS detecta capacidades, sincroniza sesiones y mantiene los controles a tu alcance.",14,0xffc0c9e5);
         intro.setLineSpacing(dp(4),1.08f);
         feature.addView(intro);
         gap(feature,15);
@@ -463,8 +463,8 @@ public final class MainActivity extends Activity {
             .setAction(ShareService.ACTION_LIVE_STOP)));
         cast.addView(text("Android solicitará autorización para cada sesión. El audio interno de apps protegidas no se captura; el micrófono es opcional y requiere permiso. El QR privado de la sala permanece igual.",12,0xff9eacc6));
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  1.3 MÓVIL + TABLET + ANDROID TV"));
-        body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
+        body.addView(kicker("CINEMA ZERO NEXUS  ·  1.4 SOURCE ENGINE + ANDROID TV"));
+        body.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
     }
 
     private void loadDemo() {

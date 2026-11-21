@@ -37,6 +37,17 @@ jobs:
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle HLS.js for offline guests
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/cinema-hls"
+          npm install --prefix "$RUNNER_TEMP/cinema-hls" --no-audit --no-fund --no-save --ignore-scripts hls.js@1.7.3
+          cp "$RUNNER_TEMP/cinema-hls/node_modules/hls.js/dist/hls.min.js" app/src/main/assets/hls.min.js
+          test -s app/src/main/assets/hls.min.js
+          sha256sum app/src/main/assets/hls.min.js
       - name: Build Android 15 compatible debug APK
         run: gradle --no-daemon :app:assembleDebug --stacktrace
       - name: Publish installation APK

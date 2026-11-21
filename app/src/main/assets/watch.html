@@ -460,6 +460,11 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 .diag-panel{margin:12px 0 18px;padding:16px;border:1px solid #35475f;border-radius:16px;background:#121e2d}
 .diag-panel[hidden]{display:none!important}.diag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:12px 0}
 .diag-cell{background:#0c1726;color:#cbd8e9;padding:11px;border-radius:10px;font-size:12px;overflow-wrap:anywhere}
+.live-section{margin:14px 0 18px;padding:16px;border:1px solid #42576f;border-radius:18px;background:#101f31}
+.live-section[hidden]{display:none!important}
+.live-video{width:100%;max-height:65vh;background:#000;object-fit:contain;border-radius:13px;margin-top:12px}
+.live-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.live-actions .btn{min-height:42px}
+.live-caption{color:#acbdd5;font-size:12px}
 </style>
 </head>
 <body>
@@ -537,6 +542,17 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
   <span class="rail-grip" aria-hidden="true">⋯</span><span id="railCaption" class="rail-label">Mostrar controles</span>
  </button>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
+</section>
+<section id="liveSection" class="live-section" hidden aria-label="Retransmisión de pantalla LIVE">
+ <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
+ <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
+ <span id="liveState" class="queue-connection">Disponible por Wi-Fi</span></div>
+ <video id="liveVideo" class="live-video" playsinline autoplay controls hidden aria-label="Pantalla compartida en directo"></video>
+ <div class="live-actions">
+  <button class="btn btn-primary" id="liveJoin" type="button">▶ Ver pantalla en directo</button>
+  <button class="btn btn-quiet" id="liveLeave" type="button" hidden>Salir del directo</button>
+ </div>
+ <p class="live-caption">WebRTC solo en esta Wi-Fi. La reproducción puede necesitar una pulsación para activar el audio del micrófono. El sistema Android oculta contenido protegido.</p>
 </section>
 <section class="queue-section" aria-label="Lista de reproducción compartida">
  <div class="queue-heading"><div>
@@ -627,6 +643,9 @@ let roomAuthorized=false,isHost=false,playerInitialized=false,joinAttemptInProgr
 let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
 let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
 let diagOpen=false,frameSample=null;
+let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
+let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
+let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 
 function roomControlsAllowed(){
  return isHost||!lastState||lastState.guestControls!==false;
@@ -860,6 +879,8 @@ function refreshDiagnostics(){
  rows.push(['FPS aproximados',fps],['Frames perdidos',drops],['Búfer disponible',buffer],
  ['Bitrate HLS anunciado',bitrate],['Transporte',realtimeOnline?'WebSocket':'HTTP respaldo'],
  ['RTT estimado',measuredHalfRttMs?fmt(measuredHalfRttMs*2)+' ms':'—'],
+ ['LIVE WebRTC',livePc?(livePc.connectionState||'conectando'):'Inactivo'],
+ ['Estadísticas LIVE',liveRtcStats],
  ['Fuente / revisión',String(activeSourceId??'—')+' / '+String(lastRevision>=0?lastRevision:'—')],
  ['Estado',mediaError?'Error: '+mediaError:localEnded?'Finalizado':localBlocked?'Reproducción bloqueada':!mediaReady?'Cargando':pausedNow()?'Pausado':'Reproduciendo']);
  el('diagGrid').replaceChildren(...rows.map(([k,v])=>{
@@ -873,6 +894,139 @@ function toggleDiagnostics(on){
 }
 el('diagToggle').onclick=()=>toggleDiagnostics(!diagOpen);
 el('diagClose').onclick=()=>toggleDiagnostics(false);
+const liveVideo=el('liveVideo');
+function liveState(message){el('liveState').textContent=message;}
+async function livePost(data){
+ const response=await fetch('/api/live/'+token,{method:'POST',
+  headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
+  body:new URLSearchParams(data),credentials:'same-origin',cache:'no-store'});
+ if(!response.ok)throw Error('Señalización HTTP '+response.status);
+ return response.json();
+}
+async function refreshLiveStatus(){
+ if(!roomAuthorized)return;
+ try{
+  const response=await fetch('/api/live/'+token,{cache:'no-store'});
+  if(!response.ok)return;
+  const info=await response.json();liveInfo=info;
+  el('liveSection').hidden=!info.active;
+  if(!info.active){if(livePc)leaveLive(false);return}
+  el('liveInfo').textContent=(info.width||'—')+' × '+(info.height||'—')+
+   ' · '+(info.fps||'—')+' FPS objetivo · '+(info.bitrate?Math.round(info.bitrate/1000):'—')+
+   ' kbps máximo · Audio: '+(info.audio==='microphone'?'micrófono':'no incluido')+
+   ' · '+(info.viewers||0)+'/'+(info.maxViewers||4)+' receptores';
+ }catch(e){/* Ordinary room playback must survive LIVE diagnostics outages. */}
+}
+async function sendLiveCandidate(candidate){
+ try{
+  await livePost({action:'ice',id:livePeerId,mid:candidate.sdpMid||'',
+   line:String(candidate.sdpMLineIndex),data:btoa(candidate.candidate)});
+ }catch(e){liveState('ICE local no enviado; comprueba la conexión Wi-Fi')}
+}
+async function pollLive(){
+ if(!livePc||livePolling)return;
+ livePolling=true;
+ try{
+  const response=await fetch('/api/live/'+token+'?op=poll&id='+encodeURIComponent(livePeerId),
+   {cache:'no-store'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const data=await response.json();
+  if(!data.active||data.missing){leaveLive(false);liveState('El directo terminó o caducó. Vuelve a entrar.');return}
+  if(data.answer&&!liveAnswerSet){
+   await livePc.setRemoteDescription({type:'answer',sdp:atob(data.answer)});
+   liveAnswerSet=true;
+   for(const ice of livePendingRemote)await livePc.addIceCandidate(ice).catch(()=>{});
+   livePendingRemote=[];
+  }
+  if(Array.isArray(data.candidates)){
+   for(const candidate of data.candidates){
+    const ice={candidate:atob(candidate.data),sdpMid:candidate.mid||null,
+     sdpMLineIndex:Number(candidate.line)};
+    if(liveAnswerSet)await livePc.addIceCandidate(ice).catch(()=>{});
+    else livePendingRemote.push(ice);
+   }
+  }
+  if(data.connected)liveState('● WebRTC conectado');
+ }catch(e){liveState('Sin señalización LIVE: '+String(e.message||e));}
+ finally{livePolling=false}
+}
+async function joinLive(){
+ if(livePc){try{await liveVideo.play();}catch(e){}
+  return;
+ }
+ if(typeof window.RTCPeerConnection!=='function'){
+  liveState('Este navegador no permite WebRTC. Prueba Chrome actualizado.');return;
+ }
+ livePeerId='live'+Date.now().toString(36)+Math.random().toString(36).slice(2,16);
+ liveAnswerSet=false;liveOfferAccepted=false;livePendingLocal=[];livePendingRemote=[];
+ const id=livePeerId;
+ const pc=new window.RTCPeerConnection({iceServers:[]});
+ livePc=pc;
+ el('liveJoin').textContent='▶ Activar vídeo/audio';
+ el('liveLeave').hidden=false;liveState('Negociando conexión local…');
+ pc.addTransceiver('video',{direction:'recvonly'});
+ pc.addTransceiver('audio',{direction:'recvonly'});
+ pc.ontrack=event=>{
+  if(livePc!==pc)return;
+  if(event.streams&&event.streams[0])liveVideo.srcObject=event.streams[0];
+  else{
+   let stream=liveVideo.srcObject;
+   if(!stream&&typeof window.MediaStream==='function')stream=new window.MediaStream();
+   if(stream&&stream.addTrack){stream.addTrack(event.track);liveVideo.srcObject=stream}
+  }
+  liveVideo.hidden=false;
+  liveVideo.play().catch(()=>liveState('Toca Activar vídeo/audio para comenzar'));
+ };
+ pc.onicecandidate=event=>{
+  if(!event.candidate||livePc!==pc)return;
+  if(!liveOfferAccepted)livePendingLocal.push(event.candidate);
+  else sendLiveCandidate(event.candidate);
+ };
+ pc.onconnectionstatechange=()=>{
+  if(livePc!==pc)return;
+  const state=pc.connectionState;
+  if(state==='connected')liveState('● WebRTC conectado');
+  if(state==='failed'||state==='disconnected')liveState('WebRTC '+state+' · revisa Wi-Fi');
+ };
+ try{
+  const offer=await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await livePost({action:'offer',id,data:btoa(offer.sdp)});
+  liveOfferAccepted=true;
+  for(const candidate of livePendingLocal)sendLiveCandidate(candidate);
+  livePendingLocal=[];
+  livePollTimer=setInterval(pollLive,900);
+  pollLive();
+ }catch(e){liveState('Error iniciando directo: '+String(e.message||e));leaveLive(false);}
+}
+function leaveLive(send=true){
+ const id=livePeerId;
+ if(livePollTimer!==null){clearInterval(livePollTimer);livePollTimer=null}
+ if(livePc){try{livePc.close()}catch(e){}livePc=null}
+ liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;
+ liveAnswerSet=false;liveOfferAccepted=false;livePeerId='';
+ livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';
+ el('liveJoin').textContent='▶ Ver pantalla en directo';
+ el('liveLeave').hidden=true;
+ if(send&&id)livePost({action:'leave',id}).catch(()=>{});
+}
+el('liveJoin').onclick=()=>joinLive();
+el('liveLeave').onclick=()=>{leaveLive();liveState('Has salido del directo');};
+async function sampleRtcStats(){
+ if(!diagOpen||!livePc)return;
+ try{
+  let details=[];
+  const report=await livePc.getStats();
+  report.forEach(s=>{
+   if(s.type==='inbound-rtp'&&s.kind==='video'){
+    details=['FPS: '+(Number.isFinite(s.framesPerSecond)?Math.round(s.framesPerSecond):'—'),
+     'Pérdidas: '+(s.packetsLost??'—'),
+     'Jitter: '+(Number.isFinite(s.jitter)?Math.round(s.jitter*1000)+' ms':'—')];
+   }
+  });
+  liveRtcStats=details.join(' · ')||'—';
+ }catch(e){liveRtcStats='No disponible'}
+}
 function localState(){
  if(mediaError)return 'error';
  if(localEnded)return 'ready';
@@ -1608,6 +1762,7 @@ document.addEventListener('keydown',event=>{
 });
 window.addEventListener('focus',()=>{poll(true);openRealtime()});
 window.addEventListener('pagehide',()=>{
+ leaveLive();
  if(hls){hls.destroy();hls=null}
  if(reconnectTimer!==null)clearTimeout(reconnectTimer);
  if(realtime){const socket=realtime;realtime=null;try{socket.close()}catch(e){}}
@@ -1621,6 +1776,8 @@ setInterval(()=>{
  }
  const needsFallback=!realtimeOnline||now-lastRealtimeAt>2600;
  if((needsFallback&&now-lastHttpPollAt>1200)||now-lastHttpPollAt>8000)poll();
+ if(roomAuthorized&&now-lastLiveProbe>2800){lastLiveProbe=now;refreshLiveStatus()}
+ if(livePc&&diagOpen)sampleRtcStats();
  updateProgress();sendPresence();refreshDiagnostics();
 },500);
 activationPanel();

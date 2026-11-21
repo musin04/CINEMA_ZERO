@@ -583,10 +583,11 @@ function renderPeople(shared){
  for(const id of ['pause','back','forward','jumpStep']){
   el(id).disabled=!can;
  }
- el('seek').disabled=!can||el('seek').disabled;
+ const duration=durationNow();
+ el('seek').disabled=!can||!mediaReady||!Number.isFinite(duration)||duration<=0;
  // Guests can still use Play to ACTIVATE their own device if playback
  // already started. They cannot start a paused room remotely.
- el('play').disabled=!can&&!(shared.playing||shared.ended===false&&localVerified);
+ el('play').disabled=!can&&!shared.playing;
 }
 async function enterPrivateRoom(code){
  if(joinAttemptInProgress)return;
@@ -805,7 +806,7 @@ function updateProgress(){
  el('elapsed').textContent=stamp(t);
  el('duration').textContent=liveNow()?'EN DIRECTO':stamp(d);
  const canSeek=Number.isFinite(d)&&d>0&&mediaReady;
- seek.disabled=!canSeek;
+ seek.disabled=!canSeek||!roomControlsAllowed();
  if(canSeek){seek.max=String(d);if(!dragging)seek.value=String(t)}
 }
 function setSourceInfo(){

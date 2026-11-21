@@ -125,7 +125,41 @@ public class RoomHttpServerSmokeTest {
             eq(paused>=40,"stale local Pause cannot reset room");
             double resumed=room.command("play",0).position;
             eq(resumed>=40,"resume keeps authoritative playhead");
-            System.out.println("PASS: LAN media ranges, CSRF/origin, real client presence and authoritative shared clock");
+            // End of video / Short must stop the room clock exactly once.
+            room.command("seek", 8);
+            SharedRoom.Snapshot beforeEnd=room.command("play",0);
+            SharedRoom.Snapshot ended=room.command("end",10,beforeEnd.revision);
+            eq(!ended.playing&&ended.ended,"video ending is terminal and stopped");
+            eq(Math.abs(ended.position-10)<0.001,"ended clock clamped at actual duration");
+            long endingRevision=ended.revision;
+            Thread.sleep(120);
+            eq(Math.abs(room.snapshot().position-10)<0.001,"room clock does not advance after end");
+            eq(room.command("end",10,beforeEnd.revision).revision==endingRevision,"duplicate end is idempotent");
+            eq(room.command("play",0).ended,"stale play cannot restart an ended room");
+            SharedRoom.Snapshot replay=room.command("replay",0);
+            eq(replay.playing&&!replay.ended,"explicit replay reopens room");
+            eq(replay.position>=0&&replay.position<1,"explicit replay starts at zero");
+            SharedRoom.Snapshot stale=room.command("end",10,beforeEnd.revision);
+            eq(stale.playing&&!stale.ended,"delayed END does not stop intentional replay");
+            SharedRoom.Snapshot afterSeek=room.command("seek",3);
+            eq(!afterSeek.ended,"manual seek clears terminal state");
+            SharedRoom.Snapshot endedAgain=room.command("end",10,afterSeek.revision);
+            eq(endedAgain.ended&&!endedAgain.playing,"end after seek is applied once");
+            // HTTP route must carry the expected revision and return ended=true.
+            room.command("replay",0);
+            long revision=room.snapshot().revision;
+            byte[] endAction=("action=end&time=11&revision="+revision).getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection finish=connect(base+"/api/control/"+room.token,"POST");
+            finish.setDoOutput(true);
+            finish.setFixedLengthStreamingMode(endAction.length);
+            finish.setRequestProperty("X-Cinema-Control","1");
+            try(OutputStream out=finish.getOutputStream()){out.write(endAction);}
+            eq(finish.getResponseCode()==200,"HTTP end control accepted");
+            String endedJson=new String(finish.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+            eq(endedJson.contains("\"ended\":true")&&endedJson.contains("\"playing\":false"),
+               "HTTP clients observe terminal state");
+            finish.disconnect();
+            System.out.println("PASS: media, CSRF, presence, clock, completed Shorts, stale END and explicit replay");
         } finally {Files.deleteIfExists(temp);}
     }
 }

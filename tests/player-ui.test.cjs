@@ -31,7 +31,7 @@ function makeMock(format) {
   };
   elements.set(id,el);return el;
  }
- let shared={playing:true,position:42,revision:1};
+ let shared={playing:true,ended:false,position:42,revision:1};
  let posts=[],presence=[],ytOptions=null,ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0;
  const mockYT={Player:function(id,options){
@@ -68,10 +68,19 @@ function makeMock(format) {
   }
   if(String(url).includes('/api/control/')){
    const payload=Object.fromEntries(options.body.entries());posts.push(payload);
-   if(payload.action==='play')shared.playing=true;
-   if(payload.action==='pause')shared.playing=false;
-   if(payload.action==='seek')shared.position=Number(payload.time);
-   shared.revision++;
+   if(payload.action==='end'){
+    if(Number(payload.revision)===shared.revision&&!shared.ended){
+     shared.playing=false;shared.ended=true;shared.position=Number(payload.time);
+     shared.revision++;
+    }
+   }else if(payload.action==='replay'){
+    shared.playing=true;shared.ended=false;shared.position=0;shared.revision++;
+   }else{
+    if(payload.action==='play'&&!shared.ended)shared.playing=true;
+    if(payload.action==='pause')shared.playing=false;
+    if(payload.action==='seek'){shared.position=Number(payload.time);shared.ended=false}
+    shared.revision++;
+   }
    return {ok:true,async json(){return {...shared}}};
   }
   throw Error('unexpected fetch: '+url);
@@ -90,7 +99,7 @@ function makeMock(format) {
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
-   setShared(s){shared=s},listen:listeners,presence,
+   setShared(s){shared=s},getShared(){return shared},listen:listeners,presence,
    blockNextPlay(value){shouldBlock=value},
    fireYouTubeState(state){ytState=state;ytOptions.events.onStateChange({data:state})},
    fireAutoplayBlocked(){ytOptions.events.onAutoplayBlocked()},
@@ -194,9 +203,83 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(yPaused.posts.length,beforeArming,'arming while paused never starts whole room');
  assert(yPaused.element('activateCard').hidden,'verified priming leaves device ready');
  assert(yPaused.presence.some(x=>x.status==='ready'),'priming sends readiness');
+ // Shorts / YouTube VOD ending: do NOT keep seeking beyond the duration
+ // (YouTube may jump to its first frame on seekTo(duration)).
+ const short=makeMock('youtube');
+ await tick();await tick();
+ short.element('activateNow').onclick();
+ await tick();await tick();
+ short.setShared({playing:true,ended:false,position:119.8,revision:4,connected:2,playingClients:1,blocked:0});
+ short.element('sync').onclick();
+ await tick();await tick();
+ short.fireYouTubeState(0); // YT.PlayerState.ENDED
+ await tick();await tick();
+ assert.equal(short.posts.at(-1).action,'end','YouTube ENDED sends terminal signal');
+ assert.equal(short.posts.at(-1).revision,'4','end carries original room revision');
+ assert.equal(short.getShared().ended,true,'room stops at end of the video');
+ assert.equal(short.getShared().playing,false,'room no longer playing after ENDED');
+ assert(short.element('partyState').textContent.includes('finalizado'),'ended status is visible');
+ assert(short.element('play').textContent.includes('de nuevo'),'the play button becomes Replay');
+ const seekCountAtEnd=short.getSeekCalls();
+ const commandCountAtEnd=short.posts.length;
+ short.element('sync').onclick();
+ await tick();await tick();
+ short.fireYouTubeState(0);
+ await tick();await tick();
+ assert.equal(short.getSeekCalls(),seekCountAtEnd,'no seek to end or zero after terminal state');
+ assert.equal(short.posts.length,commandCountAtEnd,'end event is idempotent, no infinite commands');
+ // Delayed HTTP GET from an earlier poll must NOT clear the ended state.
+ const currentEndedState={...short.getShared()};
+ short.setShared({...currentEndedState,ended:false,playing:true,revision:4,position:119.8});
+ short.element('sync').onclick();
+ await tick();await tick();
+ assert(short.element('partyState').textContent.includes('finalizado'),'stale poll cannot unlock terminal state');
+ assert(short.element('play').textContent.includes('de nuevo'),'stale poll cannot revert replay button');
+ assert.equal(short.getSeekCalls(),seekCountAtEnd,'stale poll does not seek to restart frame');
+ short.setShared(currentEndedState);
+ short.element('sync').onclick();await tick();await tick();
+ short.element('play').onclick(); // user explicitly chooses replay
+ await tick();await tick();
+ assert.equal(short.posts.at(-1).action,'replay','replay is explicit, never automatic');
+ assert.equal(short.getShared().ended,false,'replay resets terminal state');
+ assert.equal(short.getShared().playing,true,'replay restarts shared playback');
+ assert(short.getSeekCalls()>seekCountAtEnd,'explicit replay seeks to start once');
+
+ const shortDelayed=makeMock('youtube');
+ await tick();await tick();
+ shortDelayed.element('activateNow').onclick();
+ await tick();await tick();
+ shortDelayed.setShared({playing:true,ended:false,position:1,revision:8,connected:2,playingClients:2,blocked:0});
+ shortDelayed.element('sync').onclick();await tick();await tick();
+ const beforeDelayed=shortDelayed.posts.length;
+ shortDelayed.fireYouTubeState(0); // stale ENDED arriving after a replay
+ await tick();await tick();
+ assert.equal(shortDelayed.posts.length,beforeDelayed,'stale ENDED near start cannot terminate replay');
+ // Even if YouTube's previous playhead still reports the old video's final
+ // timestamp, the *new server clock* must take precedence.
+ shortDelayed.setShared({playing:true,ended:false,position:0,revision:9,connected:2,playingClients:2,blocked:0});
+ shortDelayed.element('sync').onclick();await tick();await tick();
+ const newRevisionActions=shortDelayed.posts.length;
+ shortDelayed.fireYouTubeState(0);
+ await tick();await tick();
+ assert.equal(shortDelayed.posts.length,newRevisionActions,'late ENDED with stale local clock cannot end fresh replay');
+
  const m=makeMock('mp4');
  await tick();
  assert.equal(m.element('movie').src,'/media/testroom','MP4 source unchanged');
+ m.element('movie').onloadedmetadata();
+ m.element('activateNow').onclick();
+ await tick();await tick();
+ m.setShared({playing:true,ended:false,position:119.8,revision:5,connected:2,playingClients:1,blocked:0});
+ m.element('sync').onclick();await tick();await tick();
+ m.element('movie').onended();
+ await tick();await tick();
+ assert.equal(m.getShared().ended,true,'MP4 ended event terminates shared room');
+ assert.equal(m.posts.at(-1).action,'end','MP4 completion reports end once');
+ const mp4Count=m.posts.length;
+ m.element('sync').onclick();await tick();await tick();
+ assert.equal(m.posts.length,mp4Count,'MP4 terminal state does not loop');
+
  m.element('full').onclick();
  assert(m.element('body').classList.contains('theater-open'),'MP4 uses same cinema mode');
  assert(!m.element('stage').classList.contains('controls-visible'),'MP4 theater also starts without icons');
@@ -221,5 +304,5 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const h=makeMock('hls');
  await tick();
  assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8','native HLS fallback unchanged');
- console.log('PASS player-ui: real YT acknowledgement, initial authorization, autoplay blocked recovery, presence, immersive theater and MP4/HLS');
+ console.log('PASS player-ui: Shorts/YouTube ENDED, MP4 completion, explicit replay, delayed-end safety, activation and immersion');
 })().catch(error=>{console.error(error);process.exitCode=1});

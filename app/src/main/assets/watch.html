@@ -428,12 +428,14 @@ let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
 let localVerified=false,localBlocked=false,primePending=false,lastPresenceAt=0;
 let activationAttemptAt=0;
+let localEnded=false, endReportedRevision=-1, localEndRevision=-1;
 const presenceId='cz'+Date.now().toString(36)+Math.random().toString(36).slice(2,14);
 
 
 
 function localState(){
  if(mediaError)return 'error';
+ if(localEnded)return 'ready';
  if(localBlocked)return 'blocked';
  if(!mediaReady)return 'loading';
  if(joined&&!pausedNow())return 'playing';
@@ -481,6 +483,11 @@ function reportPlayback(){
  sendPresence(true);
 }
 function onPlaybackConfirmed(){
+ if(localEnded||(lastState&&lastState.ended)){
+  pausedLocal();
+  sendPresence(true);
+  return;
+ }
  localVerified=true;localBlocked=false;
  if(primePending && !(lastState&&lastState.playing)){
   primePending=false;
@@ -496,6 +503,36 @@ function playbackBlocked(message){
  localBlocked=true;localVerified=false;primePending=false;
  show(message||'Este móvil necesita que pulses Reproducir para autorizar audio y vídeo.',true);
  reportPlayback();
+}
+/**
+ * A finite video has a terminal state. Stop the authoritative LAN clock once,
+ * never auto-seek / play past duration, and require an explicit replay action.
+ */
+function finishLocal(force=false){
+ const d=durationNow();
+ if(!Number.isFinite(d)||d<=0||d===Infinity)return;
+ // YouTube can deliver a delayed ENDED from the previous playback while
+ // the new replay is already at the beginning. Never finish a fresh revision.
+ // Shorts need a proportional tolerance because they may be just seconds long.
+ const margin=Math.min(2,Math.max(.35,d*.12));
+ if(!force&&lastState&&!lastState.ended&&lastState.position<d-margin){
+  return;
+ }
+ if(!localEnded){
+  localEndRevision=lastState&&Number.isSafeInteger(lastState.revision)?lastState.revision:lastRevision;
+  localEnded=true;primePending=false;
+  pausedLocal();
+  el('play').textContent='↺ Reproducir de nuevo';
+  el('partyState').textContent='✓ Vídeo finalizado';
+  el('activateCard').hidden=true;
+  updateProgress();
+  show('Vídeo terminado. El bucle está desactivado; pulsa Reproducir de nuevo.',false);
+  sendPresence(true);
+ }
+ if(!lastState||lastState.ended||!lastState.playing)return;
+ if(endReportedRevision===lastState.revision)return;
+ endReportedRevision=lastState.revision;
+ command('end',d,lastState.revision);
 }
 function stamp(time){
  if(!Number.isFinite(time))return '--:--';
@@ -526,7 +563,7 @@ function pausedNow(){
  return video.paused;
 }
 function playingLocal(){
- if(!mediaReady||mediaError)return;
+ if(!mediaReady||mediaError||localEnded||(lastState&&lastState.ended))return;
  if(isYouTube){
   try{yt.playVideo()}catch(e){playbackBlocked('YouTube no ha permitido iniciar el vídeo. Toca Activar aquí.');}
   return;
@@ -553,7 +590,7 @@ function limitTime(t){
  return Math.max(0,Number.isFinite(d)&&d>0?Math.min(t,d):t);
 }
 function updateProgress(){
- const d=durationNow(),t=timeNow();
+ const d=durationNow(),t=localEnded&&Number.isFinite(durationNow())?durationNow():timeNow();
  el('elapsed').textContent=stamp(t);
  el('duration').textContent=liveNow()?'EN DIRECTO':stamp(d);
  const canSeek=Number.isFinite(d)&&d>0&&mediaReady;
@@ -596,7 +633,7 @@ function initializeYoutube(){
    width:'100%',height:'100%',videoId:youtubeId,
    // controls=0 and fs=0 are official YouTube IFrame API parameters.
    // Our custom controls remain outside the player, including in Cinema Mode.
-   playerVars:{playsinline:1,controls:0,fs:0,disablekb:1,rel:0,cc_load_policy:0,hl:'es',origin:window.location.origin},
+   playerVars:{playsinline:1,controls:0,fs:0,disablekb:1,loop:0,rel:0,cc_load_policy:0,hl:'es',origin:window.location.origin},
    events:{
     onReady:event=>{
      mediaReady=true;overlay.hidden=true;
@@ -611,7 +648,14 @@ function initializeYoutube(){
     onAutoplayBlocked:()=>playbackBlocked('YouTube o Chrome ha bloqueado el inicio con sonido. Pulsa Activar aquí en este móvil.'),
     onStateChange:event=>{
      updateProgress();
-     if(event.data===1){
+     if(event.data===0){
+      // YouTube IFrame API ENDED. Shorts also require this terminal handling.
+      finishLocal();
+     }else if(event.data===1){
+      if(localEnded||(lastState&&lastState.ended)){
+       pausedLocal();
+       return;
+      }
       joined=true;
       onPlaybackConfirmed();
      }else if(event.data===3){
@@ -658,15 +702,48 @@ function initialize(){
 quality.onchange=()=>{if(hls)hls.currentLevel=Number(quality.value)};
 video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true)};
 video.onplaying=()=>onPlaybackConfirmed();
+video.onended=()=>finishLocal();
 video.ontimeupdate=updateProgress;
 video.onresize=()=>{if(!isYouTube)el('resolution').textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
 video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. Prueba MP4 H.264/AAC o HLS sin DRM.')};
 
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
+ // Ignore responses from older polling requests or before END was committed.
+ // Never replace the known authoritative state with an earlier revision.
+ if(Number.isSafeInteger(shared.revision)&&shared.revision<lastRevision)return;
+ if(localEnded&&!shared.ended&&shared.revision<=localEndRevision)return;
+ const wasEnded=localEnded;
  lastState=shared;
  const revisionChanged=shared.revision!==lastRevision;
  lastRevision=shared.revision;
+ if(shared.ended){
+  // Terminal state must be applied before any drift correction or play attempt.
+  localEndRevision=Math.max(localEndRevision,shared.revision);
+  localEnded=true;primePending=false;lastPlayCommandAt=0;
+  if(mediaReady&&!pausedNow())pausedLocal();
+  el('play').textContent='↺ Reproducir de nuevo';
+  el('partyState').textContent='✓ Vídeo finalizado';
+  el('activateCard').hidden=true;
+  updateProgress();
+  show('Vídeo terminado. Puedes repetirlo cuando quieras. No se inicia solo.');
+  sendPresence(true);
+  return;
+ }
+ if(wasEnded){
+  // A stale poll can arrive after an ENDED event or its server acknowledgement.
+  // Only a newer server revision can unlock a finished player.
+  if(!Number.isSafeInteger(shared.revision)||shared.revision<=localEndRevision){
+   el('partyState').textContent='✓ Vídeo finalizado';
+   el('play').textContent='↺ Reproducir de nuevo';
+   show('Vídeo terminado. Esperando confirmación de la sala.');
+   return;
+  }
+  localEnded=false;endReportedRevision=-1;localEndRevision=-1;
+  el('play').textContent='▶ Reproducir';
+  if(mediaReady&&!liveNow())seekLocal(limitTime(shared.position));
+  activationPanel();
+ }
  const connected=Number.isFinite(shared.connected)?shared.connected:0;
  const playingClients=Number.isFinite(shared.playingClients)?shared.playingClients:0;
  const blockedClients=Number.isFinite(shared.blocked)?shared.blocked:0;
@@ -684,6 +761,15 @@ async function apply(shared,force=false){
  activationPanel();
  if(!mediaReady){
   if(!mediaError)show('Preparando la fuente de vídeo…');
+  return;
+ }
+ // A completed short/video must never be synchronized to a timestamp beyond
+ // its duration. Some YouTube embeds return to frame zero when seekTo(end)
+ // is called, causing an infinite first-frames replay loop.
+ const d=durationNow();
+ if(shared.playing&&joined&&localVerified&&!liveNow()&&
+    Number.isFinite(d)&&d>0&&shared.position>d+.45){
+  finishLocal(true);
   return;
  }
  // Never seek an unprepared or buffering YouTube iframe on every poll.
@@ -767,9 +853,12 @@ async function poll(force=false){
   show('Se perdió la conexión con el anfitrión. Comprueba el Wi-Fi.',true);
  }finally{polling=false}
 }
-async function command(action,t){
+async function command(action,t,revision=null){
  try{
   const data=new URLSearchParams({action:action,time:String(Math.max(0,t))});
+  if(action==='end'&&Number.isSafeInteger(revision)){
+   data.set('revision',String(revision));
+  }
   const response=await fetch('/api/control/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},body:data,cache:'no-store'
   });
@@ -778,6 +867,10 @@ async function command(action,t){
  }catch(e){show('No se pudo enviar el control compartido: '+e.message,true)}
 }
 function activateHere(){
+ if(lastState&&lastState.ended){
+  show('El vídeo ha terminado. Pulsa Reproducir de nuevo para iniciar otra vez.');
+  return;
+ }
  if(!mediaReady){
   activationPanel();
   show('El vídeo todavía está cargando. Vuelve a tocar Activar cuando esté preparado.',true);
@@ -806,6 +899,11 @@ el('play').onclick=()=>{
  if(!mediaReady){activationPanel();show('Vídeo todavía no disponible.',true);return}
  joined=true;localBlocked=false;primePending=false;
  overlay.hidden=true;
+ if(localEnded||(lastState&&lastState.ended)){
+  // Only this explicit press restarts a completed short/video for everyone.
+  command('replay',0);
+  return;
+ }
  if(lastState&&lastState.playing){
   // Local join must NEVER broadcast the participant's stale playhead.
   if(!liveNow())seekLocal(limitTime(lastState.position));
@@ -819,8 +917,15 @@ el('play').onclick=()=>{
  command('play',lastState?lastState.position:timeNow());
 };
 el('pause').onclick=()=>{const position=timeNow();pausedLocal();command('pause',position)};
-el('back').onclick=()=>{if(!liveNow())command('seek',limitTime(timeNow()-10))};
-el('forward').onclick=()=>{if(!liveNow())command('seek',limitTime(timeNow()+10))};
+el('back').onclick=()=>{
+ if(liveNow())return;
+ const pos=lastState&&lastState.ended?Math.max(0,lastState.position-10):timeNow()-10;
+ command('seek',limitTime(pos));
+};
+el('forward').onclick=()=>{
+ if(liveNow()||(lastState&&lastState.ended))return;
+ command('seek',limitTime(timeNow()+10));
+};
 el('sync').onclick=()=>poll(true);
 el('sound').onclick=()=>{
  if(!mediaReady)return;
@@ -832,7 +937,10 @@ el('sound').onclick=()=>{
 };
 seek.onpointerdown=()=>dragging=true;
 seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value))};
-seek.onchange=()=>{dragging=false;if(!liveNow())command('seek',Number(seek.value))};
+seek.onchange=()=>{
+ dragging=false;
+ if(!liveNow())command('seek',Number(seek.value));
+};
 
 function cinemaClearTimer(){
  if(cinemaHideTimer!==null){clearTimeout(cinemaHideTimer);cinemaHideTimer=null}

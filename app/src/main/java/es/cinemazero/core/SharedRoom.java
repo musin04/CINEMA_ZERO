@@ -15,6 +15,7 @@ public final class SharedRoom {
     public final String remoteUrl;
     public final String youtubeId;
     private boolean playing = false;
+    private boolean ended = false; // terminal state, not inferred from an ever-growing clock
     private double anchorTime = 0.0;
     private long anchorNano = System.nanoTime();
     private long revision = 0;
@@ -82,35 +83,52 @@ public final class SharedRoom {
             if ("ready".equals(client.state) || "playing".equals(client.state)) readyClients++;
             if ("blocked".equals(client.state)) blockedClients++;
         }
-        return new Snapshot(playing, positionNow(), revision,
+        return new Snapshot(playing, ended, positionNow(), revision,
             clients.size(), readyClients, playingClients, blockedClients);
     }
 
-    /** Client requests are serialized; state is shared with every participant. */
+    /** Client requests are serialized; the server owns the playback clock. */
     public synchronized Snapshot command(String action, double time) {
+        return command(action,time,-1);
+    }
+
+    /**
+     * End reports require the revision seen at the time of the player event.
+     * Delayed end events must never stop an intentional replay or seek.
+     */
+    public synchronized Snapshot command(String action, double time, long expectedRevision) {
         if (action == null || Double.isNaN(time) || Double.isInfinite(time)) {
             throw new IllegalArgumentException("Control inválido");
         }
         switch (action) {
             case "play":
-                // Play must preserve the authoritative shared position, never a stale
-                // position from a participant that hasn't synchronized yet.
-                if (!playing) {
-                    anchorNano = System.nanoTime();
-                    playing = true;
-                }
+                // An ended room can only restart via an explicit "replay" action.
+                if (ended || playing) return snapshot();
+                anchorNano = System.nanoTime();
+                playing = true;
                 break;
             case "pause":
-                // A participant with buffering, delayed YouTube or autoplay blocked
-                // can have a wildly different local clock. Pause at server time.
-                if (playing) {
-                    anchorTime = positionNow();
-                    playing = false;
-                }
+                if (ended || !playing) return snapshot();
+                anchorTime = positionNow();
+                playing = false;
                 break;
             case "seek":
                 anchorTime = Math.max(0, Math.min(86400, time));
                 anchorNano = System.nanoTime();
+                // Seeking away from the terminal frame is an explicit user action.
+                ended = false;
+                break;
+            case "replay":
+                anchorTime = 0.0;
+                anchorNano = System.nanoTime();
+                playing = true;
+                ended = false;
+                break;
+            case "end":
+                if (ended || expectedRevision != revision || time <= 0) return snapshot();
+                anchorTime = Math.max(0, Math.min(86400, time));
+                playing = false;
+                ended = true;
                 break;
             default:
                 throw new IllegalArgumentException("Control desconocido");
@@ -121,12 +139,14 @@ public final class SharedRoom {
 
     public static final class Snapshot {
         public final boolean playing;
+        public final boolean ended;
         public final double position;
         public final long revision;
         public final int connected, ready, playingClients, blocked;
-        private Snapshot(boolean playing, double position, long revision,
+        private Snapshot(boolean playing, boolean ended, double position, long revision,
                          int connected, int ready, int playingClients, int blocked) {
             this.playing=playing;
+            this.ended=ended;
             this.position=position;
             this.revision=revision;
             this.connected=connected;
@@ -136,8 +156,8 @@ public final class SharedRoom {
         }
         public String toJson() {
             return String.format(Locale.US,
-                "{\"playing\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d}",
-                playing ? "true" : "false", position, revision,
+                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d}",
+                playing ? "true" : "false", ended ? "true" : "false", position, revision,
                 connected, ready, playingClients, blocked);
         }
     }

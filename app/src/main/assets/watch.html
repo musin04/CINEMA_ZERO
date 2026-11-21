@@ -465,6 +465,43 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 .live-video{width:100%;max-height:65vh;background:#000;object-fit:contain;border-radius:13px;margin-top:12px}
 .live-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.live-actions .btn{min-height:42px}
 .live-caption{color:#acbdd5;font-size:12px}
+
+/* Block 10: tablet, ten-foot TV view, D-pad/keyboard focus and oversized targets. */
+@media (min-width:731px) and (max-width:1180px){
+ .app{max-width:1080px;padding:21px clamp(18px,3vw,32px) 45px}
+ .controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+ .controls .spacer{display:none}.controls .play{min-width:0;grid-column:span 2}
+ .controls .quality{max-width:none;width:100%;grid-column:span 2}
+ .controls .btn{min-width:0;white-space:normal}
+ .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .stat:last-child{grid-column:auto}
+}
+body.tv-mode{background:#050912}
+body.tv-mode .app{max-width:1860px;padding:clamp(18px,2.6vw,48px) clamp(20px,3vw,65px) 65px}
+body.tv-mode .hero{display:none}
+body.tv-mode .topbar{margin-bottom:18px}
+body.tv-mode .identity{font-size:21px}
+body.tv-mode .stage{padding:clamp(15px,1.5vw,25px);border-radius:22px}
+body.tv-mode .screen{max-height:66vh;margin:auto}
+body.tv-mode .controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+body.tv-mode .controls .spacer{display:none}
+body.tv-mode .controls .play{grid-column:span 2;min-width:0}
+body.tv-mode .controls .quality{grid-column:span 2;max-width:none;width:100%}
+body.tv-mode .btn,body.tv-mode .btn-small,
+body.tv-mode select,body.tv-mode input[type=button]{min-height:60px;font-size:18px}
+body.tv-mode .stage-name{font-size:20px}
+body.tv-mode .source,body.tv-mode .status{font-size:16px}
+body.tv-mode .queue-item-title{font-size:18px}
+body.tv-mode .queue-item button{min-height:52px;min-width:52px;font-size:17px}
+body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
+ outline:5px solid #7af1dd!important;outline-offset:5px!important;
+ box-shadow:0 0 0 8px #051527,0 0 25px #7af1dd65!important;
+}
+body.tv-mode .footer{font-size:15px}
+@media(max-width:730px){
+ #tvModeToggle{font-size:11px;min-height:38px;padding:6px 10px}
+}
+@media(prefers-reduced-motion:reduce){body.tv-mode *{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -482,7 +519,7 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">WATCH PARTY 1.2</span><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">WATCH PARTY 1.3</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">CINEMA ZERO / PRIVATE SCREENING</div>
@@ -1763,10 +1800,64 @@ document.addEventListener('fullscreenchange',()=>{
  if(document.fullscreenElement===stage){nativeFullscreenSeen=true;return}
  if(nativeFullscreenSeen&&focusActive)exitCinema();
 });
+function setTvMode(enabled){
+ document.body.classList.toggle('tv-mode',!!enabled);
+ const button=el('tvModeToggle');
+ button.setAttribute('aria-pressed',enabled?'true':'false');
+ button.textContent=enabled?'◀ Vista normal':'▣ Vista TV';
+}
+el('tvModeToggle').onclick=()=>setTvMode(!document.body.classList.contains('tv-mode'));
+function visibleRemoteControls(){
+ if(typeof document.querySelectorAll!=='function')return [];
+ const gate=el('accessGate');
+ const selector=!gate.hidden?'#accessGate input, #accessGate button':
+  '.app button, .app input, .app select, .app a[href]';
+ return Array.from(document.querySelectorAll(selector)).filter(node=>
+  !node.disabled&&!node.hidden&&
+  (typeof node.getClientRects!=='function'||node.getClientRects().length>0));
+}
+function moveRemoteFocus(direction){
+ const nodes=visibleRemoteControls();
+ if(!nodes.length)return false;
+ const active=document.activeElement;
+ if(!nodes.includes(active)){
+  const fallback=nodes.find(node=>node.id==='activateNow')||nodes.find(node=>node.id==='join')||nodes[0];
+  if(typeof fallback.focus==='function')fallback.focus();
+  return true;
+ }
+ if(typeof active.getBoundingClientRect!=='function')return false;
+ const origin=active.getBoundingClientRect();
+ const ax=(origin.left+origin.right)/2,ay=(origin.top+origin.bottom)/2;
+ const horizontal=direction==='ArrowLeft'||direction==='ArrowRight';
+ const sign=(direction==='ArrowRight'||direction==='ArrowDown')?1:-1;
+ let winner=null,lowest=Infinity;
+ for(const node of nodes){
+  if(node===active||typeof node.getBoundingClientRect!=='function')continue;
+  const r=node.getBoundingClientRect();
+  const dx=(r.left+r.right)/2-ax,dy=(r.top+r.bottom)/2-ay;
+  const main=(horizontal?dx:dy)*sign;
+  if(main<=3)continue;
+  const side=Math.abs(horizontal?dy:dx);
+  const score=main+side*2.5;
+  if(score<lowest){lowest=score;winner=node}
+ }
+ if(!winner)return false;
+ if(typeof winner.focus==='function')winner.focus();
+ if(typeof winner.scrollIntoView==='function')winner.scrollIntoView({block:'nearest',inline:'nearest'});
+ return true;
+}
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'&&focusActive){exitCinema();return}
  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
- if(event.key==='f'||event.key==='F'){
+ if(event.key==='t'||event.key==='T'){
+  event.preventDefault();setTvMode(!document.body.classList.contains('tv-mode'));
+ }else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)&&
+  (document.body.classList.contains('tv-mode')||
+   (typeof window.matchMedia==='function'&&
+    window.matchMedia('(min-width:760px) and (hover:none)').matches))){
+  if(!document.body.classList.contains('tv-mode'))setTvMode(true);
+  if(moveRemoteFocus(event.key))event.preventDefault();
+ }else if(event.key==='f'||event.key==='F'){
   event.preventDefault();if(focusActive)exitCinema();else enterCinema();
  }else if(focusActive&&(event.key==='c'||event.key==='C')){
   event.preventDefault();

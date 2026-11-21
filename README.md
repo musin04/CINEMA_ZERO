@@ -1,4 +1,16 @@
-# CINEMA ZERO 1.2 — Live Share y diagnóstico técnico
+# CINEMA ZERO 1.3 — Experiencia multidispositivo
+
+## NUEVO 1.3 — Bloque 10: móvil · tablet · Android TV
+
+- **Android TV nativo sin navegador:** la APK tiene un lanzador de TV y pantalla con D-pad, foco visible, acceso mediante PIN, descubrimiento de salas locales por mDNS y reproductor Media3 con MP4/WebM/HLS.
+- **Tablets:** distribución más estrecha y cómoda en la aplicación anfitriona, y botón para abrir el receptor nativo. La sala web adapta los controles a pantallas intermedias.
+- **Web de invitados:** nuevo botón **Vista TV**, navegación direccional para mandos/teclados (sin secuestrar campos de texto), botones grandes y diseño de sofá.
+- **Sin perder lo anterior:** sala QR/PIN, cola, WebSocket, YouTube oficial, HLS y Live Share siguen en la aplicación y la web.
+- **Límites reales:** el receptor TV **nativo** todavía no integra reproducción YouTube ni WebRTC Live Share. No se prometen esas fuentes en televisores sin navegador compatible.
+- **Privacidad:** mDNS está desactivado por defecto. El anfitrión debe pulsar **Hacer visible para TV (5 min)**; durante ese intervalo se publica el identificador de ruta (no el PIN). Úsala solo en una Wi-Fi confiable.
+- **Guía y checklist:** [docs/MULTIDEVICE_1_3.md](docs/MULTIDEVICE_1_3.md).
+
+
 
 ## 📲 Descargar la APK directamente — sin ZIP
 

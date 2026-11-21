@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
     private EditText urlInput;
     private TextView statusText, linkText, chosenText, joinCodeText;
     private EditText roomNameInput;
-    private Button copyButton, browseButton;
+    private Button copyButton, browseButton,tvDiscoveryButton;
     private TextView sourceMode;
     private ImageView qrView;
     private String qrUrl;
@@ -174,7 +174,11 @@ public final class MainActivity extends Activity {
         LinearLayout body=new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(16),dp(23),dp(16),dp(34));
-        scroll.addView(body);setContentView(scroll);
+        FrameLayout centered=new FrameLayout(this);
+        FrameLayout.LayoutParams contentWidth=new FrameLayout.LayoutParams(
+            getResources().getConfiguration().screenWidthDp>=900?dp(860):-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        centered.addView(body,contentWidth);
+        scroll.addView(centered);setContentView(scroll);
 
         // Branded header with original typography and calm, low-glare color contrast.
         LinearLayout header=new LinearLayout(this);
@@ -282,6 +286,31 @@ public final class MainActivity extends Activity {
             catch(Exception e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}
         });
         net.addView(text("MP4/HLS: solo el anfitrión necesita Internet. YouTube: el invitado debe poder acceder a YouTube mediante el hotspot del anfitrión. No sirve una Wi-Fi sin salida exterior.",12,0xff93a8c9));
+        Button tvMode=button("▣  Abrir receptor para tablet o TV");
+        addButton(net,tvMode,false);
+        tvMode.setOnClickListener(v->{
+            Intent guest=new Intent(this,TvRoomActivity.class);
+            if(currentRoomUrl!=null)guest.setData(Uri.parse(currentRoomUrl));
+            startActivity(guest);
+        });
+        tvDiscoveryButton=button("📺 Hacer visible esta sala para Android TV (5 min)");
+        addButton(net,tvDiscoveryButton,false);
+        tvDiscoveryButton.setOnClickListener(v->{
+            String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
+            if(!"EMITIENDO".equals(state)){
+                Toast.makeText(this,"Primero inicia tu sala.",Toast.LENGTH_LONG).show();return;
+            }
+            long expires=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
+            boolean enable=expires<=System.currentTimeMillis();
+            Intent action=new Intent(this,ShareService.class)
+                .setAction(ShareService.ACTION_TV_DISCOVERY)
+                .putExtra(ShareService.EXTRA_TV_VISIBLE,enable);
+            startService(action);
+            Toast.makeText(this,enable?
+                "Tu sala será visible en esta Wi-Fi durante cinco minutos. El PIN sigue siendo necesario.":
+                "Anuncio de TV desactivado.",Toast.LENGTH_LONG).show();
+        });
+        net.addView(text("Por privacidad la sala no se anuncia automáticamente: actívalo solo en tu Wi-Fi de confianza. La búsqueda comparte el identificador de ruta, nunca el PIN. La sala sigue funcionando por QR cuando el anuncio está desactivado.",12,0xff93a8c9));
 
         LinearLayout live=panel(body);
         live.addView(kicker("03  /  TU SALA"));
@@ -381,7 +410,7 @@ public final class MainActivity extends Activity {
             .setAction(ShareService.ACTION_LIVE_STOP)));
         cast.addView(text("Android solicitará autorización para cada sesión. El audio interno de apps protegidas no se captura; el micrófono es opcional y requiere permiso. El QR privado de la sala permanece igual.",12,0xff9eacc6));
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO  ·  1.2 LIVE + DIAGNÓSTICO"));
+        body.addView(kicker("CINEMA ZERO  ·  1.3 MÓVIL + TABLET + ANDROID TV"));
         body.addView(text("MP4/HLS pasan por tu teléfono; YouTube se reproduce directamente desde sus servidores con su reproductor oficial. No se captura ni extrae vídeo de YouTube.",12,0xff8e9fbe));
     }
 
@@ -655,6 +684,12 @@ public final class MainActivity extends Activity {
         String owner = getSharedPreferences("session",MODE_PRIVATE).getString("ownerSecret","");
         boolean live=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
         String liveError=getSharedPreferences("session",MODE_PRIVATE).getString("liveError","");
+        long tvUntil=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
+        boolean tvVisible=tvUntil>System.currentTimeMillis();
+        if(tvDiscoveryButton!=null)tvDiscoveryButton.setText(tvVisible?
+            "■ Ocultar sala a televisores · visible "+
+                Math.max(1,(tvUntil-System.currentTimeMillis()+59999)/60000)+" min":
+            "📺 Hacer visible esta sala para Android TV (5 min)");
         statusText.setText("Estado: "+status+(live?" · ● LIVE SHARE activo":
             liveError.isEmpty()?"":" · LIVE: "+liveError));
         joinCodeText.setText(pin.isEmpty()?"CÓDIGO PRIVADO: —":"CÓDIGO PRIVADO: "+pin);

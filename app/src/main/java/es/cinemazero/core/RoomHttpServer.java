@@ -243,7 +243,17 @@ public final class RoomHttpServer implements AutoCloseable {
                     respondText(output, 400, "Bad Request", "Control incorrecto");
                 }
             } else if (path.equals("/media/" + room.token) && (method.equals("GET") || head)) {
-                RoomQueue.Item active=room.currentSource();
+                // Pin each request to the source seen by the browser. A delayed
+                // Range request for video A must never receive bytes from video B.
+                RoomQueue.Item active;
+                long epoch;
+                synchronized(room){
+                    active=room.currentSource();
+                    epoch=room.queue.epoch();
+                }
+                if(!matchesRequestedSource(rawPath,active.id,epoch)){
+                    respondText(output,410,"Gone","Este vídeo ya no es el activo");return;
+                }
                 if (active.youtubeId!=null) { respondText(output, 404, "Not Found", "YouTube funciona mediante su reproductor oficial"); return; }
                 if (active.file != null) streamLocal(output,active.file,headers.get("range"),head);
                 else streamRemote(output,active.url,headers.get("range"),head);
@@ -252,7 +262,19 @@ public final class RoomHttpServer implements AutoCloseable {
                 else respondBytes(output, 200, "OK", "text/javascript; charset=utf-8", hlsPlayer, head);
             } else if (isHls() && (method.equals("GET") || head) &&
                        path.equals("/hls/" + room.token + "/master.m3u8")) {
-                relayHls(output, HlsRelay.validateUri(room.currentSource().url), headers.get("range"), head, true);
+                RoomQueue.Item active;
+                long epoch;
+                synchronized(room){
+                    active=room.currentSource();
+                    epoch=room.queue.epoch();
+                }
+                if(!"hls".equals(active.format)){
+                    respondText(output,410,"Gone","La fuente HLS ha cambiado");return;
+                }
+                if(!matchesRequestedSource(rawPath,active.id,epoch)){
+                    respondText(output,410,"Gone","Este HLS ya no es el activo");return;
+                }
+                relayHls(output, HlsRelay.validateUri(active.url), headers.get("range"), head, true);
             } else if (isHls() && (method.equals("GET") || head) &&
                        path.startsWith("/hls/" + room.token + "/item/")) {
                 String signed = path.substring(("/hls/" + room.token + "/item/").length());
@@ -494,6 +516,16 @@ public final class RoomHttpServer implements AutoCloseable {
         else b.append("Transfer-Encoding: chunked\r\n");
         b.append("\r\n");
         out.write(b.toString().getBytes(StandardCharsets.US_ASCII));
+    }
+    private static boolean matchesRequestedSource(String rawPath,long id,long epoch){
+        int index=rawPath.indexOf('?');
+        if(index<0)return true; // Backward-compatible with previous room clients.
+        for(String pair:rawPath.substring(index+1).split("&")){
+            if(!pair.startsWith("source="))continue;
+            String expected=pair.substring("source=".length());
+            return expected.equals(Long.toString(id)) || ("initial".equals(expected)&&epoch==1);
+        }
+        return true;
     }
     private static boolean originMatches(String origin, String host) {
         try {

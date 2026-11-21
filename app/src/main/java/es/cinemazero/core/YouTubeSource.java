@@ -11,6 +11,24 @@ import java.util.Locale;
 public final class YouTubeSource {
     private YouTubeSource() {}
 
+    /** Allows Android ACTION_SEND messages such as "Mira este video: https://youtu.be/..." */
+    public static String findSharedUrl(String message) {
+        if (message == null) return null;
+        java.util.regex.Matcher links = java.util.regex.Pattern.compile("https://[^\\s<>]+").matcher(message);
+        while (links.find()) {
+            String candidate = links.group();
+            while (candidate.endsWith(".") || candidate.endsWith(",") ||
+                    candidate.endsWith(")") || candidate.endsWith(";") ||
+                    candidate.endsWith("!")) candidate=candidate.substring(0,candidate.length()-1);
+            try {
+                if (parseVideoId(candidate) != null) return candidate;
+            } catch (IllegalArgumentException invalid) {
+                // Ignore malformed links in an arbitrary share message.
+            }
+        }
+        return null;
+    }
+
     /** Returns null for non-YouTube links; rejects malformed YouTube links. */
     public static String parseVideoId(String input) {
         if (input == null) return null;

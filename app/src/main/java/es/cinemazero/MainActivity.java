@@ -38,7 +38,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -75,6 +75,9 @@ public final class MainActivity extends Activity {
         body.addView(chosenText);
         browseButton = button("Seleccionar MP4 del móvil");
         browseButton.setOnClickListener(v -> chooseVideo()); body.addView(browseButton);
+        Button demoButton = button("▶ Probar vídeo de demostración (sin Internet)");
+        demoButton.setOnClickListener(v -> loadDemo());
+        body.addView(demoButton);
 
         urlInput = new EditText(this);
         urlInput.setSingleLine(false); urlInput.setMinLines(2); urlInput.setMaxLines(3);
@@ -120,6 +123,19 @@ public final class MainActivity extends Activity {
             }
         });
         body.addView(copyButton);
+        Button shareButton = button("Compartir invitación");
+        shareButton.setOnClickListener(v -> {
+            if (currentRoomUrl == null) {
+                Toast.makeText(this, "Inicia la sala primero", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT,
+                "Únete a mi sala CINEMA ZERO desde la misma red Wi-Fi:\n" + currentRoomUrl);
+            startActivity(Intent.createChooser(send, "Compartir acceso privado"));
+        });
+        body.addView(shareButton);
         Button open = button("Ver sala desde este móvil");
         open.setOnClickListener(v -> {
             if (currentRoomUrl == null) { Toast.makeText(this, "Inicia la sala primero", Toast.LENGTH_SHORT).show(); return; }
@@ -127,6 +143,38 @@ public final class MainActivity extends Activity {
         }); body.addView(open);
         body.addView(text("El otro móvil abre el enlace en Chrome. No hace falta instalar esta APK en él. Puede que Android muestre «Wi-Fi sin Internet»: debe mantener la conexión local.", 13, 0xffa6b6ce));
         body.addView(text("Prototipo experimental · Para MP4 con H.264/AAC · Sin Netflix, YouTube ni DRM · Solo Wi-Fi de confianza", 12, 0xff8799ae));
+    }
+
+    private void loadDemo() {
+        if (importing) return;
+        importing = true;
+        browseButton.setEnabled(false);
+        chosenText.setText("Preparando vídeo de prueba...");
+        fileCopy.execute(() -> {
+            File target = new File(getCacheDir(),
+                "cinema-video-demo-" + android.os.SystemClock.elapsedRealtime() + ".mp4");
+            try (InputStream source = getAssets().open("prueba-cinema-zero.mp4");
+                 OutputStream dest = new BufferedOutputStream(new FileOutputStream(target))) {
+                byte[] data = new byte[32768];
+                int n;
+                while ((n = source.read(data)) != -1) dest.write(data, 0, n);
+                localPath = target.getAbsolutePath();
+                localTitle = "Demostración CINEMA ZERO";
+                ui.post(() -> {
+                    urlInput.setText("");
+                    chosenText.setText("✓ Vídeo de prueba listo. Pulsa Iniciar sala.");
+                    importing = false;
+                    browseButton.setEnabled(true);
+                });
+            } catch (Exception e) {
+                target.delete();
+                ui.post(() -> {
+                    chosenText.setText("No se pudo cargar la demostración: " + e.getMessage());
+                    importing = false;
+                    browseButton.setEnabled(true);
+                });
+            }
+        });
     }
 
     private void chooseVideo() {

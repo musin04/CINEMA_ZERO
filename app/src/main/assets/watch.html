@@ -707,6 +707,10 @@ video.onerror=()=>{if(!isYouTube)setMediaError('Formato o fuente no compatible. 
 
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
+ // Ignore responses from older polling requests or before END was committed.
+ // Never replace the known authoritative state with an earlier revision.
+ if(Number.isSafeInteger(shared.revision)&&shared.revision<lastRevision)return;
+ if(localEnded&&!shared.ended&&shared.revision<=localEndRevision)return;
  const wasEnded=localEnded;
  lastState=shared;
  const revisionChanged=shared.revision!==lastRevision;
@@ -893,7 +897,7 @@ el('play').onclick=()=>{
  if(!mediaReady){activationPanel();show('Vídeo todavía no disponible.',true);return}
  joined=true;localBlocked=false;primePending=false;
  overlay.hidden=true;
- if(lastState&&lastState.ended){
+ if(localEnded||(lastState&&lastState.ended)){
   // Only this explicit press restarts a completed short/video for everyone.
   command('replay',0);
   return;

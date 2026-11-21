@@ -1567,7 +1567,8 @@ setInterval(()=>{
   lastTransportPing=now;
   try{realtime.send('ping:'+Math.round(performance.now()))}catch(e){}
  }
- if(!realtimeOnline||now-lastRealtimeAt>2600||now-lastHttpPollAt>8000)poll();
+ const needsFallback=!realtimeOnline||now-lastRealtimeAt>2600;
+ if((needsFallback&&now-lastHttpPollAt>1200)||now-lastHttpPollAt>8000)poll();
  updateProgress();sendPresence();
 },500);
 activationPanel();

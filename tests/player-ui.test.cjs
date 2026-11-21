@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -15,7 +15,7 @@ for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{p
 }
 assert(html.includes('strict-origin-when-cross-origin'),'YouTube Referer identity preserved');
 
-function makeMock(format) {
+function makeMock(format, options={}) {
  const elements = new Map();
  const listeners = {};
  function element(id){
@@ -31,8 +31,8 @@ function makeMock(format) {
   };
   elements.set(id,el);return el;
  }
- let shared={playing:true,ended:false,position:42,revision:1};
- let posts=[],presence=[],ytOptions=null,ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
+ let shared={playing:true,ended:false,position:42,revision:1,guestControls:false,participants:[]};
+ let posts=[],presence=[],loginCalls=[],permissionChanges=[],ytOptions=null,ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0;
  const mockYT={Player:function(id,options){
    ytOptions=options;
@@ -58,16 +58,33 @@ function makeMock(format) {
   activeElement:{tagName:'BODY'},fullscreenEnabled:false,fullscreenElement:null,
   exitFullscreen(){this.fullscreenElement=null;return Promise.resolve()}
  };
- const window={location:{origin:'http://192.168.43.1:8765'},isSecureContext:false,
-  addEventListener(){},document,YT:mockYT};
- const fetch=async(url,options)=>{
+ const saved=new Map();
+ const window={
+  location:{origin:'http://192.168.43.1:8765',pathname:'/room/testroom',
+   hash:options.noPin?'':(options.owner===false?'#pin=123456':'#pin=123456&owner=secretowner')},
+  sessionStorage:{getItem(k){return saved.get(k)||null},setItem(k,v){saved.set(k,v)}},
+  history:{replaceState(){}},prompt(){return 'Invitado de prueba'},
+  isSecureContext:false,addEventListener(){},document,YT:mockYT
+ };
+ const fetch=async(url,request)=>{
+  if(String(url).includes('/api/join/')){
+   loginCalls.push(Object.fromEntries(request.body.entries()));
+   if(options.rejectPin)return {ok:false,status:403};
+   return {ok:true,async json(){return {joined:true,owner:options.owner!==false}}};
+  }
+  if(String(url).includes('/api/permissions/')){
+   const payload=Object.fromEntries(request.body.entries());
+   permissionChanges.push(payload);
+   shared.guestControls=payload.allow==='true';
+   return {ok:true,async json(){return {...shared}}};
+  }
   if(String(url).includes('/api/state/'))return {ok:true,async json(){return {...shared}}};
   if(String(url).includes('/api/presence/')){
-   presence.push(Object.fromEntries(options.body.entries()));
+   presence.push(Object.fromEntries(request.body.entries()));
    return {ok:true,async json(){return {...shared}}};
   }
   if(String(url).includes('/api/control/')){
-   const payload=Object.fromEntries(options.body.entries());posts.push(payload);
+   const payload=Object.fromEntries(request.body.entries());posts.push(payload);
    if(payload.action==='end'){
     if(Number(payload.revision)===shared.revision&&!shared.ended){
      shared.playing=false;shared.ended=true;shared.position=Number(payload.time);
@@ -97,7 +114,7 @@ function makeMock(format) {
    .replace('__ROOM_FORMAT__',format)
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
- return {elements,element,window,document,posts,shared,yt(){return ytOptions},
+ return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
    setShared(s){shared=s},getShared(){return shared},listen:listeners,presence,
    blockNextPlay(value){shouldBlock=value},
@@ -116,6 +133,9 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const y=makeMock('youtube');
  await tick();await tick();
  assert(y.yt(),'YT Player must be loaded');
+ assert.equal(y.loginCalls.length,1,'QR PIN automatically authenticates once');
+ assert(y.element('accessGate').hidden,'valid QR PIN hides secure join gate');
+ assert(!y.element('ownerTools').hidden,'host session sees private owner permissions');
  assert.equal(y.yt().playerVars.controls,0,'official hidden-control flag');
  assert.equal(y.yt().playerVars.fs,0,'native fullscreen button disabled');
  assert.equal(y.yt().playerVars.playsinline,1,'mobile player remains inline');
@@ -278,6 +298,28 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(jumps.element('forward').textContent,'+5s','5s skip selector');
  jumps.element('forward').onclick();await tick();await tick();
  assert.equal(Number(jumps.posts.at(-1).time),80,'configured +5 second seek');
+ // Owner may grant guest controls without leaking ownerSecret in QR.
+ const guest=makeMock('youtube',{owner:false});
+ await tick();await tick();await tick();
+ assert(guest.element('accessGate').hidden,'guest QR authorizes through PIN');
+ assert(guest.element('ownerTools').hidden,'guest never receives owner UI');
+ assert(guest.element('pause').disabled,'guest cannot pause host-only room');
+ guest.element('pause').onclick();
+ await tick();
+ assert.equal(guest.posts.length,0,'guest cannot issue pause when host-only');
+ const guestNoCode=makeMock('mp4',{owner:false,noPin:true});
+ await tick();await tick();
+ assert(!guestNoCode.element('accessGate').hidden,'no-PIN URL opens entry gate');
+ assert.equal(guestNoCode.loginCalls.length,0,'no automatic login without a code');
+ assert(!guestNoCode.element('movie').src,'player never initializes before authentication');
+ const badPin=makeMock('mp4',{rejectPin:true});
+ await tick();await tick();
+ assert(!badPin.element('accessGate').hidden,'incorrect PIN cannot load media');
+ assert(!badPin.element('movie').src,'failed login does not initialize player');
+ y.element('toggleGuestControls').onclick();
+ await tick();await tick();
+ assert.equal(y.permissionChanges.at(-1).allow,'true','host grants guest controls');
+ assert(y.element('controlModeLabel').textContent.includes('invitados'),'permission status updated');
  const m=makeMock('mp4');
  await tick();
  assert.equal(m.element('movie').src,'/media/testroom','MP4 source unchanged');

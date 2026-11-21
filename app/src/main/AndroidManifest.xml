@@ -23,6 +23,10 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".NativePlayerActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified" />
         <service android:name=".ShareService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />

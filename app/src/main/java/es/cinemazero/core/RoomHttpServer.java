@@ -19,6 +19,7 @@ public final class RoomHttpServer implements AutoCloseable {
     private final byte[] hlsPlayer;
     private final HlsRelay hlsRelay;
     private final boolean isHls;
+    private final boolean isYoutube;
 
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate) {
         this.room = Objects.requireNonNull(room);
@@ -26,6 +27,7 @@ public final class RoomHttpServer implements AutoCloseable {
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = new byte[0];
         this.isHls = room.remoteUrl != null && HlsRelay.isPlaylist(room.remoteUrl);
+        this.isYoutube = room.youtubeId != null;
         this.hlsRelay = new HlsRelay(room.token);
     }
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate, byte[] hlsPlayer) {
@@ -34,6 +36,7 @@ public final class RoomHttpServer implements AutoCloseable {
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = Objects.requireNonNull(hlsPlayer);
         this.isHls = room.remoteUrl != null && HlsRelay.isPlaylist(room.remoteUrl);
+        this.isYoutube = room.youtubeId != null;
         this.hlsRelay = new HlsRelay(room.token);
     }
 
@@ -87,7 +90,8 @@ public final class RoomHttpServer implements AutoCloseable {
             if (path.equals("/room/" + room.token) && !method.equals("POST")) {
                 String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
                     .replace("__ROOM_TITLE__", escapeHtml(room.title))
-                    .replace("__ROOM_FORMAT__", isHls ? "hls" : "mp4");
+                    .replace("__ROOM_FORMAT__", isYoutube ? "youtube" : (isHls ? "hls" : "mp4"))
+                    .replace("__YOUTUBE_ID__", isYoutube ? room.youtubeId : "");
                 respondBytes(output, 200, "OK", "text/html; charset=utf-8", body.getBytes(StandardCharsets.UTF_8), head);
             } else if (path.equals("/api/state/" + room.token) && !method.equals("POST")) {
                 respondBytes(output, 200, "OK", "application/json; charset=utf-8",
@@ -123,6 +127,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     respondText(output, 400, "Bad Request", "Control incorrecto");
                 }
             } else if (path.equals("/media/" + room.token) && (method.equals("GET") || head)) {
+                if (isYoutube) { respondText(output, 404, "Not Found", "YouTube funciona mediante su reproductor oficial"); return; }
                 if (room.localFile != null) streamLocal(output, headers.get("range"), head);
                 else streamRemote(output, headers.get("range"), head);
             } else if (path.equals("/vendor/hls.min.js") && (method.equals("GET") || head)) {
@@ -327,21 +332,23 @@ public final class RoomHttpServer implements AutoCloseable {
         }
     }
 
-    private static void respondText(OutputStream out, int code, String status, String message) throws IOException {
+    private void respondText(OutputStream out, int code, String status, String message) throws IOException {
         respondBytes(out, code, status, "text/plain; charset=utf-8", message.getBytes(StandardCharsets.UTF_8), false);
     }
-    private static void respondBytes(OutputStream out, int code, String status, String contentType, byte[] data, boolean headOnly) throws IOException {
+    private void respondBytes(OutputStream out, int code, String status, String contentType, byte[] data, boolean headOnly) throws IOException {
         head(out, code, status, contentType, (long)data.length, Collections.emptyMap());
         if (!headOnly) out.write(data);
     }
-    private static void head(OutputStream out, int status, String reason, String type, long size, Map<String,String> extra) throws IOException {
+    private void head(OutputStream out, int status, String reason, String type, long size, Map<String,String> extra) throws IOException {
         StringBuilder b = new StringBuilder();
         b.append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n")
          .append("Content-Type: ").append(type.replace("\r", "").replace("\n", "")).append("\r\n")
          .append("Connection: close\r\nCache-Control: no-store\r\n")
-         .append("Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n")
-         .append("X-Frame-Options: DENY\r\n")
-         .append("Content-Security-Policy: default-src 'none'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n")
+         .append(isYoutube ? "Referrer-Policy: strict-origin-when-cross-origin\r\n" : "Referrer-Policy: no-referrer\r\n")
+         .append("X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n")
+         .append(isYoutube
+            ? "Content-Security-Policy: default-src 'none'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://www.youtube.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; base-uri 'none'; frame-ancestors 'none'\r\n"
+            : "Content-Security-Policy: default-src 'none'; connect-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'\r\n")
          .append("Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n");
         for (Map.Entry<String, String> item : extra.entrySet())
             b.append(item.getKey()).append(": ").append(item.getValue().replace("\r", "").replace("\n", "")).append("\r\n");

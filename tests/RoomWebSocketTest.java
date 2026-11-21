@@ -85,7 +85,7 @@ public final class RoomWebSocketTest {
                     request(socket,port,room.token,cookie,origin);
                     String headers=responseHead(socket.getInputStream());
                     eq(headers.startsWith("HTTP/1.1 101"),"WebSocket upgrade accepted");
-                    eq(headers.toLowerCase(Locale.ROOT).contains("sec-websocket-accept: sxmbf9ax4mysl7itbjl60alqhpa="),
+                    eq(headers.toLowerCase(Locale.ROOT).contains("sec-websocket-accept: s3pplmbitxaq9kygzzhzrbk+xoo="),
                         "RFC 6455 SHA-1 handshake correct");
                     String first=textFrame(socket.getInputStream());
                     eq(first.contains("\"kind\":\"state\""),"first frame sends room state");

@@ -17,6 +17,8 @@ public final class ShareService extends Service {
     public static final String ACTION_STOP = "es.cinemazero.STOP";
     public static final String ACTION_LIVE_START = "es.cinemazero.LIVE_START";
     public static final String ACTION_LIVE_STOP = "es.cinemazero.LIVE_STOP";
+    public static final String ACTION_TV_DISCOVERY="es.cinemazero.TV_DISCOVERY";
+    public static final String EXTRA_TV_VISIBLE="visible";
     public static final String EXTRA_PROJECTION = "capture";
     public static final String EXTRA_QUALITY = "quality";
     public static final String EXTRA_MICROPHONE = "microphone";
@@ -29,6 +31,9 @@ public final class ShareService extends Service {
     private final ExecutorService tasks = Executors.newSingleThreadExecutor();
     private RoomHttpServer roomServer;
     private RoomAdvertiser roomAdvertiser;
+    private SharedRoom activeRoom;
+    private final Handler mainHandler=new Handler(Looper.getMainLooper());
+    private final Runnable hideTvRunnable=()->hideTvRoom();
     private LiveRtcHost liveHost;
     private final AtomicInteger generation = new AtomicInteger();
 
@@ -48,6 +53,11 @@ public final class ShareService extends Service {
             generation.incrementAndGet();
             stopSharing();
             stopSelf();
+            return START_NOT_STICKY;
+        }
+        if(ACTION_TV_DISCOVERY.equals(action)){
+            if(intent.getBooleanExtra(EXTRA_TV_VISIBLE,false))advertiseTvRoom();
+            else hideTvRoom();
             return START_NOT_STICKY;
         }
         if(ACTION_LIVE_STOP.equals(action)){
@@ -105,15 +115,9 @@ public final class ShareService extends Service {
                 RoomHttpServer server = new RoomHttpServer(newRoom, PORT, template, hlsPlayer);
                 server.start();
                 if (epoch != generation.get()) { server.close(); return; }
-                synchronized (this) {
-                    roomServer = server;
-                    try {
-                        // Discovery is optional: QR always works if a router blocks mDNS.
-                        roomAdvertiser = new RoomAdvertiser(this,newRoom.title,server.port(),newRoom.token);
-                    } catch(RuntimeException ignored) {
-                        roomAdvertiser = null;
-                    }
-                }
+                synchronized (this) { roomServer=server;activeRoom=newRoom; }
+                getSharedPreferences("session",MODE_PRIVATE).edit()
+                    .putLong("tvDiscoverUntil",0).apply();
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
                 getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putBoolean("live",false).remove("liveError").apply();
@@ -201,6 +205,36 @@ public final class ShareService extends Service {
         if(old!=null)old.close();
         getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
         if(restoreNotification&&roomServer!=null)startVisibleNotification(false);
+    }
+    /**
+     * Never broadcast the random room routing token by default.
+     * Opt-in mDNS expires after five minutes; PIN and owner secret are never sent.
+     */
+    private synchronized void advertiseTvRoom(){
+        if(roomServer==null||activeRoom==null){
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putString("tvDiscoverError","Primero inicia una sala").apply();
+            return;
+        }
+        hideTvRoom();
+        try{
+            roomAdvertiser=new RoomAdvertiser(this,activeRoom.title,roomServer.port(),activeRoom.token);
+            long until=System.currentTimeMillis()+5*60*1000L;
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putLong("tvDiscoverUntil",until).remove("tvDiscoverError").apply();
+            mainHandler.postDelayed(hideTvRunnable,5*60*1000L);
+        }catch(RuntimeException problem){
+            roomAdvertiser=null;
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putString("tvDiscoverError","mDNS no disponible en esta red")
+                .putLong("tvDiscoverUntil",0).apply();
+        }
+    }
+    private synchronized void hideTvRoom(){
+        mainHandler.removeCallbacks(hideTvRunnable);
+        hideTvRoom();activeRoom=null;
+        getSharedPreferences("session",MODE_PRIVATE).edit()
+            .putLong("tvDiscoverUntil",0).apply();
     }
     private synchronized void stopEngineOnly() {
         stopLive(false);

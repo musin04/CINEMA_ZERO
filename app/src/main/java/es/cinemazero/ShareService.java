@@ -106,7 +106,8 @@ public final class ShareService extends Service {
                 if (epoch != generation.get()) { server.close(); return; }
                 synchronized (this) { roomServer = server; }
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
-                getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
+                getSharedPreferences("session",MODE_PRIVATE).edit()
+                    .putBoolean("live",false).remove("liveError").apply();
             } catch (Exception e) {
                 if (epoch == generation.get()) {
                     state("ERROR: " + e.getMessage(), "");

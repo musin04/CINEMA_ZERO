@@ -56,10 +56,12 @@ public final class SharedRoom {
     private static final class ClientPresence {
         String state;
         String name;
+        String capabilities;
         boolean owner;
         long seenAt;
-        ClientPresence(String state, String name, boolean owner, long seenAt) {
-            this.state = state;this.name=name;this.owner=owner;this.seenAt=seenAt;
+        ClientPresence(String state, String name, String capabilities, boolean owner, long seenAt) {
+            this.state = state;this.name=name;this.capabilities=capabilities;
+            this.owner=owner;this.seenAt=seenAt;
         }
     }
     private void expireClients(long now) {
@@ -72,6 +74,14 @@ public final class SharedRoom {
         return heartbeat(client,state,"Invitado",false);
     }
     public synchronized Snapshot heartbeat(String client, String state, String name, boolean owner) {
+        return heartbeat(client,state,name,owner,"unknown");
+    }
+    /** Capabilities indicate container/decoder candidates, never guaranteed codec success. */
+    public synchronized Snapshot heartbeat(String client,String state,String name,
+                                           boolean owner,String capabilities) {
+        if(capabilities==null||capabilities.isEmpty())capabilities="unknown";
+        if(capabilities.length()>160||!capabilities.matches("[a-zA-Z0-9_,:;=.\\-]+"))
+            throw new IllegalArgumentException("Capacidades inválidas");
         if (client == null || !client.matches("[A-Za-z0-9_-]{12,64}") ||
             state == null || !(state.equals("loading") || state.equals("ready") ||
                 state.equals("playing") || state.equals("blocked") || state.equals("error"))) {
@@ -87,7 +97,7 @@ public final class SharedRoom {
         if (!clients.containsKey(client) && clients.size() >= 32) {
             throw new IllegalArgumentException("Sala con demasiados clientes");
         }
-        clients.put(client, new ClientPresence(state,name,owner,now));
+        clients.put(client, new ClientPresence(state,name,capabilities,owner,now));
         return snapshot();
     }
 
@@ -133,6 +143,7 @@ public final class SharedRoom {
             people.append("{\"id\":").append(json(entry.getKey()))
                 .append(",\"name\":").append(json(participant.name))
                 .append(",\"state\":").append(json(participant.state))
+                .append(",\"capabilities\":").append(json(participant.capabilities))
                 .append(",\"owner\":").append(participant.owner).append('}');
         }
         people.append(']');

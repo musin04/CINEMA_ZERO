@@ -1,5 +1,22 @@
 # CINEMA ZERO 0.8.0 — Fin de vídeo estable y repetición controlada
 
+## 📲 Descargar la APK directamente — sin ZIP
+
+Para instalar CINEMA ZERO en Android, entra en:
+
+**[Última versión de la APK (GitHub Releases)](https://github.com/musin0402/CINEMA_ZERO/releases/latest)**
+
+Dentro de **Assets**, pulsa `CINEMA-ZERO-vX.Y.Z.apk`. El archivo se descarga directamente en formato `.apk`: no hay que extraer ningún ZIP.
+
+Después de cada compilación verde de `main`, el workflow `.github/workflows/release-apk.yml` publica automáticamente el instalador como un asset de GitHub Releases y adjunta su suma SHA-256. El artifact de GitHub Actions seguirá disponible en ZIP para depuración, pero **no es necesario utilizarlo para instalar la app**.
+
+**Ten en cuenta:**
+- El repositorio es privado: en el teléfono debes iniciar sesión en GitHub con una cuenta autorizada.
+- Por ahora la APK es **debug**, firmada durante GitHub Actions: una compilación nueva puede usar una firma diferente, y Android puede solicitar desinstalar la versión anterior antes de instalarla (con pérdida de sus ajustes locales). La distribución profesional requerirá una clave estable de firma protegida como secreto.
+- Instala únicamente APKs que procedan de tu repositorio y activa el permiso de instalación desde esa fuente solo cuando Android lo solicite.
+- El enlace `/releases/latest` apuntará a la última versión **cuando haya una publicación exitosa**. Si no hay ningún release todavía, consulta las ejecuciones de GitHub Actions.
+
+
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
 
  > **ESTADO:** prototipo experimental. Las pruebas HTTP se ejecutan en GitHub Actions y la APK se compila allí; las pruebas reales entre dos teléfonos, hotspot y códecs siguen siendo necesarias. La disponibilidad de un APK debe comprobarse en Actions → Artifacts.

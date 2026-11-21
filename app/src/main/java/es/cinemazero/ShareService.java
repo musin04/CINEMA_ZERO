@@ -73,7 +73,19 @@ public final class ShareService extends Service {
                     while ((n = input.read(bytes)) != -1) buffer.write(bytes, 0, n);
                     template = buffer.toString(StandardCharsets.UTF_8.name());
                 }
-                RoomHttpServer server = new RoomHttpServer(newRoom, PORT, template);
+                byte[] hlsPlayer = new byte[0];
+                if (newRoom.remoteUrl != null && es.cinemazero.core.HlsRelay.isPlaylist(newRoom.remoteUrl)) {
+                    try (InputStream js = getAssets().open("hls.min.js")) {
+                        ByteArrayOutputStream library = new ByteArrayOutputStream();
+                        byte[] block = new byte[16384]; int count;
+                        while ((count = js.read(block)) != -1) {
+                            if (library.size() + count > 2_000_000) throw new IOException("HLS.js excede el límite");
+                            library.write(block, 0, count);
+                        }
+                        hlsPlayer = library.toByteArray();
+                    }
+                }
+                RoomHttpServer server = new RoomHttpServer(newRoom, PORT, template, hlsPlayer);
                 server.start();
                 if (epoch != generation.get()) { server.close(); return; }
                 synchronized (this) { roomServer = server; }

@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
     private EditText urlInput;
     private TextView statusText, linkText, chosenText, joinCodeText;
     private EditText roomNameInput;
-    private Button copyButton, browseButton;
+    private Button copyButton, browseButton,tvDiscoveryButton;
     private TextView sourceMode;
     private ImageView qrView;
     private String qrUrl;
@@ -293,7 +293,24 @@ public final class MainActivity extends Activity {
             if(currentRoomUrl!=null)guest.setData(Uri.parse(currentRoomUrl));
             startActivity(guest);
         });
-        net.addView(text("Android TV: la APK incluye un acceso desde el lanzador del televisor para entrar con mando y PIN. La sala se descubre por Wi-Fi si mDNS está disponible.",12,0xff93a8c9));
+        tvDiscoveryButton=button("📺 Hacer visible esta sala para Android TV (5 min)");
+        addButton(net,tvDiscoveryButton,false);
+        tvDiscoveryButton.setOnClickListener(v->{
+            String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
+            if(!"EMITIENDO".equals(state)){
+                Toast.makeText(this,"Primero inicia tu sala.",Toast.LENGTH_LONG).show();return;
+            }
+            long expires=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
+            boolean enable=expires<=System.currentTimeMillis();
+            Intent action=new Intent(this,ShareService.class)
+                .setAction(ShareService.ACTION_TV_DISCOVERY)
+                .putExtra(ShareService.EXTRA_TV_VISIBLE,enable);
+            startService(action);
+            Toast.makeText(this,enable?
+                "Tu sala será visible en esta Wi-Fi durante cinco minutos. El PIN sigue siendo necesario.":
+                "Anuncio de TV desactivado.",Toast.LENGTH_LONG).show();
+        });
+        net.addView(text("Por privacidad la sala no se anuncia automáticamente: actívalo solo en tu Wi-Fi de confianza. La búsqueda comparte el identificador de ruta, nunca el PIN. La sala sigue funcionando por QR cuando el anuncio está desactivado.",12,0xff93a8c9));
 
         LinearLayout live=panel(body);
         live.addView(kicker("03  /  TU SALA"));
@@ -667,6 +684,12 @@ public final class MainActivity extends Activity {
         String owner = getSharedPreferences("session",MODE_PRIVATE).getString("ownerSecret","");
         boolean live=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
         String liveError=getSharedPreferences("session",MODE_PRIVATE).getString("liveError","");
+        long tvUntil=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
+        boolean tvVisible=tvUntil>System.currentTimeMillis();
+        if(tvDiscoveryButton!=null)tvDiscoveryButton.setText(tvVisible?
+            "■ Ocultar sala a televisores · visible "+
+                Math.max(1,(tvUntil-System.currentTimeMillis()+59999)/60000)+" min":
+            "📺 Hacer visible esta sala para Android TV (5 min)");
         statusText.setText("Estado: "+status+(live?" · ● LIVE SHARE activo":
             liveError.isEmpty()?"":" · LIVE: "+liveError));
         joinCodeText.setText(pin.isEmpty()?"CÓDIGO PRIVADO: —":"CÓDIGO PRIVADO: "+pin);

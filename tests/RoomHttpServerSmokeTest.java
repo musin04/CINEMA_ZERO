@@ -57,13 +57,19 @@ public class RoomHttpServerSmokeTest {
             forged.setFixedLengthStreamingMode(action.length);
             try(OutputStream out=forged.getOutputStream()){out.write(action);}
             eq(forged.getResponseCode()==403,"cross-site form cannot change playback");forged.disconnect();
-            HttpURLConnection foreign=connect(base+"/api/control/"+room.token,"POST");
-            foreign.setDoOutput(true);
-            foreign.setFixedLengthStreamingMode(action.length);
-            foreign.setRequestProperty("X-Cinema-Control","1");
-            foreign.setRequestProperty("Origin","https://attacker.invalid");
-            try(OutputStream out=foreign.getOutputStream()){out.write(action);}
-            eq(foreign.getResponseCode()==403,"foreign origin rejected");foreign.disconnect();
+            // HttpURLConnection may strip Origin: send a genuine raw HTTP request.
+            try (Socket foreign = new Socket("127.0.0.1", server.port())) {
+                foreign.setSoTimeout(3000);
+                String request="POST /api/control/"+room.token+" HTTP/1.1\r\n"
+                  +"Host: 127.0.0.1:"+server.port()+"\r\n"
+                  +"Origin: https://attacker.invalid\r\n"
+                  +"X-Cinema-Control: 1\r\n"
+                  +"Content-Length: "+action.length+"\r\nConnection: close\r\n\r\n"
+                  +new String(action, StandardCharsets.UTF_8);
+                foreign.getOutputStream().write(request.getBytes(StandardCharsets.UTF_8));
+                String firstLine=new BufferedReader(new InputStreamReader(foreign.getInputStream(),StandardCharsets.UTF_8)).readLine();
+                eq(firstLine!=null&&firstLine.startsWith("HTTP/1.1 403"),"foreign origin rejected");
+            }
             HttpURLConnection head=connect(base+"/media/"+room.token,"HEAD");
             eq(head.getResponseCode()==200,"head media 200");
             eq("2048".equals(head.getHeaderField("Content-Length")),"head length");head.disconnect();

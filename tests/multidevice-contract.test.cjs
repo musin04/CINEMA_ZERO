@@ -39,4 +39,29 @@ check(/id="tvModeToggle"/.test(html),'web interface supports TV view');
 check(/function moveRemoteFocus\(/.test(html),'web remote can move focus');
 check(/body\.tv-mode.*focus-visible/.test(html),'TV focus clearly highlighted');
 check(/min-width:731px/.test(html),'tablet responsive breakpoint');
+const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const gradle=read('app/build.gradle');
+check(/roomAdvertiser\.close\(\);roomAdvertiser=null;/.test(host),
+ 'TV discovery explicit teardown closes advertiser');
+check(!/private synchronized void hideTvRoom\(\)\s*\{[^}]*hideTvRoom\(\)/.test(host),
+ 'TV discovery must never recursively call itself');
+check(/new WebView\(this\)/.test(tv)&&/openWebReceiver\(\)/.test(tv),
+ 'TV provides integrated browser receiver for YouTube and LIVE');
+check(/roomUrl\(\)\+"#pin="\+pin/.test(tv),
+ 'TV web receiver uses PIN fragment rather than query or HTTP header');
+check(/request\.isForMainFrame\(\)/.test(tv)&&
+ /endpoint\.host\.equals\(next\.getHost\(\)\)/.test(tv),
+ 'TV browser rejects external main-frame navigations');
+check(/onPermissionRequest\(/.test(tv)&&/req\.deny\(\)/.test(tv),
+ 'TV web receiver does not request camera or microphone');
+check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tv),
+ 'TV web playback cannot silently autoplay privileged sources');
+check(/media3-transformer/.test(gradle)&&/new Transformer\.Builder\(this\)/.test(main),
+ 'Media3 automatic remux/transcode engine linked');
+check(/MimeTypes\.VIDEO_H264/.test(main)&&/MimeTypes\.AUDIO_AAC/.test(main),
+ 'Export requests interoperable H.264 and AAC');
+check(/compatibleMp4\(output\)/.test(main)&&/getUsableSpace\(\)/.test(main),
+ 'Export verifies codecs and spare storage before sharing');
+check(/cancelVideoConversion\(\)/.test(main)&&/mediaTransformer\.cancel\(\)/.test(main),
+ 'Export supports explicit cancellation and original preservation');
 console.log('PASS multidevice-contract.test.cjs: '+count+' checks');

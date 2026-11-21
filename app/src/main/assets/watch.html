@@ -1652,7 +1652,8 @@ async function command(action,t,revision=null){
   show('El anfitrión ha reservado los controles de la sala.',true);return;
  }
  try{
-  const data=new URLSearchParams({action:action,time:String(Math.max(0,t))});
+  const commandId='cmd'+Date.now().toString(36)+Math.random().toString(36).slice(2,18);
+   const data=new URLSearchParams({action:action,time:String(Math.max(0,t)),commandId});
   if(action==='end'&&Number.isSafeInteger(revision)){
    data.set('revision',String(revision));
   }

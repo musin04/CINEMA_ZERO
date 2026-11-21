@@ -1,21 +1,26 @@
-# CINEMA ZERO — MVP 0.1.0 (Android)
+# CINEMA ZERO — Android 0.2.0 · Watch Party local
 
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.
 
-> **ESTADO:** se han compilado y ejecutado con éxito las pruebas de la parte HTTP en JVM; **no se ha compilado ni probado una APK en Android real**, porque el entorno de creación no tiene Android SDK. La compilación de la APK está automatizada en `.github/workflows/apk.yml`.
+ > **ESTADO:** prototipo experimental. Las pruebas HTTP se ejecutan en GitHub Actions y la APK se compila allí; las pruebas reales entre dos teléfonos, hotspot y códecs siguen siendo necesarias. La disponibilidad de un APK debe comprobarse en Actions → Artifacts.
 
 ## Qué funciona en el diseño del MVP
 
 - Anfitrión Android 8.0+ (objetivo Android 15, API 35).
 - Una misma red Wi-Fi o el punto de acceso Wi-Fi del anfitrión.
 - Importación de vídeo MP4 del teléfono (copia temporal hasta 1,5 GB).
+- **Demostración offline incluida**: botón para cargar un MP4 de muestra sin descargas ni Internet.
 - URL **HTTPS directa al fichero de vídeo** como alternativa (streaming/proxy del anfitrión, sujeto a compatibilidad del servidor).
 - Vídeo y sonido en el navegador invitado, si el dispositivo admite el códec.
 - QR de acceso privado generado en el móvil, sin servicios de terceros.
+- **Compartir invitación** mediante el menú Android; solo el anfitrión instala la APK.
+- **Unirme**: cada invitado puede iniciar su reproducción sin reiniciar la posición de toda la sala.
 - Controles compartidos: reproducir, pausar, avanzar/retroceder 10 s y saltar a otra posición.
+- Modo de pantalla completa, indicador de conexión y tiempo de respuesta local.
 - Sincronización aproximada por sondeo cada 900 ms con corrección de desfases >1,15 s. **No equivale a sincronía perfecta al milisegundo**.
-- Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome.
-- Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control restringidas al mismo origen.
+- Servicio Android en primer plano para que el servidor local siga activo aunque cambies a Chrome; ahora con acción **Detener** desde la notificación.
+- Acceso protegido por un token aleatorio de 160 bits, distinto en cada sesión; peticiones de control limitadas al mismo origen y con cabecera anti-CSRF.
+- Cabeceras de protección CSP, `Permissions-Policy` y `X-Frame-Options`; ninguna librería web externa.
 
 ## Qué NO hace
 
@@ -45,7 +50,7 @@ git commit -m "CINEMA ZERO MVP"
 gh repo create CINEMA_ZERO --private --source . --remote origin --push
 ```
 
-5. Abre el repositorio en GitHub y entra en **Actions**; verás «Compilar CINEMA ZERO APK» (también puedes elegir `Run workflow`).
+5. Abre el repositorio en GitHub y entra en **Actions**; verás «CINEMA ZERO | Android CI» (también puedes elegir `Run workflow`).
 6. Cuando finalice en verde, descarga el artefacto y dentro encontrarás `app-debug.apk`.
 7. Copia la APK al Android anfitrión e instálala. Puede que Android te pida autorizar temporalmente la instalación de aplicaciones externas.
 
@@ -63,11 +68,11 @@ gh repo create CINEMA_ZERO --private --source . --remote origin --push
 
 1. En el móvil **anfitrión**, activa el punto de acceso Wi-Fi en Ajustes, o conecta ambos a la misma Wi-Fi.
 2. El móvil invitado se conecta al hotspot o a la misma Wi-Fi. No necesita datos móviles ni instalar la APK.
-3. Abre CINEMA ZERO en el anfitrión y selecciona un MP4 del móvil. En este ZIP se incluye `demo/prueba-cinema-zero.mp4`; cópialo antes a la carpeta Descargas del teléfono si quieres una prueba rápida.
+3. Abre CINEMA ZERO en el anfitrión. **Pulsa «Probar vídeo de demostración (sin Internet)»** para la primera prueba, o selecciona tu propio MP4. La demo ya viene incorporada a la APK.
 4. Pulsa «Iniciar sala» y espera a que aparezca el estado **EMITIENDO**, el QR y la dirección `http://DIRECCION-LOCAL:8765/room/TOKEN`.
 5. En el móvil invitado, escanea el QR o abre el enlace en Chrome. Si indica «Esta Wi-Fi no tiene Internet», permanece conectado igualmente a la red local.
 6. En el anfitrión pulsa «Ver sala desde este móvil»; ambos navegadores verán el mismo reproductor.
-7. Pulsa **Reproducir** para habilitar audio en cada navegador. Los controles afectan a todos los participantes.
+7. Pulsa **«Unirme a la sala»** en cada navegador para activar audio local y seguir la posición compartida. Los botones **«para todos»** afectan a todos los participantes.
 8. Detén la sala con «Detener sala» cuando termines.
 
 ### Si el vídeo no aparece
@@ -103,7 +108,7 @@ Salida verificada:
 
 ## Seguridad y límites de producción
 
-Este proyecto es una **prueba de concepto**, no un servicio listo para distribuir masivamente. Antes de publicarlo, hay que validar permisos en Android 15/realme UI, ergonomía en móviles, reconexión Wi-Fi, funcionamiento con redes hotspot reales, compatibilidad de códecs, límites de concurrencia, comportamiento de batería y protección adicional de los enlaces locales. La sincronización depende de los navegadores y su política de autoplay. El servidor abre el puerto 8765 en las interfaces del dispositivo: no lo uses en Wi-Fi públicas.
+Este proyecto es una **prueba de concepto**, no un servicio listo para distribuir masivamente. Antes de publicarlo, hay que validar permisos en Android 15/realme UI, ergonomía en móviles, reconexión Wi-Fi, funcionamiento con redes hotspot reales, compatibilidad de códecs, límites de concurrencia, comportamiento de batería y protección adicional de los enlaces locales. La sincronización depende de los navegadores y su política de autoplay. El botón Unirme separa el permiso local de reproducción de las órdenes globales. Consulta `SECURITY.md` y `docs/PRUEBAS_ANDROID.md` antes de distribuir. El servidor abre el puerto 8765 en las interfaces del dispositivo: no lo uses en Wi-Fi públicas.
 
 Créditos: se utiliza ZXing Core 3.5.4 (licencia Apache-2.0) para generar códigos QR localmente.
 

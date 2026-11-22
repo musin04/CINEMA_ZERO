@@ -64,6 +64,10 @@ public final class MainActivity extends Activity {
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
     private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
     private final ExecutorService connectionProbe = Executors.newSingleThreadExecutor();
+    // Each navigation invalidates stale asynchronous link/browser actions.
+    // An old LAN probe must never open Chrome after a later Gestionar sala tap.
+    private final java.util.concurrent.atomic.AtomicInteger lanActionEpoch=
+        new java.util.concurrent.atomic.AtomicInteger();
     private boolean oneTapPending;
     private boolean oneTapAutoDiscovery;
     // A first-time user can launch LIVE with one action; the demo is only a
@@ -148,6 +152,9 @@ public final class MainActivity extends Activity {
     /** Before sharing a link or opening Chrome, prove the same LAN URL actually responds. */
     private void withReachableRoom(Runnable verifiedAction){
         updateStatus();
+        final int actionEpoch=lanActionEpoch.incrementAndGet();
+        final int originTab=currentTab;
+        final int originStep=currentSessionStep;
         final String invite=currentRoomUrl;
         final String token=getSharedPreferences("session",MODE_PRIVATE).getString("token","");
         if(invite==null||!ShareService.isRoomServing(token)){
@@ -175,7 +182,9 @@ public final class MainActivity extends Activity {
             }
             final boolean ready=reachable;
             ui.post(()->{
-                if(isFinishing()||isDestroyed())return;
+                if(isFinishing()||isDestroyed()||
+                    actionEpoch!=lanActionEpoch.get()||
+                    currentTab!=originTab||currentSessionStep!=originStep)return;
                 if(ready&&ShareService.isRoomServing(token)&&invite.equals(currentRoomUrl))
                     verifiedAction.run();
                 else{
@@ -450,6 +459,7 @@ public final class MainActivity extends Activity {
     /** One tab at a time: no more full-app scrolling or destruction of form state. */
     private void showTab(int selected){
         if(navigationPages==null||selected<0||selected>=navigationPages.length)return;
+        if(selected!=currentTab)lanActionEpoch.incrementAndGet();
         for(int i=0;i<navigationPages.length;i++){
             navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE);
             if(navigationTabs!=null){
@@ -470,6 +480,7 @@ public final class MainActivity extends Activity {
     /** A guided flow that preserves actual forms, state and listeners between steps. */
     private void showSessionStep(int step){
         if(sessionSteps==null||step<0||step>=sessionSteps.length)return;
+        if(step!=currentSessionStep)lanActionEpoch.incrementAndGet();
         currentSessionStep=step;
         for(int i=0;i<sessionSteps.length;i++){
             boolean active=i==step;
@@ -485,6 +496,8 @@ public final class MainActivity extends Activity {
     private void showSession(int step){showTab(1);showSessionStep(step);}
     /** Phone owns controls only; never copies the owner's secret into guest links. */
     private void openEcosystem(){
+        // The explicit owner tap wins over any delayed browser / share action.
+        lanActionEpoch.incrementAndGet();
         if(ownerRoomUrl==null){
             new android.app.AlertDialog.Builder(this)
                 .setTitle("Ecosistema CINEMA ZERO")
@@ -2391,6 +2404,7 @@ public final class MainActivity extends Activity {
         ui.post(ticker);
     }
     @Override protected void onPause() {
+        lanActionEpoch.incrementAndGet();
         ui.removeCallbacks(ticker);
         if(monitoringNetwork){
             try{

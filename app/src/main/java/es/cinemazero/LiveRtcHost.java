@@ -27,6 +27,8 @@ import java.util.Base64;
  */
 public final class LiveRtcHost implements LiveSession, AutoCloseable {
     public static final int MAX_VIEWERS=4;
+    // Public identifier of one projection; never used as an access secret.
+    private final String sessionId=java.util.UUID.randomUUID().toString();
     // Abandoned browser peers must not block a fresh join for 45 seconds.
     private static final long PEER_TTL=25000;
     private final Context context;
@@ -39,13 +41,25 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private volatile int width,height;
     private final int fps,bitrate,maxShortEdge;
     private final Handler resizeHandler=new Handler(Looper.getMainLooper());
+    // Reconfiguring a WebRTC Surface/VirtualDisplay can block for GL work.
+    // Never perform it synchronously from the Android UI/display callback.
+    private final java.util.concurrent.ExecutorService resizeWorker=
+        java.util.concurrent.Executors.newSingleThreadExecutor(task->{
+            Thread thread=new Thread(task,"CinemaLiveResize");
+            thread.setDaemon(true);
+            return thread;
+        });
+    private void queueResize(int requestedWidth,int requestedHeight){
+        if(closed||requestedWidth<=0||requestedHeight<=0)return;
+        try{resizeWorker.execute(()->resizeCapture(requestedWidth,requestedHeight));}
+        catch(java.util.concurrent.RejectedExecutionException stopped){}
+    }
     private DisplayManager displayManager;
-    private boolean projectionSizeReported=false;
     private final DisplayManager.DisplayListener displayListener=new DisplayManager.DisplayListener(){
         @Override public void onDisplayAdded(int id){}
         @Override public void onDisplayRemoved(int id){}
         @Override public void onDisplayChanged(int id){
-            if(id!=Display.DEFAULT_DISPLAY||projectionSizeReported||closed)return;
+            if(id!=Display.DEFAULT_DISPLAY||closed)return;
             refreshDisplayCapture();
         }
     };
@@ -115,12 +129,12 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     }
 
     private void refreshDisplayCapture(){
-        if(closed||projectionSizeReported)return;
+        if(closed)return;
         WindowManager wm=(WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
         if(wm==null)return;
         Point size=new Point();
         wm.getDefaultDisplay().getRealSize(size);
-        resizeCapture(size.x,size.y);
+        queueResize(size.x,size.y);
     }
 
     public synchronized void start()throws Exception{
@@ -144,8 +158,8 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                     // smaller than the entire display. Never force full-screen pixels.
                     resizeHandler.post(()->{
                         if(closed)return;
-                        projectionSizeReported=true;
-                        resizeCapture(newWidth,newHeight);
+                        // Content changes and display rotations share one serial resize worker.
+                        queueResize(newWidth,newHeight);
                     });
                 }
             });
@@ -219,7 +233,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     }
     @Override public synchronized String statusJson(){
         evictStale();
-        return "{\"active\":"+active+",\"width\":"+width+",\"height\":"+height+
+        return "{\"active\":"+active+",\"session\":"+RoomQueue.quote(sessionId)+",\"width\":"+width+",\"height\":"+height+
             ",\"fps\":"+fps+",\"bitrate\":"+bitrate+",\"viewers\":"+viewers.size()+
             ",\"maxViewers\":"+MAX_VIEWERS+",\"audio\":"+
             RoomQueue.quote(microphone?"microphone":internalAudioReady?"internal":"off")+
@@ -361,6 +375,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     @Override public synchronized void close(){
         if(closed)return;
         closed=true;active=false;
+        resizeWorker.shutdownNow();
         if(displayManager!=null){
             displayManager.unregisterDisplayListener(displayListener);
             displayManager=null;

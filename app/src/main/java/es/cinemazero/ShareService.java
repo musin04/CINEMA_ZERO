@@ -60,8 +60,17 @@ public final class ShareService extends Service {
         if (ACTION_STOP.equals(action)) {
             generation.incrementAndGet();
             liveGeneration.incrementAndGet();
-            stopSharing();
-            stopSelf();
+            // Immediately inform the UI, but never close the HTTP/WebRTC
+            // engines on the Android main thread (large peer teardown blocks).
+            state("CERRANDO SALA…","");
+            try{
+                tasks.execute(()->{
+                    stopSharing();
+                    mainHandler.post(()->stopSelf(startId));
+                });
+            }catch(java.util.concurrent.RejectedExecutionException stopped){
+                stopSelf(startId);
+            }
             return START_NOT_STICKY;
         }
         if(ACTION_TV_DISCOVERY.equals(action)){
@@ -227,16 +236,22 @@ public final class ShareService extends Service {
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stopPending = PendingIntent.getService(this, 1,
+            new Intent(this, ShareService.class).setAction(live?ACTION_LIVE_STOP:ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent closeRoomPending = PendingIntent.getService(this, 2,
             new Intent(this, ShareService.class).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new Notification.Builder(this, CHANNEL)
+        Notification.Builder notificationBuilder = new Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(live?"CINEMA ZERO · LIVE SHARE activo":"CINEMA ZERO · Compartiendo vídeo")
-            .setContentText(live?"Pantalla retransmitida por Wi-Fi · toca para detener":"Toca para ver la sala y detener la emisión")
+            .setContentText(live?"Pantalla en directo · detener LIVE no cierra la sala":"Sala de invitados abierta · puedes cerrarla")
             .setContentIntent(pending)
             .addAction(new Notification.Action.Builder(
-                android.R.drawable.ic_media_pause, "Detener", stopPending).build())
-            .setOngoing(true).build();
+                android.R.drawable.ic_media_pause, live?"Detener LIVE":"Cerrar sala", stopPending).build())
+            .setOngoing(true);
+        if(live)notificationBuilder.addAction(new Notification.Action.Builder(
+            android.R.drawable.ic_delete, "Cerrar sala", closeRoomPending).build());
+        Notification notification=notificationBuilder.build();
         if (Build.VERSION.SDK_INT >= 29) {
             int type=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
             if(live)type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
@@ -330,21 +345,38 @@ public final class ShareService extends Service {
         RemoteLiveBridge old=remoteBridge;remoteBridge=null;
         if(old!=null)old.close();
     }
-    private synchronized void stopLive(boolean restoreNotification){
-        stopRemote();
-        if(roomServer!=null)roomServer.setLiveSession(null);
-        LiveRtcHost old=liveHost;liveHost=null;
-        if(old!=null){
-            try{old.close();}
-            catch(RuntimeException failure){
-                android.util.Log.w("CinemaLive","Receiver cleanup during LIVE stop",failure);
-            }
+    /**
+     * Invalidate the active stream immediately. Native WebRTC/EGL and audio
+     * teardown can block, so do it on the service's serial worker whenever
+     * Android calls this on the UI thread. The room and its invite survive.
+     */
+    private void stopLive(boolean restoreNotification){
+        final RemoteLiveBridge oldRemote;
+        final LiveRtcHost oldHost;
+        synchronized(this){
+            if(roomServer!=null)roomServer.setLiveSession(null);
+            oldRemote=remoteBridge;remoteBridge=null;
+            oldHost=liveHost;liveHost=null;
         }
         getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
-        if(restoreNotification&&roomServer!=null){
-            try{startVisibleNotification(false);}
-            catch(RuntimeException failure){android.util.Log.w("CinemaLive","Notification restore failed",failure);}
+        if(restoreNotification){
+            try{if(roomServer!=null)startVisibleNotification(false);}
+            catch(RuntimeException failure){
+                android.util.Log.w("CinemaLive","Notification restore failed",failure);
+            }
         }
+        Runnable cleanup=()->{
+            if(oldRemote!=null)try{oldRemote.close();}
+            catch(RuntimeException failure){android.util.Log.w("CinemaLive","Remote cleanup failed",failure);}
+            if(oldHost!=null)try{oldHost.close();}
+            catch(RuntimeException failure){android.util.Log.w("CinemaLive","WebRTC cleanup failed",failure);}
+        };
+        if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()){
+            try{tasks.execute(cleanup);}
+            catch(java.util.concurrent.RejectedExecutionException stopped){
+                android.util.Log.w("CinemaLive","Service closed before LIVE teardown");
+            }
+        }else cleanup.run();
     }
     /**
      * Never broadcast the random room routing token by default.

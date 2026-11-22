@@ -43,6 +43,15 @@ public final class LiveSignalingHttpTest {
                 server.start();
                 String url="http://127.0.0.1:"+server.port()+"/api/live/"+room.token;
                 String cookie="cz_session="+room.access.join(room.access.pin,"127.0.0.1");
+                // Refreshing the same PC tab must preserve the original session
+                // so presence/client IDs cannot become bound to an obsolete cookie.
+                String joinUrl="http://127.0.0.1:"+server.port()+"/api/join/"+room.token;
+                HttpURLConnection refresh=post(joinUrl,cookie,"code="+room.access.pin,true);
+                check(refresh.getResponseCode()==200,"refresh PIN accepted");
+                String setCookie=refresh.getHeaderField("Set-Cookie");
+                check(setCookie!=null&&setCookie.startsWith(cookie+";"),
+                    "PC page refresh reuses the active participant session");
+                refresh.disconnect();
                 HttpURLConnection unauthorized=get(url,null);
                 check(unauthorized.getResponseCode()==401,"PIN required for live status");
                 unauthorized.disconnect();
@@ -162,6 +171,17 @@ public final class LiveSignalingHttpTest {
                 catch(SecurityException expected){}
                 check(!oldestStillAuthorized,"recycled old peer cannot signal again");
                 server.setLiveSession(null);
+                // Stopping screen capture MUST NOT destroy the original room,
+                // public URL or authenticated PC guest session.
+                HttpURLConnection roomAfterLiveStop=get(
+                    "http://127.0.0.1:"+server.port()+"/room/"+room.token,cookie);
+                check(roomAfterLiveStop.getResponseCode()==200,
+                    "stop LIVE preserves room URL and leaves PC refresh possible");
+                roomAfterLiveStop.disconnect();
+                HttpURLConnection guestAfterStop=get(url,cookie);
+                check(guestAfterStop.getResponseCode()==200,
+                    "same PIN cookie survives without an active MediaProjection");
+                guestAfterStop.disconnect();
                 HttpURLConnection after=get(url,cookie);
                 check(new String(after.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"active\":false"),
                       "projection revocation hides LIVE");

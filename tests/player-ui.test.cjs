@@ -26,7 +26,8 @@ function makeMock(format, options={}) {
   if(elements.has(id))return elements.get(id);
   const classes=new Set();
   const el={id,hidden:['diagPanel','liveSection','liveVideo','liveFrame','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,
-   classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
+   style:{setProperty(key,value){this[key]=value}},
+    classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
    add(x){(this.children||=[]).push(x)},
@@ -56,7 +57,7 @@ function makeMock(format, options={}) {
  let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],socialActions=[],kickActions=[],sockets=[],ytOptions=null,
   ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[],rtcPeers=[],livePosts=[];
- let pendingOfferResolves=[];
+ let pendingOfferResolves=[],activeLiveSession='projection-first';
  const mockYT={Player:function(id,options){
    ytOptions=options;
    const yt={getCurrentTime(){return ytPosition},getDuration(){return 120},
@@ -136,7 +137,7 @@ function makeMock(format, options={}) {
      candidates:[{mid:'0',line:0,data:Buffer.from('candidate:host').toString('base64')}]}
    }};
    if(options.live&&String(url).includes('op=poll'))return {ok:true,async json(){return {active:true,answer:'',candidates:[]}}};
-   if(options.live)return {ok:true,async json(){return {active:true,width:1280,height:720,fps:24,bitrate:1800000,audio:'off',viewers:1,maxViewers:4}}};
+   if(options.live)return {ok:true,async json(){return {active:true,session:activeLiveSession,width:1280,height:720,fps:24,bitrate:1800000,audio:'off',viewers:1,maxViewers:4}}};
    return {ok:true,async json(){return {active:false}}};
   }
   if(String(url).includes('/api/join/')){
@@ -249,6 +250,8 @@ function makeMock(format, options={}) {
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,sockets,
    rtcPeers,livePosts,
+   setLiveSession(value){activeLiveSession=value},
+   refreshLiveStatus(){return context.refreshLiveStatus()},
    pendingOfferCount(){return pendingOfferResolves.length},
    releaseOffers(){for(const finish of pendingOfferResolves.splice(0))finish()},
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
@@ -723,11 +726,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  liveRtc.element('liveVideo').onresize();
  assert(liveRtc.element('livePictureInfo').textContent.includes('Horizontal'),
   'real stream resize should update LAN landscape indicator');
+ assert.equal(liveRtc.element('liveFrame').style.aspectRatio,'1920/1080',
+  'frame must match real landscape video aspect, not fixed 16:9 browser viewport');
+ assert(Math.abs(Number(liveRtc.element('liveFrame').style['--live-aspect'])-1920/1080)<0.001,
+  'CSS should receive the current aspect ratio without cropping');
  liveRtc.element('liveRotate').onclick();
  assert(liveRtc.element('liveFrame').classList.contains('manual-rotate'),
   'LAN guest manual rotation not activated');
  assert(liveRtc.element('livePictureInfo').textContent.includes('Vertical'),
   'LAN guest manual rotation must invert aspect');
+ assert.equal(liveRtc.element('liveFrame').style.aspectRatio,'1080/1920',
+  'manual 90-degree rotation changes container geometry without cropping');
  liveRtc.element('liveFit').onclick();
  assert(liveRtc.element('liveFrame').classList.contains('cover'),
   'LAN LIVE fit-to-cover control did not apply');
@@ -744,6 +753,12 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');
  assert.equal(liveRtc.rtcPeers[0].connectionState,'closed','viewer cleanup closes WebRTC connection');
+ assert(!liveRtc.element('liveFrame').classList.contains('manual-rotate'),
+  'leaving LIVE must reset the previous rotation before next entry');
+ assert(!liveRtc.element('liveFrame').classList.contains('cover'),
+  'leaving LIVE must reset cover cropping');
+ assert.equal(liveRtc.element('liveFrame').style.aspectRatio,'16/9',
+  'leaving LIVE must discard stale stream dimensions');
  // Restoring a back-forward cached page cannot reopen a stream after a deliberate exit.
  assert.equal(liveRtc.window.sessionStorage.getItem('cz_live_optout_testroom'),'1',
   'receiver exit survives tab history/cache restoration');
@@ -779,6 +794,16 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  rapid.releaseOffers();await tick();await tick();
  assert.equal(rapid.rtcPeers.length,2,'rapid reentry does not duplicate RTC connections');
  assert.equal(rapid.rtcPeers[1].connectionState,'connecting','second receiver remains alive');
+ const reboot=makeMock('mp4',{live:true,liveWebRTC:true,owner:false});
+ await tick();await tick();await reboot.refreshLiveStatus();await tick();await tick();
+ assert.equal(reboot.rtcPeers.length,1,'guest automatically opens the active capture');
+ const stalePeer=reboot.rtcPeers[0];
+ reboot.setLiveSession('projection-second');
+ await reboot.refreshLiveStatus();await tick();await tick();
+ assert.equal(stalePeer.connectionState,'closed','host capture restart closes stale WebRTC receiver');
+ assert.equal(reboot.rtcPeers.length,2,'new host projection opens a new receiver without refreshing');
+ assert(reboot.livePosts.filter(p=>p.action==='offer').length>=2,
+  'receiver negotiates a fresh SDP offer after host restart');
  const admin=makeMock('mp4',{websocket:true});
  await tick();await tick();
  const adminData={...admin.getShared(),revision:12,

@@ -149,7 +149,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     respondText(output,400,"Bad Request","Código de entrada incorrecto");return;
                 }
                 try{
-                    String session=room.access.join(joinForm.get("code"),s.getInetAddress().getHostAddress());
+                    String session=room.access.join(joinForm.get("code"),s.getInetAddress().getHostAddress(),headers.get("cookie"));
                     byte[] json=("{\"joined\":true,\"owner\":"+
                         (room.access.isOwner(headers.get("x-cinema-owner"))?"true":"false")+
                         "}").getBytes(StandardCharsets.UTF_8);

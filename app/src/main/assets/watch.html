@@ -465,14 +465,14 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 .live-video{width:100%;max-height:65vh;background:#000;object-fit:contain;border-radius:13px;margin-top:12px}
 .live-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.live-actions .btn{min-height:42px}
 .live-caption{color:#acbdd5;font-size:12px}
-.live-frame{position:relative;width:100%;aspect-ratio:16/9;max-height:72dvh;background:#000;border-radius:13px;overflow:hidden;margin-top:12px;display:grid;place-items:center}
+.live-frame{position:relative;width:min(100%,calc(72dvh * var(--live-aspect,1.777778)));aspect-ratio:var(--live-aspect,16/9);max-height:72dvh;background:#000;border-radius:13px;overflow:hidden;margin:12px auto 0;display:grid;place-items:center}
 .live-frame[hidden]{display:none!important}
 .live-frame .live-video{width:100%;height:100%;max-height:none;margin:0;border-radius:0;display:block;object-fit:contain}
 .live-frame.cover .live-video{object-fit:cover}
 .live-frame.manual-rotate .live-video{position:absolute;left:50%;top:50%;width:var(--rotated-width,100%);height:var(--rotated-height,100%);transform:translate(-50%,-50%) rotate(var(--rotation,90deg));transform-origin:center}
 .live-actions button[aria-pressed=true]{outline:2px solid #67f0d4;outline-offset:1px}
 .live-section:fullscreen,.live-section.live-expanded{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;background:#07111e;border:0;border-radius:0;margin:0;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));z-index:10050;display:flex;flex-direction:column;gap:6px;overflow:auto}
-.live-section:fullscreen .live-frame,.live-section.live-expanded .live-frame{flex:1;min-height:140px;max-height:none;aspect-ratio:auto!important;margin:0}
+.live-section:fullscreen .live-frame,.live-section.live-expanded .live-frame{flex:1;width:100%;min-height:140px;max-height:none;aspect-ratio:auto!important;margin:0}
 .live-section:fullscreen .live-actions,.live-section.live-expanded .live-actions{flex:none;display:flex;margin:0}
 .live-section:fullscreen .live-caption,.live-section.live-expanded .live-caption{margin:0}
 body.live-lockscroll{overflow:hidden}
@@ -1122,7 +1122,7 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
   <button class="btn btn-quiet" id="liveFullscreen" type="button">⛶ Pantalla completa</button>
    <button class="btn btn-quiet" id="liveLandscape" type="button">↔ Horizontal</button>
    <button class="btn btn-quiet" id="liveRotate" type="button" aria-pressed="false">↻ Girar 90°</button>
-   <button class="btn btn-quiet" id="liveFit" type="button" aria-pressed="false">▣ Rellenar</button>
+   <button class="btn btn-quiet" id="liveFit" type="button" aria-pressed="false">▣ Rellenar (recorta)</button>
    <button class="btn btn-quiet" id="livePip" type="button">▣ Ventana flotante</button>
    <button class="btn btn-quiet" id="liveRetry" type="button">↻ Reconectar</button>
    <button class="btn btn-quiet" id="liveLeave" type="button" hidden>Salir del directo</button>
@@ -1358,10 +1358,11 @@ let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
 let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
 let liveGeneration=0,liveLeavePending=Promise.resolve(),liveReconnectTimer=null;
-let liveStatusBusy=false;
+let liveStatusBusy=false,liveSessionId='';
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let liveWasActive=false,liveAutoOpened=false,liveAutoAttempts=0,liveAutoRetryAt=0,liveJoining=false;
 let liveOptedOut=saved('cz_live_optout_'+token)==='1',liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
+let liveLastFrameAt=0,liveLastFrameTimeout=16000;
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 
 function roomControlsAllowed(){
@@ -1798,6 +1799,7 @@ function updateLiveLayout(){
  liveFrame.classList.toggle('manual-rotate',liveRotation!==0);
  if(liveFrame.style){
   liveFrame.style.aspectRatio=sideways?h+'/'+w:w+'/'+h;
+  if(liveFrame.style.setProperty)liveFrame.style.setProperty('--live-aspect',String(sideways?h/w:w/h));
   const bounds=typeof liveFrame.getBoundingClientRect==='function'?
    liveFrame.getBoundingClientRect():{width:0,height:0};
   if(bounds.width>0&&bounds.height>0&&liveFrame.style.setProperty){
@@ -1856,7 +1858,7 @@ el('liveFit').onclick=()=>{
  const cover=!liveFrame.classList.contains('cover');
  liveFrame.classList.toggle('cover',cover);
  el('liveFit').setAttribute('aria-pressed',cover?'true':'false');
- el('liveFit').textContent=cover?'▣ Encajar':'▣ Rellenar';
+ el('liveFit').textContent=cover?'▣ Ajustar sin recortar':'▣ Rellenar (recorta)';
 };
 el('livePip').onclick=async()=>{
  try{
@@ -1917,11 +1919,21 @@ async function refreshLiveStatus(){
   const response=await fetch('/api/live/'+token,{cache:'no-store'});
   if(!response.ok)return;
   const info=await response.json();liveInfo=info;
+  const nextSession=typeof info.session==='string'?info.session:'';
+  const sessionReplaced=!!nextSession&&!!liveSessionId&&
+   nextSession!==liveSessionId;
+  if(sessionReplaced){
+   if(livePc)leaveLive(false);
+   liveAutoAttempts=0;liveAutoRetryAt=0;liveAutoOpened=false;
+   liveState('El anfitrión ha reiniciado LIVE. Conectando a la nueva emisión…');
+  }
+  if(nextSession)liveSessionId=nextSession;
   const wasLive=liveWasActive;
   liveWasActive=!!info.active;
   el('liveSection').hidden=!info.active;
   el('liveStandby').hidden=!!info.active;
   if(!info.active){
+   liveSessionId='';
    liveAutoAttempts=0;liveAutoOpened=false;liveAutoRetryAt=0;liveOptedOut=false;
    remember('cz_live_optout_'+token,'0');
    if(livePc)leaveLive(false);
@@ -1932,17 +1944,21 @@ async function refreshLiveStatus(){
    liveAutoOpened=true;
    cinemaScreen('live'); // The host is sharing: show the actual LIVE surface first.
   }
-  // If signaling succeeds but no frame appears, retry once before offering
-  // a clear manual action. Connected ICE does NOT prove that video is visible.
-  if(livePc&&!liveReceivedFirstFrame&&liveJoinStartedAt&&!liveJoining&&
-     Date.now()-liveJoinStartedAt>10000){
+  // Monitor every decoded frame: ICE and one initial picture cannot prove
+  // the stream still advances after rotation or resuming the app.
+  if(livePc&&liveJoinStartedAt&&!liveJoining&&
+     ((!liveReceivedFirstFrame&&Date.now()-liveJoinStartedAt>10000)||
+      (liveReceivedFirstFrame&&liveLastFrameAt>0&&
+       Date.now()-liveLastFrameAt>liveLastFrameTimeout&&
+       (livePc.connectionState==='failed'||livePc.connectionState==='disconnected'||
+        (liveVideo.readyState!==undefined&&liveVideo.readyState<2))))){
    if(liveAutoAttempts<3&&!liveOptedOut){
     leaveLive(true);
     liveAutoRetryAt=Date.now()+1600;
-    liveState('No ha llegado imagen. Intentando recuperar el directo…');
+    liveState('No llegan fotogramas nuevos. Reconectando vídeo sin cerrar la sala…');
    }else if(!liveMissingFrameWarned){
     liveMissingFrameWarned=true;
-    liveState('La sala conecta, pero no llega imagen. Pulsa Reconectar; si sigue igual, el anfitrión debe detener y volver a compartir pantalla.');
+    liveState('No llegan imágenes nuevas. Pulsa Reconectar; si persiste, el anfitrión puede detener solo LIVE y volver a compartir sin cerrar la sala.');
    }
   }
   // Receive-only, muted autoplay can paint the first frames without a tap.
@@ -1976,6 +1992,14 @@ async function pollLive(){
  try{
   const response=await fetch('/api/live/'+token+'?op=poll&id='+encodeURIComponent(id),
    {cache:'no-store'});
+  if(response.status===403||response.status===409){
+   if(current()){
+    leaveLive(false);
+    liveAutoRetryAt=Date.now()+900;
+    liveState('El anfitrión cambió la emisión. Recuperando la conexión…');
+   }
+   return;
+  }
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
   if(!current())return;
@@ -2055,8 +2079,11 @@ async function joinLive(automatic=false){
  try{pc=new window.RTCPeerConnection({iceServers:[]})}
  catch(e){liveJoining=false;liveState('WebRTC no disponible en este receptor: '+String(e.message||e));return}
  livePc=pc;
+ let videoFrameWatcherStarted=false;
  const current=()=>liveGeneration===attempt&&livePc===pc&&livePeerId===id;
  liveJoinStartedAt=Date.now();liveReceivedFirstFrame=false;liveMissingFrameWarned=false;
+ liveLastFrameAt=0;
+ liveFrame.classList.remove('cover');el('liveFit').textContent='▣ Rellenar (recorta)';
  el('liveJoin').textContent='🔊 Activar sonido';
  el('liveLeave').hidden=false;liveState('Negociando conexión local…');
  pc.addTransceiver('video',{direction:'recvonly'});
@@ -2078,13 +2105,23 @@ async function joinLive(automatic=false){
   updateLiveLayout();
   liveVideo.play().catch(()=>{if(current())liveState('Imagen recibida. Pulsa Activar sonido para permitir la reproducción aquí.')});
   // A painted frame is stronger evidence than an established ICE connection.
-  if(typeof liveVideo.requestVideoFrameCallback==='function')
-   liveVideo.requestVideoFrameCallback((_,meta)=>{
-    if(current()&&meta&&meta.presentedFrames>0){
-     liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
-     liveState(liveVideo.muted?'● Pantalla visible. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
-    }
-   });
+  if(!videoFrameWatcherStarted&&typeof liveVideo.requestVideoFrameCallback==='function'){
+   videoFrameWatcherStarted=true;
+   const watchFrames=()=>{
+    if(!current())return;
+    liveVideo.requestVideoFrameCallback((_,meta)=>{
+     if(!current())return;
+     if(meta&&meta.presentedFrames>0){
+      const first=!liveReceivedFirstFrame;
+      liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
+      liveLastFrameAt=Date.now();
+      if(first)liveState(liveVideo.muted?'● Pantalla visible. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
+     }
+     watchFrames();
+    });
+   };
+   watchFrames();
+  }
  };
  pc.onicecandidate=event=>{
   if(!event.candidate||!current())return;
@@ -2145,18 +2182,40 @@ function leaveLive(send=true){
  if(liveAudioCtx){try{liveAudioCtx.close()}catch(e){}liveAudioCtx=null;}
  liveAudioNextAt=0;
  liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;liveFrame.hidden=true;
+ if(document.fullscreenElement===liveSection&&document.exitFullscreen)
+  document.exitFullscreen().catch(()=>{});
  liveClearTheater();
+ // A later LIVE session must never inherit the previous crop or rotation.
+ liveRotation=0;
+ liveFrame.classList.remove('manual-rotate');
+ liveFrame.classList.remove('cover');
+ el('liveRotate').textContent='↻ Girar 90°';
+ el('liveRotate').setAttribute('aria-pressed','false');
+ el('liveFit').textContent='▣ Rellenar (recorta)';
+ el('liveFit').setAttribute('aria-pressed','false');
+ if(liveFrame.style){
+  liveFrame.style.aspectRatio='16/9';
+  if(liveFrame.style.setProperty)liveFrame.style.setProperty('--live-aspect','1.777778');
+ }
  liveAnswerSet=false;liveOfferAccepted=false;livePeerId='';
- liveJoinStartedAt=0;liveReceivedFirstFrame=false;
+ liveJoinStartedAt=0;liveReceivedFirstFrame=false;liveLastFrameAt=0;
  livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';rtcSample=null;rtcSampleAt=0;
  el('liveJoin').textContent='▶ Ver pantalla en directo';
  el('liveLeave').hidden=true;
  if(send&&id)liveLeavePending=livePost({action:'leave',id},true).catch(()=>{});
  return liveLeavePending;
 }
+liveVideo.ontimeupdate=()=>{
+ // Fallback for browsers that have no requestVideoFrameCallback API.
+ if(livePc&&liveVideo.videoWidth>0&&
+    typeof liveVideo.requestVideoFrameCallback!=='function'){
+  liveLastFrameAt=Date.now();liveReceivedFirstFrame=true;
+ }
+};
 liveVideo.onloadeddata=()=>{
  if(livePc&&liveVideo.videoWidth>0){
   liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
+  liveLastFrameAt=Date.now();
   liveState(liveVideo.muted?'● Imagen recibida. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
   updateLiveLayout();
  }
@@ -3096,7 +3155,9 @@ setInterval(()=>{
  }
  const needsFallback=!realtimeOnline||now-lastRealtimeAt>2600;
  if((needsFallback&&now-lastHttpPollAt>1200)||now-lastHttpPollAt>8000)poll();
- if(roomAuthorized&&now-lastLiveProbe>2800){lastLiveProbe=now;refreshLiveStatus()}
+ if(roomAuthorized&&now-lastLiveProbe>(livePc||liveWasActive?900:2200)){
+  lastLiveProbe=now;refreshLiveStatus()
+ }
  if(livePc&&diagOpen)sampleRtcStats();
  updateProgress();sendPresence();refreshDiagnostics();
 },500);

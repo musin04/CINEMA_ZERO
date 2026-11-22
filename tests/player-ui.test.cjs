@@ -21,7 +21,7 @@ assert(html.includes('strict-origin-when-cross-origin'),'YouTube Referer identit
 
 function makeMock(format, options={}) {
  const elements = new Map();
- const listeners = {};
+ const listeners = {}, windowListeners={};
  function element(id){
   if(elements.has(id))return elements.get(id);
   const classes=new Set();
@@ -93,7 +93,7 @@ function makeMock(format, options={}) {
      (options.companion?'&view=companion':'')},
   sessionStorage:{getItem(k){return saved.get(k)||null},setItem(k,v){saved.set(k,v)}},
   history:{replaceState(){}},prompt(){return 'Invitado de prueba'},
-  isSecureContext:false,addEventListener(){},document,YT:mockYT
+  isSecureContext:false,addEventListener(name,fn){windowListeners[name]=fn},document,YT:mockYT
  };
  if(options.websocket){
   window.WebSocket=class{
@@ -253,7 +253,7 @@ function makeMock(format, options={}) {
    releaseOffers(){for(const finish of pendingOfferResolves.splice(0))finish()},
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
-   setShared(s){shared=s},getShared(){return shared},listen:listeners,presence,
+   setShared(s){shared=s},getShared(){return shared},listen:listeners,windowListen:windowListeners,presence,
    blockNextPlay(value){shouldBlock=value},
    fireYouTubeState(state){ytState=state;ytOptions.events.onStateChange({data:state})},
    fireAutoplayBlocked(){ytOptions.events.onAutoplayBlocked()},
@@ -744,6 +744,12 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');
  assert.equal(liveRtc.rtcPeers[0].connectionState,'closed','viewer cleanup closes WebRTC connection');
+ // Restoring a back-forward cached page cannot reopen a stream after a deliberate exit.
+ assert.equal(liveRtc.window.sessionStorage.getItem('cz_live_optout_testroom'),'1',
+  'receiver exit survives tab history/cache restoration');
+ liveRtc.windowListen.pageshow({persisted:true});
+ await tick();await tick();
+ assert.equal(liveRtc.rtcPeers.length,1,'BFCache restore respects explicit LIVE exit');
  // Leaving and reentering must never reuse the old receiver or its ICE state.
  await liveRtc.element('liveJoin').onclick();await tick();await tick();
  assert.equal(liveRtc.rtcPeers.length,2,'reentry creates one fresh receiver');

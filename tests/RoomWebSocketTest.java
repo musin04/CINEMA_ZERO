@@ -102,6 +102,16 @@ public final class RoomWebSocketTest {
                         }
                     }
                     eq(observed,"queue change pushed without HTTP polling");
+                    room.heartbeat("wsSocialGuest001","ready","Persona",false);
+                    room.socialEvent("ws-cookie","wsSocialGuest001","chat","¡Qué escena!");
+                    boolean socialObserved=false;
+                    for(int attempt=0;attempt<15;attempt++){
+                        String next=textFrame(socket.getInputStream());
+                        if(next.contains("\"socialRevision\":1")&&next.contains("¡Qué escena!")){
+                            socialObserved=true;break;
+                        }
+                    }
+                    eq(socialObserved,"social chat pushed by WebSocket without changing playback");
                     ping(socket,"123456");
                     boolean pong=false;
                     for(int attempt=0;attempt<10;attempt++){

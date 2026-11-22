@@ -68,6 +68,7 @@ public final class MainActivity extends Activity {
     private TextView[] navigationTabs;
     private ScrollView navigationScroll;
     private TextView headerStatus,homeStatus,sessionSummary;
+    private Button socialEntryButton;
     private Button homePrimaryButton;
     private LinearLayout[] sessionSteps,sourcePickerPanels;
     private TextView[] sessionTabs,sourcePickerTabs;
@@ -418,7 +419,7 @@ public final class MainActivity extends Activity {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(11),0,0,0);
         meta.addView(headline("CINEMA ZERO",17));
-        meta.addView(kicker("NEXUS 2.1 · STUDIO"));
+        meta.addView(kicker("NEXUS 2.2 · STUDIO"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         header.setPadding(dp(16),dp(9),dp(12),dp(9));
         header.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));
@@ -838,6 +839,16 @@ public final class MainActivity extends Activity {
         Button openLive=button("◎  Compartir pantalla en directo");
         addButton(overview,openLive,false);
         openLive.setOnClickListener(v->showTab(2));
+        socialEntryButton=button("💬  Abrir Sala Viva");
+        addButton(overview,socialEntryButton,false);
+        socialEntryButton.setVisibility(View.GONE);
+        socialEntryButton.setOnClickListener(v->{
+            if(ownerRoomUrl==null){
+                Toast.makeText(this,"Primero crea una sala privada",Toast.LENGTH_SHORT).show();
+                showSession(0);return;
+            }
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
+        });
         Button tipsToggle=button("ⓘ  Cómo funciona");
         addButton(body,tipsToggle,false);
         LinearLayout guide=panel(body);
@@ -1436,6 +1447,8 @@ public final class MainActivity extends Activity {
         currentRoomUrl=roomPath==null?null:roomPath+"#pin="+pin;
         ownerRoomUrl=roomPath==null||owner.isEmpty()?null:
             roomPath+"#pin="+pin+"&owner="+owner;
+        if(socialEntryButton!=null)socialEntryButton.setVisibility(
+            roomActive&&ownerRoomUrl!=null?View.VISIBLE:View.GONE);
         linkText.setText(currentRoomUrl == null ?
             "Sin enlace todavía. Comprueba que Wi-Fi/hotspot esté activo." :
             "Dirección privada:\n" + currentRoomUrl);

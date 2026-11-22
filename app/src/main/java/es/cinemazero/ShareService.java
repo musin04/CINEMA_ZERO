@@ -101,6 +101,25 @@ public final class ShareService extends Service {
                         throw new IOException("Solo se permiten archivos importados en la aplicación");
                     }
                     newRoom = new SharedRoom(title, f, null);
+                } else if ("demo".equals(kind)) {
+                    // The beginner's LIVE room must survive Activity recreation/rotation.
+                    // Prepare its bounded local placeholder within this foreground service.
+                    File example = new File(getCacheDir(),
+                        "cinema-video-live-"+android.os.SystemClock.elapsedRealtime()+".mp4");
+                    try (InputStream source=getAssets().open("prueba-cinema-zero.mp4");
+                         OutputStream destination=new BufferedOutputStream(new FileOutputStream(example))) {
+                        byte[] block=new byte[32*1024];int got;long copied=0;
+                        while((got=source.read(block))!=-1){
+                            copied+=got;
+                            if(copied>50_000_000L)throw new IOException("Vídeo de prueba demasiado grande");
+                            destination.write(block,0,got);
+                        }
+                        if(copied==0)throw new IOException("Vídeo de prueba vacío");
+                    }catch(IOException failure){
+                        example.delete();
+                        throw failure;
+                    }
+                    newRoom = new SharedRoom(title,example,null);
                 } else if ("url".equals(kind)) {
                     newRoom = new SharedRoom(title, null, path);
                 } else throw new IOException("Fuente de vídeo inválida");
@@ -295,6 +314,14 @@ public final class ShareService extends Service {
         stopLive(false);
         if(roomAdvertiser!=null){roomAdvertiser.close();roomAdvertiser=null;}
         if (roomServer != null) { roomServer.close(); roomServer = null; }
+        File oldDemo=activeRoom==null?null:activeRoom.localFile;
+        activeRoom=null;
+        if(oldDemo!=null&&oldDemo.getName().startsWith("cinema-video-live-")){
+            try{
+                if(oldDemo.getCanonicalFile().getParentFile().equals(getCacheDir().getCanonicalFile()))
+                    oldDemo.delete();
+            }catch(IOException ignored){}
+        }
     }
     private void stopSharing() {
         stopEngineOnly();

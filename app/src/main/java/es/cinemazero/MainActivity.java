@@ -522,7 +522,7 @@ public final class MainActivity extends Activity {
         remoteOriginInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("remoteOrigin",""));
         remoteOriginInput.setPadding(dp(13),dp(12),dp(13),dp(12));
         remoteOriginInput.setBackground(rounded(0xff0c182a,0xff3b4f70,11));
-        addButton(remote,button("Servidor remoto HTTPS (introduce debajo)"),false);
+        remote.addView(kicker("URL HTTPS DEL SERVIDOR REMOTO"));
         remote.addView(remoteOriginInput);
         remoteKeyInput=new EditText(this);
         remoteKeyInput.setTextColor(0xfff2f5ff);

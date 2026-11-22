@@ -10,7 +10,7 @@ import java.util.Base64;
  * No credential is embedded in shared room state or mDNS advertisements.
  */
 public final class CastTickets {
-    public static final long TTL_MS=90*60*1000L;
+    public static final long TTL_MS=4*60*60*1000L;
     private final SecureRandom rng=new SecureRandom();
     private byte[] secret;
     private long itemId=-1,sourceEpoch=-1,deadline=0;

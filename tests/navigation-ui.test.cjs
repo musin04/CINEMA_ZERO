@@ -18,6 +18,7 @@ for(const page of ['panel(libraryPage)','panel(roomPage)','panel(livePage)','pan
  check(native.includes(page),'Android feature panel not routed to correct page '+page);
 check(native.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
 check(native.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
+check(native.includes('qrDrawer.setVisibility(View.GONE)')&&native.includes('live.indexOfChild(stop)+1'),'room QR QR should be collapsible and host entrance near start');
 check(native.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');
 check(native.includes('getSharedPreferences("ui",MODE_PRIVATE)'),'Android tab persistence missing');
 const required=['czNav','czTabPlayer','czTabLive','czTabQueue','czTabPeople','czTabInfo',

@@ -136,6 +136,31 @@ check(/if\(currentScreen==='companion'\)\{[\s\S]*?activeSourceId=shared\.source\
 check(/currentRoomUrl\+"&view=companion"/.test(main)&&
  /!ownerRoomUrl\.equals|Never include the owner's remote-control secret/.test(main),
  'tablet invitations must contain guest PIN, never owner credentials');
+// The same APK also contains a safe tablet companion, not just a browser URL.
+const tabletApp=read('app/src/main/java/es/cinemazero/TabletCompanionActivity.java');
+check(/android:name="\.TabletCompanionActivity"/.test(manifest)&&
+ /android:windowSoftInputMode="adjustResize"/.test(manifest),
+ 'the native tablet companion must be installable and keyboard-aware');
+check(/TvRoomLink\.parse\(invitation\(/.test(tabletApp)&&
+ /validPin\(endpoint\.pin\)/.test(tabletApp),
+ 'tablet accepts only tokenized private LAN rooms with six-digit PIN');
+check(/endpoint\.roomUrl\(\)\+"#pin="\+endpoint\.pin\+"&view=companion"/.test(tabletApp),
+ 'tablet opens only the guest companion view, never host owner URL');
+check(/request\.isForMainFrame\(\)/.test(tabletApp)&&
+ /endpoint\.host\.equals\(uri\.getHost\(\)\)/.test(tabletApp)&&
+ /endpoint\.port!=uri\.getPort\(\)/.test(tabletApp),
+ 'WebView must refuse off-LAN and off-room main frame navigations');
+check(/setAllowFileAccess\(false\)/.test(tabletApp)&&
+ /setAllowContentAccess\(false\)/.test(tabletApp)&&
+ /onPermissionRequest\(PermissionRequest request\)/.test(tabletApp)&&
+ /request\.deny\(\)/.test(tabletApp),
+ 'companion may not access local files, microphone, camera or arbitrary content');
+check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tabletApp)&&
+ /setDomStorageEnabled\(true\)/.test(tabletApp),
+ 'companion supports authenticated chat without unauthorized autoplay');
+check(/private void openTabletCompanion\(\)/.test(main)&&
+ /new Intent\(this,TabletCompanionActivity\.class\)/.test(main),
+ 'native tablet role must be reachable from the ecosystem navigation');
 check(/versionCode\s+25/.test(gradle)&&
  /versionName '2\.4\.0'/.test(gradle),
  'ecosystem APK version must increase to 2.4.0');

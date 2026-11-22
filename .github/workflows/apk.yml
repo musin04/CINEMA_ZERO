@@ -99,6 +99,8 @@ jobs:
         run: node tests/owner-control-loopback-contract.test.cjs
       - name: Forensic native teardown and background-thread lifecycle regression
         run: node tests/forensic-lifecycle-contract.test.cjs
+      - name: Guard early Android crashes and late service restarts
+        run: node tests/startup-guard-contract.test.cjs
       - name: Verify beginner-first onboarding and live recovery
         run: node tests/beginner-flow-contract.test.cjs
       - name: Validate APK distribution and size safeguards

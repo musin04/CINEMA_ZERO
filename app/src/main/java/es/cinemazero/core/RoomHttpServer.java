@@ -630,7 +630,18 @@ public final class RoomHttpServer implements AutoCloseable {
         return parseForm(new String(data,StandardCharsets.UTF_8));
     }
 
+    private static Map<String,String> castCors(){
+        Map<String,String> extra=new LinkedHashMap<>();
+        extra.put("Access-Control-Allow-Origin","*");
+        extra.put("Access-Control-Allow-Private-Network","true");
+        extra.put("Access-Control-Expose-Headers","Content-Range, Accept-Ranges");
+        return extra;
+    }
     private void relayDashManifest(OutputStream out,URI source,boolean headOnly,long epoch)throws IOException{
+        relayDashManifest(out,source,headOnly,epoch,null);
+    }
+    private void relayDashManifest(OutputStream out,URI source,boolean headOnly,long epoch,
+                                   String castItemBase)throws IOException{
         HttpURLConnection remote=null;
         try{
             remote=HlsRelay.open(source,"GET",null);
@@ -649,12 +660,21 @@ public final class RoomHttpServer implements AutoCloseable {
             }catch(IOException unsupported){
                 respondText(out,415,"Unsupported Media Type",unsupported.getMessage());return;
             }
-            respondBytes(out,200,"OK","application/dash+xml; charset=utf-8",
-                rewritten.getBytes(StandardCharsets.UTF_8),headOnly);
+            if(castItemBase!=null)rewritten=rewritten.replace(
+                "/dash/"+room.token+"/item/",castItemBase);
+            byte[] payload=rewritten.getBytes(StandardCharsets.UTF_8);
+            head(out,200,"OK","application/dash+xml; charset=utf-8",payload.length,
+                castItemBase==null?Collections.emptyMap():castCors());
+            if(!headOnly)out.write(payload);
         }finally{if(remote!=null)remote.disconnect();}
     }
 
-    private void relayHls(OutputStream out, URI uri, String range, boolean headOnly, boolean playlist) throws IOException {
+    private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
+                          boolean playlist)throws IOException{
+        relayHls(out,uri,range,headOnly,playlist,null);
+    }
+    private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
+                          boolean playlist,String castItemBase)throws IOException{
         HttpURLConnection remote = null;
         try {
             remote = HlsRelay.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
@@ -671,7 +691,7 @@ public final class RoomHttpServer implements AutoCloseable {
             if (manifest) {
                 if (headOnly) {
                     head(out, 200, "OK", "application/vnd.apple.mpegurl; charset=utf-8", -1L,
-                         Collections.emptyMap());
+                         castItemBase==null?Collections.emptyMap():castCors());
                     return;
                 }
                 byte[] input;
@@ -686,15 +706,19 @@ public final class RoomHttpServer implements AutoCloseable {
                     respondText(out, 415, "Unsupported Media Type", error.getMessage());
                     return;
                 }
-                respondBytes(out, 200, "OK", "application/vnd.apple.mpegurl; charset=utf-8",
-                             rewritten.getBytes(StandardCharsets.UTF_8), false);
+                if(castItemBase!=null)rewritten=rewritten.replace(
+                    "/hls/"+room.token+"/item/",castItemBase);
+                byte[] payload=rewritten.getBytes(StandardCharsets.UTF_8);
+                head(out,200,"OK","application/vnd.apple.mpegurl; charset=utf-8",
+                    payload.length,castItemBase==null?Collections.emptyMap():castCors());
+                out.write(payload);
                 return;
             }
             String path = uri.getPath().toLowerCase(Locale.ROOT);
             String type = path.endsWith(".ts") ? "video/mp2t" :
                 (path.endsWith(".m4s") || path.endsWith(".mp4") || path.endsWith(".cmfv")) ?
                 "video/mp4" : "application/octet-stream";
-            Map<String, String> extra = new LinkedHashMap<>();
+            Map<String, String> extra = castItemBase==null?new LinkedHashMap<>():castCors();
             extra.put("Accept-Ranges", remote.getHeaderField("Accept-Ranges") == null ? "bytes" :
                             remote.getHeaderField("Accept-Ranges"));
             String contentRange = remote.getHeaderField("Content-Range");

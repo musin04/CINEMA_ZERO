@@ -36,13 +36,54 @@ button:focus-visible,input:focus-visible{outline:3px solid #e8bfff;outline-offse
 small{display:block;color:#95a6c8;margin-top:9px}
 [hidden]{display:none!important}
 @media(max-width:600px){main{padding:12px}.stage{max-height:72dvh}}
+
+/* CINEMA ZERO 1.9 — Compact video-first remote theater. */
+:root{background:#07131c;color:#effbff}
+body{background:linear-gradient(155deg,#07131c 0%,#0c1e2d 54%,#071018 100%)}
+main{max-width:1120px;padding:clamp(10px,2.1vw,24px)}
+.remote-header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 16px}
+.remote-header h1{margin:5px 0;font-size:clamp(20px,3vw,34px);letter-spacing:-.035em}
+.remote-header p{font-size:13px;margin:4px 0;max-width:600px}
+.banner{color:#7ce1d7;letter-spacing:.14em}
+.header-chip{background:#163a3c;border:1px solid #2c6968;color:#b0f2e6;border-radius:999px;
+ padding:9px 12px;font-size:11px;font-weight:800;white-space:nowrap}
+.stage{border-radius:17px;border-color:#2a5261;background:#000;aspect-ratio:16/9;max-height:75dvh}
+.panel{background:#112332;border-color:#2a4960;box-shadow:0 5px 25px #01050b30}
+.control-panel{padding:14px}
+.control-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.control-heading strong{font-size:14px}.control-heading small{margin:4px 0 8px;font-size:11px}
+button{background:#7de7d8;color:#06202b;border-radius:11px;min-height:46px}
+button.secondary{background:#1e3747;color:#e7f9fc;border:1px solid #2c5161}
+.primary-controls{display:grid;grid-template-columns:2fr 1.5fr .65fr;gap:8px}
+.primary-controls button{width:100%;padding:8px}
+.options-menu{margin-top:13px;border-top:1px solid #2a4554;padding-top:10px}
+.options-menu summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;
+ color:#a9d2dc;font-weight:720;font-size:13px;min-height:43px;padding:7px 12px;
+ border-radius:10px;background:#0d1c2b}
+.options-menu summary:focus-visible{outline:3px solid #b6f9ef}
+.options-menu[open] summary{background:#18414a;color:#e2fcff}
+.options-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.options-grid button{width:100%;font-size:13px}
+#gate{max-width:650px;margin:14px auto}#gate .controls{gap:8px}
+#gate input{flex:1;max-width:none;min-width:90px}
+@media(max-width:680px){
+ .remote-header{margin:0 0 9px}
+ .remote-header p{display:none}
+ .remote-header h1{font-size:20px}
+ .stage{border-radius:11px;max-height:66dvh}
+ .control-panel{padding:12px}
+ .primary-controls{grid-template-columns:1fr 1fr}
+ .primary-controls #activate{grid-column:span 2}
+ .options-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .header-chip{font-size:10px;padding:7px 9px}
+}
+@media(max-width:370px){.options-grid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
 <main>
-<div class="banner">CINEMA ZERO 1.8 · LIVE SHARE A DISTANCIA</div>
-<h1>Una sala, estés donde estés.</h1>
-<p>Conéctate al directo privado de tu anfitrión desde otra red. El código de seis cifras protege el acceso. Las conexiones intentan WebRTC directo y, si se configura, TURN. El indicador de conexión muestra si se usa un relay. Si falla, sal y vuelve a entrar.</p>
+<header class="remote-header"><div><div class="banner">CINEMA ZERO NEXUS · 1.9</div><h1>Sala LIVE remota</h1><p>Vídeo privado desde cualquier red compatible · acceso protegido por PIN.</p></div><div class="header-chip">● WEBRTC</div></header>
 <div class="stage" id="stage"><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
 <section class="panel" id="gate">
 <label for="pin">PIN de seis cifras</label>
@@ -50,10 +91,14 @@ small{display:block;color:#95a6c8;margin-top:9px}
 <button id="join">Entrar y conectar</button></div>
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>
 </section>
-<section class="panel" id="actions" hidden>
-<div class="controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button id="landscape" class="secondary">↔ Horizontal</button><button id="rotate" class="secondary" aria-pressed="false">↻ Girar 90°</button><button id="fit" class="secondary" aria-pressed="false">▣ Rellenar</button><button id="pip" class="secondary">▣ Ventana flotante</button><button class="secondary" id="reconnect">↻ Reconectar</button><button class="secondary" id="disconnect">Salir</button></div>
-<small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small>
-<small id="quality">Gira el teléfono anfitrión para emitir en horizontal. En el receptor usa Horizontal, Girar o Pantalla completa. El bloqueo horizontal requiere compatibilidad del navegador. WebRTC cifrado extremo a extremo con DTLS. Las apps protegidas no permiten captura de su imagen o sonido.</small>
+<section class="panel control-panel" id="actions" hidden>
+<div class="control-heading"><div><strong>Controles del directo</strong><small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small></div><span class="header-chip">En vivo</span></div>
+<div class="controls primary-controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button class="secondary" id="disconnect">Salir</button></div>
+<details class="options-menu" id="advancedMenu">
+<summary>⚙ Opciones de visualización <span aria-hidden="true">⌄</span></summary>
+<div class="controls options-grid"><button id="landscape" class="secondary">↔ Horizontal</button><button id="rotate" class="secondary" aria-pressed="false">↻ Girar 90°</button><button id="fit" class="secondary" aria-pressed="false">▣ Rellenar</button><button id="pip" class="secondary">▣ Ventana flotante</button><button class="secondary" id="reconnect">↻ Reconectar</button></div>
+<small id="quality">Gira el móvil anfitrión para cambiar la imagen real. Horizontal requiere soporte del navegador; Girar 90° solo modifica la vista local. WebRTC protege el transporte, pero no permite capturar contenidos DRM o protegidos.</small>
+</details>
 </section>
 </main>
 <script src="/watch/viewer.js" defer></script>

@@ -1,18 +1,38 @@
-# CINEMA ZERO 1.6 · Salas Live Share entre redes
+# CINEMA ZERO 1.7 · HTTPS remoto y TURN opcional
 
-**Estado del código:** implementación candidata de señalización por HTTPS + WebRTC con TURN coturn. **No hay un servidor público real desplegado por este repositorio**. Sin servidor con IP pública, DNS y credenciales configuradas no hay conexión remota real. La aplicación conserva LIVE Share LAN como alternativa.
+**Estado verificado:** señalización HTTPS desplegada en https://cinema-zero-https-production.up.railway.app. Todavía no hay TURN configurado en Railway. El servicio HTTPS no transmite vídeo por sí mismo; MediaProjection, ICE y la conexión WebRTC real se deben probar entre dos teléfonos. CASA360 permanece separado.
 
 ## Arquitectura
 
 - Anfitrión Android (ShareService + LiveRtcHost): MediaProjection y permiso Android del usuario; se registra con una clave privada de matrícula `CZ_ENROLLMENT_KEY` de al menos 32 caracteres en el backend HTTPS.
 - Señalización de una sola instancia Node 22: memoria con salas efímeras (máximo 10 salas, 4 invitados por sala, hasta tres horas), PIN 6 cifras + identificador de sala 160 bits, tokens de portador aleatorios de 256 bits, límites de longitud y tasa de solicitudes.
-- Caddy obtiene certificado TLS de ACME y expone HTTPS/443 y redirige desde HTTP/80.
-- coturn con autenticación REST HMAC-SHA1 y credenciales de 60 minutos. `TURN_AUTH_SECRET` permanece **solo** en el servidor (nunca APK o web).
+- En despliegues VPS, Caddy obtiene certificado TLS de ACME y expone HTTPS/443 y redirige desde HTTP/80.
+- coturn opcional con autenticación REST HMAC-SHA1 y credenciales de cuatro horas. `TURN_AUTH_SECRET` permanece **solo** en el servidor (nunca APK o web).
 - Invitados: navegador HTTPS en `/watch/ID#pin=######` con WebRTC directo o TURN (según ICE). Vídeo/sonido van por SRTP/DTLS entre anfitrión y espectador; el servidor HTTPS retransmite solo SDP/ICE, no imágenes ni PCM.
 - El anfitrión solo efectúa conexiones HTTPS salientes, sin abrir puertos ni configurar NAT en el móvil.
 - YouTube y ficheros compartidos por HTTP LAN no se convierten en retransmisión remota automáticamente: esta función es **LIVE SHARE**.
 
-## Requisitos reales
+## Resolver redes que bloquean conexiones directas: TURN gestionado o VPS
+
+Railway ofrece HTTPS para la señalización pero no los puertos UDP públicos requeridos por un relay coturn completo. La propiedad turnConfigured de /health informa si existe configuración, no demuestra un enlace de vídeo.
+
+### Alternativa A: Cloudflare Realtime TURN
+
+En el servicio de Railway cinema-zero-https, añadir como variables privadas CF_TURN_KEY_ID y CF_TURN_API_TOKEN, creadas en Cloudflare Realtime TURN. En ese servicio Railway se recomienda TRUST_PROXY_CLIENT_IP=1: confiar en X-Real-IP solo si Railway sobreescribe la cabecera, sin permitir conexiones directas al puerto.
+
+El broker solicita credenciales efímeras por anfitrión y espectador, de cuatro horas (14400 segundos), limita los endpoints aceptados y permite TURN por UDP, TCP y TLS/443. Los secretos permanentes nunca se envían a la APK ni al navegador. Si Cloudflare falla, la conexión no se anuncia como TURN activa. No mezclar estas variables con TURN_AUTH_SECRET y TURN_URLS de coturn.
+
+Costes: Cloudflare documenta una franquicia de 1.000 GB de salida compartida de Realtime, seguida de 0,05 USD por GB. No existe en esta app un límite automático garantizado que impida cargos. Comprueba alertas y condiciones del proveedor: https://developers.cloudflare.com/realtime/turn/faq/
+
+La integración está IMPLEMENTADA pero NO ACTIVADA en Railway hasta proporcionar las dos credenciales desde el panel privado. No compartas tokens en chats, código ni capturas.
+
+### Alternativa B: VPS propio y coturn
+
+El despliegue Docker Compose incluido requiere Linux, IP pública y puertos UDP de relay abiertos. El VPS puede tener coste. Las opciones A y B son excluyentes.
+
+**Validación definitiva:** conectar Android anfitrión y navegador invitado en dos redes independientes, confirmar que el candidato seleccionado es de tipo relay y que se reciben imagen y audio. La conexión puede fallar incluso con TURN en redes extremadamente bloqueadas.
+
+## Requisitos para despliegue VPS propio
 
 Un **servidor Linux con IPv4 pública**, Docker Engine + Docker Compose, dominio con dos registros A apuntando al servidor, acceso TCP 80/443/3478 y UDP 3478 y UDP 49160-49200. El alojamiento podría tener costes y límites de tráfico: verifícalos antes de contratar. No requiere cuenta Vercel ni afectar a la base de datos CASA360; Vercel Functions no es una instancia adecuada para ejecutar coturn como relay UDP.
 
@@ -58,8 +78,8 @@ El JSON de `/health` indica si la configuración TURN está presente, **no prueb
 
 ## Pruebas automatizadas
 
-`node remote/test/integration.test.mjs` valida la máquina de estados en memoria, autorización, PIN, máximo de espectadores, SDP/ICE, respuesta, revocación y credenciales coturn HMAC. También se ejecuta en el workflow Android de GitHub Actions, junto con la compilación Debug/Release.
+`node remote/test/integration.test.mjs` y `node remote/test/cloudflare.test.mjs` validan la máquina de estados en memoria, autorización, PIN, máximo de espectadores, SDP/ICE, respuesta, revocación y credenciales coturn HMAC. También se ejecuta en el workflow Android de GitHub Actions, junto con la compilación Debug/Release.
 
 ## Alternativas de infraestructura
 
-Cloudflare Realtime TURN ofrece un servicio gestionado y una franquicia gratuita considerable, pero requiere una cuenta, claves API y facturación del proveedor y **no usa el mismo contrato `static-auth-secret` de coturn**. No configurar un endpoint de Cloudflare con el secreto de coturn: debe implementarse una integración explícita con su API de credenciales. STUN público por sí solo no sustituye TURN en NAT restrictivos.
+Cloudflare Realtime TURN requiere claves privadas del proveedor y su propia política de uso. La integración del broker ya existe, pero continúa desactivada mientras las variables privadas no estén configuradas. STUN público por sí solo no sustituye TURN en NAT restrictivos.

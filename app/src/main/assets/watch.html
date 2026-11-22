@@ -967,6 +967,50 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
  .option-card:hover{transform:none!important}
 }
 
+
+/* NEXUS 2.4 · COMPANION TABLET — real second screen, no video pane required. */
+.companion-intro{
+ display:grid;grid-template-columns:64px minmax(0,1fr);
+ gap:15px;padding:clamp(16px,2.4vw,24px);margin:0 0 15px;
+ border:1px solid #467493;border-radius:19px;
+ background:linear-gradient(124deg,#1d4158,#1b2d48 58%,#302c53);
+ box-shadow:0 13px 35px #01061052
+}
+.companion-icon{width:62px;height:62px;border:1px solid #69a3bb;
+ border-radius:17px;display:grid;place-items:center;
+ background:#204c62;color:#a4f2e5;font-size:30px}
+.companion-heading h2{font-size:clamp(19px,2.8vw,27px);line-height:1.18;
+ letter-spacing:-.035em;margin:4px 0 6px;color:#f6fbff}
+.companion-heading p{font-size:13px;color:#c8dcef;margin:0}
+.companion-summary{grid-column:1/-1;display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.companion-summary>div{min-width:0;border:1px solid #49728b;
+ background:#132b40b8;border-radius:13px;padding:12px;display:flex;
+ flex-direction:column;gap:5px}
+.companion-summary small{font-size:10px;font-weight:800;letter-spacing:.1em;
+ color:#9fbed6}
+.companion-summary strong{font-size:13px;color:#f7fbff;overflow-wrap:anywhere}
+#companionPosition{font-variant-numeric:tabular-nums;font-size:19px;color:#a3f0db}
+#companionWatchHere{grid-column:1/-1;justify-self:start}
+#roomMain.companion-open .social-section,
+#roomMain.companion-open .queue-section,
+#roomMain.companion-open .room-people{margin-bottom:0}
+@media(min-width:760px){
+ #roomMain.companion-open{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;gap:14px
+ }
+ #roomMain.companion-open .companion-intro{grid-column:1/-1}
+ #roomMain.companion-open .room-people{grid-column:1/-1}
+ #roomMain.companion-open .social-section{min-height:440px}
+}
+@media(max-width:759px){
+ .companion-intro{grid-template-columns:46px minmax(0,1fr);gap:11px;padding:14px}
+ .companion-icon{width:45px;height:45px;border-radius:12px;font-size:23px}
+ .companion-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #companionWatchHere{width:100%}
+}
+
 </style>
 </head>
 <body>

@@ -609,9 +609,9 @@ public final class MainActivity extends Activity {
         remoteSettings.setVisibility(View.GONE);
         remote.addView(remoteSettings);
         remoteOptions.setOnClickListener(v->{
-            boolean open=remoteSettings.getVisibility()!=View.VISIBLE;
-            remoteSettings.setVisibility(open?View.VISIBLE:View.GONE);
-            remoteOptions.setText(open?"⌃  Ocultar configuración":"⚙  Configurar acceso HTTPS");
+            boolean expandedRemote=remoteSettings.getVisibility()!=View.VISIBLE;
+            remoteSettings.setVisibility(expandedRemote?View.VISIBLE:View.GONE);
+            remoteOptions.setText(expandedRemote?"⌃  Ocultar configuración":"⚙  Configurar acceso HTTPS");
         });
         remoteOriginInput=new EditText(this);
         remoteOriginInput.setTextColor(0xfff2f5ff);

@@ -1417,7 +1417,7 @@ public final class MainActivity extends Activity {
         tilePair(extraPanel,
             actionTile(R.drawable.cz_art_room,"Ver juntos",
                 "Crea una sesión para tu gente.",CZ_ACCENT,()->showSession(0)),
-            actionTile(R.drawable.cz_art_chat,"Sala Viva (web)",
+            actionTile(R.drawable.cz_art_chat,"Sala Viva",
                 "Chat y reacciones · se abre en navegador.",CZ_LILAC,()->openSalaViva()));
         tilePair(extraPanel,
             actionTile(R.drawable.cz_art_live,"LIVE Share",

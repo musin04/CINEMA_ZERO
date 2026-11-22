@@ -236,3 +236,4 @@ const server=http.createServer(async(req,res)=>{
 server.requestTimeout=12_000;
 server.headersTimeout=10_000;
 server.listen(PORT,'0.0.0.0',()=>console.log('CINEMA ZERO signaling listening on',PORT));
+export { server };

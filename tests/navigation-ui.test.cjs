@@ -72,8 +72,9 @@ check(remote.indexOf('id="gate"')<remote.indexOf('id="stage" hidden')&&
 check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  native.includes('new android.graphics.drawable.RippleDrawable('),
  'native quiet theme or press feedback missing');
-check(native.includes('body.addView(overview,0)'),
- 'operational status must be prioritized above the decorative hero');
+check(native.includes('homePrimaryButton=watchTogether')&&
+ native.includes('body.addView(overview,1)')&&native.includes('headerStatus=text('),
+ 'ONE TAP primary action must lead, with session status immediately below and in app bar');
 check(native.includes('headline("CINEMA ZERO",17)'),
  'app bar should remain compact on phones');
 check(local.includes('NEXUS 2.5 · CAST')&&local.includes('--void:#0b1220')&&

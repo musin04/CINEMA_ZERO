@@ -498,7 +498,7 @@ public final class MainActivity extends Activity {
         LinearLayout cast=panel(body);
         cast.addView(kicker("08 / LIVE SHARE · CONSENTIMIENTO ANDROID"));
         cast.addView(headline("Tu pantalla, en la sala",22));
-        cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; el bitrate es un máximo solicitado, no una velocidad garantizada.",13,0xffc4cfe7));
+        cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; gira el móvil para adaptar la captura y usa Pantalla completa/Horizontal en los receptores. El bitrate es un máximo solicitado, no una velocidad garantizada.",13,0xffc4cfe7));
         Button beginLive=button("◎  Compartir mi pantalla · LIVE");
         addButton(cast,beginLive,true);
         beginLive.setOnClickListener(v->startLiveShare());
@@ -573,7 +573,7 @@ public final class MainActivity extends Activity {
         });
         remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,0xff9eacc6));
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO NEXUS  ·  1.7 REMOTE LIVE+"));
+        body.addView(kicker("CINEMA ZERO NEXUS  ·  1.8 LIVE HORIZONTAL"));
         body.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
     }
 

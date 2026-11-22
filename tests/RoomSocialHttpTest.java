@@ -67,8 +67,11 @@ public final class RoomSocialHttpTest {
                 Reply message=post(base,path,form,guest.cookie,null);
                 eq(message.code==200&&message.content.contains("\"text\":\"Hola\""),
                     "chat delivered as JSON to whole room");
-                eq(message.content.contains("\"socialRevision\":1"),
+                eq(message.content.contains("\"socialRevision\":"+room.social.snapshot().revision),
                     "social revisions independent of playback clock");
+                eq(message.content.contains("\"kind\":\"join\"")&&
+                   message.content.contains("\"name\":\"Invitado\""),
+                    "first authenticated guest produces a named join notice");
                 eq(post(base,path,form,guest.cookie,null).code==429,
                     "rapid messages throttled by server");
                 eq(post(base,presence,

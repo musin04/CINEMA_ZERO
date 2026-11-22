@@ -89,3 +89,13 @@ claves privadas en el código ni se publican secretos.**
 La señalización HTTPS externa de Railway sigue desvinculada de GitHub
 (issue #21). No se despliega ni modifica producción ni se contrata TURN de
 forma automática porque requiere control de credenciales y gastos.
+
+## Parche 2.5.1 — control bidireccional del receptor (código y tests)
+
+- El mando Android detecta transiciones de reproducción/pausa y saltos de posición reportados por Google Cast, y los propaga a la sala exclusivamente con la sesión y el vídeo actualmente vinculados.
+- Cada evento incluye revisión autoritativa, identificador de fuente y epoch. `SharedRoom.castCommand` los compara bajo el mismo bloqueo que los comandos. Un evento antiguo devuelve HTTP 409 en vez de sobrescribir decisiones recientes de invitados/anfitrión.
+- Se ignoran buffering, la primera muestra, saltos causados por reconexión, correcciones de deriva enviadas por el móvil y cambios de versión/fuente.
+- Eliminada la llamada duplicada a `syncCast()`; duración informativa de tickets corregida a cuatro horas; antes de cargar vídeo se consulta la fuente más reciente para evitar peticiones obsoletas.
+- Nuevas pruebas JVM `CastReceiverEventsTest` y `CastReceiverControlTest`; también se mantienen los tests existentes y la compilación Android en GitHub Actions.
+- **Sin comprobación física:** esto no prueba que todos los modelos de Chromecast notifiquen los cambios exactamente igual. Se necesita ensayo con el mando físico y varios reproductores.
+- **Sin HLS/DASH privado a Cast:** el receptor de Google no accede automáticamente al proxy LAN protegido por PIN; no se anuncia compatibilidad no implementada. Tampoco se cambian TURN ni las claves de firma de producción.

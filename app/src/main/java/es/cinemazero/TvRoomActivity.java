@@ -61,6 +61,8 @@ public final class TvRoomActivity extends Activity {
     private long activeSource=-1;
     private int generation=0,polls=0;
     private boolean active,wide,fullscreen,guestControls;
+    private boolean roomPlaying;
+    private TextView playHelp;
     private final String presenceId="tv"+UUID.randomUUID().toString().replace("-","").substring(0,20);
     private final Runnable pollTask=()->pollRoom(false);
     private boolean synchronizing;
@@ -167,7 +169,7 @@ public final class TvRoomActivity extends Activity {
         add(sidebar,connectButton,15);connectButton.setOnClickListener(v->connect());
         add(sidebar,txt("CONTROLES DEL INVITADO",12,true),6);
         playButton=button("▶ Reproducir sala");
-        add(sidebar,playButton,7);playButton.setOnClickListener(v->control("play"));
+        add(sidebar,playButton,7);playButton.setOnClickListener(v->onTvPlayPressed());
         pauseButton=button("Ⅱ Pausar sala");
         add(sidebar,pauseButton,7);pauseButton.setOnClickListener(v->control("pause"));
         Button sync=button("↻ Sincronizar imagen");
@@ -186,7 +188,10 @@ public final class TvRoomActivity extends Activity {
         });
         fullButton=button("⛶ Pantalla cine");
         add(sidebar,fullButton,7);fullButton.setOnClickListener(v->toggleFullscreen());
-        add(sidebar,txt("OK: seleccionar · flechas: navegar · Atrás: salir de cine. Reproducir/Pausa solo cuando el anfitrión permite controles.",12,false),0);
+        playHelp=txt("Conecta con el PIN. Si el anfitrión pausa la sala, solo él puede iniciarla salvo que comparta el control.",12,false);
+        add(sidebar,playHelp,0);
+        // Play must remain actionable after joining: when playback is authorized
+        // it controls the room; otherwise it activates this TV or explains permission.
         playButton.setEnabled(false);pauseButton.setEnabled(false);
 
         screen=new FrameLayout(this);
@@ -242,15 +247,51 @@ public final class TvRoomActivity extends Activity {
     }
     @Override public boolean onKeyDown(int keyCode,KeyEvent event){
         if(keyCode==KeyEvent.KEYCODE_MEDIA_PLAY||keyCode==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE){
-            if(guestControls&&endpoint!=null&&cookie!=null){
-                control(player!=null&&player.isPlaying()?"pause":"play");
-            }else message("Solo el anfitrión controla la sala; pulsa Sincronizar.");
+            if(keyCode==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE&&guestControls&&player!=null&&player.isPlaying())
+                control("pause");
+            else onTvPlayPressed();
             return true;
         }
         if(keyCode==KeyEvent.KEYCODE_MEDIA_PAUSE){
-            if(guestControls)control("pause");return true;
+            if(guestControls)control("pause");
+            else explainGuestPermission();
+            return true;
         }
         return super.onKeyDown(keyCode,event);
+    }
+    /** A disabled guest control is not a useful instruction. Playback in one TV
+     * may be activated locally ONLY when the authoritative room is already playing. */
+    private void onTvPlayPressed(){
+        if(endpoint==null||cookie==null||activeSource<0){
+            message("Entra con el PIN y espera a que se cargue el vídeo.");
+            return;
+        }
+        if(guestControls){
+            control("play");
+            return;
+        }
+        if(!roomPlaying){
+            explainGuestPermission();
+            return;
+        }
+        if(webReceiverActive){
+            message("La sala ya está reproduciendo. Pulsa Play en el reproductor web de esta TV.");
+            if(webReceiver!=null)webReceiver.requestFocus();
+            return;
+        }
+        if(player==null||player.getMediaItemCount()==0){
+            message("El vídeo aún no se ha preparado. Sincroniza la sala y prueba otra vez.");
+            return;
+        }
+        player.play();
+        message("▶ Reproducción activada en esta TV. La sala sigue controlada por el anfitrión.");
+    }
+    private void explainGuestPermission(){
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("La reproducción la controla el anfitrión")
+            .setMessage("La sala está en pausa. En el móvil que creó la sala, abre Salas → Abrir mando para reproducir y pulsa Reproducir. También puede activar «Permitir controles de invitados» si quiere que esta TV controle la sala.")
+            .setPositiveButton("Entendido",null)
+            .show();
     }
 
     private void choose(TvRoomLink.Endpoint e,String label){
@@ -568,7 +609,21 @@ public final class TvRoomActivity extends Activity {
         JSONObject current=state.optJSONObject("source");
         if(current==null)return;
         guestControls=state.optBoolean("guestControls",false);
-        playButton.setEnabled(guestControls);pauseButton.setEnabled(guestControls);
+        roomPlaying=state.optBoolean("playing",false)&&!state.optBoolean("ended",false);
+        // Once PIN-authenticated, always allow a tap on Play. It either starts
+        // permitted room playback, activates local media, or explains who can start it.
+        playButton.setEnabled(cookie!=null);
+        pauseButton.setEnabled(cookie!=null&&guestControls);
+        playButton.setText(guestControls?"▶ Reproducir sala":
+            roomPlaying?"▶ Activar vídeo en esta TV":"▶ Cómo iniciar reproducción");
+        playButton.setContentDescription(guestControls?
+            "Reproducir película en toda la sala":
+            roomPlaying?"Activar la reproducción local de esta TV":
+            "Ver cómo iniciar la reproducción desde el móvil del anfitrión");
+        if(playHelp!=null)playHelp.setText(guestControls?
+            "✓ El anfitrión ha permitido Play y Pausa en esta TV.":
+            roomPlaying?"La sala está en marcha. Si la TV no se ve, pulsa Activar vídeo.":
+            "La sala está en pausa. El anfitrión puede iniciarla desde el mando del móvil o permitir controles invitados.");
         String format=current.optString("format","unknown");
         String name=current.optString("title","Vídeo compartido");
         long sourceId=current.optLong("id",-1);

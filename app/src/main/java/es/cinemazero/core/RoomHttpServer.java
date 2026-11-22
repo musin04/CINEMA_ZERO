@@ -285,16 +285,17 @@ public final class RoomHttpServer implements AutoCloseable {
                     try{
                         String action=form.get("action"),id=form.get("id");
                         if("offer".equals(action)){
-                            String recycled=room.access.bindLivePeer(headers.get("cookie"),id);
-                            // Same PIN session may recover a room whose old tab vanished.
-                            if(recycled!=null)bridge.leave(recycled);
-                            try{
-                                String data=form.get("data");
-                            if(data==null||data.length()>14000)throw new IllegalArgumentException("SDP grande");
+                            // Reject malformed SDP BEFORE allocating/recycling a host slot.
+                            String data=form.get("data");
+                            if(data==null||data.length()>14000)
+                                throw new IllegalArgumentException("SDP grande");
                             String sdp=decodeLive(data,10000);
                             if(!sdp.contains("v=0")||!sdp.contains("m=video"))
                                 throw new IllegalArgumentException("SDP inválido");
-                            bridge.offer(id,sdp);
+                            String recycled=room.access.bindLivePeer(headers.get("cookie"),id);
+                            try{
+                                if(recycled!=null)bridge.leave(recycled);
+                                bridge.offer(id,sdp);
                             }catch(RuntimeException failure){
                                 room.access.removeLivePeer(headers.get("cookie"),id);
                                 throw failure;

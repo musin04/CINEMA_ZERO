@@ -285,7 +285,7 @@ public final class MainActivity extends Activity {
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.TOP);
         tile.setPadding(dp(15),dp(14),dp(13),dp(15));
-        tile.setMinHeight(dp(158));
+        tile.setMinimumHeight(dp(158));
         tile.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(mixColor(CZ_RAISED,accent,.48f)),
             gradient(new int[]{mixColor(CZ_SURFACE,accent,.17f),

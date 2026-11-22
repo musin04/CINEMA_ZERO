@@ -547,6 +547,33 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  remote.element('tvModeToggle').onclick();
  assert(!remote.element('body').classList.contains('tv-mode'),'TV mode can be turned off');
  assert.equal(remote.element('tvModeToggle')['aria-pressed'],'false','TV mode restores accessible state');
+ const organized=makeMock('mp4',{live:true,websocket:true});
+ await tick();await tick();
+ assert(!organized.element('stage').classList.contains('cz-not-current'),
+  'the movie stage must be initial visible destination');
+ organized.element('czTabQueue').onclick();
+ assert(organized.element('stage').classList.contains('cz-not-current'),
+  'movie stage must hide when playlist is selected');
+ assert(!organized.element('queueSection').classList.contains('cz-not-current'),
+  'playlist section must be visible in Lista tab');
+ assert.equal(organized.element('czTabQueue')['aria-selected'],'true',
+  'active navigation tab must expose aria-selected');
+ organized.element('czTabPeople').onclick();
+ assert(!organized.element('roomPeople').classList.contains('cz-not-current'),
+  'participant controls should be in Invitados, not under player');
+ organized.element('czTabInfo').onclick();
+ assert(!organized.element('statsSection').classList.contains('cz-not-current'),
+  'technical details only appear in Opciones');
+ assert(!organized.element('diagLauncher').classList.contains('cz-not-current'),
+  'diagnostic toggle must remain accessible from Opciones');
+ organized.element('czTabLive').onclick();
+ assert(!organized.element('liveSection').classList.contains('cz-not-current'),
+  'LIVE destination accessible even when capture is stopped');
+ organized.element('czTabPlayer').onclick();
+ assert(!organized.element('stage').classList.contains('cz-not-current'),
+  'switching back to player should restore screen without remount');
+ assert.equal(organized.sockets.length,1,
+  'tab navigation must not recreate session WebSocket connections');
  const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true});
  await tick();await tick();liveRtc.runIntervals();await tick();
  await liveRtc.element('liveJoin').onclick();

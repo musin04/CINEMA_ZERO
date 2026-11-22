@@ -443,7 +443,7 @@ public final class TvRoomActivity extends Activity {
                     Map<String,String> presence=new LinkedHashMap<>();
                     presence.put("id",presenceId);presence.put("name","Android TV");
                     presence.put("status",playingBeforePoll?"playing":"ready");
-                    presence.put("caps","engine=media3,mp4=probe,webm=probe,mkv=probe,ts=probe,dash=probe,hls=probe");
+                    presence.put("caps","engine=media3,device=tv,mp4=probe,webm=probe,mkv=probe,ts=probe,dash=probe,hls=probe");
                     try{post(target.baseUrl()+"/api/presence/"+target.token,session,presence);}
                     catch(IOException ignored){}
                 }
@@ -570,8 +570,10 @@ public final class TvRoomActivity extends Activity {
         long sourceId=current.optLong("id",-1);
         if(sourceId<0)return;
         headline.setText(name);
-        source.setText("Fuente: "+format.toUpperCase(Locale.ROOT)+(guestControls?
-            " · control compartido":" · controla el anfitrión"));
+        boolean primaryScreen=presenceId.equals(state.optString("primaryDisplayId",""));
+        source.setText((primaryScreen?"★ PANTALLA PRINCIPAL":"TV sincronizada")+
+            " · "+format.toUpperCase(Locale.ROOT)+(guestControls?
+            " · control compartido":" · mando del anfitrión"));
         if(format.equals("youtube")){
             if(!webReceiverActive||lastWebSource!=sourceId){
                 liveReceiverChosen=false;

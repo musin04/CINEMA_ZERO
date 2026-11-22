@@ -967,6 +967,50 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
  .option-card:hover{transform:none!important}
 }
 
+
+/* NEXUS 2.4 · COMPANION TABLET — real second screen, no video pane required. */
+.companion-intro{
+ display:grid;grid-template-columns:64px minmax(0,1fr);
+ gap:15px;padding:clamp(16px,2.4vw,24px);margin:0 0 15px;
+ border:1px solid #467493;border-radius:19px;
+ background:linear-gradient(124deg,#1d4158,#1b2d48 58%,#302c53);
+ box-shadow:0 13px 35px #01061052
+}
+.companion-icon{width:62px;height:62px;border:1px solid #69a3bb;
+ border-radius:17px;display:grid;place-items:center;
+ background:#204c62;color:#a4f2e5;font-size:30px}
+.companion-heading h2{font-size:clamp(19px,2.8vw,27px);line-height:1.18;
+ letter-spacing:-.035em;margin:4px 0 6px;color:#f6fbff}
+.companion-heading p{font-size:13px;color:#c8dcef;margin:0}
+.companion-summary{grid-column:1/-1;display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.companion-summary>div{min-width:0;border:1px solid #49728b;
+ background:#132b40b8;border-radius:13px;padding:12px;display:flex;
+ flex-direction:column;gap:5px}
+.companion-summary small{font-size:10px;font-weight:800;letter-spacing:.1em;
+ color:#9fbed6}
+.companion-summary strong{font-size:13px;color:#f7fbff;overflow-wrap:anywhere}
+#companionPosition{font-variant-numeric:tabular-nums;font-size:19px;color:#a3f0db}
+#companionWatchHere{grid-column:1/-1;justify-self:start}
+#roomMain.companion-open .social-section,
+#roomMain.companion-open .queue-section,
+#roomMain.companion-open .room-people{margin-bottom:0}
+@media(min-width:760px){
+ #roomMain.companion-open{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;gap:14px
+ }
+ #roomMain.companion-open .companion-intro{grid-column:1/-1}
+ #roomMain.companion-open .room-people{grid-column:1/-1}
+ #roomMain.companion-open .social-section{min-height:440px}
+}
+@media(max-width:759px){
+ .companion-intro{grid-template-columns:46px minmax(0,1fr);gap:11px;padding:14px}
+ .companion-icon{width:45px;height:45px;border-radius:12px;font-size:23px}
+ .companion-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #companionWatchHere{width:100%}
+}
+
 </style>
 </head>
 <body>
@@ -984,7 +1028,7 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">NEXUS 2.3 · LUMEN</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">NEXUS 2.4 · ECOSISTEMA</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">SALA PRIVADA · VER JUNTOS</div>
@@ -1085,6 +1129,21 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
  <p id="livePictureInfo" class="live-caption" aria-live="polite">Resolución y orientación del directo pendientes…</p>
   <p class="live-caption">Gira la pantalla del anfitrión: los receptores adaptarán el vídeo. Horizontal intenta bloquear la orientación del receptor; Girar 90° funciona incluso si el navegador no permite hacerlo. WebRTC solo por Wi-Fi; Android oculta contenidos protegidos.</p>
 </section>
+<section id="companionIntro" class="companion-intro" aria-label="Panel de segunda pantalla">
+ <div class="companion-icon" aria-hidden="true">▣</div>
+ <div class="companion-heading">
+  <span class="people-kicker">ECOSISTEMA · TABLET COMPANION</span>
+  <h2>La película en la TV. La sala, aquí.</h2>
+  <p>Chat, reacciones, cola e invitados. Sin reproducir el vídeo ni duplicar el sonido.</p>
+ </div>
+ <div class="companion-summary">
+  <div><small>EN PANTALLA</small><strong id="companionTitle">Preparando la sesión…</strong></div>
+  <div><small>TIEMPO DE SALA</small><strong id="companionPosition">00:00</strong></div>
+  <div><small>TV PRINCIPAL</small><strong id="companionDisplay">Esperando pantalla…</strong></div>
+  <div><small>DISPOSITIVOS</small><strong id="companionDevices">Conectando…</strong></div>
+ </div>
+ <button id="companionWatchHere" class="btn btn-quiet" type="button">▶ Ver también en este dispositivo</button>
+</section>
 <section class="social-section" id="socialSection" aria-label="Sala Viva, mensajes y reacciones">
   <div class="social-title">
    <div><span class="people-kicker">NUEVO · SALA VIVA</span>
@@ -1172,7 +1231,7 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · NEXUS 2.3 · LUMEN · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · NEXUS 2.4 · ECOSISTEMA · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -1185,6 +1244,7 @@ const el=id=>document.getElementById(id);
  // Tabs only change visibility. All media/signaling remains mounted.
  const czScreens={
   player:['stage','watchShortcuts'],party:['socialSection','queueSection','roomPeople'],
+  companion:['companionIntro','socialSection','queueSection','roomPeople'],
   live:['liveStandby','liveSection'],
   info:['infoDashboard','infoBack','statsSection','diagPanel','diagLauncher','infoDetails']
  };
@@ -1197,22 +1257,43 @@ const el=id=>document.getElementById(id);
   if(!Object.prototype.hasOwnProperty.call(czScreens,screen))screen='player';
   if(screen==='info'&&currentScreen!=='info')showInfoCategory(null);
   if(screen!=='player'&&focusActive)exitCinema();
-  for(const [destination,ids] of Object.entries(czScreens)){
-   for(const id of ids)el(id).classList.toggle('cz-not-current',destination!==screen);
-   const button=el(czTabButtons[destination]);
-   button.classList.toggle('is-active',destination===screen);
-   button.setAttribute('aria-selected',destination===screen?'true':'false');
-   button.tabIndex=destination===screen?0:-1;
+  const previous=currentScreen;
+  const showIds=new Set(czScreens[screen]);
+  for(const id of new Set(Object.values(czScreens).flat()))
+   el(id).classList.toggle('cz-not-current',!showIds.has(id));
+  for(const [name,id] of Object.entries(czTabButtons)){
+   const button=el(id),active=name===screen||(name==='party'&&screen==='companion');
+   button.classList.toggle('is-active',active);
+   button.setAttribute('aria-selected',active?'true':'false');
+   button.tabIndex=active?0:-1;
   }
   currentScreen=screen;
-  if(screen==='party'){unreadSocial=0;el('openParty').textContent='▤ Mi sala'}
+  el('roomMain').classList.toggle('companion-open',screen==='companion');
+  if(screen==='companion'){
+   // A tablet is a sidecar. It must not duplicate the TV picture or sound.
+   joined=false;localVerified=false;primePending=false;
+   if(typeof pausedLocal==='function')try{pausedLocal()}catch(e){}
+   if(hls){try{hls.destroy()}catch(e){}hls=null}
+   if(dash){try{dash.reset()}catch(e){}dash=null}
+   if(yt&&typeof yt.destroy==='function'){try{yt.destroy()}catch(e){}yt=null}
+   if(video&&typeof video.removeAttribute==='function')video.removeAttribute('src');
+   if(video&&typeof video.load==='function')try{video.load()}catch(e){}
+   playerInitialized=false;mediaReady=false;
+   if(lastState)renderCompanion(lastState);
+  }else if(previous==='companion'&&roomAuthorized&&!playerInitialized){
+   playerInitialized=true;initialize();poll(true);
+  }
+  if(screen==='party'||screen==='companion'){
+   unreadSocial=0;el('openParty').textContent='▤ Mi sala';
+  }
   try{window.sessionStorage?.setItem('cz_view_'+token,screen)}catch(e){}
   if(window.scrollTo)window.scrollTo({top:0,behavior:'instant'});
  }
- for(const name of Object.keys(czScreens))
+ for(const name of Object.keys(czTabButtons))
   el(czTabButtons[name]).onclick=()=>cinemaScreen(name);
  el('openParty').onclick=()=>cinemaScreen('party');
  el('openDirect').onclick=()=>cinemaScreen('live');
+ el('companionWatchHere').onclick=()=>cinemaScreen('player');
  /** One focused option panel. Reuses the same technical views and their listeners. */
  function showInfoCategory(category){
   const groups={quality:['statsSection'],diagnostics:['diagLauncher','diagPanel'],
@@ -1319,7 +1400,7 @@ function renderSocial(shared){
    if(socialPulseTimer!==null)clearTimeout(socialPulseTimer);
    socialPulseTimer=setTimeout(()=>{el('socialPulse').textContent='';socialPulseTimer=null},3600);
   }
-  if(currentScreen!=='party'){
+  if(currentScreen!=='party'&&currentScreen!=='companion'){
    unreadSocial=Math.min(99,unreadSocial+incoming.filter(item=>item.kind==='chat').length);
    if(unreadSocial>0)el('openParty').textContent='▤ Mi sala · '+unreadSocial+' nuevos';
   }
@@ -1467,7 +1548,7 @@ async function enterPrivateRoom(code){
   roomAuthorized=true;isHost=data.owner===true;
   joinPin=code;remember('cz_pin_'+token,code);
   el('accessGate').hidden=true;
-  if(!playerInitialized){playerInitialized=true;initialize();}
+  if(!playerInitialized&&currentScreen!=='companion'){playerInitialized=true;initialize();}
   openRealtime();
   poll(true);
   sendPresence(true);
@@ -1949,6 +2030,7 @@ async function sampleRtcStats(){
  finally{rtcStatsBusy=false}
 }
 function localState(){
+ if(currentScreen==='companion')return 'ready';
  if(mediaError)return 'error';
  if(localEnded)return 'ready';
  if(localBlocked)return 'blocked';
@@ -2267,7 +2349,8 @@ function browserCapabilities(){
  return ['mp4='+check('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
   'webm='+check('video/webm; codecs="vp8, vorbis"'),
   'hls='+(video.canPlayType('application/vnd.apple.mpegurl')?'native':'js'),
-  'dash='+(window.MediaSource||window.ManagedMediaSource?'mse':'no')].join(',');
+  'dash='+(window.MediaSource||window.ManagedMediaSource?'mse':'no'),
+  'device='+(currentScreen==='companion'?'tablet':'browser')].join(',');
 }
 function initialize(){
  setSourceInfo();
@@ -2335,8 +2418,24 @@ video.ontimeupdate=updateProgress;
 video.onresize=()=>{if(!isYouTube)el('resolution').textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
 video.onerror=()=>{if(!isYouTube)setMediaError('Este dispositivo no puede decodificar la fuente. Comprueba contenedor, códec, MIME y permisos (MP4 H.264/AAC, HLS o DASH VOD sin DRM).')};
 
+function renderCompanion(shared){
+ if(!shared)return;
+ const people=Array.isArray(shared.participants)?shared.participants:[];
+ const tv=people.find(p=>String(p.id)===String(shared.primaryDisplayId||'')&&
+  String(p.capabilities||'').includes('device=tv'));
+ el('companionTitle').textContent=String(shared.source?.title||'Vídeo sin seleccionar');
+ const n=Math.max(0,Math.floor(Number(shared.position)||0));
+ el('companionPosition').textContent=
+  String(Math.floor(n/3600)).padStart(2,'0')+':'+
+  String(Math.floor(n/60)%60).padStart(2,'0')+':'+
+  String(n%60).padStart(2,'0');
+ el('companionDisplay').textContent=tv?String(tv.name||'Android TV'):
+  'Esperando selección del anfitrión';
+ el('companionDevices').textContent=people.length+' conectados';
+}
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
+ renderCompanion(shared);
  // Chat may advance without changing the authoritative playback revision.
  renderSocial(shared);
  // Ignore responses from older polling requests or before END was committed.
@@ -2346,13 +2445,25 @@ async function apply(shared,force=false){
     (!shared.source||shared.source.id===activeSourceId))return;
  const changedSource=shared.source&&activeSourceId!==null&&
   Number.isSafeInteger(shared.source.id)&&shared.source.id!==activeSourceId;
- if(shared.source)switchSource(shared.source);
+ if(shared.source){
+  if(currentScreen==='companion'){
+   // Update metadata without fetching video or creating a media decoder.
+   activeSourceId=shared.source.id;
+   format=String(shared.source.format||format);
+   youtubeId=String(shared.source.youtubeId||'');
+   isYouTube=format==='youtube';
+  }else switchSource(shared.source);
+ }
  const wasEnded=localEnded;
  lastState=shared;
  const revisionChanged=shared.revision!==lastRevision;
  lastRevision=shared.revision;
  renderPeople(shared);
  renderQueue(shared);
+ if(currentScreen==='companion'){
+  el('partyState').textContent=shared.playing?'▶ Reproduciendo en la sala':'Ⅱ Sala en pausa';
+  return;
+ }
  if(changedSource){
   // The new decoder must signal READY before applying the shared playhead.
   sendPresence(true);

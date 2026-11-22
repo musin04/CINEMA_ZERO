@@ -112,6 +112,22 @@ public final class RoomWebSocketTest {
                         }
                     }
                     eq(socialObserved,"social chat pushed by WebSocket without changing playback");
+                    // TV designation must push even when playback is unchanged.
+                    final String tv="tvWebSocketDevice12345";
+                    room.heartbeat(tv,"ready","Android TV",false,"engine=media3,device=tv");
+                    long playbackRevision=room.snapshot().revision;
+                    room.selectPrimaryDisplay(tv);
+                    boolean handoffObserved=false;
+                    for(int attempt=0;attempt<15;attempt++){
+                        String next=textFrame(socket.getInputStream());
+                        if(next.contains("\"primaryDisplayId\":\""+tv+"\"")&&
+                           next.contains("\"deviceRevision\":1")){
+                            handoffObserved=true;break;
+                        }
+                    }
+                    eq(handoffObserved,"TV handoff broadcasts over WebSocket without HTTP fallback");
+                    eq(room.snapshot().revision==playbackRevision,
+                        "device handoff never fakes a playback revision");
                     ping(socket,"123456");
                     boolean pong=false;
                     for(int attempt=0;attempt<10;attempt++){

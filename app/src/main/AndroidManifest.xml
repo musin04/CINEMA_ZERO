@@ -53,6 +53,13 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".TabletCompanionActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".RemoteControlActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified" />
         <activity
             android:name=".NativePlayerActivity"
             android:exported="false"

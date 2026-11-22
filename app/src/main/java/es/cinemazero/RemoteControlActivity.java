@@ -1,0 +1,388 @@
+package es.cinemazero;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import es.cinemazero.core.TvRoomLink;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * LAN-only Android owner remote. TV owns the picture, the phone owns playback
+ * commands; the authoritative room clock and media never move into this Activity.
+ */
+public final class RemoteControlActivity extends Activity {
+    public static final String EXTRA_OWNER_INVITE="es.cinemazero.ownerInvite";
+    private static final int BG=0xff0B1220,PANEL=0xff162235,RAISED=0xff203047;
+    private static final int TEXT=0xffF5F8FF,MUTED=0xffB1C3D6,ACCENT=0xff83CAFF;
+    private static final int BORDER=0xff344D68,GREEN=0xff88E2BF,GOLD=0xffF6C872;
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private final AtomicBoolean polling=new AtomicBoolean(false);
+    private final String presenceId="remote"+UUID.randomUUID().toString().replace("-","").substring(0,20);
+    private TvRoomLink.Endpoint endpoint;
+    private String ownerSecret="",cookie="";
+    private volatile boolean active=false;
+    private int pollCount=0;
+    private JSONObject lastState;
+    private TextView headline,stateText,positionText,deviceCount,primaryText,feedback;
+    private Button playButton,pauseButton,nextButton;
+    private LinearLayout tvChoices;
+    private final Runnable updater=new Runnable(){
+        @Override public void run(){if(active){refresh();ui.postDelayed(this,1100);}}
+    };
+    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
+    private GradientDrawable bg(int color,int stroke,int radius){
+        GradientDrawable draw=new GradientDrawable();
+        draw.setColor(color);draw.setCornerRadius(dp(radius));
+        if(stroke!=0)draw.setStroke(dp(1),stroke);
+        return draw;
+    }
+    private TextView text(String value,int size,int color,boolean bold){
+        TextView v=new TextView(this);v.setText(value);v.setTextSize(size);v.setTextColor(color);
+        if(bold)v.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        v.setPadding(0,dp(5),0,dp(5));return v;
+    }
+    private Button button(String value,boolean prominent){
+        Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);
+        b.setTextColor(prominent?0xff0C1A2B:TEXT);
+        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        b.setMinHeight(dp(54));b.setPadding(dp(12),dp(8),dp(12),dp(8));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4483CAFF),
+            bg(prominent?ACCENT:RAISED,prominent?ACCENT:BORDER,13),null));
+        b.setStateListAnimator(null);
+        return b;
+    }
+    private LinearLayout group(LinearLayout parent){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(17),dp(15),dp(17),dp(17));card.setBackground(bg(PANEL,BORDER,19));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+        params.bottomMargin=dp(13);parent.addView(card,params);return card;
+    }
+    private void add(LinearLayout parent,View child,int margin){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.bottomMargin=dp(margin);parent.addView(child,p);
+    }
+    private void pair(LinearLayout parent,Button a,Button b){
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(54),1);
+        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(54),1);
+        left.rightMargin=dp(5);right.leftMargin=dp(5);
+        row.addView(a,left);row.addView(b,right);
+        add(parent,row,10);
+    }
+    @Override protected void onCreate(Bundle saved){
+        super.onCreate(saved);
+        try{
+            String invite=getIntent().getStringExtra(EXTRA_OWNER_INVITE);
+            if(invite==null)throw new IllegalArgumentException("Falta la sala");
+            endpoint=TvRoomLink.parse(invite);
+            if(!TvRoomLink.validPin(endpoint.pin))throw new IllegalArgumentException("Falta PIN");
+            URI uri=new URI(invite);
+            String fragment=uri.getRawFragment();
+            for(String part:(fragment==null?"":fragment).split("&"))
+                if(part.startsWith("owner="))ownerSecret=part.substring("owner=".length());
+            if(!ownerSecret.matches("[0-9a-f]{64}"))
+                throw new IllegalArgumentException("No hay credenciales de anfitrión");
+        }catch(Exception bad){
+            Toast.makeText(this,"Inicia la sala desde este móvil para usar el mando.",Toast.LENGTH_LONG).show();
+            finish();return;
+        }
+        buildUi();
+    }
+    private void buildUi(){
+        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BG);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(16),dp(18),dp(16),dp(32));scroll.addView(page);
+        setContentView(scroll);
+        Button back=button("←  Volver a CINEMA ZERO",false);
+        add(page,back,14);back.setOnClickListener(v->finish());
+        TextView kicker=text("NEXUS 2.4 · ECOSISTEMA",11,ACCENT,true);
+        kicker.setLetterSpacing(.12f);add(page,kicker,1);
+        add(page,text("Tu móvil es el mando.",26,TEXT,true),5);
+        add(page,text("La TV muestra la película. La tablet acompaña. Todo sigue el mismo reloj de sala.",13,MUTED,false),15);
+        LinearLayout room=group(page);
+        add(room,text("REPRODUCCIÓN SINCRONIZADA",11,ACCENT,true),4);
+        headline=text("Conectando con tu sala…",20,TEXT,true);add(room,headline,2);
+        stateText=text("Verificando acceso privado…",13,GREEN,false);add(room,stateText,5);
+        positionText=text("00:00",30,TEXT,true);
+        positionText.setGravity(Gravity.CENTER);add(room,positionText,12);
+        playButton=button("▶ Reproducir",true);
+        pauseButton=button("Ⅱ Pausar",false);
+        pair(room,playButton,pauseButton);
+        playButton.setOnClickListener(v->action("control","play",0,""));
+        pauseButton.setOnClickListener(v->action("control","pause",0,""));
+        Button minus=button("↶ −15 segundos",false),plus=button("+15 segundos ↷",false);
+        pair(room,minus,plus);
+        minus.setOnClickListener(v->seek(-15));plus.setOnClickListener(v->seek(15));
+        Button replay=button("↺ Reproducir desde el principio",false);
+        add(room,replay,9);replay.setOnClickListener(v->action("control","replay",0,""));
+        nextButton=button("⏭ Siguiente vídeo de la cola",false);add(room,nextButton,7);
+        nextButton.setOnClickListener(v->action("queue","next",0,""));
+        LinearLayout screens=group(page);
+        add(screens,text("PANTALLA PRINCIPAL",11,GOLD,true),2);
+        add(screens,text("Elige dónde continuar",20,TEXT,true),4);
+        primaryText=text("Buscando televisiones conectadas…",13,MUTED,false);
+        add(screens,primaryText,9);
+        tvChoices=new LinearLayout(this);tvChoices.setOrientation(LinearLayout.VERTICAL);
+        add(screens,tvChoices,6);
+        Button discover=button("📺  Hacer visible la sala para TV (5 min)",false);
+        add(screens,discover,7);discover.setOnClickListener(v->{
+            startService(new Intent(this,ShareService.class)
+                .setAction(ShareService.ACTION_TV_DISCOVERY)
+                .putExtra(ShareService.EXTRA_TV_VISIBLE,true));
+            Toast.makeText(this,"Activa CINEMA ZERO en Android TV y busca tu sala.",Toast.LENGTH_LONG).show();
+        });
+        add(screens,text("La TV debe entrar con el PIN y aparecer como conectada. Seleccionarla no modifica la posición ni vuelve a enviar el vídeo.",12,MUTED,false),0);
+        LinearLayout secondary=group(page);
+        add(secondary,text("SEGUNDA PANTALLA",11,GREEN,true),3);
+        add(secondary,text("Tablet: sala sin vídeo duplicado",19,TEXT,true),3);
+        add(secondary,text("Chat, reacciones, cola y participantes sin reproducir audio en la tablet.",13,MUTED,false),10);
+        Button invite=button("↗  Compartir enlace para tablet",true);
+        add(secondary,invite,9);
+        invite.setOnClickListener(v->{
+            String link=endpoint.roomUrl()+"#pin="+endpoint.pin+"&view=companion";
+            Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");
+            share.putExtra(Intent.EXTRA_TEXT,"Abre CINEMA ZERO en tu tablet conectada a la misma Wi-Fi:\n"+link);
+            startActivity(Intent.createChooser(share,"Invitar segunda pantalla"));
+        });
+        deviceCount=text("Dispositivos: esperando…",13,MUTED,false);
+        add(secondary,deviceCount,0);
+        feedback=text("Conecta la TV a la misma Wi-Fi. Solo el anfitrión puede elegir la pantalla principal.",12,MUTED,false);
+        feedback.setContentDescription("Estado de conexión del mando");
+        add(page,feedback,0);
+    }
+    private HttpURLConnection connection(String path,boolean post)throws IOException{
+        HttpURLConnection c=(HttpURLConnection)new URL(endpoint.baseUrl()+path+"/"+endpoint.token).openConnection();
+        c.setConnectTimeout(2500);c.setReadTimeout(3500);c.setInstanceFollowRedirects(false);
+        c.setUseCaches(false);
+        if(!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
+        if(post){
+            c.setRequestMethod("POST");c.setDoOutput(true);
+            c.setRequestProperty("X-Cinema-Control","1");
+            c.setRequestProperty("X-Cinema-Owner",ownerSecret);
+            c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
+        }
+        return c;
+    }
+    private static String form(Map<String,String> data)throws IOException{
+        StringBuilder out=new StringBuilder();
+        for(Map.Entry<String,String> entry:data.entrySet()){
+            if(out.length()>0)out.append('&');
+            out.append(URLEncoder.encode(entry.getKey(),"UTF-8")).append('=')
+               .append(URLEncoder.encode(entry.getValue(),"UTF-8"));
+        }
+        return out.toString();
+    }
+    private JSONObject post(String path,Map<String,String> args)throws Exception{
+        HttpURLConnection c=connection(path,true);
+        byte[] body=form(args).getBytes(StandardCharsets.UTF_8);
+        c.setFixedLengthStreamingMode(body.length);
+        try{
+            try(OutputStream out=c.getOutputStream()){out.write(body);}
+            int response=c.getResponseCode();
+            if(response!=200)throw new IOException("Control rechazado: HTTP "+response);
+            return new JSONObject(read(c,65536));
+        }finally{c.disconnect();}
+    }
+    private static String read(HttpURLConnection c,int limit)throws IOException{
+        try(InputStream in=c.getInputStream()){
+            byte[] block=new byte[2048];
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+            for(int n;(n=in.read(block))!=-1;){
+                if(out.size()+n>limit)throw new IOException("Respuesta excesiva");
+                out.write(block,0,n);
+            }
+            return out.toString("UTF-8");
+        }
+    }
+    private void join()throws Exception{
+        HttpURLConnection c=connection("/api/join",true);
+        byte[] bytes=form(java.util.Collections.singletonMap("code",endpoint.pin))
+            .getBytes(StandardCharsets.UTF_8);
+        c.setFixedLengthStreamingMode(bytes.length);
+        try{
+            try(OutputStream out=c.getOutputStream()){out.write(bytes);}
+            if(c.getResponseCode()!=200)throw new IOException("No autorizado: comprueba tu sala");
+            String header=c.getHeaderField("Set-Cookie");
+            String session=header==null?"":header.split(";",2)[0];
+            if(!session.matches("cz_session=[A-Za-z0-9_-]{16,256}"))
+                throw new IOException("Sesión de sala inválida");
+            JSONObject response=new JSONObject(read(c,2048));
+            if(!response.optBoolean("owner",false))
+                throw new IOException("La sesión no tiene permisos de anfitrión");
+            cookie=session;
+        }finally{c.disconnect();}
+    }
+    private JSONObject state()throws Exception{
+        HttpURLConnection c=connection("/api/state",false);
+        try{
+            int code=c.getResponseCode();
+            if(code==401){
+                // Rejoin on the next poll instead of recursively retrying forever.
+                cookie="";
+                throw new IOException("Sesión caducada: reconectando de forma segura");
+            }
+            if(code!=200)throw new IOException("Estado HTTP "+code);
+            return new JSONObject(read(c,65536));
+        }finally{c.disconnect();}
+    }
+    private void announce()throws Exception{
+        Map<String,String> data=new LinkedHashMap<>();
+        data.put("id",presenceId);data.put("name","Mando");
+        data.put("status","ready");data.put("caps","device=remote,engine=android");
+        post("/api/presence",data);
+    }
+    private void refresh(){
+        if(!polling.compareAndSet(false,true))return;
+        network.execute(()->{
+            try{
+                if(cookie.isEmpty())join();
+                if(++pollCount%3==0)announce();
+                JSONObject snapshot=state();
+                ui.post(()->{if(active)render(snapshot);});
+            }catch(Exception e){
+                ui.post(()->{if(active)feedback.setText("Mando sin conexión: "+e.getMessage());});
+            }finally{polling.set(false);}
+        });
+    }
+    private static String clock(double seconds){
+        int s=(int)Math.max(0,Math.min(86400,seconds));
+        return String.format(java.util.Locale.US,"%02d:%02d:%02d",s/3600,(s/60)%60,s%60);
+    }
+    private void render(JSONObject state){
+        lastState=state;
+        JSONObject source=state.optJSONObject("source");
+        headline.setText(source==null?"Sala activa":source.optString("title","Sala activa"));
+        boolean playing=state.optBoolean("playing",false),ended=state.optBoolean("ended",false);
+        stateText.setText(ended?"■ Película finalizada":playing?"● Reproduciendo en sala":"Ⅱ Sala en pausa");
+        positionText.setText(clock(state.optDouble("position",0)));
+        playButton.setText(ended?"↺ Repetir":"▶ Reproducir");
+        deviceCount.setText("Conectados: "+state.optInt("connected",0)+
+            " · preparados: "+state.optInt("ready",0));
+        JSONArray queue=state.optJSONArray("queue");
+        nextButton.setEnabled(queue!=null&&state.optInt("queueIndex",0)<queue.length()-1);
+        tvChoices.removeAllViews();
+        JSONArray participants=state.optJSONArray("participants");
+        final String selected=state.optString("primaryDisplayId","");
+        int tvCount=0;
+        if(participants!=null)for(int i=0;i<participants.length();i++){
+            JSONObject p=participants.optJSONObject(i);
+            if(p==null||!p.optString("capabilities","").contains("device=tv")||
+                p.optBoolean("owner",false))continue;
+            tvCount++;
+            final String id=p.optString("id","");
+            boolean primary=id.equals(selected);
+            String name=p.optString("name","Android TV");
+            Button screen=button(primary?"★ "+name+" · Principal":
+                "▶ Continuar en "+name,true);
+            screen.setEnabled(!primary);
+            add(tvChoices,screen,9);
+            screen.setOnClickListener(v->handoff(id));
+        }
+        primaryText.setText(selected.isEmpty()?
+            "Ninguna TV seleccionada · "+tvCount+" disponible(s)":
+            "● Pantalla principal activa · posición compartida");
+        if(tvCount==0){
+            add(tvChoices,text("Todavía no hay televisores unidos a la sala. Abre el receptor en Android TV, busca la sala e introduce su PIN.",13,MUTED,false),3);
+        }
+        feedback.setText("● Mando conectado · sesión privada · "+
+            (tvCount==0?"esperando pantalla":"elige una TV para continuar"));
+    }
+    private void seek(int delta){
+        if(lastState==null){Toast.makeText(this,"Esperando conexión",Toast.LENGTH_SHORT).show();return;}
+        action("control","seek",Math.max(0,lastState.optDouble("position",0)+delta),"");
+    }
+    private void action(String route,String verb,double position,String id){
+        if(lastState==null||cookie.isEmpty()){
+            Toast.makeText(this,"Conecta primero el mando",Toast.LENGTH_SHORT).show();return;
+        }
+        if("play".equals(verb)&&lastState.optBoolean("ended",false))verb="replay";
+        final String operation=verb;
+        network.execute(()->{
+            try{
+                Map<String,String> data=new LinkedHashMap<>();
+                data.put("action",operation);
+                if("control".equals(route)){
+                    data.put("time",Double.toString(position));
+                    data.put("commandId",UUID.randomUUID().toString().replace("-",""));
+                }else if("display".equals(route))data.put("id",id);
+                JSONObject result=post("/api/"+route,data);
+                ui.post(()->{if(active)render(result);});
+            }catch(Exception e){
+                ui.post(()->{if(active)feedback.setText("Acción no completada: "+e.getMessage());});
+            }
+        });
+    }
+    private void handoff(String id){
+        if(lastState==null||lastState.optBoolean("ended",false)){
+            Toast.makeText(this,"La película ha finalizado. Pulsa Repetir para comenzar.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        final boolean wasPaused=!lastState.optBoolean("playing",false);
+        network.execute(()->{
+            try{
+                Map<String,String> data=new LinkedHashMap<>();
+                data.put("action","select");data.put("id",id);
+                JSONObject selected=post("/api/display",data);
+                JSONObject result=selected;
+                // Explicit user tap means continue on TV; preserve the exact server playhead.
+                if(wasPaused){
+                    Map<String,String> play=new LinkedHashMap<>();
+                    play.put("action","play");play.put("time","0");
+                    play.put("commandId",UUID.randomUUID().toString().replace("-",""));
+                    result=post("/api/control",play);
+                }
+                final JSONObject view=result;
+                ui.post(()->{if(active){render(view);
+                    feedback.setText("✓ Continuidad activada: la TV retoma el reloj de sala.");
+                }});
+            }catch(Exception e){
+                ui.post(()->{if(active)feedback.setText("No se pudo continuar en TV: "+e.getMessage());});
+            }
+        });
+    }
+    @Override protected void onResume(){
+        super.onResume();active=true;
+        if(endpoint!=null){ui.removeCallbacks(updater);ui.post(updater);}
+    }
+    @Override protected void onPause(){
+        active=false;ui.removeCallbacks(updater);super.onPause();
+    }
+    @Override protected void onDestroy(){
+        active=false;ui.removeCallbacks(updater);network.shutdownNow();
+        super.onDestroy();
+    }
+}

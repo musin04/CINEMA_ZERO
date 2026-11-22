@@ -47,7 +47,7 @@ public final class RoomSocketBridge {
             out.flush();
             socket.setSoTimeout(1400);
             long lastRevision=Long.MIN_VALUE,lastQueue=Long.MIN_VALUE;
-            long lastSocial=Long.MIN_VALUE,lastPush=0;
+            long lastSocial=Long.MIN_VALUE,lastDevices=Long.MIN_VALUE,lastPush=0;
             long lastAuthCheck=0;
             final String cookie=headers.get("cookie");
             while(running && !socket.isClosed()){
@@ -61,13 +61,14 @@ public final class RoomSocketBridge {
                 SharedRoom.Snapshot state=room.snapshot();
                 // Fast push on controls/queue changes; heartbeat while playing.
                 if(state.revision!=lastRevision||state.queueRevision!=lastQueue||
-                   state.socialRevision!=lastSocial||
+                   state.socialRevision!=lastSocial||state.deviceRevision!=lastDevices||
                    now-lastPush>(state.playing?450:1400)){
                     String json="{\"kind\":\"state\",\"sentAt\":"+now+",\"state\":"+state.toJson()+"}";
                     writeFrame(out,1,json.getBytes(StandardCharsets.UTF_8));
                     lastRevision=state.revision;
                     lastQueue=state.queueRevision;
                     lastSocial=state.socialRevision;
+                    lastDevices=state.deviceRevision;
                     lastPush=now;
                 }
                 // Client text ping gets an immediate ping/pong RTT sample.

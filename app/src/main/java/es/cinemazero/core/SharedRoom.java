@@ -57,6 +57,25 @@ public final class SharedRoom {
     private long revision = 0;
     private final java.util.LinkedHashMap<String,Long> recentCommands=new java.util.LinkedHashMap<>();
     private boolean guestControlsAllowed=false;
+    // A TV assignment changes presentation, not access rights or the playback clock.
+    private String primaryDisplayId="";
+    private long deviceRevision=0;
+    public synchronized Snapshot selectPrimaryDisplay(String id){
+        expireClients(System.nanoTime());
+        if(id==null)throw new IllegalArgumentException("Pantalla inválida");
+        if(!id.isEmpty()){
+            if(!id.matches("[A-Za-z0-9_-]{12,64}"))
+                throw new IllegalArgumentException("Identidad inválida");
+            ClientPresence person=clients.get(id);
+            if(person==null||person.owner||!hasDeviceCapability(person.capabilities,"tv"))
+                throw new IllegalArgumentException("Debe ser una TV conectada");
+        }
+        if(!primaryDisplayId.equals(id)){primaryDisplayId=id;deviceRevision++;}
+        return snapshot();
+    }
+    private static boolean hasDeviceCapability(String caps,String device){
+        return caps!=null&&java.util.Arrays.asList(caps.split(",")).contains("device="+device);
+    }
 
     public synchronized void setGuestControls(boolean allow,boolean owner){
         if(!owner)throw new SecurityException("Solo anfitrión");
@@ -73,6 +92,7 @@ public final class SharedRoom {
         if(presence==null)throw new IllegalArgumentException("Participante no conectado");
         if(presence.owner)throw new SecurityException("No puedes expulsar al anfitrión");
         clients.remove(client);
+        if(client.equals(primaryDisplayId)){primaryDisplayId="";deviceRevision++;}
         return snapshot();
     }
     public synchronized boolean isGuest(String client){
@@ -94,9 +114,13 @@ public final class SharedRoom {
         }
     }
     private void expireClients(long now) {
-        Iterator<ClientPresence> iterator = clients.values().iterator();
-        while (iterator.hasNext()) {
-            if (now - iterator.next().seenAt > PRESENCE_TTL_NANOS) iterator.remove();
+        Iterator<Map.Entry<String,ClientPresence>> iterator=clients.entrySet().iterator();
+        while(iterator.hasNext()){
+            Map.Entry<String,ClientPresence> entry=iterator.next();
+            if(now-entry.getValue().seenAt>PRESENCE_TTL_NANOS){
+                if(entry.getKey().equals(primaryDisplayId)){primaryDisplayId="";deviceRevision++;}
+                iterator.remove();
+            }
         }
     }
     public synchronized Snapshot heartbeat(String client, String state) {
@@ -127,6 +151,9 @@ public final class SharedRoom {
             throw new IllegalArgumentException("Sala con demasiados clientes");
         }
         clients.put(client, new ClientPresence(state,name,capabilities,owner,now));
+        if(client.equals(primaryDisplayId)&&!hasDeviceCapability(capabilities,"tv")){
+            primaryDisplayId="";deviceRevision++;
+        }
         return snapshot();
     }
 
@@ -181,7 +208,8 @@ public final class SharedRoom {
             clients.size(), readyClients, playingClients, blockedClients,
             guestControlsAllowed,people.toString(),
             queue.current().sourceJson(),queue.toJson(),queue.index(),queue.autoNext(),
-            queue.epoch(),queue.revision(),conversation.json,conversation.revision);
+            queue.epoch(),queue.revision(),conversation.json,conversation.revision,
+            primaryDisplayId,deviceRevision);
     }
 
     /** Client requests are serialized; the server owns the playback clock. */
@@ -279,11 +307,14 @@ public final class SharedRoom {
         public final int queueIndex;
         public final boolean autoNext;
         public final long sourceEpoch,queueRevision,serverMillis;
+        public final String primaryDisplayId;
+        public final long deviceRevision;
         private Snapshot(boolean playing, boolean ended, double position, long revision,
                          int connected, int ready, int playingClients, int blocked,
                          boolean guestControls,String participantsJson,String sourceJson,
                          String queueJson,int queueIndex,boolean autoNext,long sourceEpoch,
-                         long queueRevision,String socialJson,long socialRevision) {
+                         long queueRevision,String socialJson,long socialRevision,
+                         String primaryDisplayId,long deviceRevision) {
             this.playing=playing;
             this.ended=ended;
             this.position=position;
@@ -302,15 +333,18 @@ public final class SharedRoom {
             this.queueRevision=queueRevision;
             this.socialJson=socialJson;
             this.socialRevision=socialRevision;
+            this.primaryDisplayId=primaryDisplayId;
+            this.deviceRevision=deviceRevision;
             this.serverMillis=System.currentTimeMillis();
         }
         public String toJson() {
             return String.format(Locale.US,
-                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s,\"source\":%s,\"queue\":%s,\"queueIndex\":%d,\"autoNext\":%s,\"sourceEpoch\":%d,\"queueRevision\":%d,\"serverMillis\":%d,\"socialRevision\":%d,\"social\":%s}",
+                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s,\"source\":%s,\"queue\":%s,\"queueIndex\":%d,\"autoNext\":%s,\"sourceEpoch\":%d,\"queueRevision\":%d,\"serverMillis\":%d,\"socialRevision\":%d,\"social\":%s,\"primaryDisplayId\":%s,\"deviceRevision\":%d}",
                 playing ? "true" : "false", ended ? "true" : "false", position, revision,
                 connected, ready, playingClients, blocked, guestControls ? "true" : "false",
                 participantsJson,sourceJson,queueJson,queueIndex,autoNext?"true":"false",
-                sourceEpoch,queueRevision,serverMillis,socialRevision,socialJson);
+                sourceEpoch,queueRevision,serverMillis,socialRevision,socialJson,
+                json(primaryDisplayId),deviceRevision);
         }
     }
 }

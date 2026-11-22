@@ -90,7 +90,8 @@ public final class RoomSocial {
         if(session==null||session.isEmpty())throw new SecurityException("Sesión no autorizada");
         if(!"chat".equals(kind)&&!"reaction".equals(kind))
             throw new IllegalArgumentException("Interacción desconocida");
-        // Preserve emoji variation selectors; only the fixed allowlist can pass.\n        String text="reaction".equals(kind)?(raw==null?"":raw.trim()):clean(raw);
+        // Preserve emoji variation selectors; only the fixed allowlist can pass.
+        String text="reaction".equals(kind)?(raw==null?"":raw.trim()):clean(raw);
         if("chat".equals(kind)){
             if(text.isEmpty()||text.codePointCount(0,text.length())>MAX_TEXT_CODEPOINTS)
                 throw new IllegalArgumentException("Mensaje vacío o excesivo (máximo 160 caracteres)");

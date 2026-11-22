@@ -575,6 +575,7 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
 }
 @media(min-width:731px){.hero{margin-bottom:16px!important}.hero p{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.cz-tab{transition:none}}
+body.theater-open .cz-nav{display:none!important}
 </style>
 </head>
 <body>
@@ -740,6 +741,31 @@ let isYouTube=format==='youtube';
 // Source ID is embedded atomically with its format in the HTML response.
 let activeSourceId=Number('__SOURCE_ID__'),sourceGeneration=0,lastQueueFingerprint='';
 const el=id=>document.getElementById(id);
+ // Tabs only change visibility. All media/signaling remains mounted.
+ const czScreens={
+  player:['stage'],live:['liveStandby','liveSection'],queue:['queueSection'],
+  people:['roomPeople'],info:['statsSection','diagPanel','diagLauncher','infoDetails']
+ };
+ const czTabButtons={player:'czTabPlayer',live:'czTabLive',
+  queue:'czTabQueue',people:'czTabPeople',info:'czTabInfo'};
+ let currentScreen='player';
+ function cinemaScreen(screen){
+  if(!Object.prototype.hasOwnProperty.call(czScreens,screen))screen='player';
+  if(screen!=='player'&&focusActive)exitCinema();
+  for(const [destination,ids] of Object.entries(czScreens)){
+   for(const id of ids)el(id).classList.toggle('cz-not-current',destination!==screen);
+   const button=el(czTabButtons[destination]);
+   button.classList.toggle('is-active',destination===screen);
+   button.setAttribute('aria-selected',destination===screen?'true':'false');
+   button.tabIndex=destination===screen?0:-1;
+  }
+  currentScreen=screen;
+  try{window.sessionStorage?.setItem('cz_view_'+token,screen)}catch(e){}
+  if(window.scrollTo)window.scrollTo({top:0,behavior:'instant'});
+ }
+ for(const name of Object.keys(czScreens))
+  el(czTabButtons[name]).onclick=()=>cinemaScreen(name);
+
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');
 const connection=el('connection'),status=el('status'),statusText=el('statusText');
@@ -1192,6 +1218,7 @@ async function refreshLiveStatus(){
   if(!response.ok)return;
   const info=await response.json();liveInfo=info;
   el('liveSection').hidden=!info.active;
+   el('liveStandby').hidden=!!info.active;
   if(!info.active){if(livePc)leaveLive(false);return}
   el('liveInfo').textContent=(info.width||'—')+' × '+(info.height||'—')+
    ' · '+(info.fps||'—')+' FPS objetivo · '+(info.bitrate?Math.round(info.bitrate/1000):'—')+
@@ -1874,6 +1901,10 @@ async function apply(shared,force=false){
   show('Reproduciendo aquí · esperando a otros dispositivos.');
  }
 }
+try{
+ const stored=window.sessionStorage?.getItem('cz_view_'+token)||'player';
+ cinemaScreen(stored);
+}catch(e){cinemaScreen('player');}
 let lastHttpPollAt=0;
 async function poll(force=false){
  if(!roomAuthorized||polling)return;

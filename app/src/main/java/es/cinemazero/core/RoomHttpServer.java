@@ -211,7 +211,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     String castBase=CastManifestUrls.itemBase(origin,room.token,bearer,
                         source.id,source.format);
                     if("hls".equals(source.format))
-                        relayHls(output,HlsRelay.validateUri(source.url),null,head,true,castBase);
+                        relayHls(output,HlsRelay.validateUri(source.url),null,head,true,castBase,sourceEpoch);
                     else relayDashManifest(output,HlsRelay.validateUri(source.url),head,
                         sourceEpoch,castBase);
                 }else if(child&&"hls".equals(source.format)){
@@ -220,9 +220,10 @@ public final class RoomHttpServer implements AutoCloseable {
                     String castBase=CastManifestUrls.itemBase(
                         "http://"+localHost+":"+port(),room.token,bearer,source.id,"hls");
                     try{
-                        URI signed=hlsRelay.parseItem(signedChild);
+                        URI signed=new HlsRelay(room.token,relaySigningSecret+":"+sourceEpoch)
+                            .parseItem(signedChild);
                         relayHls(output,signed,headers.get("range"),head,
-                            HlsRelay.isPlaylist(signed.toString()),castBase);
+                            HlsRelay.isPlaylist(signed.toString()),castBase,sourceEpoch);
                     }catch(IOException invalid){
                         respondText(output,403,"Forbidden","Segmento Cast HLS no autorizado");
                     }
@@ -671,10 +672,10 @@ public final class RoomHttpServer implements AutoCloseable {
 
     private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
                           boolean playlist)throws IOException{
-        relayHls(out,uri,range,headOnly,playlist,null);
+        relayHls(out,uri,range,headOnly,playlist,null,-1L);
     }
     private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
-                          boolean playlist,String castItemBase)throws IOException{
+                          boolean playlist,String castItemBase,long castEpoch)throws IOException{
         HttpURLConnection remote = null;
         try {
             remote = HlsRelay.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
@@ -701,7 +702,12 @@ public final class RoomHttpServer implements AutoCloseable {
                 String rewritten;
                 try {
                     URI effective = HlsRelay.validateUri(remote.getURL().toString());
-                    rewritten = hlsRelay.rewritePlaylist(new String(input, StandardCharsets.UTF_8), effective);
+                    // Cast URL HMAC includes the movie epoch. A signed link from
+                    // another movie cannot be replayed with a fresh Cast ticket.
+                    HlsRelay signer=castItemBase==null?hlsRelay:
+                        new HlsRelay(room.token,relaySigningSecret+":"+castEpoch);
+                    rewritten=signer.rewritePlaylist(
+                        new String(input,StandardCharsets.UTF_8),effective);
                 } catch (IOException error) {
                     respondText(out, 415, "Unsupported Media Type", error.getMessage());
                     return;

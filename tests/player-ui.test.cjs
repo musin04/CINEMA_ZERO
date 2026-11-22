@@ -551,22 +551,24 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();
  assert(!organized.element('stage').classList.contains('cz-not-current'),
   'the movie stage must be initial visible destination');
- organized.element('czTabQueue').onclick();
+ organized.element('openParty').onclick();
  assert(organized.element('stage').classList.contains('cz-not-current'),
-  'movie stage must hide when playlist is selected');
+  'movie stage must hide when the room workspace is selected');
  assert(!organized.element('queueSection').classList.contains('cz-not-current'),
-  'playlist section must be visible in Lista tab');
- assert.equal(organized.element('czTabQueue')['aria-selected'],'true',
-  'active navigation tab must expose aria-selected');
- organized.element('czTabPeople').onclick();
+  'the shared playlist must be available in Mi sala');
  assert(!organized.element('roomPeople').classList.contains('cz-not-current'),
-  'participant controls should be in Invitados, not under player');
+  'participants and playlist must be grouped in the same room workspace');
+ assert.equal(organized.element('czTabParty')['aria-selected'],'true',
+  'the grouped room tab must expose aria-selected');
+ organized.element('czTabParty').onclick();
+ assert(!organized.element('roomPeople').classList.contains('cz-not-current'),
+  'reselecting Mi sala must keep the participants visible');
  organized.element('czTabInfo').onclick();
  assert(!organized.element('statsSection').classList.contains('cz-not-current'),
   'technical details only appear in Opciones');
  assert(!organized.element('diagLauncher').classList.contains('cz-not-current'),
   'diagnostic toggle must remain accessible from Opciones');
- organized.element('czTabLive').onclick();
+ organized.element('openDirect').onclick();
  assert(!organized.element('liveSection').classList.contains('cz-not-current'),
   'LIVE destination accessible even when capture is stopped');
  organized.element('czTabPlayer').onclick();

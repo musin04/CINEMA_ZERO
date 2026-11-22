@@ -55,9 +55,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class RemoteControlActivity extends FragmentActivity {
     public static final String EXTRA_OWNER_INVITE="es.cinemazero.ownerInvite";
-    private static final int BG=0xff0B1220,PANEL=0xff162235,RAISED=0xff203047;
-    private static final int TEXT=0xffF5F8FF,MUTED=0xffB1C3D6,ACCENT=0xff83CAFF;
-    private static final int BORDER=0xff344D68,GREEN=0xff88E2BF,GOLD=0xffF6C872;
+    private static final int BG=0xff0C0718,PANEL=0xff19112B,RAISED=0xff28193C;
+    private static final int TEXT=0xffF8F1FF,MUTED=0xffBAACCD,ACCENT=0xffB95BFA;
+    private static final int BORDER=0xff4D336A,GREEN=0xff59E09F,GOLD=0xffFFCC82;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final AtomicBoolean polling=new AtomicBoolean(false);
@@ -69,7 +69,8 @@ public final class RemoteControlActivity extends FragmentActivity {
     private JSONObject lastState;
     private TextView headline,stateText,positionText,deviceCount,primaryText,feedback;
     private Button playButton,pauseButton,nextButton;
-    private LinearLayout tvChoices,castPanel;
+    private LinearLayout tvChoices,castPanel,roomPanel,screensPanel,recoveryPanel;
+    private TextView recoverySubtitle,recoverySteps;
     private TextView discoveryHint;
     private MediaRouter mediaRouter;
     private MediaRouteSelector castSelector;
@@ -101,6 +102,13 @@ public final class RemoteControlActivity extends FragmentActivity {
         if(stroke!=0)draw.setStroke(dp(1),stroke);
         return draw;
     }
+    private GradientDrawable linear(int top,int bottom,int stroke,int radius){
+        GradientDrawable draw=new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,new int[]{top,bottom});
+        draw.setCornerRadius(dp(radius));
+        if(stroke!=0)draw.setStroke(dp(1),stroke);
+        return draw;
+    }
     private TextView text(String value,int size,int color,boolean bold){
         TextView v=new TextView(this);v.setText(value);v.setTextSize(size);v.setTextColor(color);
         if(bold)v.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
@@ -108,17 +116,19 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     private Button button(String value,boolean prominent){
         Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);
-        b.setTextColor(prominent?0xff0C1A2B:TEXT);
+        b.setTextColor(TEXT);
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
         b.setMinHeight(dp(54));b.setPadding(dp(12),dp(8),dp(12),dp(8));
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4483CAFF),
-            bg(prominent?ACCENT:RAISED,prominent?ACCENT:BORDER,13),null));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55CF81FF),
+            prominent?linear(0xffC56EFF,0xff8024D5,0xffBD6AFE,23):
+                linear(RAISED,0xff171024,BORDER,17),null));
         b.setStateListAnimator(null);
         return b;
     }
     private LinearLayout group(LinearLayout parent){
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(17),dp(15),dp(17),dp(17));card.setBackground(bg(PANEL,BORDER,19));
+        card.setPadding(dp(17),dp(17),dp(17),dp(19));
+        card.setBackground(linear(0xff211330,0xff120B20,BORDER,23));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin=dp(13);parent.addView(card,params);return card;
     }
@@ -161,13 +171,14 @@ public final class RemoteControlActivity extends FragmentActivity {
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16),dp(18),dp(16),dp(32));scroll.addView(page);
         setContentView(scroll);
-        Button back=button("←  Volver a CINEMA ZERO",false);
-        add(page,back,14);back.setOnClickListener(v->finish());
-        TextView kicker=text("NEXUS 2.5 · CAST",11,ACCENT,true);
-        kicker.setLetterSpacing(.12f);add(page,kicker,1);
-        add(page,text("Tu móvil es el mando.",26,TEXT,true),5);
-        add(page,text("La TV muestra la película. La tablet acompaña. Todo sigue el mismo reloj de sala.",13,MUTED,false),15);
+        Button back=button("←  CINEMA ZERO",false);
+        add(page,back,17);back.setOnClickListener(v->finish());
+        TextView kicker=text("AURA 3.1 · DISPOSITIVOS",11,ACCENT,true);
+        kicker.setLetterSpacing(.10f);add(page,kicker,2);
+        add(page,text("Dispositivos",28,TEXT,true),4);
+        add(page,text("Elige dónde reproducir el contenido. Solo se muestran receptores compatibles detectados.",13,MUTED,false),15);
         LinearLayout room=group(page);
+        roomPanel=room;
         add(room,text("REPRODUCCIÓN SINCRONIZADA",11,ACCENT,true),4);
         headline=text("Conectando con tu sala…",20,TEXT,true);add(room,headline,2);
         stateText=text("Verificando acceso privado…",13,GREEN,false);add(room,stateText,5);
@@ -186,15 +197,16 @@ public final class RemoteControlActivity extends FragmentActivity {
         nextButton=button("⏭ Siguiente vídeo de la cola",false);add(room,nextButton,7);
         nextButton.setOnClickListener(v->action("queue","next",0,""));
         LinearLayout screens=group(page);
-        add(screens,text("PANTALLA PRINCIPAL",11,GOLD,true),2);
-        add(screens,text("Elige dónde continuar",20,TEXT,true),4);
+        screensPanel=screens;
+        add(screens,text("PANTALLAS DISPONIBLES",11,ACCENT,true),2);
+        add(screens,text("Enviar a un dispositivo",22,TEXT,true),4);
         primaryText=text("Buscando televisiones conectadas…",13,MUTED,false);
         add(screens,primaryText,9);
         tvChoices=new LinearLayout(this);tvChoices.setOrientation(LinearLayout.VERTICAL);
         add(screens,tvChoices,6);
         discoveryHint=text("Buscando receptores compatibles en tu red…",13,MUTED,false);
         add(screens,discoveryHint,7);
-        Button discover=button("📺  Hacer visible la sala para TV (5 min)",false);
+        Button discover=button("⌁  Buscar salas en Android TV",false);
         add(screens,discover,7);discover.setOnClickListener(v->{
             startService(new Intent(this,ShareService.class)
                 .setAction(ShareService.ACTION_TV_DISCOVERY)
@@ -205,8 +217,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         LinearLayout cast=group(page);
         castPanel=cast;
         castPanel.setVisibility(View.GONE);
-        add(cast,text("GOOGLE CAST · RECEPTORES",11,ACCENT,true),3);
-        add(cast,text("Enviar a Chromecast",20,TEXT,true),5);
+        add(cast,text("GOOGLE CAST",11,ACCENT,true),3);
+        add(cast,text("Chromecast disponible",20,TEXT,true),5);
         add(cast,text("Dispositivos Chromecast o Google Cast compatibles. No requiere instalar CINEMA ZERO en la TV, pero el receptor sí necesita conexión de red y debe poder alcanzar este móvil.",13,MUTED,false),10);
         castButton=new MediaRouteButton(this);
         castButton.setContentDescription("Buscar y seleccionar dispositivos Google Cast");
@@ -231,12 +243,40 @@ public final class RemoteControlActivity extends FragmentActivity {
         });
         deviceCount=text("Dispositivos: esperando…",13,MUTED,false);
         add(secondary,deviceCount,0);
+        // Front-load discovered screens, then their Cast selector; playback and
+        // companion controls remain intact in the next scroll region.
+        page.removeView(screens);
+        page.addView(screens,Math.min(4,page.getChildCount()));
+        page.removeView(cast);
+        page.addView(cast,Math.min(5,page.getChildCount()));
+
+        recoveryPanel=group(page);
+        recoveryPanel.setVisibility(View.GONE);
+        recoveryPanel.setPadding(dp(18),dp(20),dp(18),dp(24));
+        TextView repairIcon=text("⟳",54,ACCENT,true);
+        repairIcon.setGravity(Gravity.CENTER);
+        repairIcon.setBackground(bg(0xff28133E,0xff8E45D5,100));
+        LinearLayout.LayoutParams repairIconParams=new LinearLayout.LayoutParams(dp(88),dp(88));
+        repairIconParams.gravity=Gravity.CENTER_HORIZONTAL;
+        recoveryPanel.addView(repairIcon,repairIconParams);
+        TextView repairTitle=text("Reparación automática",23,TEXT,true);
+        repairTitle.setGravity(Gravity.CENTER);
+        add(recoveryPanel,repairTitle,4);
+        recoverySubtitle=text("Reconectando tu sala de forma segura…",13,MUTED,false);
+        recoverySubtitle.setGravity(Gravity.CENTER);
+        add(recoveryPanel,recoverySubtitle,13);
+        recoverySteps=text("✓ Problema detectado\\n◌ Restableciendo conexión\\n○ Recuperando la reproducción",
+            13,TEXT,false);
+        recoverySteps.setLineSpacing(dp(5),1.08f);
+        recoverySteps.setPadding(dp(14),dp(12),dp(14),dp(12));
+        recoverySteps.setBackground(bg(RAISED,BORDER,16));
+        add(recoveryPanel,recoverySteps,16);
         feedback=text("Conecta la TV a la misma Wi-Fi. Solo el anfitrión puede elegir la pantalla principal.",12,MUTED,false);
         feedback.setContentDescription("Estado de conexión del mando");
         add(page,feedback,8);
-        retryButton=button("↻  Reconectar ahora",false);
+        retryButton=button("↻  Reconectar ahora",true);
         retryButton.setVisibility(View.GONE);
-        add(page,retryButton,0);
+        add(recoveryPanel,retryButton,0);
         retryButton.setOnClickListener(v->{
             reconnectFailures=0;retryAt=0;cookie="";
             feedback.setText("Intentando recuperar la conexión con la sala…");
@@ -337,6 +377,9 @@ public final class RemoteControlActivity extends FragmentActivity {
                     if(active){
                         render(snapshot);
                         retryButton.setVisibility(View.GONE);
+                        recoveryPanel.setVisibility(View.GONE);
+                        screensPanel.setVisibility(View.VISIBLE);
+                        roomPanel.setVisibility(View.VISIBLE);
                         playButton.setEnabled(true);pauseButton.setEnabled(true);
                     }
                 });
@@ -365,6 +408,13 @@ public final class RemoteControlActivity extends FragmentActivity {
                 ui.post(()->{
                     if(active){
                         feedback.setText(message);
+                        recoverySubtitle.setText(message);
+                        recoverySteps.setText(sameRoom?
+                            "✓ Conexión interrumpida detectada\\n✓ Dirección local actualizada\\n◌ Recuperando autenticación y sincronización":
+                            "✓ Problema de conexión detectado\\n◌ Comprobando red y acceso a la sala\\n○ Sincronización pendiente");
+                        recoveryPanel.setVisibility(View.VISIBLE);
+                        screensPanel.setVisibility(View.GONE);
+                        roomPanel.setVisibility(View.GONE);
                         retryButton.setVisibility(View.VISIBLE);
                         playButton.setEnabled(false);pauseButton.setEnabled(false);
                     }
@@ -421,7 +471,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             tvConfirmed?"✓ Pantalla principal reproduciendo · confirmado por TV":
             "◷ TV elegida · esperando confirmación de reproducción");
         if(tvCount==0&&layoutChanged){
-            add(tvChoices,text("No hay Android TV conectada todavía. Abre CINEMA ZERO en la TV, busca la sala e introduce el PIN.",13,MUTED,false),3);
+            add(tvChoices,text("Sin Android TV emparejada. Abre CINEMA ZERO en tu TV e introduce el PIN de tu sala.",13,MUTED,false),3);
         }
         readyTvs=tvCount;
         updateDeviceHint();

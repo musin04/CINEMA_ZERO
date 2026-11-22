@@ -9,6 +9,9 @@ import android.media.projection.MediaProjection;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.WindowManager;
+import android.view.Display;
+import android.hardware.display.DisplayManager;
+import android.util.Log;
 import es.cinemazero.core.LiveSession;
 import es.cinemazero.core.RoomQueue;
 import org.webrtc.*;
@@ -32,7 +35,19 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private InternalAudioCapture internalCapture;
     private boolean internalAudioReady=false;
     private String internalAudioError="";
-    private final int width,height,fps,bitrate;
+    private volatile int width,height;
+    private final int fps,bitrate,maxShortEdge;
+    private final Handler resizeHandler=new Handler(Looper.getMainLooper());
+    private DisplayManager displayManager;
+    private boolean projectionSizeReported=false;
+    private final DisplayManager.DisplayListener displayListener=new DisplayManager.DisplayListener(){
+        @Override public void onDisplayAdded(int id){}
+        @Override public void onDisplayRemoved(int id){}
+        @Override public void onDisplayChanged(int id){
+            if(id!=Display.DEFAULT_DISPLAY||projectionSizeReported||closed)return;
+            refreshDisplayCapture();
+        }
+    };
     private final Map<String, Viewer> viewers=new LinkedHashMap<>();
     private PeerConnectionFactory factory;
     private EglBase egl;
@@ -68,17 +83,43 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         int[] rates={15,24,30};
         int[] bits={700000,1800000,3500000};
         int profile=Math.max(0,Math.min(quality,2));
-        fps=rates[profile];bitrate=bits[profile];
+        fps=rates[profile];bitrate=bits[profile];maxShortEdge=max[profile];
         WindowManager wm=(WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
         Point size=new Point();
         wm.getDefaultDisplay().getRealSize(size);
-        int smaller=Math.max(1,Math.min(size.x,size.y));
-        int larger=Math.max(1,Math.max(size.x,size.y));
-        // 720p means 720 on the shorter side; cap long edge to 1920.
-        double scale=Math.min(1.0,Math.min(max[profile]/(double)smaller,
-            1920.0/larger));
-        width=Math.max(2,((int)(size.x*scale)/2)*2);
-        height=Math.max(2,((int)(size.y*scale)/2)*2);
+        int[] dimensions=scaledDimensions(size.x,size.y);
+        width=dimensions[0];height=dimensions[1];
+    }
+
+    /** Preserve the selected quality budget when rotating or switching app windows. */
+    private int[] scaledDimensions(int sourceWidth,int sourceHeight){
+        int w=Math.max(1,sourceWidth),h=Math.max(1,sourceHeight);
+        int smaller=Math.min(w,h),larger=Math.max(w,h);
+        double scale=Math.min(1.0,Math.min(maxShortEdge/(double)smaller,1920.0/larger));
+        return new int[]{Math.max(2,((int)(w*scale)/2)*2),
+                         Math.max(2,((int)(h*scale)/2)*2)};
+    }
+
+    /** Does not recreate MediaProjection or renegotiate WebRTC peers on rotation. */
+    private synchronized void resizeCapture(int sourceWidth,int sourceHeight){
+        if(closed||capturer==null||sourceWidth<=0||sourceHeight<=0)return;
+        int[] output=scaledDimensions(sourceWidth,sourceHeight);
+        if(output[0]==width&&output[1]==height)return;
+        try{
+            capturer.changeCaptureFormat(output[0],output[1],fps);
+            width=output[0];height=output[1];
+        }catch(RuntimeException unsupported){
+            Log.w("CinemaLive","Could not resize active screen capture",unsupported);
+        }
+    }
+
+    private void refreshDisplayCapture(){
+        if(closed||projectionSizeReported)return;
+        WindowManager wm=(WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
+        if(wm==null)return;
+        Point size=new Point();
+        wm.getDefaultDisplay().getRealSize(size);
+        resizeCapture(size.x,size.y);
     }
 
     public synchronized void start()throws Exception{
@@ -95,8 +136,15 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             videoTrack=factory.createVideoTrack("cinema-screen",videoSource);
             capturer=new ScreenCapturerAndroid(capturePermission,new MediaProjection.Callback(){
                 @Override public void onStop(){
-                    new Handler(Looper.getMainLooper()).post(()->{
-                        if(!closed&&onStopped!=null)onStopped.run();
+                    resizeHandler.post(()->{if(!closed&&onStopped!=null)onStopped.run();});
+                }
+                @Override public void onCapturedContentResize(int newWidth,int newHeight){
+                    // Android 14+ reports the selected app window size, which may be
+                    // smaller than the entire display. Never force full-screen pixels.
+                    resizeHandler.post(()->{
+                        if(closed)return;
+                        projectionSizeReported=true;
+                        resizeCapture(newWidth,newHeight);
                     });
                 }
             });
@@ -105,6 +153,12 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             capturer.initialize(surface,context,videoSource.getCapturerObserver());
             // One MediaProjection consent grants exactly this capture session.
             capturer.startCapture(width,height,fps);
+            displayManager=(DisplayManager)context.getSystemService(Context.DISPLAY_SERVICE);
+            if(displayManager!=null)
+                displayManager.registerDisplayListener(displayListener,resizeHandler);
+            // MediaProjection may have started while a landscape transition was
+            // in flight. Re-read the real display size after capture begins.
+            refreshDisplayCapture();
             if(this.microphone){
                 audioSource=factory.createAudioSource(new MediaConstraints());
                 audioTrack=factory.createAudioTrack("cinema-microphone",audioSource);
@@ -306,6 +360,10 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     @Override public synchronized void close(){
         if(closed)return;
         closed=true;active=false;
+        if(displayManager!=null){
+            displayManager.unregisterDisplayListener(displayListener);
+            displayManager=null;
+        }
         if(internalCapture!=null){internalCapture.close();internalCapture=null;}
         internalAudioReady=false;
         for(Viewer v:new ArrayList<>(viewers.values()))closeViewer(v);

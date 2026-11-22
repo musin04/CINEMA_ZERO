@@ -661,6 +661,14 @@ public final class MainActivity extends Activity {
         LinearLayout shell=new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
         shell.setBackgroundColor(CZ_BG);
+        // Android 15+ edge-to-edge: keep hero and navigation clear of system bars.
+        if(Build.VERSION.SDK_INT>=35){
+            shell.setOnApplyWindowInsetsListener((view,insets)->{
+                android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars());
+                view.setPadding(0,safe.top,0,safe.bottom);
+                return insets;
+            });
+        }
         setContentView(shell);
         navigationScroll=new ScrollView(this);
         navigationScroll.setFillViewport(true);
@@ -1349,7 +1357,7 @@ public final class MainActivity extends Activity {
         optionsPanels=new LinearLayout[]{net,tvPanel,compatibilityPanel,privacyPanel};
         optionsHub=new LinearLayout(this);
         optionsHub.setOrientation(LinearLayout.VERTICAL);
-        optionsHub.addView(kicker("LUMEN · CENTRO DE CONTROL"));
+        optionsHub.addView(kicker("AURA · CENTRO DE CONTROL"));
         optionsHub.addView(headline("Todo en su sitio.",26));
         optionsHub.addView(text("Elige qué quieres configurar. Solo verás las opciones de esa sección.",13,CZ_MUTED));
         gap(optionsHub,12);

@@ -1,3 +1,11 @@
+# CINEMA ZERO NEXUS 1.6.0 — REMOTE LIVE (CANDIDATA)
+
+Se ha implementado la base de señalización HTTPS para invitados en redes diferentes, cliente Android saliente, visor web remoto y despliegue opcional coturn + Caddy. Las pruebas automáticas no sustituyen un servidor real. **No se ha desplegado ninguna infraestructura pública todavía y las salas remotas no están operativas hasta configurar dominio, servidor y secretos.**
+
+[Manual completo para habilitar el servidor HTTPS/TURN](remote/README.md) · [Código del servicio remoto](remote/server.mjs).
+
+---
+
 # CINEMA ZERO NEXUS 1.5.0 — CANDIDATA
 
 Esta versión amplía NEXUS 1.4.0 con conversión local MP4 H.264/AAC para MKV/MPEG-TS, captura opcional del audio que Android permite retransmitir mediante un canal WebRTC experimental, receptor Android TV con YouTube oficial/LIVE por WebView integrado y corrección del cierre mDNS.

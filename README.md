@@ -1,3 +1,11 @@
+# CINEMA ZERO 2.6.1 — APK OPTIMIZADA
+
+**Tres instaladores sin eliminar funcionalidades:** ARM64 ligera, ARM32 ligera y universal para máxima compatibilidad. La CI verifica las firmas, versión, bibliotecas nativas y tamaño real; el compilado Release también tiene R8 y reducción de recursos. Mantiene WebRTC, Cast, HLS/DASH, Android TV, Tablet Companion, PIN, chat, cola y LIVE Share.
+
+**Descarga:** [última versión](https://github.com/musin0402/CINEMA_ZERO/releases/latest) · [Guía técnica y límites de la optimización](docs/APK_SIZE_2_6_1.md). La APK automatizada sigue siendo de pruebas (Debug); el Release optimizado requiere firma legítima del propietario.
+
+---
+
 # CINEMA ZERO 2.5.0 — CAST + CONTINUIDAD SEGURA
 
 **Google Cast real** desde el mando Android: receptor detectado con SDK oficial, carga MP4/WebM en Chromecast compatible desde el servidor local, controles de reproducción y posición, y enlaces temporales de 256 bits (4 h) para que la TV lea el vídeo sin recibir PIN o credenciales del anfitrión. La sesión LAN sigue siendo privada y el enlace temporal se revoca al terminar.

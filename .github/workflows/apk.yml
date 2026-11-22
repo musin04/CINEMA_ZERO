@@ -77,6 +77,7 @@ jobs:
           node --check remote/server.mjs
           node --check remote/watch/viewer.js
           node remote/test/integration.test.mjs
+          node remote/test/cloudflare.test.mjs
       - name: Validate optional VPS Docker deployment syntax
         shell: bash
         run: |

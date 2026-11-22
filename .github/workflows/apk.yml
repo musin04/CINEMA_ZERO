@@ -69,6 +69,8 @@ jobs:
         run: node tests/player-ui.test.cjs
       - name: Verify multi-device TV + tablet contracts
         run: node tests/multidevice-contract.test.cjs
+      - name: Audit five-screen navigation and verify old controls are preserved
+        run: node tests/navigation-ui.test.cjs
       - name: Exercise encrypted LIVE PCM browser decoder
         run: node tests/internal-audio.test.cjs
       - name: Verify inter-network signaling and TURN time-limited credentials

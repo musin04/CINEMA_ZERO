@@ -60,7 +60,7 @@ try{
   assert(!JSON.stringify(host.data).includes(process.env.CF_TURN_API_TOKEN),'provider key leaked');
   const joined=await call('POST',prefix+'/join',null,{pin:made.data.pin});
   assert.equal(joined.status,200);
-  assert(joined.data.iceServers.some(s=>s.username.startsWith('abcdef0123456789')));
+  assert(joined.data.iceServers.some(s=>typeof s.username==='string'&&s.username.startsWith('abcdef0123456789')));
   assert(issued===2,'one unique TURN credential generation per host and viewer');
   const poll=await call('GET',prefix+'/guest/poll',joined.data.token);
   assert.equal(poll.status,200);

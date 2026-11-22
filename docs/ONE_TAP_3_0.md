@@ -14,6 +14,11 @@
 - Los errores muestran instrucciones de red, archivo o acceso en lenguaje claro.
 
 ## Dispositivos detectados
+- Al crear sala mediante ONE TAP, su identificador de enrutamiento se anuncia
+  automáticamente por mDNS durante **cinco minutos**. No se difunde el PIN ni
+  la credencial de anfitrión; el receptor exige PIN para unirse. El botón
+  anterior de publicidad manual sigue disponible; una red que bloquee mDNS
+  aún requiere QR o enlace.
 - Android TV: solo se listan receptores conectados de verdad y se habilita
   Continuar únicamente cuando notifican READY o PLAYING. No se anuncia una TV
   como compatible solo por estar en la misma red.

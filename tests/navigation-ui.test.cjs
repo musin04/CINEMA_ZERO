@@ -156,8 +156,10 @@ check(local.includes('body.textContent=String(item.text')&&
 check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
-check(native.includes('3.0 · ONE TAP')&&native.includes('homePrimaryButton=watchTogether'),
- 'native app bar and primary action must reflect ONE TAP 3.0');
+check(native.includes('wordmark.setSpan(')&&
+ native.includes('CinemaArtworkView art=new CinemaArtworkView(this)')&&
+ native.includes('homePrimaryButton=watchTogether'),
+ 'AURA native header, cinematic hero and functional ONE TAP action must stay linked');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
 const artNames=['movie','room','live','chat','wifi','tv','diagnostics','privacy','queue','invite'];
 for(const name of artNames){

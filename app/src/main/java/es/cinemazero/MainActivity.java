@@ -1505,6 +1505,7 @@ public final class MainActivity extends Activity {
                     }
                 }
                 final boolean requiresAdaptation=adaptMp4;
+                final String mediaProperties=properties;
                 // Old cache copies are not automatically removed while an active
                 // room may still be serving them; clean up only if not in use.
                 ui.post(()->{
@@ -1512,7 +1513,7 @@ public final class MainActivity extends Activity {
                     localMp4NeedsAdaptation=requiresAdaptation;
                     urlInput.setText("");
                     showSourcePicker(0);
-                    chosenText.setText("✓ "+title+" · "+properties+
+                    chosenText.setText("✓ "+title+" · "+mediaProperties+
                         " · compatibilidad final depende del receptor");
                     updateSourceMode();
                     importing=false;

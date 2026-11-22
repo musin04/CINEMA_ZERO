@@ -2063,12 +2063,12 @@ function leaveLive(send=true){
  el('liveLeave').hidden=true;
  if(send&&id)livePost({action:'leave',id}).catch(()=>{});
 }
-liveVideo.addEventListener('loadeddata',()=>{
+liveVideo.onloadeddata=()=>{
  if(livePc&&liveVideo.videoWidth>0){
   liveState(liveVideo.muted?'● Imagen recibida. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
   updateLiveLayout();
  }
-});
+};
 el('liveJoin').onclick=()=>{liveOptedOut=false;joinLive(false)};
 el('liveLeave').onclick=()=>{liveOptedOut=true;leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
 async function sampleRtcStats(){

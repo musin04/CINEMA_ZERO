@@ -362,6 +362,9 @@ public final class MainActivity extends Activity {
         header.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));
         headerStatus=text("○ SIN SALA",10,CZ_MUTED);
         headerStatus.setGravity(Gravity.CENTER);
+        // The state is also visible on the first card; avoid crushing the title on small phones.
+        if(getResources().getConfiguration().screenWidthDp<380)
+            headerStatus.setVisibility(View.GONE);
         header.addView(headerStatus);
         TextView menuButton=headline("⋮",26);
         menuButton.setMinWidth(dp(48));menuButton.setMinHeight(dp(48));

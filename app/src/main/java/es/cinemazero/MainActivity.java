@@ -1044,11 +1044,24 @@ public final class MainActivity extends Activity {
         Button beginLive=button("◎  Compartir mi pantalla · LIVE");
         addButton(cast,beginLive,true);
         beginLive.setOnClickListener(v->startLiveShare());
+        cast.addView(text("1. Inicia tu sala y comparte el enlace o QR. 2. Pulsa Compartir mi pantalla y acepta el aviso de Android. 3. Los invitados verán la pestaña LIVE y podrán activar el sonido en su dispositivo. Si no aparece, pulsa Reconectar en el receptor.",12,CZ_MUTED));
+        Button guestControl=button("👥  Dar o quitar control a invitados");
+        addButton(cast,guestControl,false);
+        guestControl.setOnClickListener(v->{
+            if(ownerRoomUrl==null){
+                Toast.makeText(this,"Inicia una sala antes de gestionar invitados.",Toast.LENGTH_LONG).show();
+                return;
+            }
+            // Reuse the authenticated native owner remote; never expose its secret
+            // in the invitation sent to guests.
+            startActivity(new Intent(this,RemoteControlActivity.class)
+                .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
+        });
         Button stopLive=button("■  Detener solo LIVE SHARE");
         addButton(cast,stopLive,false);
         stopLive.setOnClickListener(v->startService(new Intent(this,ShareService.class)
             .setAction(ShareService.ACTION_LIVE_STOP)));
-        cast.addView(text("Android solicitará autorización para cada sesión. Puedes elegir micrófono o audio interno permitido (Android 10+). El canal PCM/WebRTC es experimental, no captura apps protegidas y puede presentar retraso. El QR privado permanece igual.",12,CZ_MUTED));
+        cast.addView(text("El anfitrión controla quién puede pausar o reproducir. La pantalla se recibe por Wi-Fi local (misma red, sin aislamiento de dispositivos). Android solicita autorización por cada captura. El audio interno solo funciona con aplicaciones que permitan capturarlo; contenido DRM no se puede compartir.",12,CZ_MUTED));
         gap(livePage,10);
 
         LinearLayout remote=panel(livePage);

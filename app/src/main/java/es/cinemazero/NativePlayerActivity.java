@@ -450,7 +450,7 @@ public final class NativePlayerActivity extends Activity {
             return;
         }
         status.setText("Cargando subtítulos…");
-        subtitleTasks.execute(()->{
+        try{subtitleTasks.execute(()->{
             try(InputStream stream=getContentResolver().openInputStream(uri)){
                 SubtitleCues parsed=SubtitleCues.parse(stream);
                 if(parsed.size()==0)throw new IOException("El archivo no contiene cues compatibles");
@@ -466,9 +466,16 @@ public final class NativePlayerActivity extends Activity {
                     showControls();
                 });
             }catch(Exception error){
-                ui.post(()->{if(!isFinishing())status.setText("No se pudieron cargar los subtítulos: "+error.getMessage());});
+                ui.post(()->{
+                    if(!isFinishing()&&!isDestroyed())
+                        status.setText("No se pudieron cargar los subtítulos: "+error.getMessage());
+                });
             }
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException stopped){
+            // Subtitle results may return after Android closed the player.
+            if(!isFinishing()&&!isDestroyed())
+                status.setText("Carga cancelada al cerrar el reproductor.");
+        }
     }
     private void showSubtitleOffset(){
         // Offset applies to external SRT/VTT loaded in this native player.

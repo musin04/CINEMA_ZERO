@@ -6,7 +6,7 @@ La interfaz principal de Android usaba **un único ScrollView** y añadía suces
 
 ## Arquitectura 1.9
 
-**APK:** shell nativo con encabezado fijo y menú ⋮, contenido de una sola pestaña visible y barra inferior permanente. Cinco destinos: Inicio (estado y acciones directas), Contenido (importación o URL y herramientas secundarias desplegables), Sala (arrancar, detener, QR, PIN, invitar), LIVE (captura consentida Android y acceso HTTPS con configuración desplegable) y Opciones (hotspot, receptor TV, búsqueda mDNS). Los objetos Java de todos los formularios y sus listeners se crean una vez y permanecen en memoria al cambiar de pestaña.
+**APK:** shell nativo con encabezado fijo y menú ⋮, contenido de una sola pestaña visible y barra inferior permanente. Cinco destinos: Inicio (estado y acciones directas), Contenido (importación o URL y herramientas secundarias desplegables), Sala (arrancar, detener y entrar como anfitrión en primer plano; QR desplegable, PIN, invitar), LIVE (captura consentida Android y acceso HTTPS con configuración desplegable) y Opciones (hotspot, receptor TV, búsqueda mDNS). Los objetos Java de todos los formularios y sus listeners se crean una vez y permanecen en memoria al cambiar de pestaña.
 
 **Sala LAN web:** menú de cinco destinos: Reproductor, LIVE, Lista, Invitados, Opciones. Se ocultan únicamente los paneles no seleccionados con CSS, sin desmontar `<video>`, el WebSocket, los RTC peers ni los listeners. El cambio se conserva en `sessionStorage` del navegador. El acceso mediante PIN tiene mayor z-index que la navegación inferior, y el modo cine oculta la barra inferior.
 

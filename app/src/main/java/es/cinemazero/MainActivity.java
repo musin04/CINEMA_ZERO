@@ -519,7 +519,7 @@ public final class MainActivity extends Activity {
         remoteOriginInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         remoteOriginInput.setSingleLine(true);
         remoteOriginInput.setHint("https://cine.tudominio.com");
-        remoteOriginInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("remoteOrigin",""));
+        remoteOriginInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("remoteOrigin","https://cinema-zero-https-production.up.railway.app"));
         remoteOriginInput.setPadding(dp(13),dp(12),dp(13),dp(12));
         remoteOriginInput.setBackground(rounded(0xff0c182a,0xff3b4f70,11));
         remote.addView(kicker("URL HTTPS DEL SERVIDOR REMOTO"));
@@ -573,7 +573,7 @@ public final class MainActivity extends Activity {
         });
         remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,0xff9eacc6));
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO NEXUS  ·  1.6 REMOTE LIVE"));
+        body.addView(kicker("CINEMA ZERO NEXUS  ·  1.7 REMOTE LIVE+"));
         body.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
     }
 

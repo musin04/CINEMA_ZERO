@@ -66,4 +66,15 @@ check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
 check(/versionCode\s+21/.test(read('app/build.gradle'))&&
  /versionName '2\.0\.0'/.test(read('app/build.gradle')),
  'design release version must match 2.0.0');
+const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
+const media3=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
+const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
+const banner=read('app/src/main/res/drawable/cinema_tv_banner.xml');
+check(!tv.includes('0xff6662cc')&&!tv.includes('0xff7269C8')&&
+ !media3.includes('0xffb1a7ff'),'old saturated TV/Media3 colors remain');
+check(icon.includes('#D8E3EB')&&!icon.includes('#8C86FF')&&
+ banner.includes('#AABBC8')&&!banner.includes('#7269C8'),
+ 'launcher icon / TV banner must use the same neutral palette');
+check(native.includes('if(getResources().getConfiguration().screenWidthDp<380)'),
+ 'small Android phones need a compact header fallback');
 console.log('PASS navigation-ui: '+count+' assertions (native / LAN / remote preservation + design system)');

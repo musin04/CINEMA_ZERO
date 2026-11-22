@@ -1355,6 +1355,7 @@ let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let liveWasActive=false,liveAutoOpened=false,liveAutoAttempts=0,liveAutoRetryAt=0,liveJoining=false;
+let liveOptedOut=false;
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 
 function roomControlsAllowed(){
@@ -1851,6 +1852,7 @@ el('livePip').onclick=async()=>{
  }catch(e){liveState('El navegador no ha permitido la ventana flotante');}
 };
 el('liveRetry').onclick=async()=>{
+ liveOptedOut=false;
  leaveLive();
  liveAutoAttempts=0;liveAutoRetryAt=0;
  await joinLive(false);
@@ -1899,7 +1901,7 @@ async function refreshLiveStatus(){
   el('liveSection').hidden=!info.active;
   el('liveStandby').hidden=!!info.active;
   if(!info.active){
-   liveAutoAttempts=0;liveAutoOpened=false;liveAutoRetryAt=0;
+   liveAutoAttempts=0;liveAutoOpened=false;liveAutoRetryAt=0;liveOptedOut=false;
    if(livePc)leaveLive(false);
    return;
   }
@@ -1909,7 +1911,7 @@ async function refreshLiveStatus(){
   }
   // Receive-only, muted autoplay can paint the first frames without a tap.
   // Unmuting is always a deliberate action by this receiver.
-  if(currentScreen==='live'&&!livePc&&!liveJoining&&
+  if(!isHost&&!liveOptedOut&&currentScreen==='live'&&!livePc&&!liveJoining&&
      liveAutoAttempts<2&&Date.now()>=liveAutoRetryAt){
    liveAutoAttempts++;
    joinLive(true);
@@ -1962,6 +1964,8 @@ async function joinLive(automatic=false){
  if(livePc){
   if(!automatic){
    liveVideo.muted=false;
+   // Android WebView/audio autoplay policies require a receiver gesture.
+   if(liveAudioCtx&&liveAudioCtx.state!=='running')liveAudioCtx.resume().catch(()=>{});
    try{await liveVideo.play();liveState('● Imagen activa · sonido desbloqueado en este dispositivo')}
    catch(e){liveState('Toca de nuevo Activar sonido; el navegador bloqueó el audio')}
    el('liveJoin').textContent='🔊 Activar sonido';
@@ -2065,8 +2069,8 @@ liveVideo.addEventListener('loadeddata',()=>{
   updateLiveLayout();
  }
 });
-el('liveJoin').onclick=()=>joinLive(false);
-el('liveLeave').onclick=()=>{leaveLive();liveState('Has salido del directo');};
+el('liveJoin').onclick=()=>{liveOptedOut=false;joinLive(false)};
+el('liveLeave').onclick=()=>{liveOptedOut=true;leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
 async function sampleRtcStats(){
  if(!diagOpen||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
  rtcStatsBusy=true;rtcSampleAt=Date.now();

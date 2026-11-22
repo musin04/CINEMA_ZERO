@@ -30,6 +30,7 @@ public final class RoomHttpServer implements AutoCloseable {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
     private final RoomSocketBridge sockets;
+    private final CastTickets castTickets=new CastTickets();
     private volatile LiveSession liveSession;
     public void setLiveSession(LiveSession session){this.liveSession=session;}
     private boolean isHls(){return "hls".equals(room.currentSource().format);}
@@ -87,7 +88,8 @@ public final class RoomHttpServer implements AutoCloseable {
             }
             String method = parts[0];
             String rawPath = parts[1];
-            if (!rawPath.startsWith("/") || (!method.equals("GET") && !method.equals("HEAD") && !method.equals("POST"))) {
+            if (!rawPath.startsWith("/") || (!method.equals("GET") && !method.equals("HEAD") &&
+                !method.equals("POST") && !method.equals("OPTIONS"))) {
                 respondText(output, 405, "Method Not Allowed", "Método no permitido"); return;
             }
             Map<String, String> headers = new HashMap<>();
@@ -111,6 +113,8 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/kick/"+room.token)||
                 path.equals("/api/queue/"+room.token)||
                 path.equals("/api/display/"+room.token)||
+                path.equals("/api/cast/"+room.token)||
+                path.equals("/cast/"+room.token)||
                 path.equals("/api/social/"+room.token)||
                 path.equals("/api/live/"+room.token)||
                 path.equals("/ws/"+room.token)||
@@ -154,6 +158,34 @@ public final class RoomHttpServer implements AutoCloseable {
                     output.write(json);
                 }catch(SecurityException denied){
                     respondText(output,403,"Forbidden","Código incorrecto o demasiados intentos");
+                }
+            } else if (path.equals("/cast/"+room.token) &&
+                (method.equals("GET")||head||method.equals("OPTIONS"))) {
+                // Google Default Receiver cannot send the viewer's PIN cookie.
+                // Only the owner can issue this time-limited, source-bound bearer.
+                Map<String,String> args=parseForm(rawPath.contains("?")?
+                    rawPath.substring(rawPath.indexOf('?')+1):"");
+                String bearer=args.get("ticket");
+                RoomQueue.Item source;
+                long sourceEpoch;
+                synchronized(room){source=room.currentSource();sourceEpoch=room.queue.epoch();}
+                if(!castTickets.valid(bearer,source.id,sourceEpoch,System.currentTimeMillis())
+                    ||!Long.toString(source.id).equals(args.get("source"))
+                    ||!("mp4".equals(source.format)||"webm".equals(source.format))){
+                    respondText(output,403,"Forbidden","Enlace Cast inválido o caducado");
+                    return;
+                }
+                if(method.equals("OPTIONS")){
+                    Map<String,String> extra=new LinkedHashMap<>();
+                    extra.put("Access-Control-Allow-Origin","*");
+                    extra.put("Access-Control-Allow-Methods","GET, HEAD, OPTIONS");
+                    extra.put("Access-Control-Allow-Headers","Range");
+                    extra.put("Access-Control-Max-Age","600");
+                    head(output,204,"No Content","text/plain",0L,extra);
+                }else if(source.file!=null){
+                    streamLocal(output,source.file,headers.get("range"),head,true);
+                }else{
+                    streamRemote(output,source.url,headers.get("range"),head,true);
                 }
             } else if (!path.equals("/favicon.ico") &&
                        !room.access.authenticated(headers.get("cookie"))) {
@@ -255,6 +287,37 @@ public final class RoomHttpServer implements AutoCloseable {
                 }catch(IllegalArgumentException invalid){
                     respondText(output,400,"Bad Request","Elemento de la cola inválido: "+invalid.getMessage());
                 }
+            } else if (path.equals("/api/cast/"+room.token) && method.equals("POST")) {
+                if(!sameOriginControl(headers)||
+                    !room.access.isOwner(headers.get("x-cinema-owner"))){
+                    respondText(output,403,"Forbidden","Solo el anfitrión permite Cast");
+                    return;
+                }
+                Map<String,String> form=readFormBody(input,headers,128);
+                if(form==null){respondText(output,400,"Bad Request","Petición Cast inválida");return;}
+                String action=form.get("action");
+                if("revoke".equals(action)){
+                    castTickets.revoke();
+                    respondBytes(output,200,"OK","application/json; charset=utf-8",
+                        "{\"revoked\":true}".getBytes(StandardCharsets.UTF_8),false);
+                }else if("issue".equals(action)){
+                    RoomQueue.Item selected;
+                    long epoch;
+                    synchronized(room){selected=room.currentSource();epoch=room.queue.epoch();}
+                    // No YouTube DRM, embedded credentials, arbitrary raw URLs or HLS
+                    // segmented streams with an unauthenticated media receiver.
+                    if(!("mp4".equals(selected.format)||"webm".equals(selected.format))){
+                        respondText(output,415,"Unsupported Media Type",
+                            "Cast directo admite MP4 y WebM compatibles");return;
+                    }
+                    CastTickets.Ticket ticket=castTickets.issue(selected.id,epoch,System.currentTimeMillis());
+                    String json="{\"path\":"+RoomQueue.quote(ticket.path(room.token))+
+                        ",\"sourceId\":"+selected.id+",\"sourceEpoch\":"+epoch+
+                        ",\"format\":"+RoomQueue.quote(selected.format)+
+                        ",\"expiresAt\":"+ticket.expiresAt+"}";
+                    respondBytes(output,200,"OK","application/json; charset=utf-8",
+                        json.getBytes(StandardCharsets.UTF_8),false);
+                }else respondText(output,400,"Bad Request","Acción Cast no reconocida");
             } else if (path.equals("/api/display/"+room.token) && method.equals("POST")) {
                 // Only the owner can mark a live Android TV as primary.
                 if(!sameOriginControl(headers)||
@@ -606,6 +669,9 @@ public final class RoomHttpServer implements AutoCloseable {
     }
 
     private void streamLocal(OutputStream out,File file,String range,boolean head) throws IOException {
+        streamLocal(out,file,range,head,false);
+    }
+    private void streamLocal(OutputStream out,File file,String range,boolean head,boolean forCast) throws IOException {
         long length = file.length();
         if (length <= 0) { respondText(out, 404, "Not Found", "Vídeo vacío"); return; }
         long first = 0, last = length - 1;
@@ -634,6 +700,7 @@ public final class RoomHttpServer implements AutoCloseable {
         }
         Map<String, String> extra = new LinkedHashMap<>();
         extra.put("Accept-Ranges", "bytes");
+        if(forCast)extra.put("Access-Control-Allow-Origin","*");
         if (partial) extra.put("Content-Range", "bytes " + first + "-" + last + "/" + length);
         // Keep the correct container MIME: Chrome can decode WebM only if the
         // video codecs and the Content-Type agree. MKV/TS remain host-preview only.
@@ -654,6 +721,9 @@ public final class RoomHttpServer implements AutoCloseable {
     }
 
     private void streamRemote(OutputStream out,String sourceUrl,String range,boolean headOnly) throws IOException {
+        streamRemote(out,sourceUrl,range,headOnly,false);
+    }
+    private void streamRemote(OutputStream out,String sourceUrl,String range,boolean headOnly,boolean forCast) throws IOException {
         HttpURLConnection remote = null;
         try {
             URL url = new URL(sourceUrl);
@@ -670,6 +740,7 @@ public final class RoomHttpServer implements AutoCloseable {
             if (type == null || type.trim().isEmpty()) type = "video/mp4";
             Map<String, String> extra = new LinkedHashMap<>();
             extra.put("Accept-Ranges", "bytes");
+            if(forCast)extra.put("Access-Control-Allow-Origin","*");
             String contentRange = remote.getHeaderField("Content-Range");
             if (contentRange != null && status == 206) extra.put("Content-Range", contentRange);
             long size = remote.getContentLengthLong();
@@ -773,6 +844,7 @@ public final class RoomHttpServer implements AutoCloseable {
         running = false;
         try { if (listening != null) listening.close(); } catch (IOException ignored) {}
         sockets.close();
+        castTickets.close();
         pool.shutdownNow();
     }
 }

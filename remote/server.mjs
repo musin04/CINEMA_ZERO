@@ -87,10 +87,10 @@ async function body(req,max=16_384){
   try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
   catch{fail(400,'JSON inválido');}
 }
-function roomById(id){
+function roomById(id,allowHostResume=false){
   const r=rooms.get(id);
   if(!r || r.expires<now())fail(404,'Sala no disponible');
-  if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
+  if(!allowHostResume&&r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
   return r;
 }
 function owner(req,r){
@@ -251,7 +251,9 @@ const server=http.createServer(async(req,res)=>{
       r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,error:'',turnUsername});
       reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
-    const r=roomById(id);
+    // An authenticated host may resume after 45s offline (before room expiry).
+    // Guests remain blocked until the host has confirmed its presence again.
+    const r=roomById(id,action.startsWith('host'));
     if(action==='host/events'&&req.method==='GET'){
       owner(req,r);r.hostSeen=now();
       const since=Math.max(0,Number(url.searchParams.get('since'))||0);

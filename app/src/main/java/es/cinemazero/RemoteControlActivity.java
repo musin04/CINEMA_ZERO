@@ -326,6 +326,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         JSONArray participants=state.optJSONArray("participants");
         final String selected=state.optString("primaryDisplayId","");
         int tvCount=0;
+        String selectedTvState="";
         if(participants!=null)for(int i=0;i<participants.length();i++){
             JSONObject p=participants.optJSONObject(i);
             if(p==null||!p.optString("capabilities","").contains("device=tv")||
@@ -333,21 +334,31 @@ public final class RemoteControlActivity extends FragmentActivity {
             tvCount++;
             final String id=p.optString("id","");
             boolean primary=id.equals(selected);
+            String playback=p.optString("state","loading");
+            boolean decoderReady="ready".equals(playback)||"playing".equals(playback);
+            if(primary)selectedTvState=playback;
             String name=p.optString("name","Android TV");
             Button screen=button(primary?"★ "+name+" · Principal":
-                "▶ Continuar en "+name,true);
-            screen.setEnabled(!primary);
+                decoderReady?"▶ Continuar en "+name:
+                "◷ "+name+" · "+("error".equals(playback)?"Error":"Preparando vídeo"),decoderReady&&!primary);
+            screen.setEnabled(!primary&&decoderReady);
             add(tvChoices,screen,9);
             screen.setOnClickListener(v->handoff(id));
         }
+        boolean tvConfirmed=!selected.isEmpty()&&"playing".equals(selectedTvState)&&
+            state.optBoolean("playing",false);
         primaryText.setText(selected.isEmpty()?
-            "Ninguna TV seleccionada · "+tvCount+" disponible(s)":
-            "● Pantalla principal activa · posición compartida");
+            "Ninguna TV seleccionada · "+tvCount+" detectada(s)":
+            tvConfirmed?"✓ Pantalla principal reproduciendo · confirmado por TV":
+            "◷ TV elegida · esperando confirmación de reproducción");
         if(tvCount==0){
             add(tvChoices,text("Todavía no hay televisores unidos a la sala. Abre el receptor en Android TV, busca la sala e introduce su PIN.",13,MUTED,false),3);
         }
-        feedback.setText("● Mando conectado · sesión privada · "+
-            (tvCount==0?"esperando pantalla":"elige una TV para continuar"));
+        feedback.setText(tvConfirmed?
+            "✓ Traspaso confirmado por el receptor Android TV":
+            selected.isEmpty()?"● Mando conectado · elige una TV preparada":
+            "◷ Traspaso solicitado · esperando respuesta real de la TV");
+        syncCast(state);
         syncCast(state);
     }
 
@@ -565,7 +576,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 }
                 final JSONObject view=result;
                 ui.post(()->{if(active){render(view);
-                    feedback.setText("✓ Continuidad activada: la TV retoma el reloj de sala.");
+                    feedback.setText("◷ Continuidad solicitada. Comprobando el reproductor de TV…");
                 }});
             }catch(Exception e){
                 ui.post(()->{if(active)feedback.setText("No se pudo continuar en TV: "+e.getMessage());});

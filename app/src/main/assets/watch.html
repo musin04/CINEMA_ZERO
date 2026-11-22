@@ -3155,7 +3155,9 @@ setInterval(()=>{
  }
  const needsFallback=!realtimeOnline||now-lastRealtimeAt>2600;
  if((needsFallback&&now-lastHttpPollAt>1200)||now-lastHttpPollAt>8000)poll();
- if(roomAuthorized&&now-lastLiveProbe>2800){lastLiveProbe=now;refreshLiveStatus()}
+ if(roomAuthorized&&now-lastLiveProbe>(livePc||liveWasActive?900:2200)){
+  lastLiveProbe=now;refreshLiveStatus()
+ }
  if(livePc&&diagOpen)sampleRtcStats();
  updateProgress();sendPresence();refreshDiagnostics();
 },500);

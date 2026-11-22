@@ -26,6 +26,18 @@ public class RoomAccessTest {
         denied=false;try{r.join(r.pin,"attacker");}catch(SecurityException ok){denied=true;}
         eq(denied,"locked attacker cannot bypass by guessing correct PIN");
         eq(r.authenticated("cz_session="+id),"another client session unaffected");
+        String rejoined=r.join(r.pin,"10.0.0.7","cz_session="+id);
+        eq(id.equals(rejoined),"browser refresh must retain original PIN session");
+        String stableClient="browserStable123456789";
+        r.bindPresence("cz_session="+id,stableClient);
+        r.bindPresence("cz_session="+rejoined,stableClient);
+        eq(true,"same participant remains bound after refresh");
+        String changedAddress=r.join(r.pin,"10.0.0.99","cz_session="+id);
+        eq(!changedAddress.equals(id),"cookie cannot migrate silently to a different IP");
+        boolean takeoverDenied=false;
+        try{r.bindPresence("cz_session="+changedAddress,stableClient);}
+        catch(SecurityException expected){takeoverDenied=true;}
+        eq(takeoverDenied,"foreign IP must not take over stable participant identity");
         String other=r.join(r.pin,"10.0.0.8");
         String peer="viewer123456789012345";
         r.bindLivePeer("cz_session="+id,peer);

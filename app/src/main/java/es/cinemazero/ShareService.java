@@ -538,9 +538,18 @@ public final class ShareService extends Service {
                 }
             });
         }catch(java.util.concurrent.RejectedExecutionException alreadyStopped){
-            // This path is defensive; normal service destruction does not shut
-            // down the worker until its final teardown has been enqueued.
-            android.util.Log.w("CinemaLive","Room teardown worker already stopped");
+            // If the normal executor was unexpectedly stopped, still release
+            // the native resources off Android's main thread, rather than
+            // leaking the MediaProjection/WebRTC session.
+            android.util.Log.w("CinemaLive","Room teardown worker stopped; emergency cleanup");
+            Thread cleanup=new Thread(()->{
+                try{stopEngineOnly();}
+                catch(RuntimeException|LinkageError failure){
+                    android.util.Log.e("CinemaLive","Emergency cleanup failed",failure);
+                }
+            },"CinemaRoomFinalCleanup");
+            cleanup.setDaemon(true);
+            cleanup.start();
         }
         tasks.shutdown();
         super.onDestroy();

@@ -1202,6 +1202,7 @@ public final class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(command);
             else startService(command);
             statusText.setText("Estado: iniciando…");
+            showTab(2); // Present the room status and invite tools immediately.
         } catch (Exception e) { statusText.setText("No se pudo iniciar: " + e.getMessage()); }
     }
     private final Runnable ticker = new Runnable() {

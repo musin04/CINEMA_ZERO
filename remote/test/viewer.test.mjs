@@ -4,9 +4,24 @@ import fs from 'node:fs';
 
 const app=fs.readFileSync(new URL('../watch/viewer.js',import.meta.url),'utf8');
 const elements=new Map();
-for(const id of ['pin','join','disconnect','reconnect','activate','status','video','gate','actions','quality']){
+function classes(){
+  const set=new Set();
+  return {add:v=>set.add(v),remove:v=>set.delete(v),contains:v=>set.has(v),
+    toggle:(v,enabled)=>{if(enabled===undefined)enabled=!set.has(v);
+      if(enabled)set.add(v);else set.delete(v);return enabled;}};
+}
+let doc,landscapeRequested='',pipRequested=false;
+for(const id of ['pin','join','disconnect','reconnect','activate','status','video','stage',
+ 'exitScreen','fullscreen','landscape','rotate','fit','pip','streamInfo',
+ 'gate','actions','quality']){
   elements.set(id,{id,value:'',textContent:'',hidden:false,disabled:false,
+    videoWidth:0,videoHeight:0,classList:classes(),
+    style:{aspectRatio:'',values:{},setProperty(name,value){this.values[name]=value;}},
     listeners:new Map(),addEventListener(type,fn){this.listeners.set(type,fn);},
+    setAttribute(name,value){this[name]=value;},
+    getBoundingClientRect(){return {width:800,height:450}},
+    async requestFullscreen(){doc.fullscreenElement=this;},
+    async requestPictureInPicture(){pipRequested=true;doc.pictureInPictureElement=this;},
     play:async()=>{},pause:()=>{}});
 }
 elements.get('pin').value='123456';
@@ -57,11 +72,18 @@ async function fetchMock(url,opts={}){
   if(endpoint.endsWith('/guest/leave')){leavePosts++;return ok({ok:true});}
   throw Error('Unexpected request '+method+' '+url);
 }
+doc={
+  getElementById:id=>elements.get(id),fullscreenElement:null,pictureInPictureEnabled:true,
+  body:{classList:classes()},
+  addEventListener:(name,fn)=>{callbacks[name]=fn;},
+  async exitFullscreen(){this.fullscreenElement=null;},
+  async exitPictureInPicture(){this.pictureInPictureElement=null;}
+};
 const ctx=vm.createContext({
-  document:{getElementById:id=>elements.get(id)},
+  document:doc,
   location:{pathname:'/watch/'+'a'.repeat(40),hash:'#pin=123456'},
   history:{replaceState(){}},
-  window:{},
+  window:{screen:{orientation:{async lock(mode){landscapeRequested=mode;}}},addEventListener(){}},
   URLSearchParams,
   RTCPeerConnection:FakePeer,
   fetch:fetchMock,
@@ -88,6 +110,30 @@ instance.connectionState='connected';
 instance.onconnectionstatechange();
 await new Promise(resolve=>setImmediate(resolve));
 assert.match(elements.get('status').textContent,/TURN RELÉ/,'actual selected relay not shown');
+// Real video resizes must recalculate aspect without reestablishing RTC.
+elements.get('video').videoWidth=1920;
+elements.get('video').videoHeight=1080;
+instance.ontrack({streams:[{id:'stream-landscape'}]});
+elements.get('video').listeners.get('resize')();
+assert.equal(elements.get('stage').style.aspectRatio,'1920/1080',
+  'landscape stream ratio not reflected in viewer');
+assert.match(elements.get('streamInfo').textContent,/Horizontal/,
+  'landscape orientation label missing');
+await elements.get('landscape').listeners.get('click')();
+assert.equal(landscapeRequested,'landscape','landscape orientation lock not attempted');
+assert.equal(doc.fullscreenElement,elements.get('stage'),'fullscreen not requested');
+elements.get('rotate').listeners.get('click')();
+assert.equal(elements.get('stage').style.aspectRatio,'1080/1920',
+  'rotated video ratio did not swap');
+assert(elements.get('stage').classList.contains('manual-rotate'),'manual rotate class not activated');
+assert.match(elements.get('streamInfo').textContent,/Vertical.*90°/,
+  'manually rotated portrait indicator missing');
+elements.get('fit').listeners.get('click')();
+assert(elements.get('stage').classList.contains('cover'),'fit-to-cover option not applied');
+await elements.get('pip').listeners.get('click')();
+assert(pipRequested,'picture-in-picture action did not call browser API');
+await elements.get('exitScreen').listeners.get('click')();
+assert.equal(doc.fullscreenElement,null,'fullscreen exit did not release browser mode');
 elements.get('disconnect').listeners.get('click')();
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(leavePosts,1,'guest leave not delivered');

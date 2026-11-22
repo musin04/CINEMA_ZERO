@@ -1052,7 +1052,7 @@ let roomAuthorized=false,isHost=false,playerInitialized=false,joinAttemptInProgr
 let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
 let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
 let diagOpen=false,frameSample=null;
-let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false;
+let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false,socialPulseTimer=null;
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
 let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
@@ -1097,8 +1097,12 @@ function renderSocial(shared){
  if(socialRevisionSeen>=0){
   const incoming=events.filter(item=>item.id>socialEventSeen);
   const reaction=incoming.filter(item=>item.kind==='reaction').slice(-1)[0];
-  if(reaction)el('socialPulse').textContent=String(reaction.text)+' · '+
-    String(reaction.name||'Invitado').slice(0,28);
+  if(reaction){
+   el('socialPulse').textContent=String(reaction.text)+' · '+
+     String(reaction.name||'Invitado').slice(0,28);
+   if(socialPulseTimer!==null)clearTimeout(socialPulseTimer);
+   socialPulseTimer=setTimeout(()=>{el('socialPulse').textContent='';socialPulseTimer=null},3600);
+  }
   if(currentScreen!=='party'){
    unreadSocial=Math.min(99,unreadSocial+incoming.filter(item=>item.kind==='chat').length);
    if(unreadSocial>0)el('openParty').textContent='▤ Mi sala · '+unreadSocial+' nuevos';
@@ -1129,7 +1133,11 @@ async function sendSocial(kind,value){
   renderSocial(await response.json());
   if(kind==='chat')el('socialText').value='';
   el('socialStatus').textContent=kind==='chat'?'Mensaje compartido':'Reacción enviada';
- }catch(error){el('socialStatus').textContent=String(error.message||error)}
+ }catch(error){
+  const message=String(error.message||error);
+  el('socialStatus').textContent=message;
+  if(currentScreen==='player')el('socialPulse').textContent=message;
+ }
  finally{socialSending=false}
 }
 async function moderateSocial(action){

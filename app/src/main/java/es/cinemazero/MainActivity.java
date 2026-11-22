@@ -359,9 +359,11 @@ public final class MainActivity extends Activity {
             if(navigationTabs!=null){
                 TextView tab=navigationTabs[i];
                 boolean active=i==selected;
-                tab.setTextColor(active?CZ_TEXT:CZ_MUTED);
-                tab.setBackground(rounded(active?CZ_RAISED:Color.TRANSPARENT,
-                    active?CZ_BORDER_SOFT:0,11));
+                tab.setTextColor(active?CZ_ACCENT:CZ_MUTED);
+                android.graphics.drawable.Drawable artwork=tab.getCompoundDrawables()[1];
+                if(artwork!=null)artwork.setTint(active?CZ_ACCENT:CZ_MUTED);
+                tab.setBackground(rounded(active?mixColor(CZ_RAISED,CZ_ACCENT,.12f):Color.TRANSPARENT,
+                    active?mixColor(CZ_BORDER_SOFT,CZ_ACCENT,.40f):0,13));
                 tab.setSelected(active);
             }
         }
@@ -385,6 +387,13 @@ public final class MainActivity extends Activity {
         getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("sessionStep",step).apply();
     }
     private void showSession(int step){showTab(1);showSessionStep(step);}
+    private void openSalaViva(){
+        if(ownerRoomUrl==null){
+            Toast.makeText(this,"Crea una sala privada para activar Sala Viva",Toast.LENGTH_SHORT).show();
+            showSession(0);return;
+        }
+        startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
+    }
     /** The picker makes only one source visible and marks the selected mode. */
     private void showSourcePicker(int mode){
         if(sourcePickerPanels==null||mode<0||mode>1)return;
@@ -1055,27 +1064,86 @@ public final class MainActivity extends Activity {
         showSessionStep(Math.max(0,Math.min(2,getSharedPreferences("ui",MODE_PRIVATE)
             .getInt("sessionStep",0))));
 
+        // LIVE keeps the main action visible and folds away advanced remote enrollment.
+        remote.setVisibility(View.GONE);
+        LinearLayout remoteTeaser=actionTile(R.drawable.cz_art_invite,
+            "Conectar otra red","Acceso HTTPS opcional con servidor y TURN.",
+            CZ_LILAC,()->{
+                boolean opening=remote.getVisibility()!=View.VISIBLE;
+                remote.setVisibility(opening?View.VISIBLE:View.GONE);
+                if(opening&&navigationScroll!=null)
+                    navigationScroll.post(()->navigationScroll.smoothScrollTo(0,remote.getTop()));
+            });
+        livePage.addView(remoteTeaser,livePage.indexOfChild(remote),
+            new LinearLayout.LayoutParams(-1,-2));
+
+        // LUMEN OPTIONS: an illustrated control center, not endless settings on one page.
+        LinearLayout tvPanel=panel(optionsPage);
+        sectionLead(tvPanel,R.drawable.cz_art_tv,"SALÓN Y PANTALLAS",
+            "Android TV y tablets","Abre el receptor o descubre una sala de confianza.",CZ_MINT);
+        for(View control:new View[]{tvMode,tvDiscoveryButton,tvPrivacy})
+            moveControl(tvPanel,control);
+        optionsPanels=new LinearLayout[]{net,tvPanel,compatibilityPanel,privacyPanel};
+        optionsHub=new LinearLayout(this);
+        optionsHub.setOrientation(LinearLayout.VERTICAL);
+        optionsHub.addView(kicker("LUMEN · CENTRO DE CONTROL"));
+        optionsHub.addView(headline("Todo en su sitio.",26));
+        optionsHub.addView(text("Elige qué quieres configurar. Solo verás las opciones de esa sección.",13,CZ_MUTED));
+        gap(optionsHub,12);
+        tilePair(optionsHub,
+            actionTile(R.drawable.cz_art_wifi,"Wi-Fi y red",
+                "Conectar móviles sin complicarte.",CZ_ACCENT,()->showOptionsCategory(0)),
+            actionTile(R.drawable.cz_art_tv,"Android TV",
+                "Pantallas, recepción y detección.",CZ_MINT,()->showOptionsCategory(1)));
+        tilePair(optionsHub,
+            actionTile(R.drawable.cz_art_diagnostics,"Diagnóstico",
+                "Formatos, señal y rendimiento.",CZ_GOLD,()->showOptionsCategory(2)),
+            actionTile(R.drawable.cz_art_privacy,"Privacidad",
+                "PIN, invitados y seguridad.",CZ_LILAC,()->showOptionsCategory(3)));
+        optionsPage.addView(optionsHub,0,new LinearLayout.LayoutParams(-1,-2));
+        optionsDetailHost=new LinearLayout(this);
+        optionsDetailHost.setOrientation(LinearLayout.VERTICAL);
+        Button backToHub=button("←  Volver a todas las opciones");
+        addButton(optionsDetailHost,backToHub,false);
+        backToHub.setOnClickListener(v->showOptionsCategory(-1));
+        for(LinearLayout section:optionsPanels){
+            optionsPage.removeView(section);
+            optionsDetailHost.addView(section);
+        }
+        optionsPage.addView(optionsDetailHost,new LinearLayout.LayoutParams(-1,-2));
+        showOptionsCategory(-1);
+
         // Four meaningful destinations. Invitation is a step, not a fifth app.
         LinearLayout bottom=new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(dp(7),dp(6),dp(7),dp(8));
         bottom.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));
-        String[] tabs={"⌂\nInicio","▶\nMi sesión","◎\nDirecto","☷\nMás"};
+        String[] tabs={"Inicio","Mi sesión","Directo","Más"};
+        int[] tabIcons={R.drawable.cz_art_movie,R.drawable.cz_art_room,
+            R.drawable.cz_art_live,R.drawable.cz_art_diagnostics};
         navigationTabs=new TextView[tabs.length];
         for(int i=0;i<tabs.length;i++){
             final int page=i;
             TextView nav=new TextView(this);
-            nav.setText(tabs[i]);nav.setTextSize(10);
+            nav.setText(tabs[i]);nav.setTextSize(11);
+            android.graphics.drawable.Drawable tabIcon=getDrawable(tabIcons[i]).mutate();
+            tabIcon.setTint(CZ_MUTED);
+            tabIcon.setBounds(0,0,dp(23),dp(23));
+            nav.setCompoundDrawables(null,tabIcon,null,null);
+            nav.setCompoundDrawablePadding(dp(3));
             nav.setGravity(Gravity.CENTER);
             nav.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
             nav.setMinHeight(dp(58));
-            nav.setContentDescription(tabs[i].replace("\n"," "));
+            nav.setContentDescription("Ir a "+tabs[i]);
             nav.setClickable(true);nav.setFocusable(true);
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(60),1);
             params.setMargins(dp(2),0,dp(2),0);
             bottom.addView(nav,params);
             navigationTabs[i]=nav;
-            nav.setOnClickListener(v->showTab(page));
+            nav.setOnClickListener(v->{
+                if(page==3)showOptionsCategory(-1);
+                showTab(page);
+            });
         }
         shell.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
         int savedTab=getSharedPreferences("ui",MODE_PRIVATE).getInt("tab",0);

@@ -52,12 +52,10 @@ try {
     Copy-Item (Join-Path $vendor 'node_modules\hls.js\dist\hls.min.js') (Join-Path $assets 'hls.min.js') -Force
     Copy-Item (Join-Path $vendor 'node_modules\dashjs\dist\modern\umd\dash.all.min.js') (Join-Path $assets 'dash.min.js') -Force
 
-    $gradleCmd = Get-Command gradle -ErrorAction SilentlyContinue
-    if ($gradleCmd) {
-        $gradle = $gradleCmd.Source
-    } else {
-        # The official Gradle ZIP is checked against its independently downloaded SHA-256.
-        $version = '8.14.3'
+    # Always use an exact verified Gradle version, not a random global Gradle 9.
+    # Android Gradle Plugin 8.10.1 requires Gradle 8.11.1 or newer.
+    # The official ZIP is checked against its independently downloaded SHA-256.
+    $version = '8.14.3'
         $cache = Join-Path $env:LOCALAPPDATA 'cinema-zero-build-tools'
         $unpacked = Join-Path $cache "gradle-$version"
         $gradle = Join-Path $unpacked 'bin\gradle.bat'
@@ -72,7 +70,6 @@ try {
             if ($actual -ne $expected) { Remove-Item $zip -Force; throw 'Checksum SHA-256 de Gradle incorrecta.' }
             Expand-Archive $zip -DestinationPath $cache -Force
         }
-    }
 
     Write-Host 'Compilando APKs debug ARM64, ARM32 y universal...' -ForegroundColor Cyan
     & $gradle --no-daemon '-PcinemaAbiSplits=true' ':app:assembleDebug' --stacktrace

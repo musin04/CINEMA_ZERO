@@ -214,12 +214,22 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         }
     }
 
-    private static void closeViewer(Viewer v){
-        if(v.internalPcm!=null){
-            try{v.internalPcm.close();}catch(RuntimeException ignored){}
-            v.internalPcm.dispose();v.internalPcm=null;
+    /** Native WebRTC disposal is best-effort per resource, not all-or-nothing. */
+    private static void safeNativeRelease(String label,Runnable action){
+        try{action.run();}
+        catch(RuntimeException|LinkageError failed){
+            Log.w("CinemaLive","Unable to release "+label,failed);
         }
-        v.peer.close();v.peer.dispose();
+    }
+    private static void closeViewer(Viewer v){
+        DataChannel channel=v.internalPcm;
+        v.internalPcm=null;
+        if(channel!=null){
+            safeNativeRelease("guest audio channel",channel::close);
+            safeNativeRelease("guest audio channel allocation",channel::dispose);
+        }
+        safeNativeRelease("guest connection",v.peer::close);
+        safeNativeRelease("guest connection allocation",v.peer::dispose);
     }
 
     private synchronized void evictStale(){
@@ -401,24 +411,31 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         closed=true;active=false;
         resizeWorker.shutdownNow();
         if(displayManager!=null){
-            displayManager.unregisterDisplayListener(displayListener);
+            safeNativeRelease("display listener",()->displayManager.unregisterDisplayListener(displayListener));
             displayManager=null;
         }
-        if(internalCapture!=null){internalCapture.close();internalCapture=null;}
+        if(internalCapture!=null){
+            InternalAudioCapture old=internalCapture;internalCapture=null;
+            safeNativeRelease("internal capture",old::close);
+        }
         internalAudioReady=false;
         for(Viewer v:new ArrayList<>(viewers.values()))closeViewer(v);
         viewers.clear();
         if(capturer!=null){
-            try{capturer.stopCapture();}catch(RuntimeException ignored){}
-            capturer.dispose();capturer=null;
+            ScreenCapturerAndroid old=capturer;capturer=null;
+            safeNativeRelease("screen capture",old::stopCapture);
+            safeNativeRelease("screen capture allocation",old::dispose);
         }
-        if(surface!=null){surface.dispose();surface=null;}
-        if(videoTrack!=null){videoTrack.dispose();videoTrack=null;}
-        if(videoSource!=null){videoSource.dispose();videoSource=null;}
-        if(audioTrack!=null){audioTrack.dispose();audioTrack=null;}
-        if(audioSource!=null){audioSource.dispose();audioSource=null;}
-        if(factory!=null){factory.dispose();factory=null;}
-        if(egl!=null){egl.release();egl=null;}
+        if(surface!=null){
+            SurfaceTextureHelper old=surface;surface=null;
+            safeNativeRelease("capture surface",old::dispose);
+        }
+        if(videoTrack!=null){VideoTrack old=videoTrack;videoTrack=null;safeNativeRelease("video track",old::dispose);}
+        if(videoSource!=null){VideoSource old=videoSource;videoSource=null;safeNativeRelease("video source",old::dispose);}
+        if(audioTrack!=null){AudioTrack old=audioTrack;audioTrack=null;safeNativeRelease("audio track",old::dispose);}
+        if(audioSource!=null){AudioSource old=audioSource;audioSource=null;safeNativeRelease("audio source",old::dispose);}
+        if(factory!=null){PeerConnectionFactory old=factory;factory=null;safeNativeRelease("peer factory",old::dispose);}
+        if(egl!=null){EglBase old=egl;egl=null;safeNativeRelease("EGL",old::release);}
     }
     private static abstract class Observer implements SdpObserver {
         @Override public void onCreateSuccess(SessionDescription sdp){}

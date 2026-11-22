@@ -56,6 +56,7 @@ function makeMock(format, options={}) {
  let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],socialActions=[],kickActions=[],sockets=[],ytOptions=null,
   ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[],rtcPeers=[],livePosts=[];
+ let pendingOfferResolves=[];
  const mockYT={Player:function(id,options){
    ytOptions=options;
    const yt={getCurrentTime(){return ytPosition},getDuration(){return 120},
@@ -124,7 +125,10 @@ function makeMock(format, options={}) {
  const fetch=async(url,request)=>{
   if(String(url).includes('/api/live/')){
    if(options.liveWebRTC&&request&&request.method==='POST'){
-    livePosts.push(Object.fromEntries(request.body.entries()));
+    const payload=Object.fromEntries(request.body.entries());
+    livePosts.push(payload);
+    if(options.delayLiveOffers&&payload.action==='offer')
+     await new Promise(resolve=>pendingOfferResolves.push(resolve));
     return {ok:true,async json(){return {ok:true}}};
    }
    if(options.liveWebRTC&&String(url).includes('op=poll'))return {ok:true,async json(){
@@ -245,6 +249,8 @@ function makeMock(format, options={}) {
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,sockets,
    rtcPeers,livePosts,
+   pendingOfferCount(){return pendingOfferResolves.length},
+   releaseOffers(){for(const finish of pendingOfferResolves.splice(0))finish()},
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
    setShared(s){shared=s},getShared(){return shared},listen:listeners,presence,
@@ -738,6 +744,35 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');
  assert.equal(liveRtc.rtcPeers[0].connectionState,'closed','viewer cleanup closes WebRTC connection');
+ // Leaving and reentering must never reuse the old receiver or its ICE state.
+ await liveRtc.element('liveJoin').onclick();await tick();await tick();
+ assert.equal(liveRtc.rtcPeers.length,2,'reentry creates one fresh receiver');
+ assert.equal(liveRtc.rtcPeers[1].connectionState,'connecting','fresh receiver remains active');
+ liveRtc.rtcPeers[0].ontrack({streams:[{id:'stale-frame'}]});
+ assert.notEqual(liveRtc.element('liveVideo').srcObject?.id,'stale-frame',
+  'closed old track cannot overwrite the new session');
+ liveRtc.rtcPeers[1].ontrack({streams:[{id:'fresh-frame'}]});
+ assert.equal(liveRtc.element('liveVideo').srcObject.id,'fresh-frame',
+  'second session attaches the new stream');
+ await liveRtc.element('liveRetry').onclick();await tick();
+ assert.equal(liveRtc.rtcPeers.length,3,'retry releases old peer and creates replacement');
+ assert.equal(liveRtc.rtcPeers[1].connectionState,'closed','retry closes old receiver');
+ // Simulate a delayed HTTP offer arriving *after* the user has already left.
+ const rapid=makeMock('mp4',{live:true,liveWebRTC:true,delayLiveOffers:true});
+ await tick();await tick();
+ rapid.element('liveJoin').onclick();await tick();await tick();
+ assert.equal(rapid.pendingOfferCount(),1,'first offer is pending');
+ rapid.element('liveLeave').onclick();await tick();
+ assert.equal(rapid.rtcPeers[0].connectionState,'closed','exit closes negotiating receiver');
+ rapid.releaseOffers();await tick();await tick();
+ const initialOffer=rapid.livePosts.find(p=>p.action==='offer');
+ assert(rapid.livePosts.filter(p=>p.action==='leave'&&p.id===initialOffer.id).length>=2,
+  'late host acknowledgement triggers a second cleanup');
+ rapid.element('liveJoin').onclick();await tick();await tick();
+ assert.equal(rapid.pendingOfferCount(),1,'rapid reentry creates a fresh offer');
+ rapid.releaseOffers();await tick();await tick();
+ assert.equal(rapid.rtcPeers.length,2,'rapid reentry does not duplicate RTC connections');
+ assert.equal(rapid.rtcPeers[1].connectionState,'connecting','second receiver remains alive');
  const admin=makeMock('mp4',{websocket:true});
  await tick();await tick();
  const adminData={...admin.getShared(),revision:12,

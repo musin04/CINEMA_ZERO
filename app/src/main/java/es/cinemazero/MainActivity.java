@@ -1155,7 +1155,7 @@ public final class MainActivity extends Activity {
         Button inviteLive=button("↗  Enviar enlace a los invitados");
         addButton(cast,inviteLive,false);
         inviteLive.setOnClickListener(v->showSession(2));
-        cast.addView(text("1. Inicia tu sala y comparte el enlace o QR. 2. Pulsa Compartir mi pantalla y acepta el aviso de Android. 3. Los invitados verán la pestaña LIVE y podrán activar el sonido en su dispositivo. Si no aparece, pulsa Reconectar en el receptor.",12,CZ_MUTED));
+        cast.addView(text("1. Pulsa Compartir mi pantalla: la sala se crea sola si hace falta. 2. Acepta Compartir pantalla en Android. 3. Pulsa Enviar enlace a los invitados. 4. El otro móvil abre Directo y, si quiere, activa el sonido. Si no llega imagen, pulsa Reconectar.",12,CZ_MUTED));
         Button guestControl=button("👥  Dar o quitar control a invitados");
         addButton(cast,guestControl,false);
         guestControl.setOnClickListener(v->{

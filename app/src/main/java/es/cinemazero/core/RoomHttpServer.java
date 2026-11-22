@@ -110,6 +110,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/permissions/"+room.token)||
                 path.equals("/api/kick/"+room.token)||
                 path.equals("/api/queue/"+room.token)||
+                path.equals("/api/display/"+room.token)||
                 path.equals("/api/social/"+room.token)||
                 path.equals("/api/live/"+room.token)||
                 path.equals("/ws/"+room.token)||
@@ -253,6 +254,23 @@ public final class RoomHttpServer implements AutoCloseable {
                         result.toJson().getBytes(StandardCharsets.UTF_8),false);
                 }catch(IllegalArgumentException invalid){
                     respondText(output,400,"Bad Request","Elemento de la cola inválido: "+invalid.getMessage());
+                }
+            } else if (path.equals("/api/display/"+room.token) && method.equals("POST")) {
+                // Only the owner can mark a live Android TV as primary.
+                if(!sameOriginControl(headers)||
+                    !room.access.isOwner(headers.get("x-cinema-owner"))){
+                    respondText(output,403,"Forbidden","Solo anfitrión asigna la pantalla");return;
+                }
+                Map<String,String> form=readFormBody(input,headers,256);
+                if(form==null||!"select".equals(form.get("action"))){
+                    respondText(output,400,"Bad Request","Selección de pantalla inválida");return;
+                }
+                try{
+                    SharedRoom.Snapshot updated=room.selectPrimaryDisplay(form.get("id"));
+                    respondBytes(output,200,"OK","application/json; charset=utf-8",
+                        updated.toJson().getBytes(StandardCharsets.UTF_8),false);
+                }catch(IllegalArgumentException bad){
+                    respondText(output,400,"Bad Request","La TV no está conectada o no es compatible");
                 }
             } else if (path.equals("/api/social/"+room.token) && method.equals("POST")) {
                 if(!sameOriginControl(headers)){

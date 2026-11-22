@@ -506,6 +506,9 @@ public final class MainActivity extends Activity {
             // Manage the host ONLY inside Android. Never redirect owner access
             // to Chrome or expose its private credentials to an external app.
             startActivity(new Intent(this,RemoteControlActivity.class)
+                // Reuse an already-open controller instead of piling up
+                // extra WebRTC/Cast screens after returning from Chrome.
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
         }catch(RuntimeException launchFailure){
             android.util.Log.e("CinemaOwner","Native owner remote could not start",launchFailure);

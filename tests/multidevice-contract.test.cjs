@@ -186,7 +186,7 @@ check(/new CastTickets\(\)/.test(server)&&
  /path\.equals\("\/cast\/"/.test(server),
  'LAN server supports owner-issued capability and cast-only media path');
 check(/MessageDigest\.isEqual/.test(castApi)&&
- /TTL_MS=90\*60\*1000L/.test(castApi)&&
+ /TTL_MS=4\*60\*60\*1000L/.test(castApi)&&
  /sourceId!=itemId/.test(castApi),
  'media bearer is constant-time verified, expires and binds to exact item');
 check(/streamLocal\(output,source\.file,headers\.get\("range"\),head,true\)/.test(server)&&

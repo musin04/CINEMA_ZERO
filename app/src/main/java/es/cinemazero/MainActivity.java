@@ -22,22 +22,56 @@ import java.io.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import es.cinemazero.core.FormatSupport;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.ExportException;
+import androidx.media3.transformer.ExportResult;
+import androidx.media3.transformer.ProgressHolder;
+import androidx.media3.transformer.Transformer;
 
 public final class MainActivity extends Activity {
     private static final int REQUEST_VIDEO = 1001;
     private static final int REQUEST_PROJECTION=1002, REQUEST_MICROPHONE=1003;
     private int selectedLiveQuality=1;
     private boolean selectedLiveMic=false;
+    private boolean selectedLiveInternal=false;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
     private EditText urlInput;
     private TextView statusText, linkText, chosenText, joinCodeText;
     private EditText roomNameInput;
-    private Button copyButton, browseButton,tvDiscoveryButton;
+    private Button copyButton, browseButton,tvDiscoveryButton,convertButton;
     private TextView sourceMode;
     private ImageView qrView;
     private String qrUrl;
     private volatile boolean importing;
+    private boolean converting,shareOriginalOnce;
+    private String failedConversionSource;
+    private File conversionOutput;
+    private Transformer mediaTransformer;
+    private final Runnable conversionProgress=new Runnable(){
+        @Override public void run(){
+            if(!converting||mediaTransformer==null)return;
+            if(conversionOutput!=null&&
+               (conversionOutput.length()>1_500_000_000L||
+                getCacheDir().getUsableSpace()<64_000_000L)){
+                cancelVideoConversion();
+                chosenText.setText("Conversión detenida: límite de 1,5 GB o reserva mínima de 64 MB alcanzados. Original conservado.");
+                return;
+            }
+            ProgressHolder progress=new ProgressHolder();
+            try{
+                int state=mediaTransformer.getProgress(progress);
+                if(state==Transformer.PROGRESS_STATE_AVAILABLE)
+                    chosenText.setText("Adaptando vídeo para invitados: "+progress.progress+"% · cancelar disponible");
+                else chosenText.setText("Adaptando vídeo para invitados · el tiempo depende del códec");
+            }catch(RuntimeException ignored){}
+            ui.postDelayed(this,650);
+        }
+    };
     private String localPath;
     private String localTitle;
     private String currentRoomUrl,ownerRoomUrl;
@@ -280,12 +314,21 @@ public final class MainActivity extends Activity {
         cancelImportButton=button("■  Cancelar importación");
         addButton(content,cancelImportButton,false);
         cancelImportButton.setEnabled(false);
-        cancelImportButton.setOnClickListener(v->{cancelImport=true;
-            chosenText.setText("Cancelación solicitada. Se eliminará la copia temporal.");});
+        cancelImportButton.setOnClickListener(v->{
+            if(converting){
+                cancelVideoConversion();
+            }else{
+                cancelImport=true;
+                chosenText.setText("Cancelación solicitada. Se eliminará la copia temporal.");
+            }
+        });
         Button preview=button("▶  VISTA PREVIA PRO · Media3");
         addButton(content,preview,true);
         preview.setOnClickListener(v->openNativePreview());
-        content.addView(text("Media3 reproduce MKV, TS, DASH y HLS en el anfitrión cuando los códecs lo permiten. Para compartir por QR, el invitado debe tener soporte web: MP4, WebM o HLS. DASH/MKV/TS no se convierten automáticamente.",12,0xffa9b8d2));
+        convertButton=button("⇄  Crear MP4 compatible (H.264 + AAC)");
+        addButton(content,convertButton,false);
+        convertButton.setOnClickListener(v->convertLocalVideo(false));
+        content.addView(text("Los archivos MKV/TS locales se adaptarán al iniciar la sala: Media3 copiará pistas compatibles (remux) o las recodificará si hace falta y el dispositivo lo permite. Se requiere espacio extra; puedes cancelar. La fuente original nunca se modifica.",12,0xffa9b8d2));
         Button demo=button("▶  Probar vídeo de demostración");
         addButton(content,demo,false);
         demo.setOnClickListener(v->loadDemo());
@@ -461,7 +504,7 @@ public final class MainActivity extends Activity {
         addButton(cast,stopLive,false);
         stopLive.setOnClickListener(v->startService(new Intent(this,ShareService.class)
             .setAction(ShareService.ACTION_LIVE_STOP)));
-        cast.addView(text("Android solicitará autorización para cada sesión. El audio interno de apps protegidas no se captura; el micrófono es opcional y requiere permiso. El QR privado de la sala permanece igual.",12,0xff9eacc6));
+        cast.addView(text("Android solicitará autorización para cada sesión. Puedes elegir micrófono o audio interno permitido (Android 10+). El canal PCM/WebRTC es experimental, no captura apps protegidas y puede presentar retraso. El QR privado permanece igual.",12,0xff9eacc6));
         gap(body,10);
         body.addView(kicker("CINEMA ZERO NEXUS  ·  1.4 SOURCE ENGINE + ANDROID TV"));
         body.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
@@ -552,7 +595,8 @@ public final class MainActivity extends Activity {
                     .setAction(ShareService.ACTION_LIVE_START)
                     .putExtra(ShareService.EXTRA_PROJECTION,data)
                     .putExtra(ShareService.EXTRA_QUALITY,selectedLiveQuality)
-                    .putExtra(ShareService.EXTRA_MICROPHONE,selectedLiveMic);
+                    .putExtra(ShareService.EXTRA_MICROPHONE,selectedLiveMic)
+                    .putExtra(ShareService.EXTRA_INTERNAL_AUDIO,selectedLiveInternal);
                 try{startService(start);statusText.setText("LIVE: iniciando captura WebRTC…");}
                 catch(Exception error){statusText.setText("Error al iniciar LIVE: "+error.getMessage());}
             }else statusText.setText("LIVE cancelado: Android no concedió la captura.");
@@ -692,18 +736,30 @@ public final class MainActivity extends Activity {
         modes.setAdapter(adapter);modes.setSelection(selectedLiveQuality);
         choices.addView(modes);
         CheckBox mic=new CheckBox(this);
-        mic.setText("Incluir micrófono (no audio interno protegido)");
+        mic.setText("Incluir micrófono");
         mic.setChecked(selectedLiveMic);
         choices.addView(mic);
+        CheckBox internal=new CheckBox(this);
+        internal.setText("Audio interno de apps que permiten captura (Android 10+) · experimental");
+        internal.setChecked(selectedLiveInternal&&Build.VERSION.SDK_INT>=29);
+        internal.setEnabled(Build.VERSION.SDK_INT>=29);
+        choices.addView(internal);
+        mic.setOnCheckedChangeListener((view,checked)->{
+            if(checked)internal.setChecked(false);
+        });
+        internal.setOnCheckedChangeListener((view,checked)->{
+            if(checked)mic.setChecked(false);
+        });
         new android.app.AlertDialog.Builder(this)
             .setTitle("LIVE SHARE · transmisión local")
-            .setMessage("La pantalla podrá verse por los invitados autorizados. Elige calidad y confirma la solicitud del sistema Android.")
+            .setMessage("La pantalla podrá verse por invitados autorizados. Audio interno solo de apps que permitan ser capturadas y mediante canal WebRTC experimental (no se garantiza sincronía). Elige calidad y acepta la captura Android.")
             .setView(choices)
             .setNegativeButton("Cancelar",null)
             .setPositiveButton("Solicitar captura",(dialog,which)->{
                 selectedLiveQuality=modes.getSelectedItemPosition();
                 selectedLiveMic=mic.isChecked();
-                if(selectedLiveMic&&android.os.Build.VERSION.SDK_INT>=23&&
+                selectedLiveInternal=internal.isChecked()&&Build.VERSION.SDK_INT>=29;
+                if((selectedLiveMic||selectedLiveInternal)&&android.os.Build.VERSION.SDK_INT>=23&&
                    checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
                     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_MICROPHONE);
                 }else requestProjection();
@@ -721,14 +777,138 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode,permissions,grants);
         if(requestCode==REQUEST_MICROPHONE){
             if(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED){
-                selectedLiveMic=false;
-                Toast.makeText(this,"Micrófono denegado: LIVE continuará solo con vídeo",Toast.LENGTH_LONG).show();
+                selectedLiveMic=false;selectedLiveInternal=false;
+                Toast.makeText(this,"Permiso de audio denegado: LIVE continuará solo con vídeo",Toast.LENGTH_LONG).show();
             }
             requestProjection();
         }
     }
+    private static boolean compatibleMp4(File file) throws IOException {
+        MediaExtractor extractor=new MediaExtractor();
+        try {
+            extractor.setDataSource(file.getAbsolutePath());
+            boolean hasVideo=false;
+            for(int n=0;n<extractor.getTrackCount();n++){
+                MediaFormat track=extractor.getTrackFormat(n);
+                String mime=track.getString(MediaFormat.KEY_MIME);
+                if(mime==null)continue;
+                if(mime.startsWith("video/")){
+                    hasVideo=true;
+                    if(!"video/avc".equals(mime))return false;
+                }else if(mime.startsWith("audio/")&&!"audio/mp4a-latm".equals(mime)){
+                    return false;
+                }
+            }
+            return hasVideo;
+        } finally {extractor.release();}
+    }
+
+    private void cancelVideoConversion(){
+        if(!converting)return;
+        converting=false;
+        ui.removeCallbacks(conversionProgress);
+        if(mediaTransformer!=null){mediaTransformer.cancel();mediaTransformer=null;}
+        if(conversionOutput!=null){conversionOutput.delete();conversionOutput=null;}
+        if(browseButton!=null)browseButton.setEnabled(true);
+        if(convertButton!=null)convertButton.setEnabled(true);
+        if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+        chosenText.setText("Conversión cancelada: se conserva el vídeo original.");
+    }
+
+    private void conversionFailed(String reason,boolean startAfter){
+        if(!converting)return;
+        converting=false;
+        ui.removeCallbacks(conversionProgress);
+        mediaTransformer=null;
+        if(conversionOutput!=null){conversionOutput.delete();conversionOutput=null;}
+        if(browseButton!=null)browseButton.setEnabled(true);
+        if(convertButton!=null)convertButton.setEnabled(true);
+        if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+        failedConversionSource=localPath;
+        chosenText.setText("No se pudo crear MP4 compatible: "+reason+" · el original sigue disponible.");
+        if(startAfter&&!isFinishing()){
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Conversión no disponible")
+                .setMessage("Este dispositivo no pudo exportar H.264/AAC. Puedes emitir el original, pero los navegadores pueden no reproducirlo.")
+                .setNegativeButton("Cancelar",null)
+                .setPositiveButton("Compartir original", (d,which)->{
+                    shareOriginalOnce=true;startRoom();
+                }).show();
+        }
+    }
+
+    private void convertLocalVideo(boolean startAfter){
+        if(importing||converting){
+            Toast.makeText(this,"Ya hay una importación o conversión en curso",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if(localPath==null||!new File(localPath).isFile()){
+            chosenText.setText("Importa primero un vídeo local para adaptarlo.");return;
+        }
+        final File input=new File(localPath);
+        if(!FormatSupport.canImportLocal(FormatSupport.detect(input.getName()))){
+            chosenText.setText("Este formato no admite la conversión local de archivos.");return;
+        }
+        try{
+            if(!input.getCanonicalFile().getParentFile().equals(getCacheDir().getCanonicalFile()))
+                throw new IOException("El archivo debe estar importado en la aplicación.");
+            long required=Math.max(128_000_000L,input.length()+64_000_000L);
+            if(getCacheDir().getUsableSpace()<required)
+                throw new IOException("Espacio insuficiente para crear una copia MP4.");
+            final File output=new File(getCacheDir(),
+                "cinema-video-compatible-"+SystemClock.elapsedRealtime()+".mp4");
+            conversionOutput=output;converting=true;
+            browseButton.setEnabled(false);
+            convertButton.setEnabled(false);
+            cancelImportButton.setEnabled(true);
+            chosenText.setText("Preparando MP4 H.264/AAC · no cierres la aplicación durante el proceso");
+            mediaTransformer=new Transformer.Builder(this)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(new Transformer.Listener(){
+                    @Override public void onCompleted(Composition composition,ExportResult result){
+                        if(!converting)return;
+                        try{
+                            if(!output.isFile()||output.length()==0||output.length()>1_500_000_000L)
+                                throw new IOException("Tamaño de MP4 incompatible o fuera de límite");
+                            if(!compatibleMp4(output))
+                                throw new IOException("El resultado no tiene pistas H.264/AAC compatibles");
+                            converting=false;
+                            mediaTransformer=null;conversionOutput=null;
+                            ui.removeCallbacks(conversionProgress);
+                            localPath=output.getAbsolutePath();
+                            failedConversionSource=null;
+                            browseButton.setEnabled(true);
+                            convertButton.setEnabled(true);
+                            cancelImportButton.setEnabled(false);
+                            chosenText.setText("✓ MP4 H.264/AAC preparado · "+output.length()/1_000_000L+" MB · original conservado");
+                            updateSourceMode();
+                            if(startAfter&&!isFinishing())startRoom();
+                        }catch(IOException bad){conversionFailed(bad.getMessage(),startAfter);}
+                    }
+                    @Override public void onError(Composition composition,ExportResult result,ExportException error){
+                        conversionFailed(error.getMessage()==null?"Códec no compatible":error.getMessage(),startAfter);
+                    }
+                }).build();
+            mediaTransformer.start(MediaItem.fromUri(Uri.fromFile(input)),output.getAbsolutePath());
+            ui.post(conversionProgress);
+        }catch(Exception error){
+            if(converting)conversionFailed(error.getMessage(),startAfter);
+            else chosenText.setText("Conversión no iniciada: "+error.getMessage());
+        }
+    }
+
     private void startRoom() {
-        if (importing) { Toast.makeText(this, "Termina la importación primero", Toast.LENGTH_SHORT).show(); return; }
+        if(importing||converting) { Toast.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
+        if(localPath!=null&&urlInput.getText().toString().trim().isEmpty()&&!shareOriginalOnce){
+            FormatSupport.Kind kind=FormatSupport.detect(localPath);
+            if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS)
+               &&!localPath.equals(failedConversionSource)){
+                convertLocalVideo(true);
+                return;
+            }
+        }
+        shareOriginalOnce=false;
         String raw = urlInput.getText().toString().trim();
         String kind, path, title;
         if (!raw.isEmpty()) {
@@ -829,5 +1009,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); ui.post(ticker); }
     @Override protected void onPause() { ui.removeCallbacks(ticker); super.onPause(); }
-    @Override protected void onDestroy() { fileCopy.shutdownNow(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        cancelVideoConversion();
+        ui.removeCallbacks(conversionProgress);
+        fileCopy.shutdownNow();
+        super.onDestroy();
+    }
 }

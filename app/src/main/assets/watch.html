@@ -713,6 +713,7 @@ let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
 let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
 let diagOpen=false,frameSample=null;
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
+let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
@@ -1013,6 +1014,25 @@ el('diagToggle').onclick=()=>toggleDiagnostics(!diagOpen);
 el('diagClose').onclick=()=>toggleDiagnostics(false);
 const liveVideo=el('liveVideo');
 function liveState(message){el('liveState').textContent=message;}
+// Internal audio is optional PCM16 mono 48k over the authenticated RTC
+// DataChannel. It is not an RTP audio track, and cannot bypass Android's
+// capture restrictions or guarantee A/V sync on all browsers.
+function playLiveInternalPcm(raw){
+ const ctx=liveAudioCtx;
+ if(!ctx||ctx.state!=='running'||!(raw instanceof ArrayBuffer))return;
+ const length=raw.byteLength>>>1;
+ if(!length||length>4096||raw.byteLength%2)return;
+ const decoded=ctx.createBuffer(1,length,48000);
+ const samples=decoded.getChannelData(0),pcm=new DataView(raw);
+ for(let i=0;i<length;i++)samples[i]=pcm.getInt16(i*2,true)/32768;
+ const now=ctx.currentTime;
+ if(liveAudioNextAt<now+0.025||liveAudioNextAt>now+0.32)
+  liveAudioNextAt=now+0.08;
+ const output=ctx.createBufferSource();
+ output.buffer=decoded;output.connect(ctx.destination);
+ try{output.start(liveAudioNextAt)}catch(e){return}
+ liveAudioNextAt+=decoded.duration;
+}
 async function livePost(data){
  const response=await fetch('/api/live/'+token,{method:'POST',
   headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
@@ -1030,7 +1050,9 @@ async function refreshLiveStatus(){
   if(!info.active){if(livePc)leaveLive(false);return}
   el('liveInfo').textContent=(info.width||'—')+' × '+(info.height||'—')+
    ' · '+(info.fps||'—')+' FPS objetivo · '+(info.bitrate?Math.round(info.bitrate/1000):'—')+
-   ' kbps máximo · Audio: '+(info.audio==='microphone'?'micrófono':'no incluido')+
+   ' kbps máximo · Audio: '+(info.audio==='microphone'?'micrófono':
+    info.audio==='internal'?'interno permitido · experimental':
+    info.audioError?'no disponible ('+String(info.audioError).slice(0,80)+')':'no incluido')+
    ' · '+(info.viewers||0)+'/'+(info.maxViewers||4)+' receptores';
  }catch(e){/* Ordinary room playback must survive LIVE diagnostics outages. */}
 }
@@ -1075,6 +1097,12 @@ async function joinLive(){
   liveState('Este navegador no permite WebRTC. Prueba Chrome actualizado.');return;
  }
  livePeerId='live'+Date.now().toString(36)+Math.random().toString(36).slice(2,16);
+ // AudioContext must be created/resumed from the user's deliberate tap.
+ try{
+  const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
+  if(AudioContextCtor){liveAudioCtx=new AudioContextCtor({sampleRate:48000});liveAudioCtx.resume().catch(()=>{});}
+ }catch(e){liveAudioCtx=null}
+ liveAudioNextAt=0;
  liveAnswerSet=false;liveOfferAccepted=false;livePendingLocal=[];livePendingRemote=[];
  const id=livePeerId;
  const pc=new window.RTCPeerConnection({iceServers:[]});
@@ -1083,6 +1111,11 @@ async function joinLive(){
  el('liveLeave').hidden=false;liveState('Negociando conexión local…');
  pc.addTransceiver('video',{direction:'recvonly'});
  pc.addTransceiver('audio',{direction:'recvonly'});
+ if(typeof pc.createDataChannel==='function'){
+  const pcm=pc.createDataChannel('cz-internal-pcm',{ordered:false,maxRetransmits:0});
+  pcm.binaryType='arraybuffer';
+  pcm.onmessage=event=>{if(livePc===pc)playLiveInternalPcm(event.data)};
+ }
  pc.ontrack=event=>{
   if(livePc!==pc)return;
   if(event.streams&&event.streams[0])liveVideo.srcObject=event.streams[0];
@@ -1120,6 +1153,8 @@ function leaveLive(send=true){
  const id=livePeerId;
  if(livePollTimer!==null){clearInterval(livePollTimer);livePollTimer=null}
  if(livePc){try{livePc.close()}catch(e){}livePc=null}
+ if(liveAudioCtx){try{liveAudioCtx.close()}catch(e){}liveAudioCtx=null;}
+ liveAudioNextAt=0;
  liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;
  liveAnswerSet=false;liveOfferAccepted=false;livePeerId='';
  livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';rtcSample=null;rtcSampleAt=0;

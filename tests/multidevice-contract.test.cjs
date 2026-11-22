@@ -39,4 +39,48 @@ check(/id="tvModeToggle"/.test(html),'web interface supports TV view');
 check(/function moveRemoteFocus\(/.test(html),'web remote can move focus');
 check(/body\.tv-mode.*focus-visible/.test(html),'TV focus clearly highlighted');
 check(/min-width:731px/.test(html),'tablet responsive breakpoint');
+const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const gradle=read('app/build.gradle');
+check(/roomAdvertiser\.close\(\);roomAdvertiser=null;/.test(host),
+ 'TV discovery explicit teardown closes advertiser');
+check(!/private synchronized void hideTvRoom\(\)\s*\{[^}]*hideTvRoom\(\)/.test(host),
+ 'TV discovery must never recursively call itself');
+check(/new WebView\(this\)/.test(tv)&&/openWebReceiver\(\)/.test(tv),
+ 'TV provides integrated browser receiver for YouTube and LIVE');
+check(/roomUrl\(\)\+"#pin="\+pin/.test(tv),
+ 'TV web receiver uses PIN fragment rather than query or HTTP header');
+check(/request\.isForMainFrame\(\)/.test(tv)&&
+ /endpoint\.host\.equals\(next\.getHost\(\)\)/.test(tv),
+ 'TV browser rejects external main-frame navigations');
+check(/onPermissionRequest\(/.test(tv)&&/req\.deny\(\)/.test(tv),
+ 'TV web receiver does not request camera or microphone');
+check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tv),
+ 'TV web playback cannot silently autoplay privileged sources');
+check(/media3-transformer/.test(gradle)&&/new Transformer\.Builder\(this\)/.test(main),
+ 'Media3 automatic remux/transcode engine linked');
+check(/MimeTypes\.VIDEO_H264/.test(main)&&/MimeTypes\.AUDIO_AAC/.test(main),
+ 'Export requests interoperable H.264 and AAC');
+check(/compatibleMp4\(output\)/.test(main)&&/getUsableSpace\(\)/.test(main),
+ 'Export verifies codecs and spare storage before sharing');
+check(/cancelVideoConversion\(\)/.test(main)&&/mediaTransformer\.cancel\(\)/.test(main),
+ 'Export supports explicit cancellation and original preservation');
+const rtc=read('app/src/main/java/es/cinemazero/LiveRtcHost.java');
+const audioCapture=read('app/src/main/java/es/cinemazero/InternalAudioCapture.java');
+check(/AudioPlaybackCaptureConfiguration\.Builder\(projection\)/.test(audioCapture)&&
+ /USAGE_MEDIA/.test(audioCapture)&&/USAGE_GAME/.test(audioCapture),
+ 'internal app audio uses Android capture API and only allowed playback usages');
+check(/Build\.VERSION\.SDK_INT<29/.test(audioCapture)&&/MediaProjection projection/.test(audioCapture),
+ 'internal audio only Android 10+ and same screen projection');
+check(/FRAME_SAMPLES=960/.test(audioCapture)&&/ENCODING_PCM_16BIT/.test(audioCapture),
+ 'bounded 20ms 48k PCM16 frames');
+check(/internalAudioReady/.test(rtc)&&/DataChannel\.State\.OPEN/.test(rtc)&&
+ /bufferedAmount\(\)>160_000L/.test(rtc),
+ 'WebRTC audio transport drops queued packets instead of growing latency');
+check(/getMediaProjection\(\)/.test(rtc)&&/internalCapture\.close\(\)/.test(rtc),
+ 'internal audio shares capture authorization and is stopped with LIVE');
+check(/cz-internal-pcm/.test(html)&&/playLiveInternalPcm\(/.test(html)&&
+ /liveAudioCtx\.close\(\)/.test(html),
+ 'browser has opt-in audio decoder and closes audio on disconnect');
+check(/EXTRA_INTERNAL_AUDIO/.test(host)&&/selectedLiveInternal/.test(main),
+ 'internal audio consent choice passed through foreground service');
 console.log('PASS multidevice-contract.test.cjs: '+count+' checks');

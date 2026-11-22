@@ -26,6 +26,22 @@ public class RoomAccessTest {
         denied=false;try{r.join(r.pin,"attacker");}catch(SecurityException ok){denied=true;}
         eq(denied,"locked attacker cannot bypass by guessing correct PIN");
         eq(r.authenticated("cz_session="+id),"another client session unaffected");
+        String other=r.join(r.pin,"10.0.0.8");
+        String peer="viewer123456789012345";
+        r.bindLivePeer("cz_session="+id,peer);
+        r.requireLivePeer("cz_session="+id,peer);
+        denied=false;try{r.requireLivePeer("cz_session="+other,peer);}
+        catch(SecurityException protectedPeer){denied=true;}
+        eq(denied,"foreign session cannot poll or signal a live peer");
+        denied=false;try{r.bindLivePeer("cz_session="+other,peer);}
+        catch(SecurityException protectedPeer){denied=true;}
+        eq(denied,"foreign session cannot take over an existing live peer");
+        r.removeLivePeer("cz_session="+other,peer);
+        r.requireLivePeer("cz_session="+id,peer);
+        r.removeLivePeer("cz_session="+id,peer);
+        denied=false;try{r.requireLivePeer("cz_session="+id,peer);}
+        catch(SecurityException revoked){denied=true;}
+        eq(denied,"departed live peer loses signaling rights");
         System.out.println("PASS RoomAccessTest: "+checks+" checks");
     }
 }

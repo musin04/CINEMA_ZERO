@@ -52,6 +52,7 @@ public final class TvRoomActivity extends Activity {
     private Button connectButton,playButton,pauseButton,fullButton,webReceiverButton;
     private WebView webReceiver;
     private boolean webReceiverActive=false,liveReceiverChosen=false;
+    private boolean hostLiveActive=false,liveManuallyDismissed=false;
     private long lastWebSource=-1;
     private ExoPlayer player;
     private NsdManager discoveryManager;
@@ -179,10 +180,12 @@ public final class TvRoomActivity extends Activity {
         add(sidebar,webReceiverButton,7);
         webReceiverButton.setOnClickListener(v->{
             if(webReceiverActive&&liveReceiverChosen){
+                liveManuallyDismissed=true;
                 liveReceiverChosen=false;
                 leaveWebReceiver();
                 pollRoom(true);
             }else{
+                liveManuallyDismissed=false;
                 liveReceiverChosen=true;
                 openWebReceiver();
             }
@@ -429,7 +432,7 @@ public final class TvRoomActivity extends Activity {
         }catch(IllegalArgumentException invalid){message(invalid.getMessage());return;}
         generation++;int requestId=generation;
         leaveWebReceiver();
-        liveReceiverChosen=false;
+        liveReceiverChosen=false;hostLiveActive=false;liveManuallyDismissed=false;
         cookie=null;endpoint=target;activeSource=-1;synchronizing=false;
         if(player!=null){player.stop();player.clearMediaItems();}
         message("Validando PIN de la sala…");
@@ -487,7 +490,18 @@ public final class TvRoomActivity extends Activity {
                 JSONObject state=new JSONObject(read(connection,65536));
                 connection.disconnect();
                 long rtt=SystemClock.elapsedRealtime()-started;
+                final Boolean[] liveFound={null};
                 if(++polls%3==0){
+                    try{
+                        HttpURLConnection statusLive=request(target.baseUrl()+"/api/live/"+target.token,session);
+                        if(statusLive.getResponseCode()==200){
+                            JSONObject info=new JSONObject(read(statusLive,4096));
+                            liveFound[0]=info.optBoolean("active",false);
+                        }
+                        statusLive.disconnect();
+                    }catch(Exception ignored){
+                        // Keep the native Media3 movie running if LIVE diagnostics fail.
+                    }
                     Map<String,String> presence=new LinkedHashMap<>();
                     presence.put("id",presenceId);presence.put("name","Android TV");
                     presence.put("status",playbackState);
@@ -499,6 +513,18 @@ public final class TvRoomActivity extends Activity {
                     if(myGeneration!=generation||!active)return;
                     synchronizing=false;
                     updateMedia(state,rtt);
+                    if(liveFound[0]!=null){
+                        boolean nowLive=liveFound[0];
+                        if(nowLive&&!hostLiveActive&&!liveManuallyDismissed){
+                            liveReceiverChosen=true;
+                            openWebReceiver(); // PIN protected, muted receiver auto-opens LIVE.
+                        }else if(!nowLive&&hostLiveActive&&liveReceiverChosen){
+                            liveReceiverChosen=false;
+                            leaveWebReceiver();
+                        }
+                        if(!nowLive)liveManuallyDismissed=false;
+                        hostLiveActive=nowLive;
+                    }
                     schedulePoll();
                 });
             }catch(Exception error){
@@ -546,6 +572,8 @@ public final class TvRoomActivity extends Activity {
             WebSettings settings=webReceiver.getSettings();
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
+            // Movies and YouTube must still require a user action to play.
+            // Only receive-only, initially muted LIVE will opt into autoplay.
             settings.setMediaPlaybackRequiresUserGesture(true);
             settings.setAllowFileAccess(false);
             settings.setAllowContentAccess(false);
@@ -587,7 +615,11 @@ public final class TvRoomActivity extends Activity {
         webReceiver.setVisibility(View.VISIBLE);
         webReceiverActive=true;
         webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":"◉ LIVE SHARE / YouTube");
-        webReceiver.loadUrl(endpoint.roomUrl()+"#pin="+pin);
+        // Permit muted screen-share frames to appear without a TV remote click;
+        // do not allow automatic playback for ordinary films or YouTube.
+        webReceiver.getSettings().setMediaPlaybackRequiresUserGesture(!liveReceiverChosen);
+        webReceiver.loadUrl(endpoint.roomUrl()+"#pin="+pin+
+            (liveReceiverChosen?"&view=live":""));
         webReceiver.requestFocus();
         message("Receptor TV integrado: usa el mando para activar YouTube o LIVE.");
     }

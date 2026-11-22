@@ -97,11 +97,24 @@ public final class RoomAccess {
             throw new SecurityException("LIVE ID inválido");
         String token=sessionToken(rawCookie);
         if(token==null)throw new SecurityException("Sesión expirada");
+        // A guessed peer ID must never let a second PIN session steal a stream.
+        for(Map.Entry<String,java.util.LinkedHashSet<String>> entry:livePeers.entrySet()){
+            if(!entry.getKey().equals(token)&&entry.getValue().contains(liveId))
+                throw new SecurityException("Este receptor LIVE pertenece a otra sesión");
+        }
         java.util.LinkedHashSet<String> peers=livePeers.computeIfAbsent(token,
             ignored->new java.util.LinkedHashSet<>());
         if(peers.size()>=8&&!peers.contains(liveId))
             throw new SecurityException("Exceso de enlaces LIVE");
         peers.add(liveId);
+    }
+    /** Every ICE, answer poll and leave action must match the PIN session owning this peer. */
+    public synchronized void requireLivePeer(String rawCookie,String liveId){
+        prune(System.currentTimeMillis());
+        String token=sessionToken(rawCookie);
+        java.util.Set<String> owned=token==null?null:livePeers.get(token);
+        if(owned==null||!owned.contains(liveId))
+            throw new SecurityException("Este receptor LIVE no pertenece a tu sesión");
     }
     public synchronized void removeLivePeer(String rawCookie,String liveId){
         String token=sessionToken(rawCookie);

@@ -74,6 +74,8 @@ jobs:
           Path('/tmp/cinema-player.js').write_text(embedded[0],encoding='utf8')
           PY
           node --check /tmp/cinema-player.js
+      - name: Validate APK distribution and size safeguards
+        run: node tests/apk-distribution.test.cjs
       - name: Run simulated player behavior tests
         run: node tests/player-ui.test.cjs
       - name: Verify multi-device TV + tablet contracts
@@ -114,7 +116,38 @@ jobs:
           test "$(stat -c %s app/src/main/assets/dash.min.js)" -le 4000000
           sha256sum app/src/main/assets/dash.min.js
       - name: Build Android 15 compatible debug APK with API 36 tooling
-        run: gradle --no-daemon :app:assembleDebug --stacktrace
+        run: gradle --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
+      - name: Verify ABI-specific APKs, signatures and reduction
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_DIR=app/build/outputs/apk/debug
+          UNIVERSAL="$APK_DIR/app-universal-debug.apk"
+          ARM64="$APK_DIR/app-arm64-v8a-debug.apk"
+          ARM32="$APK_DIR/app-armeabi-v7a-debug.apk"
+          for apk in "$UNIVERSAL" "$ARM64" "$ARM32"; do
+            test -s "$apk"
+          done
+          AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
+          APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
+          for apk in "$UNIVERSAL" "$ARM64" "$ARM32"; do
+            "$APKSIGNER" verify "$apk"
+            "$AAPT" dump badging "$apk" | grep -q "versionCode='29'"
+            "$AAPT" dump badging "$apk" | grep -q "versionName='2.6.1'"
+          done
+          arm64_archs="$(unzip -Z -1 "$ARM64" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
+          arm32_archs="$(unzip -Z -1 "$ARM32" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
+          test "$arm64_archs" = "arm64-v8a"
+          test "$arm32_archs" = "armeabi-v7a"
+          universal_bytes="$(stat -c %s "$UNIVERSAL")"
+          arm64_bytes="$(stat -c %s "$ARM64")"
+          arm32_bytes="$(stat -c %s "$ARM32")"
+          test "$arm64_bytes" -lt "$universal_bytes"
+          test "$arm32_bytes" -lt "$universal_bytes"
+          echo "APK_BYTES universal=$universal_bytes arm64=$arm64_bytes arm32=$arm32_bytes"
+          echo "Reduction ARM64: $((100 * (universal_bytes-arm64_bytes) / universal_bytes))%"
+          # Keep the historical unqualified filename and corresponding link.
+          cp "$UNIVERSAL" "$APK_DIR/app-debug.apk"
       - name: Build non-debuggable unsigned Release APK
         run: gradle --no-daemon :app:assembleRelease --stacktrace
       - name: Validate release build is non-debuggable
@@ -141,6 +174,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CINEMA-ZERO-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+            app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
           if-no-files-found: error
           retention-days: 14

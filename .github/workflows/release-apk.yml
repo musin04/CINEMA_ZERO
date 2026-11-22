@@ -47,6 +47,8 @@ jobs:
           echo "name=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           echo "apk=CINEMA-ZERO-v$version.apk" >> "$GITHUB_OUTPUT"
+          echo "arm64=CINEMA-ZERO-v$version-arm64.apk" >> "$GITHUB_OUTPUT"
+          echo "arm32=CINEMA-ZERO-v$version-arm32.apk" >> "$GITHUB_OUTPUT"
 
       - name: Retrieve APK produced by successful CI
         shell: bash
@@ -61,8 +63,14 @@ jobs:
             --name CINEMA-ZERO-APK \
             --dir release
           test -s release/app-debug.apk
+          test -s release/app-arm64-v8a-debug.apk
+          test -s release/app-armeabi-v7a-debug.apk
           mv release/app-debug.apk "release/${{ steps.version.outputs.apk }}"
+          mv release/app-arm64-v8a-debug.apk "release/${{ steps.version.outputs.arm64 }}"
+          mv release/app-armeabi-v7a-debug.apk "release/${{ steps.version.outputs.arm32 }}"
           sha256sum "release/${{ steps.version.outputs.apk }}" \
+            "release/${{ steps.version.outputs.arm64 }}" \
+            "release/${{ steps.version.outputs.arm32 }}" \
             | tee release/SHA256SUMS.txt
 
       - name: Publish downloadable APK to GitHub Releases
@@ -71,6 +79,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_ASSET: ${{ steps.version.outputs.apk }}
+          RELEASE_ARM64: ${{ steps.version.outputs.arm64 }}
+          RELEASE_ARM32: ${{ steps.version.outputs.arm32 }}
           RELEASE_VERSION: ${{ steps.version.outputs.name }}
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -78,18 +88,24 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" \
               "release/$RELEASE_ASSET" \
+              "release/$RELEASE_ARM64" \
+              "release/$RELEASE_ARM32" \
               "release/SHA256SUMS.txt" \
               --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$RELEASE_TAG" \
               "release/$RELEASE_ASSET" \
+              "release/$RELEASE_ARM64" \
+              "release/$RELEASE_ARM32" \
               "release/SHA256SUMS.txt" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$VERIFIED_SHA" \
               --title "CINEMA ZERO $RELEASE_VERSION · APK Android" \
-              --notes "Instalador Android directo (.apk), sin descomprimir ZIP. Es una compilación de pruebas (debug); la firma puede cambiar entre compilaciones y requerir desinstalar la versión anterior. Solo descarga la APK desde este repositorio." \
+              --notes "Tres instaladores Android de pruebas: ARM64 ligero (recomendado para móviles modernos), ARM32 (32 bits) y universal (compatibilidad amplia). Todos incluyen Cast, WebRTC y Media3. Son APK Debug: la firma puede cambiar entre compilaciones y requerir desinstalar una versión anterior. No se ha realizado prueba física con todos los dispositivos." \
               --latest
           fi
           echo "### APK directa" >> "$GITHUB_STEP_SUMMARY"
-          echo "Descarga: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ASSET" >> "$GITHUB_STEP_SUMMARY"
+          echo "ARM64 ligero: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ARM64" >> "$GITHUB_STEP_SUMMARY"
+          echo "ARM32 ligero: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ARM32" >> "$GITHUB_STEP_SUMMARY"
+          echo "Universal: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ASSET" >> "$GITHUB_STEP_SUMMARY"
           echo "Vista de versiones: https://github.com/$GITHUB_REPOSITORY/releases/latest" >> "$GITHUB_STEP_SUMMARY"

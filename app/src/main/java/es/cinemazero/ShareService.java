@@ -89,6 +89,8 @@ public final class ShareService extends Service {
         final int epoch = generation.incrementAndGet();
         state("Preparando sala…", "");
         tasks.execute(() -> {
+            File createdDemo=null;
+            boolean demoAttachedToActiveRoom=false;
             try {
                 stopEngineOnly();
                 if (epoch != generation.get()) return;
@@ -106,6 +108,7 @@ public final class ShareService extends Service {
                     // Prepare its bounded local placeholder within this foreground service.
                     File example = new File(getCacheDir(),
                         "cinema-video-live-"+android.os.SystemClock.elapsedRealtime()+".mp4");
+                    createdDemo=example;
                     try (InputStream source=getAssets().open("prueba-cinema-zero.mp4");
                          OutputStream destination=new BufferedOutputStream(new FileOutputStream(example))) {
                         byte[] block=new byte[32*1024];int got;long copied=0;
@@ -165,6 +168,7 @@ public final class ShareService extends Service {
                 getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putLong("tvDiscoverUntil",0).apply();
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
+                demoAttachedToActiveRoom=true;
                 // ONE TAP opt-in: advertise this routing token for five minutes.
                 // TV pairing still demands the private PIN; ownerSecret is never broadcast.
                 if(intent.getBooleanExtra(EXTRA_AUTO_TV_DISCOVERY,false))
@@ -176,6 +180,10 @@ public final class ShareService extends Service {
                     state("ERROR: " + e.getMessage(), "");
                     stopSelf();
                 }
+            } finally {
+                // An interrupted or failed preparation must never leak copies
+                // into the cache, even if a newer request replaces this room.
+                if(!demoAttachedToActiveRoom&&createdDemo!=null)createdDemo.delete();
             }
         });
         return START_NOT_STICKY;

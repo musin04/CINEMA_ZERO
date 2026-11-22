@@ -454,6 +454,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         // Guest/TV controls change the same authoritative room; follow its clock
         // with a bounded adjustment, not by restarting a Cast receiver repeatedly.
         long now=System.currentTimeMillis();
+        boolean playing=state.optBoolean("playing")&&!state.optBoolean("ended");
         CastReceiverEvents.Event receiverEvent=castEvents.sample(
             key,state.optLong("revision",-1),playing,state.optBoolean("ended"),
             milliseconds(state.optDouble("position",0)),
@@ -465,7 +466,6 @@ public final class RemoteControlActivity extends FragmentActivity {
             return;
         }
         if(now-castCorrectionAt<2200)return;
-        boolean playing=state.optBoolean("playing")&&!state.optBoolean("ended");
         if(playing&&remote.isPaused()){
             castCorrectionAt=now;remote.play();
         }else if(!playing&&remote.isPlaying()){

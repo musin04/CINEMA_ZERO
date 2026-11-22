@@ -131,7 +131,7 @@ check(/companion:\['companionIntro','socialSection','queueSection','roomPeople'\
 check(/'device='\+\(currentScreen==='companion'\?'tablet':'browser'\)/.test(html),
  'tablet reports an explicit device role');
 check(/if\(currentScreen==='companion'\)\{[\s\S]*?activeSourceId=shared\.source\.id;/.test(html)&&
- /currentScreen==='companion'&&roomAuthorized/.test(html),
+ /previous==='companion'&&roomAuthorized/.test(html),
  'companion does not download video but may switch to playback explicitly');
 check(/currentRoomUrl\+"&view=companion"/.test(main)&&
  /!ownerRoomUrl\.equals|Never include the owner's remote-control secret/.test(main),

@@ -115,6 +115,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/display/"+room.token)||
                 path.equals("/api/cast/"+room.token)||
                 path.equals("/cast/"+room.token)||
+                path.startsWith("/cast/"+room.token+"/")||
                 path.equals("/api/social/"+room.token)||
                 path.equals("/api/live/"+room.token)||
                 path.equals("/ws/"+room.token)||
@@ -159,19 +160,36 @@ public final class RoomHttpServer implements AutoCloseable {
                 }catch(SecurityException denied){
                     respondText(output,403,"Forbidden","Código incorrecto o demasiados intentos");
                 }
-            } else if (path.equals("/cast/"+room.token) &&
-                (method.equals("GET")||head||method.equals("OPTIONS"))) {
-                // Google Default Receiver cannot send the viewer's PIN cookie.
-                // Only the owner can issue this time-limited, source-bound bearer.
-                Map<String,String> args=parseForm(rawPath.contains("?")?
-                    rawPath.substring(rawPath.indexOf('?')+1):"");
-                String bearer=args.get("ticket");
+            } else if ((path.equals("/cast/"+room.token)||
+                        path.startsWith("/cast/"+room.token+"/")) &&
+                        (method.equals("GET")||head||method.equals("OPTIONS"))) {
+                // The Google receiver cannot provide a PIN cookie. Both master
+                // and EACH signed adaptive child request require the live bearer.
+                String root="/cast/"+room.token;
+                boolean child=!path.equals(root);
+                String bearer,requestedSource,childFormat="",signedChild="";
+                if(child){
+                    String suffix=path.substring((root+"/").length());
+                    String[] sections=suffix.split("/",4);
+                    if(sections.length!=4||!sections[3].startsWith("item/")){
+                        respondText(output,403,"Forbidden","Cast: ruta de segmento inválida");return;
+                    }
+                    bearer=sections[0];requestedSource=sections[1];childFormat=sections[2];
+                    String childPrefix=root+"/"+bearer+"/"+requestedSource+"/"+childFormat+"/item/";
+                    signedChild=rawPath.substring(childPrefix.length());
+                }else{
+                    Map<String,String> args=parseForm(rawPath.contains("?")?
+                        rawPath.substring(rawPath.indexOf('?')+1):"");
+                    bearer=args.get("ticket");requestedSource=args.get("source");
+                }
                 RoomQueue.Item source;
                 long sourceEpoch;
                 synchronized(room){source=room.currentSource();sourceEpoch=room.queue.epoch();}
                 if(!castTickets.valid(bearer,source.id,sourceEpoch,System.currentTimeMillis())
-                    ||!Long.toString(source.id).equals(args.get("source"))
-                    ||!("mp4".equals(source.format)||"webm".equals(source.format))){
+                    ||!Long.toString(source.id).equals(requestedSource)
+                    ||!( "mp4".equals(source.format)||"webm".equals(source.format)||
+                          "hls".equals(source.format)||"dash".equals(source.format))
+                    ||(child&&!childFormat.equals(source.format))){
                     respondText(output,403,"Forbidden","Enlace Cast inválido o caducado");
                     return;
                 }
@@ -180,15 +198,45 @@ public final class RoomHttpServer implements AutoCloseable {
                     extra.put("Access-Control-Allow-Origin","*");
                     extra.put("Access-Control-Allow-Private-Network","true");
                     extra.put("Access-Control-Allow-Methods","GET, HEAD, OPTIONS");
-                    extra.put("Access-Control-Allow-Headers","Range");
+                    extra.put("Access-Control-Allow-Headers","Range, Content-Type, Accept-Encoding");
                     extra.put("Access-Control-Max-Age","600");
                     head(output,204,"No Content","text/plain",0L,extra);
-                }else if(source.file!=null){
-                    streamLocal(output,source.file,headers.get("range"),head,true);
-                }else{
-                    streamRemote(output,source.url,headers.get("range"),head,true);
-                }
-            } else if (!path.equals("/favicon.ico") &&
+                }else if(!child&&("mp4".equals(source.format)||"webm".equals(source.format))){
+                    if(source.file!=null)streamLocal(output,source.file,headers.get("range"),head,true);
+                    else streamRemote(output,source.url,headers.get("range"),head,true);
+                }else if(!child&&("hls".equals(source.format)||"dash".equals(source.format))){
+                    String localHost=s.getLocalAddress().getHostAddress();
+                    if(localHost.contains(":"))localHost="["+localHost+"]";
+                    String origin="http://"+localHost+":"+port();
+                    String castBase=CastManifestUrls.itemBase(origin,room.token,bearer,
+                        source.id,source.format);
+                    if("hls".equals(source.format))
+                        relayHls(output,HlsRelay.validateUri(source.url),null,head,true,castBase,sourceEpoch);
+                    else relayDashManifest(output,HlsRelay.validateUri(source.url),head,
+                        sourceEpoch,castBase);
+                }else if(child&&"hls".equals(source.format)){
+                    String localHost=s.getLocalAddress().getHostAddress();
+                    if(localHost.contains(":"))localHost="["+localHost+"]";
+                    String castBase=CastManifestUrls.itemBase(
+                        "http://"+localHost+":"+port(),room.token,bearer,source.id,"hls");
+                    try{
+                        URI signed=new HlsRelay(room.token,relaySigningSecret+":"+sourceEpoch)
+                            .parseItem(signedChild);
+                        relayHls(output,signed,headers.get("range"),head,
+                            HlsRelay.isPlaylist(signed.toString()),castBase,sourceEpoch);
+                    }catch(IOException invalid){
+                        respondText(output,403,"Forbidden","Segmento Cast HLS no autorizado");
+                    }
+                }else if(child&&"dash".equals(source.format)){
+                    try{
+                        URI signed=new DashRelay(room.token,relaySigningSecret,sourceEpoch)
+                            .parseItem(signedChild);
+                        streamRemote(output,signed.toString(),headers.get("range"),head,true);
+                    }catch(IOException invalid){
+                        respondText(output,403,"Forbidden","Segmento Cast DASH no autorizado");
+                    }
+                }else respondText(output,415,"Unsupported Media Type",
+                    "Cast no admite esta fuente o ruta");            } else if (!path.equals("/favicon.ico") &&
                        !room.access.authenticated(headers.get("cookie"))) {
                 respondText(output,401,"Unauthorized","Entra en la sala con tu código privado");
                 return;
@@ -305,11 +353,12 @@ public final class RoomHttpServer implements AutoCloseable {
                     RoomQueue.Item selected;
                     long epoch;
                     synchronized(room){selected=room.currentSource();epoch=room.queue.epoch();}
-                    // No YouTube DRM, embedded credentials, arbitrary raw URLs or HLS
-                    // segmented streams with an unauthenticated media receiver.
-                    if(!("mp4".equals(selected.format)||"webm".equals(selected.format))){
+                    // Adaptive streams use a bearer on every rewritten child link.
+                    // HLS encryption/DRM and unsupported DASH MPDs fail closed.
+                    if(!("mp4".equals(selected.format)||"webm".equals(selected.format)||
+                         "hls".equals(selected.format)||"dash".equals(selected.format))){
                         respondText(output,415,"Unsupported Media Type",
-                            "Cast directo admite MP4 y WebM compatibles");return;
+                            "Cast admite MP4, WebM, HLS o DASH sin DRM");return;
                     }
                     CastTickets.Ticket ticket=castTickets.issue(selected.id,epoch,System.currentTimeMillis());
                     String json="{\"path\":"+RoomQueue.quote(ticket.path(room.token))+
@@ -582,7 +631,18 @@ public final class RoomHttpServer implements AutoCloseable {
         return parseForm(new String(data,StandardCharsets.UTF_8));
     }
 
+    private static Map<String,String> castCors(){
+        Map<String,String> extra=new LinkedHashMap<>();
+        extra.put("Access-Control-Allow-Origin","*");
+        extra.put("Access-Control-Allow-Private-Network","true");
+        extra.put("Access-Control-Expose-Headers","Content-Range, Accept-Ranges");
+        return extra;
+    }
     private void relayDashManifest(OutputStream out,URI source,boolean headOnly,long epoch)throws IOException{
+        relayDashManifest(out,source,headOnly,epoch,null);
+    }
+    private void relayDashManifest(OutputStream out,URI source,boolean headOnly,long epoch,
+                                   String castItemBase)throws IOException{
         HttpURLConnection remote=null;
         try{
             remote=HlsRelay.open(source,"GET",null);
@@ -601,12 +661,21 @@ public final class RoomHttpServer implements AutoCloseable {
             }catch(IOException unsupported){
                 respondText(out,415,"Unsupported Media Type",unsupported.getMessage());return;
             }
-            respondBytes(out,200,"OK","application/dash+xml; charset=utf-8",
-                rewritten.getBytes(StandardCharsets.UTF_8),headOnly);
+            if(castItemBase!=null)rewritten=rewritten.replace(
+                "/dash/"+room.token+"/item/",castItemBase);
+            byte[] payload=rewritten.getBytes(StandardCharsets.UTF_8);
+            head(out,200,"OK","application/dash+xml; charset=utf-8",payload.length,
+                castItemBase==null?Collections.emptyMap():castCors());
+            if(!headOnly)out.write(payload);
         }finally{if(remote!=null)remote.disconnect();}
     }
 
-    private void relayHls(OutputStream out, URI uri, String range, boolean headOnly, boolean playlist) throws IOException {
+    private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
+                          boolean playlist)throws IOException{
+        relayHls(out,uri,range,headOnly,playlist,null,-1L);
+    }
+    private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
+                          boolean playlist,String castItemBase,long castEpoch)throws IOException{
         HttpURLConnection remote = null;
         try {
             remote = HlsRelay.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
@@ -623,7 +692,7 @@ public final class RoomHttpServer implements AutoCloseable {
             if (manifest) {
                 if (headOnly) {
                     head(out, 200, "OK", "application/vnd.apple.mpegurl; charset=utf-8", -1L,
-                         Collections.emptyMap());
+                         castItemBase==null?Collections.emptyMap():castCors());
                     return;
                 }
                 byte[] input;
@@ -633,20 +702,29 @@ public final class RoomHttpServer implements AutoCloseable {
                 String rewritten;
                 try {
                     URI effective = HlsRelay.validateUri(remote.getURL().toString());
-                    rewritten = hlsRelay.rewritePlaylist(new String(input, StandardCharsets.UTF_8), effective);
+                    // Cast URL HMAC includes the movie epoch. A signed link from
+                    // another movie cannot be replayed with a fresh Cast ticket.
+                    HlsRelay signer=castItemBase==null?hlsRelay:
+                        new HlsRelay(room.token,relaySigningSecret+":"+castEpoch);
+                    rewritten=signer.rewritePlaylist(
+                        new String(input,StandardCharsets.UTF_8),effective);
                 } catch (IOException error) {
                     respondText(out, 415, "Unsupported Media Type", error.getMessage());
                     return;
                 }
-                respondBytes(out, 200, "OK", "application/vnd.apple.mpegurl; charset=utf-8",
-                             rewritten.getBytes(StandardCharsets.UTF_8), false);
+                if(castItemBase!=null)rewritten=rewritten.replace(
+                    "/hls/"+room.token+"/item/",castItemBase);
+                byte[] payload=rewritten.getBytes(StandardCharsets.UTF_8);
+                head(out,200,"OK","application/vnd.apple.mpegurl; charset=utf-8",
+                    payload.length,castItemBase==null?Collections.emptyMap():castCors());
+                out.write(payload);
                 return;
             }
             String path = uri.getPath().toLowerCase(Locale.ROOT);
             String type = path.endsWith(".ts") ? "video/mp2t" :
                 (path.endsWith(".m4s") || path.endsWith(".mp4") || path.endsWith(".cmfv")) ?
                 "video/mp4" : "application/octet-stream";
-            Map<String, String> extra = new LinkedHashMap<>();
+            Map<String, String> extra = castItemBase==null?new LinkedHashMap<>():castCors();
             extra.put("Accept-Ranges", remote.getHeaderField("Accept-Ranges") == null ? "bytes" :
                             remote.getHeaderField("Accept-Ranges"));
             String contentRange = remote.getHeaderField("Content-Range");

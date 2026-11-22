@@ -193,7 +193,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         cast.addView(castButton,castSize);
         castState=text("Inicializando Google Cast…",13,MUTED,false);
         add(cast,castState,7);
-        add(cast,text("Solo vídeos MP4/WebM compatibles. El enlace multimedia se autoriza durante 4 horas y se revoca al desconectar o cerrar la sala. No funciona en televisiones sin receptor Cast.",12,MUTED,false),0);
+        add(cast,text("MP4/WebM y HLS/DASH sin DRM compatibles. El enlace multimedia se autoriza durante 4 horas y se revoca al desconectar o cerrar la sala. No funciona en televisiones sin receptor Cast.",12,MUTED,false),0);
         initCastFramework();
 
         LinearLayout secondary=group(page);
@@ -412,7 +412,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         JSONObject src=state.optJSONObject("source");
         if(src==null)return;
         String format=src.optString("format","");
-        if(!("mp4".equals(format)||"webm".equals(format))){
+        if(!("mp4".equals(format)||"webm".equals(format)||
+             "hls".equals(format)||"dash".equals(format))){
             castState.setText("Formato no compatible con Cast directo: "+format+
                 ". Utiliza el receptor Android TV para otros formatos.");
             return;
@@ -533,7 +534,9 @@ public final class RemoteControlActivity extends FragmentActivity {
             meta.putString(MediaMetadata.KEY_TITLE,title);
             MediaInfo info=new MediaInfo.Builder(url)
                 .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
-                .setContentType("webm".equals(format)?"video/webm":"video/mp4")
+                .setContentType("webm".equals(format)?"video/webm":
+                    "hls".equals(format)?"application/x-mpegurl":
+                    "dash".equals(format)?"application/dash+xml":"video/mp4")
                 .setMetadata(meta).build();
             client.load(new MediaLoadRequestData.Builder()
                 .setMediaInfo(info)

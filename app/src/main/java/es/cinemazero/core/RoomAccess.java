@@ -92,7 +92,9 @@ public final class RoomAccess {
         if(participantSessions.size()>160)throw new SecurityException("Demasiados participantes");
         participantSessions.put(client,token);
     }
-    public synchronized void bindLivePeer(String rawCookie,String liveId){
+    /** Bind a new receiver while recycling the oldest slot owned by this SAME PIN session.
+     * Other participants' receivers remain protected and cannot be displaced here. */
+    public synchronized String bindLivePeer(String rawCookie,String liveId){
         if(liveId==null||!liveId.matches("[A-Za-z0-9_-]{16,64}"))
             throw new SecurityException("LIVE ID inválido");
         String token=sessionToken(rawCookie);
@@ -104,9 +106,13 @@ public final class RoomAccess {
         }
         java.util.LinkedHashSet<String> peers=livePeers.computeIfAbsent(token,
             ignored->new java.util.LinkedHashSet<>());
-        if(peers.size()>=8&&!peers.contains(liveId))
-            throw new SecurityException("Exceso de enlaces LIVE");
+        String replaced=null;
+        if(peers.size()>=4&&!peers.contains(liveId)){
+            replaced=peers.iterator().next();
+            peers.remove(replaced);
+        }
         peers.add(liveId);
+        return replaced;
     }
     /** Every ICE, answer poll and leave action must match the PIN session owning this peer. */
     public synchronized void requireLivePeer(String rawCookie,String liveId){
@@ -121,6 +127,10 @@ public final class RoomAccess {
         if(token==null)return;
         java.util.Set<String> peers=livePeers.get(token);
         if(peers!=null){peers.remove(liveId);if(peers.isEmpty())livePeers.remove(token);}
+    }
+    /** MediaProjection stopped: no old receiver ID may occupy a new LIVE session. */
+    public synchronized void clearLivePeers(){
+        livePeers.clear();
     }
     /** Invalidate a participant's current PIN cookie and every LIVE peer bound to it. */
     public synchronized java.util.Set<String> revokeParticipant(String client){

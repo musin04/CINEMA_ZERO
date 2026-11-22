@@ -42,6 +42,27 @@ public class RoomAccessTest {
         denied=false;try{r.requireLivePeer("cz_session="+id,peer);}
         catch(SecurityException revoked){denied=true;}
         eq(denied,"departed live peer loses signaling rights");
+        // Abruptly closed browser tabs sometimes skip their leave request.
+        // The fifth receiver from the SAME cookie must evict its oldest orphan.
+        String cookie="cz_session="+id;
+        String[] receivers={"receiverOne123456789","receiverTwo123456789",
+            "receiverThree123456789","receiverFour123456789"};
+        for(String receiver:receivers){
+            eq(r.bindLivePeer(cookie,receiver)==null,"initial receiver slot allocated");
+        }
+        String recycled=r.bindLivePeer(cookie,"receiverFresh123456789");
+        eq(receivers[0].equals(recycled),"oldest own receiver recycled");
+        denied=false;
+        try{r.requireLivePeer(cookie,receivers[0]);}
+        catch(SecurityException removed){denied=true;}
+        eq(denied,"evicted receiver cannot poll or inject ICE");
+        r.requireLivePeer(cookie,"receiverFresh123456789");
+        String foreignCookie="cz_session="+other;
+        r.bindLivePeer(foreignCookie,"foreignReceiver123456");
+        denied=false;
+        try{r.bindLivePeer(cookie,"foreignReceiver123456");}
+        catch(SecurityException secured){denied=true;}
+        eq(denied,"recycling never steals another PIN session's receiver");
         System.out.println("PASS RoomAccessTest: "+checks+" checks");
     }
 }

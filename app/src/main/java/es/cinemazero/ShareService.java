@@ -267,6 +267,7 @@ public final class ShareService extends Service {
         else capture=(Intent)intent.getParcelableExtra(EXTRA_PROJECTION);
         if(capture==null){
             getSharedPreferences("session",MODE_PRIVATE).edit().putString("liveError","Sin consentimiento de pantalla").apply();
+            try{startVisibleNotification(false);}catch(RuntimeException ignored){}
             return;
         }
         stopLive(false);
@@ -276,7 +277,13 @@ public final class ShareService extends Service {
             host=new LiveRtcHost(this,capture,intent.getIntExtra(EXTRA_QUALITY,1),
                 intent.getBooleanExtra(EXTRA_MICROPHONE,false),
                 intent.getBooleanExtra(EXTRA_INTERNAL_AUDIO,false),
-                ()->stopLive(true));
+                ()->{
+                    // A revoked/cancelled capture must not reactivate an obsolete host.
+                    if(requestEpoch==liveGeneration.get()){
+                        liveGeneration.incrementAndGet();
+                        stopLive(true);
+                    }
+                });
             host.start();
             synchronized(this){
                 if(roomServer!=server||requestEpoch!=liveGeneration.get()){
@@ -327,7 +334,12 @@ public final class ShareService extends Service {
         stopRemote();
         if(roomServer!=null)roomServer.setLiveSession(null);
         LiveRtcHost old=liveHost;liveHost=null;
-        if(old!=null)old.close();
+        if(old!=null){
+            try{old.close();}
+            catch(RuntimeException failure){
+                android.util.Log.w("CinemaLive","Receiver cleanup during LIVE stop",failure);
+            }
+        }
         getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
         if(restoreNotification&&roomServer!=null){
             try{startVisibleNotification(false);}

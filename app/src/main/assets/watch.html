@@ -1357,9 +1357,11 @@ let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false,s
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
 let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
+let liveGeneration=0,liveLeavePending=Promise.resolve(),liveReconnectTimer=null;
+let liveStatusBusy=false;
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let liveWasActive=false,liveAutoOpened=false,liveAutoAttempts=0,liveAutoRetryAt=0,liveJoining=false;
-let liveOptedOut=false,liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
+let liveOptedOut=saved('cz_live_optout_'+token)==='1',liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 
 function roomControlsAllowed(){
@@ -1868,10 +1870,10 @@ el('livePip').onclick=async()=>{
  }catch(e){liveState('El navegador no ha permitido la ventana flotante');}
 };
 el('liveRetry').onclick=async()=>{
- liveOptedOut=false;
- leaveLive();
+ liveOptedOut=false;remember('cz_live_optout_'+token,'0');
  liveAutoAttempts=0;liveAutoRetryAt=0;
  liveMissingFrameWarned=false;
+ await leaveLive();
  await joinLive(false);
 };
 liveVideo.onresize=updateLiveLayout;
@@ -1900,15 +1902,17 @@ function playLiveInternalPcm(raw){
  try{output.start(liveAudioNextAt)}catch(e){return}
  liveAudioNextAt+=decoded.duration;
 }
-async function livePost(data){
+async function livePost(data,keepalive=false){
  const response=await fetch('/api/live/'+token,{method:'POST',
   headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
-  body:new URLSearchParams(data),credentials:'same-origin',cache:'no-store'});
+  body:new URLSearchParams(data),credentials:'same-origin',cache:'no-store',
+  keepalive:keepalive===true});
  if(!response.ok)throw Error('Señalización HTTP '+response.status);
  return response.json();
 }
 async function refreshLiveStatus(){
- if(!roomAuthorized)return;
+ if(!roomAuthorized||liveStatusBusy)return;
+ liveStatusBusy=true;
  try{
   const response=await fetch('/api/live/'+token,{cache:'no-store'});
   if(!response.ok)return;
@@ -1919,6 +1923,7 @@ async function refreshLiveStatus(){
   el('liveStandby').hidden=!!info.active;
   if(!info.active){
    liveAutoAttempts=0;liveAutoOpened=false;liveAutoRetryAt=0;liveOptedOut=false;
+   remember('cz_live_optout_'+token,'0');
    if(livePc)leaveLive(false);
    return;
   }
@@ -1930,8 +1935,8 @@ async function refreshLiveStatus(){
   // If signaling succeeds but no frame appears, retry once before offering
   // a clear manual action. Connected ICE does NOT prove that video is visible.
   if(livePc&&!liveReceivedFirstFrame&&liveJoinStartedAt&&!liveJoining&&
-     Date.now()-liveJoinStartedAt>15000){
-   if(liveAutoAttempts<2&&!liveOptedOut){
+     Date.now()-liveJoinStartedAt>10000){
+   if(liveAutoAttempts<3&&!liveOptedOut){
     leaveLive(true);
     liveAutoRetryAt=Date.now()+1600;
     liveState('No ha llegado imagen. Intentando recuperar el directo…');
@@ -1943,7 +1948,7 @@ async function refreshLiveStatus(){
   // Receive-only, muted autoplay can paint the first frames without a tap.
   // Unmuting is always a deliberate action by this receiver.
   if(!isHost&&!liveOptedOut&&currentScreen==='live'&&!livePc&&!liveJoining&&
-     liveAutoAttempts<2&&Date.now()>=liveAutoRetryAt){
+     liveAutoAttempts<3&&Date.now()>=liveAutoRetryAt){
    liveAutoAttempts++;
    joinLive(true);
   }
@@ -1954,6 +1959,7 @@ async function refreshLiveStatus(){
     info.audioError?'no disponible ('+String(info.audioError).slice(0,80)+')':'no incluido')+
    ' · '+(info.viewers||0)+'/'+(info.maxViewers||4)+' receptores';
  }catch(e){/* Ordinary room playback must survive LIVE diagnostics outages. */}
+ finally{liveStatusBusy=false;}
 }
 async function sendLiveCandidate(candidate,id=livePeerId){
  if(!id||id!==livePeerId)return; // Ignore ICE from a closed/replaced PeerConnection.
@@ -1964,36 +1970,66 @@ async function sendLiveCandidate(candidate,id=livePeerId){
 }
 async function pollLive(){
  if(!livePc||livePolling)return;
- const peer=livePc,id=livePeerId;
+ const peer=livePc,id=livePeerId,attempt=liveGeneration;
+ const current=()=>liveGeneration===attempt&&livePc===peer&&livePeerId===id;
  livePolling=true;
  try{
-  const response=await fetch('/api/live/'+token+'?op=poll&id='+encodeURIComponent(livePeerId),
+  const response=await fetch('/api/live/'+token+'?op=poll&id='+encodeURIComponent(id),
    {cache:'no-store'});
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
-  if(livePc!==peer||livePeerId!==id)return; // Late answer from a previous join.
-  if(!data.active||data.missing){leaveLive(false);liveState('El directo terminó o caducó. Vuelve a entrar.');return}
+  if(!current())return;
+  if(!data.active||data.missing){
+   leaveLive(true);
+   if(data.active&&!liveOptedOut){
+    liveAutoRetryAt=Date.now()+900;
+    liveState('Recuperando la conexión del directo…');
+   }else liveState('El directo terminó. Vuelve a entrar cuando el anfitrión comparta pantalla.');
+   return;
+  }
   if(data.answer&&!liveAnswerSet){
-   await livePc.setRemoteDescription({type:'answer',sdp:atob(data.answer)});
+   await peer.setRemoteDescription({type:'answer',sdp:atob(data.answer)});
+   if(!current())return;
    liveAnswerSet=true;
-   for(const ice of livePendingRemote)await livePc.addIceCandidate(ice).catch(()=>{});
+   for(const ice of livePendingRemote){
+    if(!current())return;
+    await peer.addIceCandidate(ice).catch(()=>{});
+   }
    livePendingRemote=[];
   }
   if(Array.isArray(data.candidates)){
    for(const candidate of data.candidates){
+    if(!current())return;
     const ice={candidate:atob(candidate.data),sdpMid:candidate.mid||null,
      sdpMLineIndex:Number(candidate.line)};
-    if(liveAnswerSet)await livePc.addIceCandidate(ice).catch(()=>{});
-    else livePendingRemote.push(ice);
+    if(liveAnswerSet)await peer.addIceCandidate(ice).catch(()=>{});
+    else if(livePendingRemote.length<128)livePendingRemote.push(ice);
    }
   }
-  if(data.connected)liveState('● WebRTC conectado');
- }catch(e){liveState('Sin señalización LIVE: '+String(e.message||e));}
- finally{livePolling=false}
+  if(current()&&data.connected&&!liveReceivedFirstFrame)
+   liveState('● Conectado · preparando primera imagen…');
+ }catch(e){if(current())liveState('Sin señalización LIVE: '+String(e.message||e));}
+ finally{if(current())livePolling=false}
+}
+function enableLiveAudio(){
+ // Never create an audio pipeline merely because the host started streaming.
+ if(liveAudioCtx){
+  if(liveAudioCtx.state!=='running')liveAudioCtx.resume().catch(()=>{});
+  return;
+ }
+ try{
+  const Ctor=window.AudioContext||window.webkitAudioContext;
+  if(Ctor){liveAudioCtx=new Ctor({sampleRate:48000});liveAudioCtx.resume().catch(()=>{});}
+ }catch(e){liveAudioCtx=null}
 }
 async function joinLive(automatic=false){
  if(livePc){
   if(!automatic){
+   if(['failed','disconnected','closed'].includes(livePc.connectionState)){
+    await leaveLive(true);
+    return joinLive(false);
+   }
+   enableLiveAudio();
    liveVideo.muted=false;
    // Android WebView/audio autoplay policies require a receiver gesture.
    if(liveAudioCtx&&liveAudioCtx.state!=='running')liveAudioCtx.resume().catch(()=>{});
@@ -2008,13 +2044,10 @@ async function joinLive(automatic=false){
   liveState('Este navegador no permite recibir WebRTC. Actualiza Chrome o Android System WebView.');return;
  }
  liveJoining=true;
- liveVideo.muted=automatic; // Browser-safe first picture; never force guest audio.
+ liveVideo.muted=true; // Always paint video muted first, including manual reentry.
  livePeerId='live'+Date.now().toString(36)+Math.random().toString(36).slice(2,16);
- // AudioContext must be created/resumed from the user's deliberate tap.
- try{
-  const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
-  if(AudioContextCtor){liveAudioCtx=new AudioContextCtor({sampleRate:48000});liveAudioCtx.resume().catch(()=>{});}
- }catch(e){liveAudioCtx=null}
+ const attempt=++liveGeneration,previousLeave=liveLeavePending;
+ // Audio becomes available only after a separate explicit receiver tap.
  liveAudioNextAt=0;
  liveAnswerSet=false;liveOfferAccepted=false;livePendingLocal=[];livePendingRemote=[];
  const id=livePeerId;
@@ -2022,18 +2055,19 @@ async function joinLive(automatic=false){
  try{pc=new window.RTCPeerConnection({iceServers:[]})}
  catch(e){liveJoining=false;liveState('WebRTC no disponible en este receptor: '+String(e.message||e));return}
  livePc=pc;
+ const current=()=>liveGeneration===attempt&&livePc===pc&&livePeerId===id;
  liveJoinStartedAt=Date.now();liveReceivedFirstFrame=false;liveMissingFrameWarned=false;
- el('liveJoin').textContent=automatic?'🔊 Activar sonido':'▶ Activar vídeo/audio';
+ el('liveJoin').textContent='🔊 Activar sonido';
  el('liveLeave').hidden=false;liveState('Negociando conexión local…');
  pc.addTransceiver('video',{direction:'recvonly'});
  pc.addTransceiver('audio',{direction:'recvonly'});
  if(typeof pc.createDataChannel==='function'){
   const pcm=pc.createDataChannel('cz-internal-pcm',{ordered:false,maxRetransmits:0});
   pcm.binaryType='arraybuffer';
-  pcm.onmessage=event=>{if(livePc===pc)playLiveInternalPcm(event.data)};
+  pcm.onmessage=event=>{if(current())playLiveInternalPcm(event.data)};
  }
  pc.ontrack=event=>{
-  if(livePc!==pc)return;
+  if(!current())return;
   if(event.streams&&event.streams[0])liveVideo.srcObject=event.streams[0];
   else{
    let stream=liveVideo.srcObject;
@@ -2042,47 +2076,70 @@ async function joinLive(automatic=false){
   }
   liveVideo.hidden=false;liveFrame.hidden=false;
   updateLiveLayout();
-  liveVideo.play().catch(()=>liveState('Imagen recibida. Pulsa Activar sonido para permitir la reproducción aquí.'));
+  liveVideo.play().catch(()=>{if(current())liveState('Imagen recibida. Pulsa Activar sonido para permitir la reproducción aquí.')});
+  // A painted frame is stronger evidence than an established ICE connection.
+  if(typeof liveVideo.requestVideoFrameCallback==='function')
+   liveVideo.requestVideoFrameCallback((_,meta)=>{
+    if(current()&&meta&&meta.presentedFrames>0){
+     liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
+     liveState(liveVideo.muted?'● Pantalla visible. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
+    }
+   });
  };
  pc.onicecandidate=event=>{
-  if(!event.candidate||livePc!==pc)return;
+  if(!event.candidate||!current())return;
   if(!liveOfferAccepted)livePendingLocal.push(event.candidate);
   else sendLiveCandidate(event.candidate,id);
  };
  pc.onconnectionstatechange=()=>{
-  if(livePc!==pc)return;
+  if(!current())return;
   const state=pc.connectionState;
   if(state==='connected'){
    liveState('● Conectado. '+(liveVideo.videoWidth?'Imagen recibida':'Esperando imagen…'));
   }
   if(state==='failed'||state==='disconnected')
    liveState('No llega la imagen: comprueba la misma Wi-Fi, el aislamiento de dispositivos y pulsa Reconectar.');
-  if(state==='failed'&&automatic&&liveAutoAttempts<2)
-   setTimeout(()=>{
-    if(livePc===pc){
+  if(state==='failed'&&automatic&&liveAutoAttempts<3&&liveReconnectTimer===null)
+   liveReconnectTimer=setTimeout(()=>{
+    liveReconnectTimer=null;
+    if(current()){
      leaveLive(true);
-     liveAutoRetryAt=Date.now()+1200;
+     liveAutoRetryAt=Date.now()+1000;
      liveState('Recuperando la conexión de pantalla…');
     }
-   },1800);
+   },900);
  };
  try{
+  // Release the previous receiver before opening a replacement; cap LAN wait.
+  await Promise.race([previousLeave,new Promise(resolve=>setTimeout(resolve,700))]);
+  if(!current())return;
   const offer=await pc.createOffer();
+  if(!current())return;
   await pc.setLocalDescription(offer);
+  if(!current())return;
   await livePost({action:'offer',id,data:btoa(offer.sdp)});
+  if(!current()){
+   // A late host reply must not resurrect a session after the guest left.
+   livePost({action:'leave',id},true).catch(()=>{});
+   return;
+  }
   liveOfferAccepted=true;
-  for(const candidate of livePendingLocal)sendLiveCandidate(candidate,id);
+  for(const candidate of livePendingLocal){if(current())sendLiveCandidate(candidate,id);}
   livePendingLocal=[];
-  livePollTimer=setInterval(pollLive,900);
+  livePollTimer=setInterval(pollLive,450);
   pollLive();
  }catch(e){
-  leaveLive(true);
-  liveAutoRetryAt=Date.now()+3000;
-  liveState('No se pudo recibir la pantalla: '+String(e.message||e)+'. Comprueba Wi-Fi y pulsa Reconectar.');
- }finally{liveJoining=false}
+  if(current()){
+   leaveLive(true);
+   liveAutoRetryAt=Date.now()+1200;
+   liveState('No se pudo recibir la pantalla: '+String(e.message||e)+'. Comprueba Wi-Fi y pulsa Reconectar.');
+  }
+ }finally{if(current())liveJoining=false}
 }
 function leaveLive(send=true){
  const id=livePeerId;
+ ++liveGeneration;liveJoining=false;livePolling=false;
+ if(liveReconnectTimer!==null){clearTimeout(liveReconnectTimer);liveReconnectTimer=null}
  if(livePollTimer!==null){clearInterval(livePollTimer);livePollTimer=null}
  if(livePc){try{livePc.close()}catch(e){}livePc=null}
  if(liveAudioCtx){try{liveAudioCtx.close()}catch(e){}liveAudioCtx=null;}
@@ -2094,7 +2151,8 @@ function leaveLive(send=true){
  livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';rtcSample=null;rtcSampleAt=0;
  el('liveJoin').textContent='▶ Ver pantalla en directo';
  el('liveLeave').hidden=true;
- if(send&&id)livePost({action:'leave',id}).catch(()=>{});
+ if(send&&id)liveLeavePending=livePost({action:'leave',id},true).catch(()=>{});
+ return liveLeavePending;
 }
 liveVideo.onloadeddata=()=>{
  if(livePc&&liveVideo.videoWidth>0){
@@ -2103,8 +2161,11 @@ liveVideo.onloadeddata=()=>{
   updateLiveLayout();
  }
 };
-el('liveJoin').onclick=()=>{liveOptedOut=false;joinLive(false)};
-el('liveLeave').onclick=()=>{liveOptedOut=true;leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
+el('liveJoin').onclick=()=>{
+ liveOptedOut=false;remember('cz_live_optout_'+token,'0');liveAutoAttempts=0;liveAutoRetryAt=0;
+ return joinLive(false);
+};
+el('liveLeave').onclick=()=>{liveOptedOut=true;remember('cz_live_optout_'+token,'1');leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
 async function sampleRtcStats(){
  if(!diagOpen||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
  rtcStatsBusy=true;rtcSampleAt=Date.now();
@@ -3011,6 +3072,14 @@ document.addEventListener('keydown',event=>{
  }
 });
 window.addEventListener('focus',()=>{poll(true);openRealtime()});
+window.addEventListener('pageshow',event=>{
+ // Back/forward cache restores JS state, not a valid WebRTC peer or decoder.
+ if(!event||!event.persisted)return;
+ if(roomAuthorized){
+  openRealtime();poll(true);refreshLiveStatus();
+  if(playerInitialized&&(format==='hls'||format==='dash'))initialize();
+ }else if(joinPin)enterPrivateRoom(joinPin);
+});
 window.addEventListener('pagehide',()=>{
  leaveLive();
  if(hls){hls.destroy();hls=null}

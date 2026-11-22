@@ -23,6 +23,7 @@ public final class ShareService extends Service {
     public static final String EXTRA_REMOTE_ORIGIN="remoteOrigin";
     public static final String EXTRA_REMOTE_KEY="remoteEnrollmentKey";
     public static final String EXTRA_TV_VISIBLE="visible";
+    public static final String EXTRA_AUTO_TV_DISCOVERY="autoTvDiscovery";
     public static final String EXTRA_PROJECTION = "capture";
     public static final String EXTRA_QUALITY = "quality";
     public static final String EXTRA_MICROPHONE = "microphone";
@@ -145,6 +146,10 @@ public final class ShareService extends Service {
                 getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putLong("tvDiscoverUntil",0).apply();
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
+                // ONE TAP opt-in: advertise this routing token for five minutes.
+                // TV pairing still demands the private PIN; ownerSecret is never broadcast.
+                if(intent.getBooleanExtra(EXTRA_AUTO_TV_DISCOVERY,false))
+                    advertiseTvRoom();
                 getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putBoolean("live",false).remove("liveError").apply();
             } catch (Exception e) {

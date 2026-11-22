@@ -161,8 +161,8 @@ check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tabletApp)&&
 check(/private void openTabletCompanion\(\)/.test(main)&&
  /new Intent\(this,TabletCompanionActivity\.class\)/.test(main),
  'native tablet role must be reachable from the ecosystem navigation');
-check(/versionCode\s+38/.test(gradle)&&
- /versionName '3\.2\.4'/.test(gradle),
+check(/versionCode\s+39/.test(gradle)&&
+ /versionName '3\.2\.5'/.test(gradle),
  'AURA APK version must match 3.1.0');
 // NEXUS 2.5 — Cast requires an official sender and *source-bound* room media.
 const castApi=read('app/src/main/java/es/cinemazero/core/CastTickets.java');

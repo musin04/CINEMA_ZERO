@@ -192,7 +192,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         fallback.setPadding(dp(20),dp(40),dp(20),dp(20));
         fallback.setBackgroundColor(BG);
         add(fallback,text("No se pudo abrir el mando",23,TEXT,true),12);
-        add(fallback,text("La sala y tu pantalla compartida no se han cerrado. Vuelve a Salas y reintenta. No hace falta cerrar la aplicación.",14,MUTED,false),12);
+        add(fallback,text("El mando no ha pedido cerrar la sala ni detener LIVE. Vuelve a Salas para comprobar la emisión y reintenta sin forzar el cierre de la aplicación.",14,MUTED,false),12);
         add(fallback,text("Diagnóstico: "+diagnostic,12,MUTED,false),10);
         final String detail=diagnostic;
         Button copy=button("Copiar diagnóstico del error",false);

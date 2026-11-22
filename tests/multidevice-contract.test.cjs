@@ -161,8 +161,8 @@ check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tabletApp)&&
 check(/private void openTabletCompanion\(\)/.test(main)&&
  /new Intent\(this,TabletCompanionActivity\.class\)/.test(main),
  'native tablet role must be reachable from the ecosystem navigation');
-check(/versionCode\\s+30/.test(gradle)&&
- /versionName '3\\.0\\.0'/.test(gradle),
+check(/versionCode\s+30/.test(gradle)&&
+ /versionName '3\.0\.0'/.test(gradle),
  'Cast APK version must match 3.0.0');
 // NEXUS 2.5 — Cast requires an official sender and *source-bound* room media.
 const castApi=read('app/src/main/java/es/cinemazero/core/CastTickets.java');

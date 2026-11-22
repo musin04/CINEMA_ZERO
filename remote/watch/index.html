@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0c1117">
+<meta name="theme-color" content="#0b1220">
 <title>CINEMA ZERO · LIVE remoto</title>
 <style>
 :root{
@@ -110,13 +110,60 @@ small{display:block;color:var(--muted);margin-top:9px;font-size:12px;line-height
 #gate .controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch}
 #gate input{width:100%;max-width:none;font-size:19px;letter-spacing:.13em}
 @media(max-width:520px){#gate .controls{grid-template-columns:1fr}}
+
+/* LUMEN 2.3: the remote viewer shares a coherent, more lively cinema identity. */
+:root{--bg:#0b1220;--surface:#162235;--raised:#203047;--line:#344d68;
+ --text:#f5f8ff;--muted:#b1c3d6;--accent:#83caff}
+body{background:radial-gradient(ellipse 76% 35% at 8% 0%,#23476366,transparent 72%),
+ radial-gradient(ellipse 54% 28% at 100% 32%,#41376a2e,transparent 76%),#0b1220}
+.banner{color:#a8d9ff}
+.header-chip{background:#1c3c49;border-color:#467f89;color:#aaf2dc}
+.remote-header{border-color:#35546f}
+.stage{border-color:#466885;box-shadow:0 22px 60px #0009}
+.panel{background:linear-gradient(132deg,#192b42,#152235);border-color:#3d5874;
+ border-radius:17px;box-shadow:0 12px 38px #0004}
+#gate{background:linear-gradient(132deg,#233f5c,#18273d);border-color:#567a9e;
+ box-shadow:0 22px 68px #0007}
+.gate-heading{font-size:clamp(22px,3vw,28px);color:#f7faff}
+input{background:#101d30;border-color:#5b7a94;color:#f7faff}
+button{background:linear-gradient(120deg,#83caff,#b4e4ff);color:#0c1a2b;
+ border-color:#badfff;border-radius:11px;box-shadow:0 5px 16px #1f6aa338}
+button:hover{background:linear-gradient(120deg,#a7dcff,#cfefff);border-color:#cde9ff}
+button.secondary{background:#223750;color:#e9f5ff;border-color:#476681;box-shadow:none}
+button.secondary:hover{background:#30506a;border-color:#6995b3}
+button:focus-visible,input:focus-visible,summary:focus-visible{
+ outline:3px solid #83caff;outline-offset:3px}
+.options-menu{border-top-color:#405d78}
+.options-menu summary{background:#21374f;color:#f0f8ff;border-radius:12px;
+ border:1px solid #4b6c8a;padding:12px}
+.options-menu[open] summary,.options-menu summary:hover{background:#2c4a68}
+.options-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:12px;margin:15px 0}
+.remote-option-card{display:flex;align-items:flex-start;gap:12px;min-width:0;min-height:160px;
+ border:1px solid #43617e;background:linear-gradient(120deg,#243c56,#1a2c42);
+ border-radius:15px;padding:14px}
+.remote-option-icon{width:56px;height:56px;flex:none;display:grid;place-items:center;
+ border:1px solid #507aa0;border-radius:13px;background:#1b4362;color:#96d6ff}
+.remote-option-icon svg{width:34px;height:34px;display:block}
+.remote-option-text{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0;flex:1}
+.remote-option-text strong{font-size:14px;line-height:1.25;color:#f2f8ff}
+.remote-option-text small{font-size:11px;line-height:1.4;color:#c2d3e3;margin:0}
+.remote-option-text button{min-height:43px;padding:8px 11px;margin-top:auto;font-size:12px}
+@media(max-width:700px){
+ .options-grid{grid-template-columns:1fr}
+ .remote-option-card{min-height:118px;align-items:center;padding:11px;gap:11px}
+ .remote-option-icon{width:49px;height:49px}
+ .remote-option-icon svg{width:30px;height:30px}
+ .remote-option-text button{min-height:40px}
+}
+
 </style>
 </head>
 <body>
 <main>
-<header class="remote-header"><div><div class="banner">CINEMA ZERO NEXUS · 2.1</div><h1>Sala LIVE remota</h1><p>Vídeo privado desde cualquier red compatible · acceso protegido por PIN.</p></div><div class="header-chip">● WEBRTC</div></header>
+<header class="remote-header"><div><div class="banner">CINEMA ZERO · LUMEN 2.3</div><h1>Tu cine, a cualquier distancia.</h1><p>Vídeo privado desde cualquier red compatible · acceso protegido por PIN.</p></div><div class="header-chip">● WEBRTC</div></header>
 <section class="panel" id="gate">
-<h2 class="gate-heading">Entrar a una sala</h2>
+<h2 class="gate-heading">Tu invitación empieza aquí.</h2>
 <label for="pin">Código de acceso de seis cifras</label>
 <div class="controls"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000">
 <button id="join">Entrar y conectar</button></div>
@@ -128,7 +175,11 @@ small{display:block;color:var(--muted);margin-top:9px;font-size:12px;line-height
 <div class="controls primary-controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button class="secondary" id="disconnect">Salir</button></div>
 <details class="options-menu" id="advancedMenu">
 <summary>⚙ Opciones de visualización <span aria-hidden="true">⌄</span></summary>
-<div class="controls options-grid"><button id="landscape" class="secondary">↔ Horizontal</button><button id="rotate" class="secondary" aria-pressed="false">↻ Girar 90°</button><button id="fit" class="secondary" aria-pressed="false">▣ Rellenar</button><button id="pip" class="secondary">▣ Ventana flotante</button><button class="secondary" id="reconnect">↻ Reconectar</button></div>
+<div class="options-grid"><div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="12" width="38" height="23" rx="4"/><path d="M24 35v6m-10 0h20m-22-17h24m-5-5 5 5-5 5m-14-10-5 5 5 5"/></svg></span><div class="remote-option-text"><strong>Pantalla horizontal</strong><small>Intenta utilizar el formato panorámico.</small><button id="landscape" class="secondary" type="button">↔ Horizontal</button></div></div>
+<div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="7" width="16" height="34" rx="4"/><path d="M10 16a18 18 0 0 1 30-4m-1-7v7h-7M38 32A18 18 0 0 1 8 37m1 6v-7h7"/></svg></span><div class="remote-option-text"><strong>Girar la imagen</strong><small>Rota la vista sin cambiar la emisión.</small><button id="rotate" class="secondary" type="button" aria-pressed="false">↻ Girar 90°</button></div></div>
+<div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="11" width="34" height="26" rx="4"/><path d="m13 19 7-7m-7 7v-6m0 6h6m16 11-7 7m7-7h-6m6 0v6"/></svg></span><div class="remote-option-text"><strong>Ajustar imagen</strong><small>Elige entre encajar o rellenar.</small><button id="fit" class="secondary" type="button" aria-pressed="false">▣ Rellenar</button></div></div>
+<div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="40" height="30" rx="4"/><rect x="21" y="23" width="19" height="12" rx="2"/><path d="M10 17h14"/></svg></span><div class="remote-option-text"><strong>Ventana flotante</strong><small>Sigue mirando mientras haces otra cosa.</small><button id="pip" class="secondary" type="button">▣ Ventana flotante</button></div></div>
+<div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M37 17a15 15 0 0 0-26-4L7 18m0-10v10h10M11 31a15 15 0 0 0 26 4l4-5m0 10V30H31"/></svg></span><div class="remote-option-text"><strong>Reconectar</strong><small>Recupera la sesión cuando pierdas señal.</small><button id="reconnect" class="secondary" type="button">↻ Reconectar</button></div></div></div>
 <small id="quality">Gira el móvil anfitrión para cambiar la imagen real. Horizontal requiere soporte del navegador; Girar 90° solo modifica la vista local. WebRTC protege el transporte, pero no permite capturar contenidos DRM o protegidos.</small>
 </details>
 </section>

@@ -42,6 +42,15 @@ import java.util.concurrent.*;
 public final class TvRoomActivity extends Activity {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
+    /** Navigation or Android activity teardown may race an HTTP submission. */
+    private boolean enqueueNetwork(Runnable command){
+        if(!active||isFinishing()||isDestroyed())return false;
+        try{network.execute(command);return true;}
+        catch(RejectedExecutionException closed){
+            android.util.Log.d("CinemaTV","Ignored stale network operation after exit");
+            return false;
+        }
+    }
     private final Map<String,TvRoomLink.Endpoint> found=new LinkedHashMap<>();
     private TextView headline,connection,diagnostics,source;
     private EditText inviteInput,pinInput;
@@ -436,7 +445,7 @@ public final class TvRoomActivity extends Activity {
         cookie=null;endpoint=target;activeSource=-1;synchronizing=false;
         if(player!=null){player.stop();player.clearMediaItems();}
         message("Validando PIN de la sala…");
-        network.execute(()->{
+        if(!enqueueNetwork(()->{
             try{
                 String body=form(Collections.singletonMap("code",pin));
                 HttpURLConnection conn=request(target.joinUrl(),null);
@@ -463,9 +472,11 @@ public final class TvRoomActivity extends Activity {
                     schedulePoll();
                 });
             }catch(Exception error){
-                ui.post(()->{if(requestId==generation)message("No se pudo conectar: "+error.getMessage());});
+                ui.post(()->{if(requestId==generation&&active)message("No se pudo conectar: "+error.getMessage());});
             }
-        });
+        })){
+            if(active)message("Conexión cancelada: pantalla cerrada");
+        }
     }
     private void schedulePoll(){
         ui.removeCallbacks(pollTask);
@@ -482,7 +493,7 @@ public final class TvRoomActivity extends Activity {
         final String playbackState=player!=null&&player.getPlayerError()!=null?"error":
             player!=null&&player.isPlaying()?"playing":
             player!=null&&player.getPlaybackState()==Player.STATE_READY?"ready":"loading";
-        network.execute(()->{
+        if(!enqueueNetwork(()->{
             try{
                 HttpURLConnection connection=request(target.stateUrl(),session);
                 int http=connection.getResponseCode();
@@ -535,7 +546,9 @@ public final class TvRoomActivity extends Activity {
                     schedulePoll();
                 });
             }
-        });
+        })){
+            synchronizing=false;
+        }
     }
     private void ensurePlayer(){
         if(player!=null)return;
@@ -745,7 +758,7 @@ public final class TvRoomActivity extends Activity {
         }
         final int gen=generation;final String url=endpoint.baseUrl()+"/api/control/"+endpoint.token;
         final String session=cookie;
-        network.execute(()->{
+        if(!enqueueNetwork(()->{
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action",action);data.put("time","0");
@@ -753,9 +766,11 @@ public final class TvRoomActivity extends Activity {
                 post(url,session,data);
                 ui.post(()->{if(gen==generation)pollRoom(true);});
             }catch(IOException failure){
-                ui.post(()->{if(gen==generation)message("Control rechazado: "+failure.getMessage());});
+                ui.post(()->{if(gen==generation&&active)message("Control rechazado: "+failure.getMessage());});
             }
-        });
+        })){
+            if(active)message("El control ya no está activo. Vuelve a conectar la TV.");
+        }
     }
     @Override protected void onResume(){
         super.onResume();active=true;showRooms();startDiscovery();

@@ -130,7 +130,7 @@ check(native.includes('b.setMinHeight(dp(52))')&&
  native.includes('nav.setMinHeight(dp(58))')&&
  remote.includes('min-height:47px'),
  'tap targets reduced below comfortable mobile sizes');
-check(local.includes("party:['queueSection','roomPeople']")&&
+check(local.includes("party:['socialSection','queueSection','roomPeople']")&&
  local.includes("if(screen==='queue'||screen==='people')screen='party'"),
  'combined room view must preserve playlists, guests and legacy browser sessions');
 check(local.includes("el('openParty').onclick=()=>cinemaScreen('party')")&&

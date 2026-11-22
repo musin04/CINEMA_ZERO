@@ -36,8 +36,8 @@ android {
         applicationId 'es.cinemazero'
         minSdk 26
         targetSdk 36
-        versionCode 25
-        versionName '2.4.0'
+        versionCode 26
+        versionName '2.5.0'
     }
 
     buildTypes {
@@ -62,5 +62,7 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
     implementation "androidx.media3:media3-exoplayer-dash:$media3Version"
     implementation "androidx.media3:media3-ui:$media3Version"
+    implementation "androidx.media3:media3-cast:$media3Version"
+    implementation 'androidx.fragment:fragment:1.8.9'
     implementation "androidx.media3:media3-transformer:$media3Version"
 }

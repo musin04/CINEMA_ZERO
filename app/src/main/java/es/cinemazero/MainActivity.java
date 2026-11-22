@@ -1290,6 +1290,18 @@ public final class MainActivity extends Activity {
         invite.removeView(joinCodeText);
         invite.addView(qrDrawer,new LinearLayout.LayoutParams(-1,-2));
         invite.addView(joinCodeText,new LinearLayout.LayoutParams(-1,-2));
+        Button openOwnerPlayback=button("▶  Abrir mando para reproducir");
+        addButton(invite,openOwnerPlayback,true);
+        openOwnerPlayback.setContentDescription("Abrir el mando del anfitrión para reproducir o pausar la sala");
+        openOwnerPlayback.setOnClickListener(v->{
+            if(!"EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
+                    .getString("status",""))||ownerRoomUrl==null){
+                Toast.makeText(this,"La sala aún no está preparada para reproducir.",
+                    Toast.LENGTH_LONG).show();
+                return;
+            }
+            openEcosystem();
+        });
         invite.removeView(share);
         invite.addView(share,new LinearLayout.LayoutParams(-1,dp(60)));
         share.setText("↗  Compartir invitación");

@@ -1507,9 +1507,15 @@ function renderPeople(shared){
  }
  const duration=durationNow();
  el('seek').disabled=!can||!mediaReady||!Number.isFinite(duration)||duration<=0;
- // Guests can still use Play to ACTIVATE their own device if playback
- // already started. They cannot start a paused room remotely.
- el('play').disabled=!can&&!shared.playing;
+ // Keep Play actionable for authenticated guests. When the room is paused
+ // and permission is reserved, a tap explains how to ask the owner instead.
+ el('play').disabled=!roomAuthorized;
+ if(!can&&!shared.playing&&!shared.ended){
+  el('play').textContent='▶ Cómo reproducir';
+  el('play').title='El anfitrión debe iniciar la sala o permitir controles';
+ }else{
+  el('play').title='';
+ }
 }
 async function kickGuest(client,name){
  if(!roomAuthorized||!isHost)return;
@@ -2681,7 +2687,8 @@ el('join').onclick=activateHere;
 el('activateNow').onclick=activateHere;
 el('play').onclick=()=>{
  if(!roomControlsAllowed()&&!lastState?.playing){
-  show('Solo el anfitrión puede iniciar esta sala.',true);return;
+  show('La sala está en pausa. El anfitrión debe pulsar Reproducir desde Salas → Abrir mando para reproducir, o activar los controles de invitados.',true);
+  return;
  }
  if(!mediaReady){activationPanel();show('Vídeo todavía no disponible.',true);return}
  joined=true;localBlocked=false;primePending=false;

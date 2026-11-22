@@ -192,7 +192,7 @@ public final class ShareService extends Service {
         final boolean discoverTv=!recovering&&intent.getBooleanExtra(EXTRA_AUTO_TV_DISCOVERY,false);
         final int epoch = generation.incrementAndGet();
         state("Preparando sala…", "");
-        tasks.execute(() -> {
+        try{tasks.execute(() -> {
             File createdDemo=null;
             boolean demoAttachedToActiveRoom=false;
             try {
@@ -309,7 +309,19 @@ public final class ShareService extends Service {
                 // into the cache, even if a newer request replaces this room.
                 if(!demoAttachedToActiveRoom&&createdDemo!=null)createdDemo.delete();
             }
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException stopping){
+            // A delayed ACTION_START/ACTION_RECOVER can race with onDestroy()
+            // after its executor has shut down. Never crash Android's main
+            // thread or leave a permanent "Preparando sala…" indicator.
+            android.util.Log.w("CinemaLive","Room creation ignored during service shutdown");
+            preparingRoom=false;
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putBoolean("resumeRoom",false)
+                .putBoolean("live",false).apply();
+            state("DETENIDO", "");
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         return START_STICKY;
     }
 

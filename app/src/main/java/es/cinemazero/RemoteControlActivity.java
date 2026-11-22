@@ -89,6 +89,9 @@ public final class RemoteControlActivity extends FragmentActivity {
     private Button retryButton;
     private CastContext castContext;
     private MediaRouteButton castButton;
+    private LinearLayout castButtonSlot;
+    private boolean castSetupRequested;
+    private boolean uiReady;
     private TextView castState;
     private String castLoadedKey="",castSourceUrl="";
     private final CastReceiverEvents castEvents=new CastReceiverEvents();
@@ -164,7 +167,35 @@ public final class RemoteControlActivity extends FragmentActivity {
             Toast.makeText(this,"Inicia la sala desde este móvil para usar el mando.",Toast.LENGTH_LONG).show();
             finish();return;
         }
-        buildUi();
+        try {
+            buildUi();
+            uiReady=true;
+        }catch(RuntimeException|LinkageError broken){
+            // Optional widgets must NEVER take down a running foreground
+            // projection/server or trigger Android's "App keeps stopping" loop.
+            android.util.Log.e("CinemaOwner","Could not initialize owner controller",broken);
+            showSafeControllerFailure(broken);
+        }
+    }
+    private void showSafeControllerFailure(Throwable broken){
+        uiReady=false;
+        String diagnostic=broken.getClass().getSimpleName();
+        StackTraceElement[] trace=broken.getStackTrace();
+        if(trace.length>0)diagnostic+=" · "+trace[0].getClassName()+"."+trace[0].getMethodName()+
+            ":"+trace[0].getLineNumber();
+        getSharedPreferences("diagnostics",MODE_PRIVATE).edit()
+            .putString("ownerInitFailure",diagnostic).apply();
+        LinearLayout fallback=new LinearLayout(this);
+        fallback.setOrientation(LinearLayout.VERTICAL);
+        fallback.setPadding(dp(20),dp(40),dp(20),dp(20));
+        fallback.setBackgroundColor(BG);
+        add(fallback,text("No se pudo abrir el mando",23,TEXT,true),12);
+        add(fallback,text("La sala y tu pantalla compartida no se han cerrado. Vuelve a Salas y reintenta. No hace falta cerrar la aplicación.",14,MUTED,false),12);
+        add(fallback,text("Diagnóstico: "+diagnostic,12,MUTED,false),10);
+        Button back=button("← Volver a Salas",true);
+        add(fallback,back,10);
+        back.setOnClickListener(v->finish());
+        setContentView(fallback);
     }
     private void buildUi(){
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
@@ -240,14 +271,16 @@ public final class RemoteControlActivity extends FragmentActivity {
         add(cast,text("GOOGLE CAST",11,ACCENT,true),3);
         add(cast,text("Chromecast disponible",20,TEXT,true),5);
         add(cast,text("Dispositivos Chromecast o Google Cast compatibles. No requiere instalar CINEMA ZERO en la TV, pero el receptor sí necesita conexión de red y debe poder alcanzar este móvil.",13,MUTED,false),10);
-        castButton=new MediaRouteButton(this);
-        castButton.setContentDescription("Buscar y seleccionar dispositivos Google Cast");
-        LinearLayout.LayoutParams castSize=new LinearLayout.LayoutParams(dp(72),dp(64));
-        cast.addView(castButton,castSize);
-        castState=text("Inicializando Google Cast…",13,MUTED,false);
+        castButtonSlot=new LinearLayout(this);
+        cast.addView(castButtonSlot,new LinearLayout.LayoutParams(-1,-2));
+        castState=text("Google Cast opcional · no afecta a tu sala ni a LIVE",13,MUTED,false);
         add(cast,castState,7);
         add(cast,text("MP4/WebM y HLS/DASH sin DRM compatibles. El enlace multimedia se autoriza durante 4 horas y se revoca al desconectar o cerrar la sala. No funciona en televisiones sin receptor Cast.",12,MUTED,false),0);
-        initCastFramework();
+        // Never create MediaRouteButton or request Play Services during
+        // opening the primary owner controls: both are optional integrations.
+        Button enableCast=button("📺 Buscar Chromecast (opcional)",false);
+        add(screens,enableCast,8);
+        enableCast.setOnClickListener(v->prepareCastOnDemand());
 
         LinearLayout secondary=group(page);
         secondaryPanel=secondary;
@@ -320,6 +353,30 @@ public final class RemoteControlActivity extends FragmentActivity {
             retryButton.setVisibility(View.GONE);
             refresh();
         });
+    }
+    /** Google Cast is a manually requested secondary feature, not a startup dependency. */
+    private void prepareCastOnDemand(){
+        if(castButton==null){
+            try{
+                MediaRouteButton button=new MediaRouteButton(this);
+                button.setContentDescription("Buscar y seleccionar dispositivos Google Cast");
+                LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(72),dp(64));
+                castButtonSlot.addView(button,size);
+                castButton=button;
+            }catch(RuntimeException|LinkageError unavailable){
+                android.util.Log.w("CinemaOwner","Google Cast button unavailable",unavailable);
+                if(castState!=null)castState.setText("Chromecast no disponible en este dispositivo.");
+                Toast.makeText(this,"Chromecast no disponible; la sala sigue funcionando.",
+                    Toast.LENGTH_LONG).show();
+                return;
+            }
+        }
+        if(castPanel!=null)castPanel.setVisibility(View.VISIBLE);
+        if(!castSetupRequested){
+            castSetupRequested=true;
+            initCastFramework();
+        }else if(mediaRouter!=null)refreshCastRoutes();
+        else if(castState!=null)castState.setText("Google Cast no está conectado. Prueba de nuevo más tarde.");
     }
     private HttpURLConnection connection(String path,boolean post)throws IOException{
         HttpURLConnection c=(HttpURLConnection)new URL(endpoint.baseUrl()+path+"/"+endpoint.token).openConnection();
@@ -532,7 +589,12 @@ public final class RemoteControlActivity extends FragmentActivity {
             "✓ Traspaso confirmado por el receptor Android TV":
             selected.isEmpty()?"● Mando conectado · elige una TV preparada":
             "◷ Traspaso solicitado · esperando respuesta real de la TV");
-        syncCast(state);
+        if(castSetupRequested)try{
+            syncCast(state);
+        }catch(RuntimeException|LinkageError optionalCastFailure){
+            android.util.Log.w("CinemaOwner","Optional Cast playback unavailable",optionalCastFailure);
+            if(castState!=null)castState.setText("Cast interrumpido; la sala local sigue disponible.");
+        }
     }
 
     private void updateDeviceHint(){
@@ -583,8 +645,8 @@ public final class RemoteControlActivity extends FragmentActivity {
                         mediaRouter=MediaRouter.getInstance(this);
                         startCastDiscovery();
                         refreshCastRoutes();
-                    }catch(RuntimeException error){
-                        castState.setText("No se pudo abrir el selector Cast: "+error.getMessage());
+                    }catch(RuntimeException|LinkageError error){
+                        castState.setText("No se pudo abrir el selector Cast: "+error.getClass().getSimpleName());
                     }
                 }).addOnFailureListener(error->{
                     castState.setText("Google Cast no disponible: comprueba Google Play Services");
@@ -900,8 +962,10 @@ public final class RemoteControlActivity extends FragmentActivity {
     @Override protected void onResume(){
         super.onResume();active=true;
         retryAt=0;
-        startCastDiscovery();
-        if(endpoint!=null){ui.removeCallbacks(updater);ui.post(updater);}
+        if(uiReady){
+            startCastDiscovery();
+            if(endpoint!=null){ui.removeCallbacks(updater);ui.post(updater);}
+        }
     }
     @Override protected void onPause(){
         active=false;ui.removeCallbacks(updater);stopCastDiscovery();super.onPause();

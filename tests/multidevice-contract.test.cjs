@@ -161,7 +161,36 @@ check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tabletApp)&&
 check(/private void openTabletCompanion\(\)/.test(main)&&
  /new Intent\(this,TabletCompanionActivity\.class\)/.test(main),
  'native tablet role must be reachable from the ecosystem navigation');
-check(/versionCode\s+25/.test(gradle)&&
- /versionName '2\.4\.0'/.test(gradle),
- 'ecosystem APK version must increase to 2.4.0');
+check(/versionCode\s+26/.test(gradle)&&
+ /versionName '2\.5\.0'/.test(gradle),
+ 'Cast APK version must increase to 2.5.0');
+// NEXUS 2.5 — Cast requires an official sender and *source-bound* room media.
+const castApi=read('app/src/main/java/es/cinemazero/core/CastTickets.java');
+check(/media3-cast/.test(gradle)&&
+ /androidx\.media3\.cast\.DefaultCastOptionsProvider/.test(manifest),
+ 'official Google Cast sender with default media receiver');
+check(/extends FragmentActivity/.test(handset)&&
+ /MediaRouteButton/.test(handset)&&
+ /CastButtonFactory\.setUpMediaRouteButton/.test(handset),
+ 'mobile uses real Cast discovery rather than fake receiver list');
+check(/MediaLoadRequestData\.Builder/.test(handset)&&
+ /setCurrentTime\(/.test(handset)&&
+ /RemoteMediaClient/.test(handset),
+ 'Cast receiver loads content at the shared room playhead');
+check(/post\("\/api\/cast"/.test(handset)&&
+ /action","revoke"/.test(handset)&&
+ /castSourceUrl/.test(handset),
+ 'Cast owner grants are revoked when disconnecting');
+check(/new CastTickets\(\)/.test(server)&&
+ /path\.equals\("\/api\/cast\/"/.test(server)&&
+ /path\.equals\("\/cast\/"/.test(server),
+ 'LAN server supports owner-issued capability and cast-only media path');
+check(/MessageDigest\.isEqual/.test(castApi)&&
+ /TTL_MS=4\*60\*60\*1000L/.test(castApi)&&
+ /sourceId!=itemId/.test(castApi),
+ 'media bearer is constant-time verified, expires and binds to exact item');
+check(/streamLocal\(output,source\.file,headers\.get\("range"\),head,true\)/.test(server)&&
+ /Access-Control-Allow-Origin/.test(server)&&
+ /castTickets\.close\(\)/.test(server),
+ 'Cast receives HTTP Range/CORS while owner can revoke on room shutdown');
 console.log('PASS multidevice-contract.test.cjs: '+count+' checks');

@@ -558,7 +558,7 @@ public final class MainActivity extends Activity {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(11),0,0,0);
         meta.addView(headline("CINEMA ZERO",17));
-        meta.addView(kicker("NEXUS 2.4 · ECOSISTEMA"));
+        meta.addView(kicker("NEXUS 2.5 · CAST"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         header.setPadding(dp(16),dp(9),dp(12),dp(9));
         header.setBackground(gradient(new int[]{CZ_HEADER,mixColor(CZ_HEADER,CZ_ACCENT,.10f)},

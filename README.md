@@ -1,3 +1,17 @@
+# CINEMA ZERO 2.5.0 — CAST + CONTINUIDAD SEGURA
+
+**Google Cast real** desde el mando Android: receptor detectado con SDK oficial, carga MP4/WebM en Chromecast compatible desde el servidor local, controles de reproducción y posición, y enlaces temporales de 256 bits (4 h) para que la TV lea el vídeo sin recibir PIN o credenciales del anfitrión. La sesión LAN sigue siendo privada y el enlace temporal se revoca al terminar.
+
+**Android TV**: selección de pantalla principal solo si el decodificador indica READY o PLAYING; el mando informa «confirmado» únicamente cuando la TV reporta PLAYING. **Tablet Companion, cola, chat, LIVE Share y PIN** se preservan.
+
+**Cómo probar:** crea una sala MP4/H.264/AAC, abre **Inicio → Ecosistema → Mando**, pulsa el nuevo icono Google Cast, elige tu Chromecast y comprueba la reproducción. El móvil y el receptor deben compartir Wi-Fi y poder comunicarse entre sí. Un televisor sin Cast necesita un receptor compatible; esta función no añade hardware inalámbrico.
+
+Versión Android `2.5.0` · versionCode `26`. [Arquitectura, seguridad y matriz de pruebas](docs/NEXUS_2_5_CAST.md).
+
+**Límites:** no se garantizan DRM/YouTube, todos los códecs, salida Cast desde HLS/DASH privado, ni sincronización bidireccional inmediata desde el mando físico del Chromecast. Compilación CI ≠ prueba física. La APK publicada automáticamente es Debug; la firma permanente exige clave del propietario. El servidor Railway actual sigue pendiente de alineación (#21).
+
+---
+
 # CINEMA ZERO 2.4.0 — ECOSISTEMA MULTIDISPOSITIVO
 
 **Móvil como mando · Android TV como pantalla principal · tablet como segunda pantalla · continuidad sin perder la posición.** Nueva pantalla Android de control de sala con botones de reproducción, pausa, ±15 segundos, avance de cola y selección segura de TV. La segunda pantalla muestra chat, reacciones, cola y dispositivos sin descargar ni reproducir otro vídeo.

@@ -430,7 +430,11 @@ public final class TvRoomActivity extends Activity {
         final TvRoomLink.Endpoint target=endpoint;
         final String session=cookie;
         final long started=SystemClock.elapsedRealtime();
-        final boolean playingBeforePoll=player!=null&&player.isPlaying();
+        // Report decoder health, not mere connection, so the host never claims
+        // a handoff succeeded before the TV can show the actual video.
+        final String playbackState=player!=null&&player.getPlayerError()!=null?"error":
+            player!=null&&player.isPlaying()?"playing":
+            player!=null&&player.getPlaybackState()==Player.STATE_READY?"ready":"loading";
         network.execute(()->{
             try{
                 HttpURLConnection connection=request(target.stateUrl(),session);
@@ -442,7 +446,7 @@ public final class TvRoomActivity extends Activity {
                 if(++polls%3==0){
                     Map<String,String> presence=new LinkedHashMap<>();
                     presence.put("id",presenceId);presence.put("name","Android TV");
-                    presence.put("status",playingBeforePoll?"playing":"ready");
+                    presence.put("status",playbackState);
                     presence.put("caps","engine=media3,device=tv,mp4=probe,webm=probe,mkv=probe,ts=probe,dash=probe,hls=probe");
                     try{post(target.baseUrl()+"/api/presence/"+target.token,session,presence);}
                     catch(IOException ignored){}

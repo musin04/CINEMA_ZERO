@@ -76,7 +76,7 @@ check(native.includes('body.addView(overview,0)'),
  'operational status must be prioritized above the decorative hero');
 check(native.includes('headline("CINEMA ZERO",17)'),
  'app bar should remain compact on phones');
-check(local.includes('NEXUS 2.4 · ECOSISTEMA')&&local.includes('--void:#0b1220')&&
+check(local.includes('NEXUS 2.5 · CAST')&&local.includes('--void:#0b1220')&&
  local.includes('background:linear-gradient(122deg,#83caff,#b2e1ff)')&&
  local.includes('body.theater-open .cz-nav{display:none!important}'),
  'room palette or immersive navigation rule missing');
@@ -88,9 +88,9 @@ const theme=read('app/src/main/res/values/styles.xml');
 check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
  theme.includes('android:windowLightStatusBar">false'),
  'Android system bars / platform theme out of sync');
-check(/versionCode\s+25/.test(read('app/build.gradle'))&&
- /versionName '2\.4\.0'/.test(read('app/build.gradle')),
- 'ecosystem release version must match 2.4.0');
+check(/versionCode\s+26/.test(read('app/build.gradle'))&&
+ /versionName '2\.5\.0'/.test(read('app/build.gradle')),
+ 'Cast release version must match 2.5.0');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const media3=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
@@ -150,8 +150,8 @@ check(local.includes('body.textContent=String(item.text')&&
 check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
-check(native.includes('NEXUS 2.4 · ECOSISTEMA'),
- 'native header must reflect ecosystem 2.4.0');
+check(native.includes('NEXUS 2.5 · CAST'),
+ 'native header must reflect Cast 2.5.0');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
 const artNames=['movie','room','live','chat','wifi','tv','diagnostics','privacy','queue','invite'];
 for(const name of artNames){

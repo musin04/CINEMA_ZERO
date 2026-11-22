@@ -1,6 +1,15 @@
 package es.cinemazero;
 
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
+import androidx.mediarouter.app.MediaRouteButton;
+import com.google.android.gms.cast.MediaInfo;
+import com.google.android.gms.cast.MediaMetadata;
+import com.google.android.gms.cast.MediaLoadRequestData;
+import com.google.android.gms.cast.MediaSeekOptions;
+import com.google.android.gms.cast.framework.CastButtonFactory;
+import com.google.android.gms.cast.framework.CastContext;
+import com.google.android.gms.cast.framework.CastSession;
+import com.google.android.gms.cast.framework.media.RemoteMediaClient;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -40,7 +49,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * LAN-only Android owner remote. TV owns the picture, the phone owns playback
  * commands; the authoritative room clock and media never move into this Activity.
  */
-public final class RemoteControlActivity extends Activity {
+public final class RemoteControlActivity extends FragmentActivity {
     public static final String EXTRA_OWNER_INVITE="es.cinemazero.ownerInvite";
     private static final int BG=0xff0B1220,PANEL=0xff162235,RAISED=0xff203047;
     private static final int TEXT=0xffF5F8FF,MUTED=0xffB1C3D6,ACCENT=0xff83CAFF;
@@ -57,6 +66,12 @@ public final class RemoteControlActivity extends Activity {
     private TextView headline,stateText,positionText,deviceCount,primaryText,feedback;
     private Button playButton,pauseButton,nextButton;
     private LinearLayout tvChoices;
+    private CastContext castContext;
+    private MediaRouteButton castButton;
+    private TextView castState;
+    private String castLoadedKey="",castSourceUrl="";
+    private boolean castPending=false,wasCasting=false;
+    private long castRetryAfter=0,castCorrectionAt=0;
     private final Runnable updater=new Runnable(){
         @Override public void run(){if(active){refresh();ui.postDelayed(this,1100);}}
     };
@@ -129,7 +144,7 @@ public final class RemoteControlActivity extends Activity {
         setContentView(scroll);
         Button back=button("←  Volver a CINEMA ZERO",false);
         add(page,back,14);back.setOnClickListener(v->finish());
-        TextView kicker=text("NEXUS 2.4 · ECOSISTEMA",11,ACCENT,true);
+        TextView kicker=text("NEXUS 2.5 · CAST",11,ACCENT,true);
         kicker.setLetterSpacing(.12f);add(page,kicker,1);
         add(page,text("Tu móvil es el mando.",26,TEXT,true),5);
         add(page,text("La TV muestra la película. La tablet acompaña. Todo sigue el mismo reloj de sala.",13,MUTED,false),15);
@@ -166,6 +181,19 @@ public final class RemoteControlActivity extends Activity {
             Toast.makeText(this,"Activa CINEMA ZERO en Android TV y busca tu sala.",Toast.LENGTH_LONG).show();
         });
         add(screens,text("La TV debe entrar con el PIN y aparecer como conectada. Seleccionarla no modifica la posición ni vuelve a enviar el vídeo.",12,MUTED,false),0);
+        LinearLayout cast=group(page);
+        add(cast,text("GOOGLE CAST · RECEPTORES",11,ACCENT,true),3);
+        add(cast,text("Enviar a Chromecast",20,TEXT,true),5);
+        add(cast,text("Dispositivos Chromecast o Google Cast compatibles. No requiere instalar CINEMA ZERO en la TV, pero el receptor sí necesita conexión de red y debe poder alcanzar este móvil.",13,MUTED,false),10);
+        castButton=new MediaRouteButton(this);
+        castButton.setContentDescription("Buscar y seleccionar dispositivos Google Cast");
+        LinearLayout.LayoutParams castSize=new LinearLayout.LayoutParams(dp(72),dp(64));
+        cast.addView(castButton,castSize);
+        castState=text("Inicializando Google Cast…",13,MUTED,false);
+        add(cast,castState,7);
+        add(cast,text("Solo vídeos MP4/WebM compatibles. El enlace multimedia se autoriza durante 90 min y se revoca al desconectar o cerrar la sala. No funciona en televisiones sin receptor Cast.",12,MUTED,false),0);
+        initCastFramework();
+
         LinearLayout secondary=group(page);
         add(secondary,text("SEGUNDA PANTALLA",11,GREEN,true),3);
         add(secondary,text("Tablet: sala sin vídeo duplicado",19,TEXT,true),3);
@@ -298,6 +326,7 @@ public final class RemoteControlActivity extends Activity {
         JSONArray participants=state.optJSONArray("participants");
         final String selected=state.optString("primaryDisplayId","");
         int tvCount=0;
+        String selectedTvState="";
         if(participants!=null)for(int i=0;i<participants.length();i++){
             JSONObject p=participants.optJSONObject(i);
             if(p==null||!p.optString("capabilities","").contains("device=tv")||
@@ -305,21 +334,201 @@ public final class RemoteControlActivity extends Activity {
             tvCount++;
             final String id=p.optString("id","");
             boolean primary=id.equals(selected);
+            String playback=p.optString("state","loading");
+            boolean decoderReady="ready".equals(playback)||"playing".equals(playback);
+            if(primary)selectedTvState=playback;
             String name=p.optString("name","Android TV");
             Button screen=button(primary?"★ "+name+" · Principal":
-                "▶ Continuar en "+name,true);
-            screen.setEnabled(!primary);
+                decoderReady?"▶ Continuar en "+name:
+                "◷ "+name+" · "+("error".equals(playback)?"Error":"Preparando vídeo"),decoderReady&&!primary);
+            screen.setEnabled(!primary&&decoderReady);
             add(tvChoices,screen,9);
             screen.setOnClickListener(v->handoff(id));
         }
+        boolean tvConfirmed=!selected.isEmpty()&&"playing".equals(selectedTvState)&&
+            state.optBoolean("playing",false);
         primaryText.setText(selected.isEmpty()?
-            "Ninguna TV seleccionada · "+tvCount+" disponible(s)":
-            "● Pantalla principal activa · posición compartida");
+            "Ninguna TV seleccionada · "+tvCount+" detectada(s)":
+            tvConfirmed?"✓ Pantalla principal reproduciendo · confirmado por TV":
+            "◷ TV elegida · esperando confirmación de reproducción");
         if(tvCount==0){
             add(tvChoices,text("Todavía no hay televisores unidos a la sala. Abre el receptor en Android TV, busca la sala e introduce su PIN.",13,MUTED,false),3);
         }
-        feedback.setText("● Mando conectado · sesión privada · "+
-            (tvCount==0?"esperando pantalla":"elige una TV para continuar"));
+        feedback.setText(tvConfirmed?
+            "✓ Traspaso confirmado por el receptor Android TV":
+            selected.isEmpty()?"● Mando conectado · elige una TV preparada":
+            "◷ Traspaso solicitado · esperando respuesta real de la TV");
+        syncCast(state);
+        syncCast(state);
+    }
+
+    /** Cast discovery is provided by the official Google Play Services sender SDK. */
+    private void initCastFramework(){
+        try{
+            CastContext.getSharedInstance(this,command->ui.post(command))
+                .addOnSuccessListener(context->{
+                    castContext=context;
+                    try{
+                        CastButtonFactory.setUpMediaRouteButton(getApplicationContext(),castButton);
+                        castState.setText("Selecciona un receptor mediante el icono Cast.");
+                    }catch(RuntimeException error){
+                        castState.setText("No se pudo abrir el selector Cast: "+error.getMessage());
+                    }
+                }).addOnFailureListener(error->{
+                    castState.setText("Google Cast no disponible: comprueba Google Play Services");
+                });
+        }catch(RuntimeException|LinkageError absent){
+            castState.setText("Este móvil no dispone de Google Cast.");
+        }
+    }
+    private CastSession castSession(){
+        return castContext==null?null:castContext.getSessionManager().getCurrentCastSession();
+    }
+    private static long milliseconds(double seconds){
+        if(!Double.isFinite(seconds))return 0;
+        return Math.max(0,Math.round(Math.min(86400,seconds)*1000));
+    }
+    /** Connect or follow a new source without altering the master room clock. */
+    private void syncCast(JSONObject state){
+        if(castState==null||!active)return;
+        CastSession session=castSession();
+        if(session==null||!session.isConnected()){
+            if(wasCasting){
+                wasCasting=false;castLoadedKey="";castSourceUrl="";
+                castPending=false;castRetryAfter=0;
+                // No PIN is ever sent to a receiver; revoke its previous bearer.
+                network.execute(()->{
+                    try{if(!cookie.isEmpty())post("/api/cast",
+                        java.util.Collections.singletonMap("action","revoke"));}
+                    catch(Exception ignored){}
+                });
+            }
+            if(castContext!=null)castState.setText("Selecciona un dispositivo Cast en la misma Wi-Fi.");
+            return;
+        }
+        wasCasting=true;
+        JSONObject src=state.optJSONObject("source");
+        if(src==null)return;
+        String format=src.optString("format","");
+        if(!("mp4".equals(format)||"webm".equals(format))){
+            castState.setText("Formato no compatible con Cast directo: "+format+
+                ". Utiliza el receptor Android TV para otros formatos.");
+            return;
+        }
+        long id=src.optLong("id",-1),epoch=state.optLong("sourceEpoch",-1);
+        if(id<=0||epoch<=0)return;
+        String key=session.getSessionId()+":"+id+":"+epoch;
+        if(!key.equals(castLoadedKey)){
+            if(castPending||System.currentTimeMillis()<castRetryAfter)return;
+            castPending=true;
+            castState.setText("Autorizando vídeo y preparando recepción Cast…");
+            final String expected=key;
+            final long target=id,sourceEpoch=epoch;
+            network.execute(()->{
+                try{
+                    if(cookie.isEmpty())join();
+                    JSONObject grant=post("/api/cast",
+                        java.util.Collections.singletonMap("action","issue"));
+                    String relative=grant.optString("path","");
+                    if(!relative.startsWith("/cast/"+endpoint.token+"?")||
+                        grant.optLong("sourceId")!=target||
+                        grant.optLong("sourceEpoch")!=sourceEpoch)
+                        throw new IOException("La fuente cambió durante el traspaso");
+                    String url=endpoint.baseUrl()+relative;
+                    ui.post(()->loadCast(expected,url,format,
+                        src.optString("title","Vídeo compartido"),state));
+                }catch(Exception fail){
+                    ui.post(()->{
+                        castPending=false;castRetryAfter=System.currentTimeMillis()+9000;
+                        if(active)castState.setText("No se pudo enviar a Cast: "+fail.getMessage());
+                    });
+                }
+            });
+            return;
+        }
+        RemoteMediaClient remote=session.getRemoteMediaClient();
+        if(remote==null||remote.getMediaInfo()==null||
+            !castSourceUrl.equals(remote.getMediaInfo().getContentId()))return;
+        // Guest/TV controls change the same authoritative room; follow its clock
+        // with a bounded adjustment, not by restarting a Cast receiver repeatedly.
+        long now=System.currentTimeMillis();
+        if(now-castCorrectionAt<2200)return;
+        boolean playing=state.optBoolean("playing")&&!state.optBoolean("ended");
+        if(playing&&remote.isPaused()){
+            castCorrectionAt=now;remote.play();
+        }else if(!playing&&remote.isPlaying()){
+            castCorrectionAt=now;remote.pause();
+        }else if(remote.isPlaying()&&playing){
+            long drift=Math.abs(remote.getApproximateStreamPosition()-
+                milliseconds(state.optDouble("position",0)));
+            if(drift>2700){
+                castCorrectionAt=now;
+                remote.seek(new MediaSeekOptions.Builder()
+                    .setPosition(milliseconds(state.optDouble("position",0))).build());
+            }
+        }
+        castState.setText("● Chromecast conectado · "+format.toUpperCase(java.util.Locale.ROOT)+
+            " · reloj de sala sincronizado");
+    }
+    private void loadCast(String expected,String url,String format,String title,JSONObject state){
+        CastSession session=castSession();
+        String actual=session==null?"":session.getSessionId()+":"+
+            state.optJSONObject("source").optLong("id",-1)+":"+
+            state.optLong("sourceEpoch",-1);
+        if(session==null||!session.isConnected()||!expected.equals(actual)){
+            castPending=false;castRetryAfter=System.currentTimeMillis()+2000;return;
+        }
+        RemoteMediaClient client=session.getRemoteMediaClient();
+        if(client==null){castPending=false;castRetryAfter=System.currentTimeMillis()+5000;return;}
+        try{
+            MediaMetadata meta=new MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE);
+            meta.putString(MediaMetadata.KEY_TITLE,title);
+            MediaInfo info=new MediaInfo.Builder(url)
+                .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+                .setContentType("webm".equals(format)?"video/webm":"video/mp4")
+                .setMetadata(meta).build();
+            client.load(new MediaLoadRequestData.Builder()
+                .setMediaInfo(info)
+                .setAutoplay(state.optBoolean("playing")&&!state.optBoolean("ended"))
+                .setCurrentTime(milliseconds(state.optDouble("position",0))).build())
+                .setResultCallback(result->{
+                    castPending=false;
+                    if(!active)return;
+                    if(result.getStatus().isSuccess()){
+                        castLoadedKey=expected;castSourceUrl=url;
+                        castCorrectionAt=System.currentTimeMillis();
+                        castState.setText("✓ Enviado al Chromecast · "+title);
+                    }else{
+                        castRetryAfter=System.currentTimeMillis()+10000;
+                        castState.setText("El receptor Cast rechazó el vídeo. Comprueba formato y acceso Wi-Fi.");
+                    }
+                });
+        }catch(RuntimeException error){
+            castPending=false;castRetryAfter=System.currentTimeMillis()+10000;
+            castState.setText("Error al cargar Cast: "+error.getMessage());
+        }
+    }
+    private void applyCastControl(String action,JSONObject state){
+        CastSession session=castSession();
+        if(session==null||!session.isConnected()||castLoadedKey.isEmpty())return;
+        RemoteMediaClient client=session.getRemoteMediaClient();
+        if(client==null||client.getMediaInfo()==null||
+            !castSourceUrl.equals(client.getMediaInfo().getContentId()))return;
+        castCorrectionAt=System.currentTimeMillis();
+        try{
+            switch(action){
+                case "play":client.play();break;
+                case "pause":client.pause();break;
+                case "seek":case "replay":
+                    client.seek(new MediaSeekOptions.Builder()
+                        .setPosition(milliseconds(state.optDouble("position",0)))
+                        .setResumeState(state.optBoolean("playing")?
+                            MediaSeekOptions.RESUME_STATE_PLAY:MediaSeekOptions.RESUME_STATE_PAUSE)
+                        .build());
+                    break;
+                default:break; // source change is loaded separately by syncCast().
+            }
+        }catch(RuntimeException e){castState.setText("Control Cast no disponible: "+e.getMessage());}
     }
     private void seek(int delta){
         if(lastState==null){Toast.makeText(this,"Esperando conexión",Toast.LENGTH_SHORT).show();return;}
@@ -340,7 +549,7 @@ public final class RemoteControlActivity extends Activity {
                     data.put("commandId",UUID.randomUUID().toString().replace("-",""));
                 }else if("display".equals(route))data.put("id",id);
                 JSONObject result=post("/api/"+route,data);
-                ui.post(()->{if(active)render(result);});
+                ui.post(()->{if(active){render(result);applyCastControl(operation,result);}});
             }catch(Exception e){
                 ui.post(()->{if(active)feedback.setText("Acción no completada: "+e.getMessage());});
             }
@@ -367,7 +576,7 @@ public final class RemoteControlActivity extends Activity {
                 }
                 final JSONObject view=result;
                 ui.post(()->{if(active){render(view);
-                    feedback.setText("✓ Continuidad activada: la TV retoma el reloj de sala.");
+                    feedback.setText("◷ Continuidad solicitada. Comprobando el reproductor de TV…");
                 }});
             }catch(Exception e){
                 ui.post(()->{if(active)feedback.setText("No se pudo continuar en TV: "+e.getMessage());});

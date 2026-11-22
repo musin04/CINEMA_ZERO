@@ -676,11 +676,12 @@ public final class MainActivity extends Activity {
         watchTogether.setOnClickListener(v->startOneTap());
         LinearLayout quickActions=new LinearLayout(this);
         quickActions.setOrientation(LinearLayout.HORIZONTAL);
-        Button receive=button("Unirme",false);
-        Button devices=button("Mis dispositivos",false);
+        Button receive=button("Unirme");
+        Button devices=button("Mis dispositivos");
         LinearLayout.LayoutParams leftQuick=new LinearLayout.LayoutParams(0,dp(54),1);
         LinearLayout.LayoutParams rightQuick=new LinearLayout.LayoutParams(0,dp(54),1);
         leftQuick.rightMargin=dp(5);rightQuick.leftMargin=dp(5);
+        styleButton(receive,false);styleButton(devices,false);
         quickActions.addView(receive,leftQuick);quickActions.addView(devices,rightQuick);
         feature.addView(quickActions);
         receive.setOnClickListener(v->startActivity(new Intent(this,TvRoomActivity.class)));

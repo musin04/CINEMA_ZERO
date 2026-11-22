@@ -1,0 +1,51 @@
+services:
+  signal:
+    image: node:22-alpine
+    restart: unless-stopped
+    working_dir: /app
+    read_only: true
+    user: "1000:1000"
+    env_file: .env
+    command: ["node", "server.mjs"]
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ./watch:/app/watch:ro
+    networks: [cinema_net]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 100
+    mem_limit: 256m
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [signal]
+    networks: [cinema_net]
+
+  coturn:
+    image: coturn/coturn:4.19.2-r0-alpine
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    entrypoint: ["/bin/sh", "/etc/cinema-entrypoint.sh"]
+    volumes:
+      - ./coturn/entrypoint.sh:/etc/cinema-entrypoint.sh:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 100
+    mem_limit: 256m
+
+networks:
+  cinema_net:
+
+volumes:
+  caddy_data:
+  caddy_config:

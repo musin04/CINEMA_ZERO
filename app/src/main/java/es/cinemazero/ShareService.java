@@ -517,15 +517,32 @@ public final class ShareService extends Service {
     @Override public void onDestroy() {
         if(activeService==this)activeService=null;
         preparingRoom=false;
+        // Invalidate any outstanding room/MediaProjection initialization before
+        // the serialized teardown. No permission token may be reused on restart.
         generation.incrementAndGet();
         liveGeneration.incrementAndGet();
-        stopEngineOnly();
         // Preserve the diagnostic error message if server startup failed.
         String status = getSharedPreferences("session", MODE_PRIVATE).getString("status", "");
         if ("EMITIENDO".equals(status) || status.startsWith("Preparando")) {
             state("DETENIDO", "");
         }
-        tasks.shutdownNow();
+        // Closing WebRTC/EGL, MediaProjection, mDNS and open sockets on Android's
+        // main thread can cause an ANR or a native teardown race. The previous
+        // shutdownNow() also discarded the pending stopLive() cleanup Runnable.
+        // The same serial executor that starts LIVE must always finish closing it.
+        try{
+            tasks.execute(()->{
+                try{stopEngineOnly();}
+                catch(RuntimeException|LinkageError cleanup){
+                    android.util.Log.e("CinemaLive","Service shutdown cleanup failed",cleanup);
+                }
+            });
+        }catch(java.util.concurrent.RejectedExecutionException alreadyStopped){
+            // This path is defensive; normal service destruction does not shut
+            // down the worker until its final teardown has been enqueued.
+            android.util.Log.w("CinemaLive","Room teardown worker already stopped");
+        }
+        tasks.shutdown();
         super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent) { return null; }

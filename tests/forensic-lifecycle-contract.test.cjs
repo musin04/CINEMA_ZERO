@@ -53,7 +53,7 @@ assert.match(bridge,/if\(closed\)\{live\.leave\(id\);return;\}/);
 assert.match(player,/try\{subtitleTasks\.execute\(\(\)->\{/);
 assert.match(player,/catch\(java\.util\.concurrent\.RejectedExecutionException stopped\)/);
 assert.match(player,/!isFinishing\(\)\&\&!isDestroyed\(\)/);
-assert.match(remote,/if\(isFinishing\(\)\|\|isDestroyed\(\)\|\|!active\)return;/);
+assert.match(remote,/if\(isFinishing\(\)\|\|isDestroyed\(\)\|\|!active\|\|!uiReady\)return;/);
 assert.match(remote,/active=false;[\s\S]*?ui\.removeCallbacks\(updater\);[\s\S]*?stopCastDiscovery\(\);/);
 assert.match(remote,/private void action\([\s\S]*?submitNetwork\(\(\)->\{/);
 assert.match(remote,/private void handoff\([\s\S]*?submitNetwork\(\(\)->\{/);

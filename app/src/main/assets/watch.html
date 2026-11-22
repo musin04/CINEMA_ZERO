@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080b12">
+<meta name="theme-color" content="#0c1117">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>__ROOM_TITLE__ — CINEMA ZERO</title>
 <style>
@@ -576,6 +576,138 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
 @media(min-width:731px){.hero{margin-bottom:16px!important}.hero p{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.cz-tab{transition:none}}
 body.theater-open .cz-nav{display:none!important}
+
+/* NEXUS 2.0 — Quiet graphite design system.
+   Visual layer only: original media elements, ids, JS events and room gates stay intact. */
+:root{
+ color-scheme:dark;
+ --void:#0c1117;--surface:#171f29;--surface2:#202a35;
+ --line:#303c49;--white:#eef3f7;--muted:#a5b5c3;
+ --violet:#d8e3eb;--aqua:#d8e3eb;--danger:#e6a9ad;
+ --radius:16px;
+ font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
+}
+html,body{background:#0c1117!important;color:var(--white)}
+body{font-size:14px;line-height:1.55}
+.app{max-width:1220px}
+.topbar{margin:0 0 17px;padding:0 0 16px;border-bottom:1px solid #2b3642}
+.identity{letter-spacing:.095em;font-size:12px;font-weight:800;color:#e8eff5}
+.mark{width:39px;height:39px;border-radius:11px;border:1px solid #d8e3eb;
+ background:#d8e3eb;color:#131b23;box-shadow:none;font-size:16px}
+.ver{font-size:10px;font-weight:700;background:#1a232d;border:1px solid #33404d;
+ color:#b9c7d2;letter-spacing:.06em;border-radius:7px}
+.hero{margin:0 0 12px;max-width:100%}
+.hero h1{margin:2px 0 4px;font-size:clamp(22px,3.1vw,34px);
+ font-weight:750;letter-spacing:-.04em;line-height:1.18}
+.hero p{color:#a5b5c3;font-size:13px}
+.kicker{font-size:10px;letter-spacing:.13em;color:#a5b5c3}
+.kicker::before{background:#526171;width:17px}
+.connection,.connection.online,.connection.offline{font-size:11px;font-weight:750;box-shadow:none;
+ background:#1b2630;border-color:#334452;color:#c7d5de;border-radius:8px}
+.connection::before{background:#9bb0c1;box-shadow:none}
+.connection.online::before{background:#a5ceb9;box-shadow:none}
+.connection.offline::before{background:#d99ca2;box-shadow:none}
+.cz-nav{position:sticky;top:0;z-index:80;margin:0 0 14px;padding:6px;
+ border:1px solid #303c49;border-radius:13px;background:#141c25f5;
+ box-shadow:0 8px 22px #0002;backdrop-filter:blur(16px);gap:4px}
+.cz-tab{min-height:51px;border-radius:9px;font-weight:650;color:#9daebe;font-size:11px;
+ transition:background-color .14s,color .14s}
+.cz-tab span:first-child{font-size:18px}
+.cz-tab.is-active{background:#293643;color:#f0f4f8;
+ box-shadow:inset 0 0 0 1px #485969}
+.cz-tab:focus-visible{outline:2px solid #d8e3eb;outline-offset:2px}
+.stage{background:#151c25!important;border:1px solid #303c49!important;
+ box-shadow:none!important;border-radius:16px!important;
+ padding:clamp(10px,1.65vw,18px)!important}
+.stage-head{margin-bottom:12px}
+.stage-dot{background:#a9c2d1;box-shadow:none}
+.stage-name{letter-spacing:0;font-weight:750;color:#eaf1f5}
+.stage-sub,.format{color:#9daebe}
+.mode-chip{border-radius:7px;border:1px solid #3b4955;background:#222c36;
+ color:#c3d0da;letter-spacing:.04em}
+.screen{border-radius:10px;box-shadow:none;background:#000}
+.overlay{background:#111923}
+.overlay-icon{color:#dae4eb}
+.overlay p{color:#b2bfcb}
+.btn,.btn-small,.queue-item button{border:1px solid #3a4856;background:#222d38;
+ color:#e7eff5;border-radius:9px;font-weight:700;
+ box-shadow:none;transition:background-color .14s,border-color .14s}
+.btn:hover,.btn-small:hover,.queue-item button:hover{background:#2d3b47}
+.btn-primary{background:#d8e3eb;border-color:#d8e3eb;color:#101820;
+ box-shadow:none!important;font-weight:750}
+.btn-primary:hover{background:#ecf2f6;border-color:#ecf2f6}
+.btn-quiet{background:#1b2630;border-color:#303f4d;color:#cbd6de}
+.btn:disabled,.queue-item button:disabled{opacity:.5}
+:where(button,input,select,a,[tabindex]):focus-visible,
+body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
+ outline:3px solid #dae5ed!important;outline-offset:3px!important;
+ box-shadow:0 0 0 5px #0c1117!important}
+.quality,select,input,.queue-host input,.gate-panel input{
+ background:#111922;color:#edf3f7;border:1px solid #3a4856;border-radius:9px}
+.seek{accent-color:#c5d5e0}
+.status,.status.warn{background:#1b2630;border:1px solid #35434f;border-radius:10px;
+ color:#cbd6df;box-shadow:none}
+.status .status-indicator{background:#b2c7d4;box-shadow:none}
+.status.warn{border-color:#78565d;color:#f0c6c8;background:#2b2026}
+.status.warn .status-indicator{background:#dba6aa}
+.stat,.info,.activation-card,.queue-section,.room-people,.live-section,.diag-panel,
+.cz-live-standby,.queue-section,.room-people,.live-section,.diag-panel,.info{
+ background:#171f29!important;border:1px solid #303c49!important;
+ border-radius:14px!important;box-shadow:none!important}
+.stat{padding:16px}
+.stat-label,.stat-value,.info p,.live-caption,.queue-heading p,.people-heading p{color:#aab9c7}
+.stat-value{color:#eef3f7}
+.queue-connection,.queue-connection.live{color:#bacad5;border-color:#3a4c5a}
+.queue-item{background:#1d2731;border:1px solid #34424f;border-radius:10px}
+.queue-item.current{background:#283643;border-color:#788e9d}
+.queue-item-title{color:#f0f4f7}
+.queue-item-format{color:#a5b6c4}
+.owner-tools,.person,.person.owner{background:#1e2934;border:1px solid #364754;color:#e1ebf2}
+.person .state-dot{background:#9fb6c5}
+.person.playing .state-dot{background:#9dcbb5}
+.person.blocked .state-dot,.person.error .state-dot{background:#dca6aa}
+.diag-cell,.diag-issues{background:#111923;border:1px solid #303c49;color:#d7e2e9}
+.live-actions button[aria-pressed=true],.controls button[aria-pressed=true]{outline:2px solid #dae4ed}
+.gate-panel{background:#171f29;border:1px solid #445363;border-radius:18px;
+ box-shadow:0 24px 90px #0009}
+.gate-mark{color:#cbd9e2}
+.gate-panel p,.gate-panel .gate-message{color:#afbecb}
+.gate-panel label{color:#e2ebf2}
+.activation-card{color:#e6eef4}
+.activation-copy small{color:#acbbc9}
+.about-link,a{color:#c7dbe7}
+.footer,.cz-muted{color:#8fa3b3!important}
+.source-mark{background:#27333e;color:#dce7ee;border-color:#3d4d59}
+.cz-empty-icon{color:#bbcdd9}
+body.theater-open .stage,.stage:fullscreen{
+ background:#000!important;border:0!important;border-radius:0!important;
+ box-shadow:none!important;padding:0!important}
+body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
+ background:#121923!important;border-top:1px solid #36424d!important}
+body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
+ background:#18202a!important;color:#c1cbd4!important}
+body.theater-open .stage .immersive-rail[aria-expanded=true],
+.stage:fullscreen .immersive-rail[aria-expanded=true]{background:#273540!important}
+body.tv-mode{background:#0c1117!important}
+.stage,.stat,.info,.connection::before{animation:none!important}
+@media(max-width:730px){
+ .app{padding:12px 12px calc(98px + env(safe-area-inset-bottom))!important}
+ .topbar{gap:7px;padding-bottom:11px;margin-bottom:11px}
+ .identity{font-size:11px}.mark{width:34px;height:34px;border-radius:9px}
+ .hero h1{font-size:clamp(20px,5vw,25px)}
+ .stage{padding:10px!important;border-radius:12px!important}
+ .cz-nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:80;
+   border:0;border-top:1px solid #303c49;border-radius:0;margin:0;
+   padding:6px max(5px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom))
+    max(5px,env(safe-area-inset-left));gap:2px;background:#131b24f7;
+   box-shadow:0 -8px 25px #0005}
+ .cz-tab{font-size:10px;min-height:56px}
+ .cz-tab span:first-child{font-size:19px}
+ .stage-name{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
 </style>
 </head>
 <body>
@@ -593,7 +725,7 @@ body.theater-open .cz-nav{display:none!important}
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">NEXUS 1.9</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">NEXUS 2.0</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">NEXUS · CINE COMPARTIDO MULTIDISPOSITIVO</div>

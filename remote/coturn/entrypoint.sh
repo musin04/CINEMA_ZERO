@@ -19,8 +19,8 @@ min-port=49160
 max-port=49200
 user-quota=4
 total-quota=12
-max-bps=8000000
-bps-capacity=40000000
+max-bps=600000
+bps-capacity=3000000
 stale-nonce=600
 no-loopback-peers
 no-multicast-peers

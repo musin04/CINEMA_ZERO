@@ -1,3 +1,13 @@
+# CINEMA ZERO NEXUS 1.8.0 — LIVE HORIZONTAL + EXPERIENCIA WEB
+
+**Versión 1.8.0 (versionCode 18).** La captura Android cambia de tamaño con la rotación de pantalla y con los cambios de ventana capturada en Android 14+. No solicita una segunda autorización MediaProjection. El visor web local y el remoto incorporan pantalla completa, intento de bloqueo horizontal, giro visual manual de 90°/180°/270°, ajuste Encajar/Rellenar, modo Picture-in-Picture cuando el navegador lo permita, estado de orientación/resolución y reconexión.
+
+**Importante:** bloquear la orientación de un dispositivo ajeno no siempre es posible por políticas del navegador; se ofrece alternativa de rotación manual. La señalización HTTPS remota permanece en Railway. TURN externo sigue sin activarse y el paso por redes muy restrictivas necesita proveedor de relay. No se ha demostrado reproducción entre dispositivos físicos ni captura de contenido protegido.
+
+[Auditoría técnica 1.8 y comprobaciones pendientes](docs/NEXUS_1_8_AUDIT.md).
+
+---
+
 # CINEMA ZERO NEXUS 1.7.0 — LIVE SHARE REMOTO ROBUSTO
 
 **VersionCode 17.** Corregido el bloqueo de candidatos ICE en lotes de más de 32, reintentos de ICE en el visor, detección del tipo de ruta (directa/relay) y servicio de credenciales temporales Cloudflare TURN opcional en backend. Tests contractuales, simulación de cliente web y pruebas de integración. La APK no puede romper el cifrado de contenidos DRM ni evitar todos los firewalls y restricciones del proveedor.

@@ -27,10 +27,13 @@ public final class NetAddresses {
                 // Do not advertise cellular or VPN addresses; guests could not reach them.
                 if (name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("tun") ||
                     name.startsWith("pdp") || name.startsWith("v4-") || name.startsWith("ipsec")) continue;
-                int priority = name.startsWith("ap") ? 0 :
-                               name.startsWith("wlan") ? 1 :
-                               name.startsWith("swlan") ? 2 :
+                // Connected Wi-Fi wins over a concurrently present hotspot AP.
+                int priority = (name.startsWith("wlan") || name.startsWith("wifi") ||
+                    name.startsWith("mlan") || name.startsWith("wlp")) ? 0 :
+                               name.startsWith("swlan") ? 1 :
+                               name.startsWith("ap") ? 2 :
                                name.startsWith("eth") ? 3 : 10;
+                if(priority==10)continue; // VPN, P2P and virtual NICs are not guest LANs.
                 Enumeration<InetAddress> addrs = nic.getInetAddresses();
                 while (addrs.hasMoreElements()) {
                     InetAddress addr = addrs.nextElement();

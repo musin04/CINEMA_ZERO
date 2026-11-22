@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ShareService extends Service {
     public static final String ACTION_START = "es.cinemazero.START";
     public static final String ACTION_STOP = "es.cinemazero.STOP";
+    public static final String ACTION_RECOVER = "es.cinemazero.RECOVER";
     public static final String ACTION_LIVE_START = "es.cinemazero.LIVE_START";
     public static final String ACTION_LIVE_STOP = "es.cinemazero.LIVE_STOP";
     public static final String ACTION_TV_DISCOVERY="es.cinemazero.TV_DISCOVERY";
@@ -35,6 +36,8 @@ public final class ShareService extends Service {
     private static final int NOTIF_ID = 731;
     private static final int PORT = 8765;
     private final ExecutorService tasks = Executors.newSingleThreadExecutor();
+    private static volatile ShareService activeService;
+    private volatile boolean preparingRoom;
     private RoomHttpServer roomServer;
     private RoomAdvertiser roomAdvertiser;
     private SharedRoom activeRoom;
@@ -45,8 +48,23 @@ public final class ShareService extends Service {
     private final AtomicInteger generation = new AtomicInteger();
     private final AtomicInteger liveGeneration = new AtomicInteger();
 
+    /** Only the live service may attest that its socket is really accepting connections. */
+    public static boolean isRoomServing(String token) {
+        ShareService service=activeService;
+        if(service==null||token==null||token.isEmpty())return false;
+        synchronized(service){
+            return service.activeRoom!=null&&token.equals(service.activeRoom.token)&&
+                service.roomServer!=null&&service.roomServer.isServing();
+        }
+    }
+    public static boolean isPreparingRoom() {
+        ShareService service=activeService;
+        return service!=null&&service.preparingRoom;
+    }
+
     @Override public void onCreate() {
         super.onCreate();
+        activeService=this;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(CHANNEL, "Sala CINEMA ZERO",
                 NotificationManager.IMPORTANCE_LOW);
@@ -55,9 +73,18 @@ public final class ShareService extends Service {
         }
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) return START_NOT_STICKY;
+        // Android may restart a START_STICKY foreground service without its old Intent.
+        // Recreate the LAN room; MediaProjection is NEVER resumed without consent.
+        if(intent==null){
+            if(!getSharedPreferences("session",MODE_PRIVATE).getBoolean("resumeRoom",false)){
+                stopSelf(startId);return START_NOT_STICKY;
+            }
+            intent=new Intent(this,ShareService.class).setAction(ACTION_RECOVER);
+        }
+        final Intent command=intent;
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
+            getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
             generation.incrementAndGet();
             liveGeneration.incrementAndGet();
             // Immediately inform the UI, but never close the HTTP/WebRTC
@@ -96,7 +123,7 @@ public final class ShareService extends Service {
             try{
                 startVisibleNotification(true);
                 tasks.execute(()->{
-                    try{startLive(intent,requestEpoch);}
+                    try{startLive(command,requestEpoch);}
                     catch(RuntimeException|LinkageError failure){
                         android.util.Log.e("CinemaLive","LIVE initialization failed",failure);
                         getSharedPreferences("session",MODE_PRIVATE).edit()
@@ -116,17 +143,33 @@ public final class ShareService extends Service {
             }
             return START_NOT_STICKY;
         }
-        if (!ACTION_START.equals(action)) return START_NOT_STICKY;
+        final boolean recovering=ACTION_RECOVER.equals(action);
+        if (!ACTION_START.equals(action)&&!recovering) return START_NOT_STICKY;
+        android.content.SharedPreferences previous=getSharedPreferences("session",MODE_PRIVATE);
+        if(recovering){
+            if(!previous.getBoolean("resumeRoom",false)){
+                stopSelf(startId);return START_NOT_STICKY;
+            }
+            if(isRoomServing(previous.getString("resumeToken",""))||preparingRoom)
+                return START_STICKY;
+        }
+        preparingRoom=true;
         try{startVisibleNotification();}
         catch(RuntimeException|LinkageError error){
             android.util.Log.e("CinemaLive","Room foreground startup failed",error);
+            preparingRoom=false;
+            previous.edit().putBoolean("resumeRoom",false).apply();
             state("ERROR: Android no permitió mantener la sala activa","");
             stopSelf(startId);
             return START_NOT_STICKY;
         }
-        final String kind = intent.getStringExtra(EXTRA_KIND);
-        final String path = intent.getStringExtra(EXTRA_PATH);
-        final String title = intent.getStringExtra(EXTRA_TITLE);
+        final String kind = recovering?previous.getString("resumeKind",null):intent.getStringExtra(EXTRA_KIND);
+        final String path = recovering?previous.getString("resumePath",null):intent.getStringExtra(EXTRA_PATH);
+        final String title = recovering?previous.getString("resumeTitle",null):intent.getStringExtra(EXTRA_TITLE);
+        final String previousToken=recovering?previous.getString("resumeToken",null):null;
+        final String previousPin=recovering?previous.getString("resumePin",null):null;
+        final String previousOwner=recovering?previous.getString("resumeOwnerSecret",null):null;
+        final boolean discoverTv=!recovering&&intent.getBooleanExtra(EXTRA_AUTO_TV_DISCOVERY,false);
         final int epoch = generation.incrementAndGet();
         state("Preparando sala…", "");
         tasks.execute(() -> {
@@ -143,7 +186,7 @@ public final class ShareService extends Service {
                     if (!f.getParentFile().equals(cache) || !f.getName().startsWith("cinema-video-")) {
                         throw new IOException("Solo se permiten archivos importados en la aplicación");
                     }
-                    newRoom = new SharedRoom(title, f, null);
+                    newRoom = new SharedRoom(title,f,null,previousToken,previousPin,previousOwner);
                 } else if ("demo".equals(kind)) {
                     // The beginner's LIVE room must survive Activity recreation/rotation.
                     // Prepare its bounded local placeholder within this foreground service.
@@ -163,9 +206,9 @@ public final class ShareService extends Service {
                         example.delete();
                         throw failure;
                     }
-                    newRoom = new SharedRoom(title,example,null);
+                    newRoom = new SharedRoom(title,example,null,previousToken,previousPin,previousOwner);
                 } else if ("url".equals(kind)) {
-                    newRoom = new SharedRoom(title, null, path);
+                    newRoom = new SharedRoom(title,null,path,previousToken,previousPin,previousOwner);
                 } else throw new IOException("Fuente de vídeo inválida");
                 String template;
                 try (InputStream input = getAssets().open("watch.html")) {
@@ -206,33 +249,47 @@ public final class ShareService extends Service {
                 server.start();
                 if (epoch != generation.get()) { server.close(); return; }
                 synchronized (this) { roomServer=server;activeRoom=newRoom; }
+                // Store only app-private recovery data. Cookies are deliberately not persisted.
+                // Rejoining clients reauthenticate with their existing private invitation PIN.
                 getSharedPreferences("session",MODE_PRIVATE).edit()
+                    .putBoolean("resumeRoom",true)
+                    .putString("resumeKind",kind)
+                    .putString("resumePath",path==null?"":path)
+                    .putString("resumeTitle",title==null?"":title)
+                    .putString("resumeToken",newRoom.token)
+                    .putString("resumePin",newRoom.access.pin)
+                    .putString("resumeOwnerSecret",newRoom.access.ownerSecret)
                     .putLong("tvDiscoverUntil",0).apply();
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
                 demoAttachedToActiveRoom=true;
                 // ONE TAP opt-in: advertise this routing token for five minutes.
                 // TV pairing still demands the private PIN; ownerSecret is never broadcast.
-                if(intent.getBooleanExtra(EXTRA_AUTO_TV_DISCOVERY,false))
+                if(discoverTv)
                     advertiseTvRoom();
                 getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putBoolean("live",false).remove("liveError").apply();
             } catch (Exception e) {
                 if (epoch == generation.get()) {
+                    getSharedPreferences("session",MODE_PRIVATE).edit()
+                        .putBoolean("resumeRoom",false).putBoolean("live",false).apply();
                     state("ERROR: " + e.getMessage(), "");
                     stopSelf();
                 }
             } finally {
+                preparingRoom=false;
                 // An interrupted or failed preparation must never leak copies
                 // into the cache, even if a newer request replaces this room.
                 if(!demoAttachedToActiveRoom&&createdDemo!=null)createdDemo.delete();
             }
         });
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     private void startVisibleNotification() { startVisibleNotification(false); }
     private void startVisibleNotification(boolean live) {
-        Intent open = new Intent(this, MainActivity.class);
+        // Return to the existing task instead of creating a duplicate activity.
+        Intent open = new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stopPending = PendingIntent.getService(this, 1,
@@ -425,10 +482,13 @@ public final class ShareService extends Service {
     }
     private void stopSharing() {
         stopEngineOnly();
+        getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
         state("DETENIDO", "");
         stopForeground(STOP_FOREGROUND_REMOVE);
     }
     @Override public void onDestroy() {
+        if(activeService==this)activeService=null;
+        preparingRoom=false;
         generation.incrementAndGet();
         liveGeneration.incrementAndGet();
         stopEngineOnly();

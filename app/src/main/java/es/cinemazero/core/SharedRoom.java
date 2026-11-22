@@ -10,7 +10,7 @@ import java.util.Iterator;
 /** Session state and source, no Android dependencies. */
 public final class SharedRoom {
     public final String token;
-    public final RoomAccess access=new RoomAccess();
+    public final RoomAccess access;
     public final String title;
     public final File localFile;
     public final String remoteUrl;
@@ -162,6 +162,16 @@ public final class SharedRoom {
     }
 
     public SharedRoom(String title, File localFile, String remoteUrl) {
+        this(title,localFile,remoteUrl,null,null,null);
+    }
+    /** Reattach the exact invitation and owner identity after a service-only restart. */
+    public SharedRoom(String title,File localFile,String remoteUrl,
+                      String previousToken,String previousPin,String previousOwnerSecret) {
+        if(previousToken!=null&&!previousToken.matches("[0-9a-f]{40}"))
+            throw new IllegalArgumentException("Token de sala no válido");
+        if(previousToken==null&&(previousPin!=null||previousOwnerSecret!=null))
+            throw new IllegalArgumentException("Credenciales sin token");
+        this.access=previousToken==null?new RoomAccess():new RoomAccess(previousPin,previousOwnerSecret);
         if ((localFile == null) == (remoteUrl == null)) {
             throw new IllegalArgumentException("Define exactamente una fuente de vídeo");
         }
@@ -180,7 +190,7 @@ public final class SharedRoom {
         new SecureRandom().nextBytes(secret);
         StringBuilder key = new StringBuilder(40);
         for (byte b : secret) key.append(String.format(Locale.US, "%02x", b & 0xff));
-        this.token = key.toString();
+        this.token = previousToken==null?key.toString():previousToken;
     }
 
     private double positionNow() {

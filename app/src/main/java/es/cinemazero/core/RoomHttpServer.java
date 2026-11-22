@@ -15,7 +15,7 @@ public final class RoomHttpServer implements AutoCloseable {
     private final ExecutorService pool = new ThreadPoolExecutor(12, 24, 30, TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(40), new ThreadPoolExecutor.AbortPolicy());
     private volatile boolean running;
-    private ServerSocket listening;
+    private volatile ServerSocket listening;
     private Thread listener;
     private final byte[] hlsPlayer;
     private volatile byte[] dashPlayer=new byte[0];
@@ -74,6 +74,11 @@ public final class RoomHttpServer implements AutoCloseable {
         }, "cinema-zero-http-accept");
         listener.setDaemon(true);
         listener.start();
+    }
+    /** Bounded readiness signal, never infer an open socket from stored preferences. */
+    public boolean isServing() {
+        ServerSocket bound=listening;
+        return running && bound!=null && bound.isBound() && !bound.isClosed();
     }
     public int port() { return listening == null ? requestedPort : listening.getLocalPort(); }
     public String path() { return "/room/" + room.token; }

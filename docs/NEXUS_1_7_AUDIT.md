@@ -13,6 +13,7 @@ Fecha: 22/11/2026. Alcance: aplicación Android, servidor HTTPS para LIVE SHARE 
 | **Alto: NAT simétrico / redes restrictivas** | STUN público, ningún relay configurado en Railway | Integración servidor de credenciales efímeras Cloudflare TURN, además de coturn VPS opcional | Contratos con API Cloudflare simulada; falta cuenta real/relay físico |
 | **Alto: claves permanentes TURN** | Solo coturn HMAC; Cloudflare no interoperable | Clave del proveedor solo en variables Railway; API emite credenciales cliente de 4 h; URL permitidas restringidas | Test Cloudflare con clave privada falsa y lista maliciosa |
 | **Medio: abuso de PIN por cabeceras IP** | El servicio confiaba en X-Forwarded-For sin separar modo proxy y socket | Modo seguro por defecto basado en socket, opción X-Real-IP solamente con proxy de confianza | Regresión con cabeceras XFF falsificadas |
+| **Medio: coste por credenciales no revocadas** | Un invitado podía seguir utilizando credenciales TURN vigentes después de salir | Revocación Cloudflare best-effort al salir, cerrar sala o expirar la sesión; TTL 4h como tope si falla el proveedor | Test de revocación con API simulada |
 | **Alto: provider TURN falla** | Sin interfaz para detectar fallo de expedición | HTTP 503 y no reservar plaza de espectador si TURN configurado no puede emitir credencial | Test de indisponibilidad del proveedor |
 | **Medio: compilación y regresiones** | Versión Android 1.6.0 | versionCode 17, 1.7.0, pruebas y artefactos separados por CI | GitHub Actions verde necesario antes del merge |
 

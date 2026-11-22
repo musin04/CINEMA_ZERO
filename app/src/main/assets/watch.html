@@ -1051,7 +1051,7 @@ function updateLiveLayout(){
   }
  }
  el('livePictureInfo').textContent=liveVideo.videoWidth&&liveVideo.videoHeight?
-  'Imagen '+w+' × '+h+' · '+(sideways?h>w:w<h?'Vertical':'Horizontal')+
+  'Imagen '+w+' × '+h+' · '+((sideways?h>w:w<h)?'Vertical':'Horizontal')+
   (liveRotation?' · Giro local '+liveRotation+'°':''):
   'Esperando fotogramas del directo';
 }

@@ -1,3 +1,13 @@
+# CINEMA ZERO NEXUS 2.2.0 — SALA VIVA
+
+**Nueva funcionalidad social real para las salas LAN.** La sala incorpora chat de grupo privado, reacciones ❤️ 😂 👏 😮 🔥 durante la película, avisos de nuevos mensajes y moderación para el anfitrión. Los eventos viajan por el WebSocket local autenticado y se respaldan por HTTP, sin usar cuentas, bases de datos o servidores de pago. Los invitados solo participan después del PIN; cada sesión está limitada contra spam. El anfitrión dispone de un acceso directo en Android.
+
+**Límites:** solo salas LAN (no el servidor remoto de Railway), historial temporal en memoria, sin cifrado extremo a extremo, validación física pendiente. La firma Debug puede impedir actualizar sobre instalaciones firmadas de otro modo.
+
+[Especificaciones, seguridad y pruebas de Sala Viva 2.2](docs/NEXUS_2_2_SALA_VIVA.md).
+
+---
+
 # CINEMA ZERO NEXUS 2.1.0 — EXPERIENCIA REDISEÑADA
 
 **Versión Android 2.1.0 (versionCode 22).** No es otro retoque de colores. El flujo se ha reestructurado en **Inicio / Mi sesión / Directo / Más**, con una única sesión guiada **Elegir → Crear → Invitar** y un selector exclusivo **Archivo / Enlace**. La sala web reúne lista e invitados en «Mi sala» y ofrece accesos directos desde el reproductor; el visor remoto solicita el PIN antes de mostrar el vídeo. Los controles anteriores se conservan, sin cambiar WebRTC, sincronización, PIN ni formatos.

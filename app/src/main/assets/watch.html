@@ -1011,6 +1011,7 @@ const el=id=>document.getElementById(id);
   // Saved tabs from earlier builds are mapped into the new combined area.
   if(screen==='queue'||screen==='people')screen='party';
   if(!Object.prototype.hasOwnProperty.call(czScreens,screen))screen='player';
+  if(screen==='info'&&currentScreen!=='info')showInfoCategory(null);
   if(screen!=='player'&&focusActive)exitCinema();
   for(const [destination,ids] of Object.entries(czScreens)){
    for(const id of ids)el(id).classList.toggle('cz-not-current',destination!==screen);
@@ -1028,6 +1029,30 @@ const el=id=>document.getElementById(id);
   el(czTabButtons[name]).onclick=()=>cinemaScreen(name);
  el('openParty').onclick=()=>cinemaScreen('party');
  el('openDirect').onclick=()=>cinemaScreen('live');
+ /** One focused option panel. Reuses the same technical views and their listeners. */
+ function showInfoCategory(category){
+  const groups={quality:['statsSection'],diagnostics:['diagLauncher','diagPanel'],
+   help:['infoDetails']};
+  el('infoDashboard').hidden=category!==null;
+  el('infoBack').hidden=category===null;
+  for(const [name,ids] of Object.entries(groups))
+   for(const id of ids)
+    el(id).classList.toggle('cz-detail-hidden',category!==name);
+  if(window.scrollTo)window.scrollTo({top:0,behavior:'instant'});
+ }
+ el('infoQuality').onclick=()=>showInfoCategory('quality');
+ el('infoDiagnostics').onclick=()=>{
+  showInfoCategory('diagnostics');
+  if(el('diagPanel').hidden&&typeof el('diagToggle').onclick==='function')
+   el('diagToggle').onclick();
+ };
+ el('infoHelp').onclick=()=>showInfoCategory('help');
+ el('infoTV').onclick=()=>{
+  if(typeof el('tvModeToggle').onclick==='function')el('tvModeToggle').onclick();
+  showInfoCategory(null);
+ };
+ el('infoBackButton').onclick=()=>showInfoCategory(null);
+ showInfoCategory(null);
 
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');

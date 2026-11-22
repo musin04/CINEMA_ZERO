@@ -744,7 +744,7 @@ public final class MainActivity extends Activity {
         guide.addView(text("Wi-Fi, Android TV y herramientas adicionales están en Opciones.",12,CZ_MUTED));
         // Prioritize operational status instead of a large promotional hero.
         body.removeView(overview);
-        body.addView(0,overview);
+        body.addView(overview,0);
 
         // Always-visible bottom destinations. Content is never created twice.
         LinearLayout bottom=new LinearLayout(this);

@@ -1969,32 +1969,46 @@ async function sendLiveCandidate(candidate,id=livePeerId){
 }
 async function pollLive(){
  if(!livePc||livePolling)return;
- const peer=livePc,id=livePeerId;
+ const peer=livePc,id=livePeerId,attempt=liveGeneration;
+ const current=()=>liveGeneration===attempt&&livePc===peer&&livePeerId===id;
  livePolling=true;
  try{
-  const response=await fetch('/api/live/'+token+'?op=poll&id='+encodeURIComponent(livePeerId),
+  const response=await fetch('/api/live/'+token+'?op=poll&id='+encodeURIComponent(id),
    {cache:'no-store'});
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
-  if(livePc!==peer||livePeerId!==id)return; // Late answer from a previous join.
-  if(!data.active||data.missing){leaveLive(false);liveState('El directo terminó o caducó. Vuelve a entrar.');return}
+  if(!current())return;
+  if(!data.active||data.missing){
+   leaveLive(true);
+   if(data.active&&!liveOptedOut){
+    liveAutoRetryAt=Date.now()+900;
+    liveState('Recuperando la conexión del directo…');
+   }else liveState('El directo terminó. Vuelve a entrar cuando el anfitrión comparta pantalla.');
+   return;
+  }
   if(data.answer&&!liveAnswerSet){
-   await livePc.setRemoteDescription({type:'answer',sdp:atob(data.answer)});
+   await peer.setRemoteDescription({type:'answer',sdp:atob(data.answer)});
+   if(!current())return;
    liveAnswerSet=true;
-   for(const ice of livePendingRemote)await livePc.addIceCandidate(ice).catch(()=>{});
+   for(const ice of livePendingRemote){
+    if(!current())return;
+    await peer.addIceCandidate(ice).catch(()=>{});
+   }
    livePendingRemote=[];
   }
   if(Array.isArray(data.candidates)){
    for(const candidate of data.candidates){
+    if(!current())return;
     const ice={candidate:atob(candidate.data),sdpMid:candidate.mid||null,
      sdpMLineIndex:Number(candidate.line)};
-    if(liveAnswerSet)await livePc.addIceCandidate(ice).catch(()=>{});
-    else livePendingRemote.push(ice);
+    if(liveAnswerSet)await peer.addIceCandidate(ice).catch(()=>{});
+    else if(livePendingRemote.length<128)livePendingRemote.push(ice);
    }
   }
-  if(data.connected)liveState('● WebRTC conectado');
- }catch(e){liveState('Sin señalización LIVE: '+String(e.message||e));}
- finally{livePolling=false}
+  if(current()&&data.connected&&!liveReceivedFirstFrame)
+   liveState('● Conectado · preparando primera imagen…');
+ }catch(e){if(current())liveState('Sin señalización LIVE: '+String(e.message||e));}
+ finally{if(current())livePolling=false}
 }
 async function joinLive(automatic=false){
  if(livePc){

@@ -32,7 +32,10 @@ public final class RoomHttpServer implements AutoCloseable {
     private final RoomSocketBridge sockets;
     private final CastTickets castTickets=new CastTickets();
     private volatile LiveSession liveSession;
-    public void setLiveSession(LiveSession session){this.liveSession=session;}
+    public synchronized void setLiveSession(LiveSession session){
+        this.liveSession=session;
+        if(session==null)room.access.clearLivePeers();
+    }
     private boolean isHls(){return "hls".equals(room.currentSource().format);}
     private boolean isDash(){return "dash".equals(room.currentSource().format);}
     private boolean isYoutube(){return "youtube".equals(room.currentSource().format);}
@@ -276,19 +279,24 @@ public final class RoomHttpServer implements AutoCloseable {
                     if(form==null||!validLiveId(form.get("id"))){
                         respondText(output,400,"Bad Request","Señalización inválida");return;
                     }
-                    if(bridge==null){
+                    if(bridge==null&&!"leave".equals(form.get("action"))){
                         respondText(output,409,"Conflict","El anfitrión no está compartiendo pantalla");return;
                     }
                     try{
                         String action=form.get("action"),id=form.get("id");
                         if("offer".equals(action)){
                             room.access.bindLivePeer(headers.get("cookie"),id);
-                            String data=form.get("data");
+                            try{
+                                String data=form.get("data");
                             if(data==null||data.length()>14000)throw new IllegalArgumentException("SDP grande");
                             String sdp=decodeLive(data,10000);
                             if(!sdp.contains("v=0")||!sdp.contains("m=video"))
                                 throw new IllegalArgumentException("SDP inválido");
                             bridge.offer(id,sdp);
+                            }catch(RuntimeException failure){
+                                room.access.removeLivePeer(headers.get("cookie"),id);
+                                throw failure;
+                            }
                         }else if("ice".equals(action)){
                             room.access.requireLivePeer(headers.get("cookie"),id);
                             String mid=form.getOrDefault("mid","");
@@ -299,7 +307,8 @@ public final class RoomHttpServer implements AutoCloseable {
                             bridge.candidate(id,mid,line,decodeLive(form.get("data"),2048));
                         }else if("leave".equals(action)){
                             room.access.requireLivePeer(headers.get("cookie"),id);
-                            bridge.leave(id);room.access.removeLivePeer(headers.get("cookie"),id);
+                            if(bridge!=null)bridge.leave(id);
+                            room.access.removeLivePeer(headers.get("cookie"),id);
                         }
                         else throw new IllegalArgumentException("Acción inválida");
                         respondBytes(output,200,"OK","application/json",

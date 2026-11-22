@@ -4,86 +4,110 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>CINEMA ZERO · Sala remota LIVE</title>
+<meta name="theme-color" content="#0c1117">
+<title>CINEMA ZERO · LIVE remoto</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#070b16;color:#eef2ff}
+:root{
+ color-scheme:dark;--bg:#0c1117;--surface:#171f29;--raised:#202a35;
+ --line:#303c49;--text:#eef3f7;--muted:#aab9c7;--accent:#d8e3eb;
+ font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ background:var(--bg);color:var(--text)
+}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 60% 0,#22285c 0%,#090d1c 60%,#050812 100%)}
-main{max-width:1040px;margin:auto;padding:20px}
-h1{font-size:clamp(28px,5vw,46px);margin:5px 0 10px}
-p{color:#aab9d8;line-height:1.5}
-.banner{font-size:12px;letter-spacing:.18em;color:#aeb2ff;font-weight:800}
-.stage{position:relative;aspect-ratio:16/9;background:#010204;border:1px solid #34486d;border-radius:20px;overflow:hidden;display:flex;justify-content:center;align-items:center}
-.stage:fullscreen,.stage.theater{width:100vw;height:100dvh;max-width:none;max-height:none;aspect-ratio:auto!important;border:0;border-radius:0;background:#000}
-.stage.theater{position:fixed;inset:0;z-index:9999}
+html{background:var(--bg)}
+body{margin:0;min-height:100dvh;background:var(--bg);line-height:1.52}
+main{width:min(100%,1100px);margin:auto;padding:clamp(12px,2.5vw,28px)}
+.remote-header{display:flex;justify-content:space-between;align-items:center;
+ gap:16px;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.banner{font-size:11px;letter-spacing:.11em;color:var(--muted);font-weight:750}
+h1{font-size:clamp(23px,3.5vw,34px);letter-spacing:-.045em;
+ margin:5px 0 3px;line-height:1.2;font-weight:750}
+p{font-size:13px;line-height:1.6;color:var(--muted);margin:4px 0}
+.header-chip{border:1px solid #3a4b58;background:#1a252f;color:#c9d5df;
+ border-radius:8px;padding:8px 11px;font-size:11px;font-weight:700;white-space:nowrap}
+.stage{position:relative;display:flex;justify-content:center;align-items:center;
+ width:100%;aspect-ratio:16/9;max-height:75dvh;background:#000;
+ border:1px solid #36414c;border-radius:14px;overflow:hidden}
+video{height:100%;width:100%;object-fit:contain;display:block;background:#000}
 .stage.cover video{object-fit:cover}
-.stage.manual-rotate video{position:absolute;top:50%;left:50%;width:var(--rotated-width,100%);height:var(--rotated-height,100%);transform:translate(-50%,-50%) rotate(var(--rotation,90deg));transform-origin:center}
-.stage .close-screen{display:none;position:absolute;z-index:3;right:12px;top:12px;border-radius:99px;background:#1b2642e8;color:white;padding:7px 14px;min-height:44px}
+.stage.manual-rotate video{position:absolute;top:50%;left:50%;
+ width:var(--rotated-width,100%);height:var(--rotated-height,100%);
+ transform:translate(-50%,-50%) rotate(var(--rotation,90deg));transform-origin:center}
+.stage:fullscreen,.stage.theater{width:100vw;height:100dvh;max-width:none;
+ max-height:none;aspect-ratio:auto!important;border:0;border-radius:0;background:#000}
+.stage.theater{position:fixed;inset:0;z-index:9999}
+.stage .close-screen{display:none;position:absolute;z-index:3;right:12px;top:12px;
+ border-radius:8px;background:#1e2934e8;color:var(--text);
+ padding:8px 14px;min-height:44px;border:1px solid #4a5965}
 .stage:fullscreen .close-screen,.stage.theater .close-screen{display:block}
 body.remote-theater{overflow:hidden}
-video{height:100%;width:100%;object-fit:contain;display:block}
-.status{position:absolute;bottom:12px;left:12px;right:12px;text-align:center;background:#091020d9;border-radius:11px;padding:8px;color:#ced5f2;pointer-events:none}
-.panel{background:#141c32;border:1px solid #324364;padding:20px;border-radius:18px;margin-top:15px}
-.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.controls button[aria-pressed=true]{outline:2px solid #89e4ff;outline-offset:1px}
-.live-data{font-variant-numeric:tabular-nums;color:#b6c6e4;margin-top:10px}
-label{display:block;font-weight:650;margin-bottom:9px}
-input{background:#090f20;border:1px solid #516088;color:white;padding:12px 14px;border-radius:10px;font:inherit;max-width:200px}
-button{background:#8b8cfb;color:#11142b;border:0;border-radius:12px;padding:12px 20px;min-height:48px;font:inherit;font-weight:750;cursor:pointer}
-button.secondary{background:#283752;color:#f4f6ff}
+.status{position:absolute;bottom:12px;left:12px;right:12px;
+ text-align:center;background:#121a24e9;border:1px solid #303d49;
+ border-radius:9px;padding:9px 11px;color:#d2dde5;font-size:12px;
+ pointer-events:none;overflow-wrap:anywhere}
+.panel{background:var(--surface);border:1px solid var(--line);
+ padding:clamp(15px,2vw,22px);border-radius:14px;margin-top:14px}
+.controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+label{display:block;font-weight:700;margin-bottom:9px;font-size:13px;color:#d6e0e7}
+input{background:#0f171f;border:1px solid #41515f;color:var(--text);
+ padding:12px 14px;border-radius:9px;font:inherit;max-width:200px;min-height:48px;
+ font-variant-numeric:tabular-nums}
+button{background:var(--accent);color:#101820;border:1px solid var(--accent);
+ border-radius:9px;padding:11px 17px;min-height:47px;font:inherit;
+ font-size:13px;font-weight:750;cursor:pointer;touch-action:manipulation;
+ transition:background-color .15s,border-color .15s}
+button:hover{background:#edf3f7;border-color:#edf3f7}
+button.secondary{background:#232e39;border:1px solid #3c4a57;color:#e8eff4}
+button.secondary:hover{background:#31404d}
 button:disabled{opacity:.5;cursor:not-allowed}
-button:focus-visible,input:focus-visible{outline:3px solid #e8bfff;outline-offset:3px}
-small{display:block;color:#95a6c8;margin-top:9px}
+button:focus-visible,input:focus-visible,summary:focus-visible{
+ outline:3px solid #d8e3eb;outline-offset:3px}
+.controls button[aria-pressed=true]{outline:2px solid #d8e3eb;outline-offset:1px}
+small{display:block;color:var(--muted);margin-top:9px;font-size:12px;line-height:1.6}
 [hidden]{display:none!important}
-@media(max-width:600px){main{padding:12px}.stage{max-height:72dvh}}
-
-/* CINEMA ZERO 1.9 — Compact video-first remote theater. */
-:root{background:#07131c;color:#effbff}
-body{background:linear-gradient(155deg,#07131c 0%,#0c1e2d 54%,#071018 100%)}
-main{max-width:1120px;padding:clamp(10px,2.1vw,24px)}
-.remote-header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 16px}
-.remote-header h1{margin:5px 0;font-size:clamp(20px,3vw,34px);letter-spacing:-.035em}
-.remote-header p{font-size:13px;margin:4px 0;max-width:600px}
-.banner{color:#7ce1d7;letter-spacing:.14em}
-.header-chip{background:#163a3c;border:1px solid #2c6968;color:#b0f2e6;border-radius:999px;
- padding:9px 12px;font-size:11px;font-weight:800;white-space:nowrap}
-.stage{border-radius:17px;border-color:#2a5261;background:#000;aspect-ratio:16/9;max-height:75dvh}
-.panel{background:#112332;border-color:#2a4960;box-shadow:0 5px 25px #01050b30}
-.control-panel{padding:14px}
-.control-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.control-heading strong{font-size:14px}.control-heading small{margin:4px 0 8px;font-size:11px}
-button{background:#7de7d8;color:#06202b;border-radius:11px;min-height:46px}
-button.secondary{background:#1e3747;color:#e7f9fc;border:1px solid #2c5161}
-.primary-controls{display:grid;grid-template-columns:2fr 1.5fr .65fr;gap:8px}
-.primary-controls button{width:100%;padding:8px}
-.options-menu{margin-top:13px;border-top:1px solid #2a4554;padding-top:10px}
-.options-menu summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;
- color:#a9d2dc;font-weight:720;font-size:13px;min-height:43px;padding:7px 12px;
- border-radius:10px;background:#0d1c2b}
-.options-menu summary:focus-visible{outline:3px solid #b6f9ef}
-.options-menu[open] summary{background:#18414a;color:#e2fcff}
-.options-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-.options-grid button{width:100%;font-size:13px}
-#gate{max-width:650px;margin:14px auto}#gate .controls{gap:8px}
-#gate input{flex:1;max-width:none;min-width:90px}
+.live-data{font-variant-numeric:tabular-nums;color:#aab9c7;margin-top:4px}
+.control-panel{padding:clamp(14px,2vw,20px)}
+.control-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;
+ margin-bottom:14px}
+.control-heading strong{font-size:15px;color:#edf2f6;font-weight:750}
+.control-heading small{font-size:11px;margin:5px 0 0}
+.primary-controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.5fr) minmax(0,.65fr);gap:8px}
+.primary-controls button{width:100%;padding-inline:8px}
+.options-menu{margin-top:15px;border-top:1px solid var(--line);padding-top:12px}
+.options-menu summary{display:flex;align-items:center;justify-content:space-between;
+ cursor:pointer;color:#d0dce4;font-weight:700;font-size:13px;min-height:45px;
+ padding:8px 11px;border-radius:9px;background:#1e2934}
+.options-menu summary:hover,.options-menu[open] summary{background:#2b3945}
+.options-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;margin:12px 0}
+.options-grid button{width:100%;min-width:0;font-size:12px}
+#gate{max-width:650px;margin:14px auto}
+#gate .controls{gap:8px}#gate input{flex:1;max-width:none;min-width:90px}
 @media(max-width:680px){
- .remote-header{margin:0 0 9px}
+ main{padding:12px}
+ .remote-header{margin-bottom:12px;padding-bottom:12px}
  .remote-header p{display:none}
- .remote-header h1{font-size:20px}
- .stage{border-radius:11px;max-height:66dvh}
- .control-panel{padding:12px}
+ .remote-header h1{font-size:21px}
+ .stage{border-radius:10px;max-height:68dvh}
+ .header-chip{font-size:10px;padding:7px 9px}
  .primary-controls{grid-template-columns:1fr 1fr}
  .primary-controls #activate{grid-column:span 2}
  .options-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .header-chip{font-size:10px;padding:7px 9px}
+ .panel{border-radius:11px}
 }
-@media(max-width:370px){.options-grid{grid-template-columns:1fr}}
-
+@media(max-width:370px){
+ .options-grid{grid-template-columns:1fr}
+ #gate .controls{flex-direction:column;align-items:stretch}
+ #gate input{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{transition:none!important;animation:none!important}
+}
 </style>
 </head>
 <body>
 <main>
-<header class="remote-header"><div><div class="banner">CINEMA ZERO NEXUS · 1.9</div><h1>Sala LIVE remota</h1><p>Vídeo privado desde cualquier red compatible · acceso protegido por PIN.</p></div><div class="header-chip">● WEBRTC</div></header>
+<header class="remote-header"><div><div class="banner">CINEMA ZERO NEXUS · 2.0</div><h1>Sala LIVE remota</h1><p>Vídeo privado desde cualquier red compatible · acceso protegido por PIN.</p></div><div class="header-chip">● WEBRTC</div></header>
 <div class="stage" id="stage"><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
 <section class="panel" id="gate">
 <label for="pin">PIN de seis cifras</label>

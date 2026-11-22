@@ -249,6 +249,11 @@ public final class ShareService extends Service {
                             library.write(block, 0, count);
                         }
                         hlsPlayer = library.toByteArray();
+                    }catch(java.io.FileNotFoundException decoderMissing){
+                        // The optional browser HLS decoder is injected by CI or
+                        // the local build script. A direct Android Studio build
+                        // must not prevent MP4, demo rooms or LIVE sharing.
+                        android.util.Log.w("CinemaLive","HLS.js bundle unavailable; continuing with other formats");
                     }
                 }
                 RoomHttpServer server = new RoomHttpServer(newRoom, PORT, template, hlsPlayer);

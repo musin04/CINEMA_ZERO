@@ -32,5 +32,5 @@ assert.match(main,/actionEpoch!=lanActionEpoch\.get\(\)/);
 assert.match(main,/currentTab!=originTab\|\|currentSessionStep!=originStep/);
 assert.match(main,/if\(selected!=currentTab\)lanActionEpoch\.incrementAndGet\(\)/);
 assert.match(main,/if\(step!=currentSessionStep\)lanActionEpoch\.incrementAndGet\(\)/);
-assert.match(read('app/build.gradle'),/versionName '3\.2\.6'/);
+assert.match(read('app/build.gradle'),/versionName '3\.2\.7'/);
 console.log('PASS owner local control: loopback, no browser, no duplicate activity, and guarded lifecycle');

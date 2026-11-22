@@ -67,7 +67,11 @@ public final class MainActivity extends Activity {
     private LinearLayout[] navigationPages;
     private TextView[] navigationTabs;
     private ScrollView navigationScroll;
-    private TextView headerStatus,homeStatus;
+    private TextView headerStatus,homeStatus,sessionSummary;
+    private LinearLayout[] sessionSteps;
+    private TextView[] sessionTabs;
+    private int currentTab=0,currentSessionStep=0;
+    private static final String[] MAIN_AREAS={"Inicio","Mi sesión","En directo","Más"};
 
     private ImageView qrView;
     private String qrUrl;
@@ -258,18 +262,57 @@ public final class MainActivity extends Activity {
                 tab.setSelected(active);
             }
         }
+        currentTab=selected;
         if(navigationScroll!=null)navigationScroll.scrollTo(0,0);
         getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("tab",selected).apply();
     }
+    /** A guided flow that preserves actual forms, state and listeners between steps. */
+    private void showSessionStep(int step){
+        if(sessionSteps==null||step<0||step>=sessionSteps.length)return;
+        currentSessionStep=step;
+        for(int i=0;i<sessionSteps.length;i++){
+            boolean active=i==step;
+            sessionSteps[i].setVisibility(active?View.VISIBLE:View.GONE);
+            sessionTabs[i].setSelected(active);
+            sessionTabs[i].setTextColor(active?CZ_PRIMARY_INK:CZ_MUTED);
+            sessionTabs[i].setBackground(rounded(active?CZ_ACCENT:CZ_RAISED,
+                active?CZ_ACCENT:CZ_BORDER_SOFT,11));
+        }
+        if(navigationScroll!=null)navigationScroll.scrollTo(0,0);
+        getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("sessionStep",step).apply();
+    }
+    private void showSession(int step){showTab(1);showSessionStep(step);}
+    /** Reuse the existing widgets: their event listeners and state never get copied. */
+    private void moveControl(LinearLayout target,View control){
+        android.view.ViewGroup previous=(android.view.ViewGroup)control.getParent();
+        if(previous==null)throw new IllegalStateException("Missing control parent");
+        android.view.ViewGroup.LayoutParams old=control.getLayoutParams();
+        previous.removeView(control);
+        LinearLayout.LayoutParams lp=old instanceof LinearLayout.LayoutParams?
+            new LinearLayout.LayoutParams((LinearLayout.LayoutParams)old):
+            new LinearLayout.LayoutParams(-1,-2);
+        if(lp.bottomMargin==0)lp.bottomMargin=dp(8);
+        target.addView(control,lp);
+    }
+    @Override public void onBackPressed(){
+        if(currentTab==1&&currentSessionStep>0){showSessionStep(currentSessionStep-1);return;}
+        if(currentTab!=0){showTab(0);return;}
+        super.onBackPressed();
+    }
     private void openNavigationMenu(View anchor){
         PopupMenu menu=new PopupMenu(this,anchor);
-        String[] names={"Inicio","Contenido","Sala e invitaciones","LIVE y remoto","Opciones y TV"};
-        for(int i=0;i<names.length;i++)menu.getMenu().add(0,i,i,names[i]);
-        menu.getMenu().add(0,10,7,"Abrir receptor Android TV");
-        menu.getMenu().add(0,11,8,"Ajustes Wi-Fi / punto de acceso");
+        for(int i=0;i<MAIN_AREAS.length;i++)menu.getMenu().add(0,i,i,MAIN_AREAS[i]);
+        menu.getMenu().add(0,20,5,"Elegir contenido");
+        menu.getMenu().add(0,21,6,"Crear o detener sala");
+        menu.getMenu().add(0,22,7,"Invitar personas");
+        menu.getMenu().add(0,10,8,"Abrir receptor Android TV");
+        menu.getMenu().add(0,11,9,"Ajustes Wi-Fi / punto de acceso");
         menu.setOnMenuItemClickListener(item->{
             int id=item.getItemId();
-            if(id>=0&&id<5){showTab(id);return true;}
+            if(id>=0&&id<MAIN_AREAS.length){showTab(id);return true;}
+            if(id==20){showSession(0);return true;}
+            if(id==21){showSession(1);return true;}
+            if(id==22){showSession(2);return true;}
             if(id==10){
                 Intent guest=new Intent(this,TvRoomActivity.class);
                 if(currentRoomUrl!=null)guest.setData(Uri.parse(currentRoomUrl));
@@ -325,8 +368,8 @@ public final class MainActivity extends Activity {
         navigationScroll.setFillViewport(true);
         navigationScroll.setVerticalScrollBarEnabled(false);
         FrameLayout centered=new FrameLayout(this),deck=new FrameLayout(this);
-        navigationPages=new LinearLayout[5];
-        for(int i=0;i<5;i++){
+        navigationPages=new LinearLayout[4];
+        for(int i=0;i<navigationPages.length;i++){
             LinearLayout page=new LinearLayout(this);
             page.setOrientation(LinearLayout.VERTICAL);
             page.setPadding(dp(16),dp(15),dp(16),dp(26));
@@ -334,9 +377,12 @@ public final class MainActivity extends Activity {
             deck.addView(page,new FrameLayout.LayoutParams(-1,-2));
             navigationPages[i]=page;
         }
-        LinearLayout body=navigationPages[0],libraryPage=navigationPages[1],
-            roomPage=navigationPages[2],livePage=navigationPages[3],
-            optionsPage=navigationPages[4];
+        LinearLayout body=navigationPages[0],sessionPage=navigationPages[1],
+            livePage=navigationPages[2],optionsPage=navigationPages[3];
+        // The content and room views are staged before they are attached to the workflow.
+        LinearLayout libraryPage=new LinearLayout(this),roomPage=new LinearLayout(this);
+        libraryPage.setOrientation(LinearLayout.VERTICAL);
+        roomPage.setOrientation(LinearLayout.VERTICAL);
         FrameLayout.LayoutParams contentWidth=new FrameLayout.LayoutParams(
             getResources().getConfiguration().screenWidthDp>=900?dp(860):-1,-2,
             Gravity.TOP|Gravity.CENTER_HORIZONTAL);
@@ -356,7 +402,7 @@ public final class MainActivity extends Activity {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(11),0,0,0);
         meta.addView(headline("CINEMA ZERO",17));
-        meta.addView(kicker("NEXUS 2.0 · STUDIO"));
+        meta.addView(kicker("NEXUS 2.1 · STUDIO"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         header.setPadding(dp(16),dp(9),dp(12),dp(9));
         header.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));

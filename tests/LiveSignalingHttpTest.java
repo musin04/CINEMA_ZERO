@@ -137,6 +137,30 @@ public final class LiveSignalingHttpTest {
                 check(freshLeave.getResponseCode()==200&&restarted.closed==1,
                     "rejoined viewer cleans up immediately");
                 freshLeave.disconnect();
+                // Four stale peers sharing this PIN must not lock out their owner.
+                String oldestViewer="viewerCycle1234560000";
+                for(int index=0;index<4;index++){
+                    String viewer="viewerCycle123456000"+index;
+                    HttpURLConnection created=post(url,cookie,
+                        "action=offer&id="+viewer+"&data="+URLEncoder.encode(offer,"UTF-8"),true);
+                    check(created.getResponseCode()==200,"cycle peer "+index+" admitted");
+                    created.disconnect();
+                }
+                HttpURLConnection invalidAtLimit=post(url,cookie,
+                    "action=offer&id=viewerBroken1234567&data=Zm9v",true);
+                check(invalidAtLimit.getResponseCode()==400,
+                    "bad SDP cannot consume or displace an existing viewer");
+                invalidAtLimit.disconnect();
+                room.access.requireLivePeer(cookie,oldestViewer);
+                HttpURLConnection replacement=post(url,cookie,
+                    "action=offer&id=viewerFresh12345678&data="+URLEncoder.encode(offer,"UTF-8"),true);
+                check(replacement.getResponseCode()==200,"fifth same-session receiver recycles oldest");
+                replacement.disconnect();
+                check(restarted.closed==2,"oldest RTC peer freed at capacity");
+                boolean oldestStillAuthorized=false;
+                try{room.access.requireLivePeer(cookie,oldestViewer);oldestStillAuthorized=true;}
+                catch(SecurityException expected){}
+                check(!oldestStillAuthorized,"recycled old peer cannot signal again");
                 server.setLiveSession(null);
                 HttpURLConnection after=get(url,cookie);
                 check(new String(after.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"active\":false"),

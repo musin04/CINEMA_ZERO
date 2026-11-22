@@ -1,6 +1,7 @@
 package es.cinemazero;
 
 import androidx.fragment.app.FragmentActivity;
+import es.cinemazero.core.CastReceiverEvents;
 import androidx.mediarouter.app.MediaRouteButton;
 import com.google.android.gms.cast.MediaInfo;
 import com.google.android.gms.cast.MediaMetadata;
@@ -70,6 +71,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     private MediaRouteButton castButton;
     private TextView castState;
     private String castLoadedKey="",castSourceUrl="";
+    private final CastReceiverEvents castEvents=new CastReceiverEvents();
     private boolean castPending=false,wasCasting=false;
     private long castRetryAfter=0,castCorrectionAt=0;
     private final Runnable updater=new Runnable(){
@@ -191,7 +193,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         cast.addView(castButton,castSize);
         castState=text("Inicializando Google Cast…",13,MUTED,false);
         add(cast,castState,7);
-        add(cast,text("Solo vídeos MP4/WebM compatibles. El enlace multimedia se autoriza durante 90 min y se revoca al desconectar o cerrar la sala. No funciona en televisiones sin receptor Cast.",12,MUTED,false),0);
+        add(cast,text("Solo vídeos MP4/WebM compatibles. El enlace multimedia se autoriza durante 4 horas y se revoca al desconectar o cerrar la sala. No funciona en televisiones sin receptor Cast.",12,MUTED,false),0);
         initCastFramework();
 
         LinearLayout secondary=group(page);
@@ -359,7 +361,6 @@ public final class RemoteControlActivity extends FragmentActivity {
             selected.isEmpty()?"● Mando conectado · elige una TV preparada":
             "◷ Traspaso solicitado · esperando respuesta real de la TV");
         syncCast(state);
-        syncCast(state);
     }
 
     /** Cast discovery is provided by the official Google Play Services sender SDK. */
@@ -395,6 +396,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         if(session==null||!session.isConnected()){
             if(wasCasting){
                 wasCasting=false;castLoadedKey="";castSourceUrl="";
+                castEvents.reset();
                 castPending=false;castRetryAfter=0;
                 // No PIN is ever sent to a receiver; revoke its previous bearer.
                 network.execute(()->{
@@ -452,6 +454,16 @@ public final class RemoteControlActivity extends FragmentActivity {
         // Guest/TV controls change the same authoritative room; follow its clock
         // with a bounded adjustment, not by restarting a Cast receiver repeatedly.
         long now=System.currentTimeMillis();
+        CastReceiverEvents.Event receiverEvent=castEvents.sample(
+            key,state.optLong("revision",-1),playing,state.optBoolean("ended"),
+            milliseconds(state.optDouble("position",0)),
+            remote.isPlaying()?"playing":remote.isPaused()?"paused":"unknown",
+            remote.getApproximateStreamPosition(),now,castCorrectionAt+4000);
+        if(receiverEvent!=null){
+            castCorrectionAt=now;
+            physicalCastCommand(receiverEvent,id,epoch);
+            return;
+        }
         if(now-castCorrectionAt<2200)return;
         boolean playing=state.optBoolean("playing")&&!state.optBoolean("ended");
         if(playing&&remote.isPaused()){
@@ -470,11 +482,47 @@ public final class RemoteControlActivity extends FragmentActivity {
         castState.setText("● Chromecast conectado · "+format.toUpperCase(java.util.Locale.ROOT)+
             " · reloj de sala sincronizado");
     }
+    /**
+     * Relay only observed physical receiver commands. The room's revision and
+     * source binding are checked atomically by SharedRoom.castCommand().
+     */
+    private void physicalCastCommand(CastReceiverEvents.Event event,long sourceId,long epoch){
+        castState.setText("◷ Sincronizando mando físico con la sala…");
+        network.execute(()->{
+            try{
+                Map<String,String> data=new LinkedHashMap<>();
+                data.put("action",event.action);
+                data.put("time",Double.toString(event.positionMs/1000.0));
+                data.put("castRevision",Long.toString(event.revision));
+                data.put("castSource",Long.toString(sourceId));
+                data.put("castEpoch",Long.toString(epoch));
+                data.put("commandId",UUID.randomUUID().toString().replace("-",""));
+                JSONObject changed=post("/api/control",data);
+                ui.post(()->{
+                    castEvents.reset();
+                    castCorrectionAt=System.currentTimeMillis();
+                    if(active){
+                        render(changed);
+                        castState.setText("✓ Mando físico sincronizado con la sala");
+                    }
+                });
+            }catch(Exception error){
+                ui.post(()->{
+                    castEvents.reset();
+                    castCorrectionAt=System.currentTimeMillis();
+                    if(active)castState.setText(
+                        "La sala prevalece sobre Cast: "+error.getMessage());
+                });
+            }
+        });
+    }
     private void loadCast(String expected,String url,String format,String title,JSONObject state){
         CastSession session=castSession();
-        String actual=session==null?"":session.getSessionId()+":"+
-            state.optJSONObject("source").optLong("id",-1)+":"+
-            state.optLong("sourceEpoch",-1);
+        // A pending ticket may arrive after a source change. Never load old media.
+        JSONObject fresh=lastState, freshSource=fresh==null?null:fresh.optJSONObject("source");
+        String actual=session==null||freshSource==null?"":session.getSessionId()+":"+
+            freshSource.optLong("id",-1)+":"+
+            fresh.optLong("sourceEpoch",-1);
         if(session==null||!session.isConnected()||!expected.equals(actual)){
             castPending=false;castRetryAfter=System.currentTimeMillis()+2000;return;
         }
@@ -496,6 +544,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                     if(!active)return;
                     if(result.getStatus().isSuccess()){
                         castLoadedKey=expected;castSourceUrl=url;
+                        castEvents.reset();
                         castCorrectionAt=System.currentTimeMillis();
                         castState.setText("✓ Enviado al Chromecast · "+title);
                     }else{
@@ -515,6 +564,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         if(client==null||client.getMediaInfo()==null||
             !castSourceUrl.equals(client.getMediaInfo().getContentId()))return;
         castCorrectionAt=System.currentTimeMillis();
+        castEvents.reset();
         try{
             switch(action){
                 case "play":client.play();break;

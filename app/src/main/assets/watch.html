@@ -1355,7 +1355,7 @@ let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let liveWasActive=false,liveAutoOpened=false,liveAutoAttempts=0,liveAutoRetryAt=0,liveJoining=false;
-let liveOptedOut=false;
+let liveOptedOut=false,liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 
 function roomControlsAllowed(){
@@ -1855,6 +1855,7 @@ el('liveRetry').onclick=async()=>{
  liveOptedOut=false;
  leaveLive();
  liveAutoAttempts=0;liveAutoRetryAt=0;
+ liveMissingFrameWarned=false;
  await joinLive(false);
 };
 liveVideo.onresize=updateLiveLayout;
@@ -1905,9 +1906,23 @@ async function refreshLiveStatus(){
    if(livePc)leaveLive(false);
    return;
   }
-  if(!wasLive&&!isHost&&currentScreen==='player'&&!liveAutoOpened){
+  if(!wasLive&&!isHost&&!liveOptedOut&&!liveAutoOpened&&
+     (currentScreen==='player'||currentScreen==='party')){
    liveAutoOpened=true;
    cinemaScreen('live'); // The host is sharing: show the actual LIVE surface first.
+  }
+  // If signaling succeeds but no frame appears, retry once before offering
+  // a clear manual action. Connected ICE does NOT prove that video is visible.
+  if(livePc&&!liveReceivedFirstFrame&&liveJoinStartedAt&&!liveJoining&&
+     Date.now()-liveJoinStartedAt>15000){
+   if(liveAutoAttempts<2&&!liveOptedOut){
+    leaveLive(true);
+    liveAutoRetryAt=Date.now()+1600;
+    liveState('No ha llegado imagen. Intentando recuperar el directo…');
+   }else if(!liveMissingFrameWarned){
+    liveMissingFrameWarned=true;
+    liveState('La sala conecta, pero no llega imagen. Pulsa Reconectar; si sigue igual, el anfitrión debe detener y volver a compartir pantalla.');
+   }
   }
   // Receive-only, muted autoplay can paint the first frames without a tap.
   // Unmuting is always a deliberate action by this receiver.
@@ -1991,6 +2006,7 @@ async function joinLive(automatic=false){
  try{pc=new window.RTCPeerConnection({iceServers:[]})}
  catch(e){liveJoining=false;liveState('WebRTC no disponible en este receptor: '+String(e.message||e));return}
  livePc=pc;
+ liveJoinStartedAt=Date.now();liveReceivedFirstFrame=false;liveMissingFrameWarned=false;
  el('liveJoin').textContent=automatic?'🔊 Activar sonido':'▶ Activar vídeo/audio';
  el('liveLeave').hidden=false;liveState('Negociando conexión local…');
  pc.addTransceiver('video',{direction:'recvonly'});
@@ -2058,6 +2074,7 @@ function leaveLive(send=true){
  liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;liveFrame.hidden=true;
  liveClearTheater();
  liveAnswerSet=false;liveOfferAccepted=false;livePeerId='';
+ liveJoinStartedAt=0;liveReceivedFirstFrame=false;
  livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';rtcSample=null;rtcSampleAt=0;
  el('liveJoin').textContent='▶ Ver pantalla en directo';
  el('liveLeave').hidden=true;
@@ -2065,6 +2082,7 @@ function leaveLive(send=true){
 }
 liveVideo.onloadeddata=()=>{
  if(livePc&&liveVideo.videoWidth>0){
+  liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
   liveState(liveVideo.muted?'● Imagen recibida. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
   updateLiveLayout();
  }

@@ -39,7 +39,10 @@ check(native.includes('qrDrawer.setVisibility(View.GONE)')&&native.includes('liv
 check(native.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');
 check(native.includes('getSharedPreferences("ui",MODE_PRIVATE)'),'Android tab persistence missing');
 const required=['czNav','czTabPlayer','czTabLive','czTabParty','czTabInfo',
- 'watchShortcuts','openParty','openDirect',
+ 'watchShortcuts','openParty','openDirect','socialSection','socialFeed','socialForm',
+ 'socialText','socialSend','socialModeration','socialToggle','socialClear','socialPulse',
+ 'reactWatchHeart','reactWatchLaugh','reactWatchClap','reactWatchWow','reactWatchFire',
+ 'reactPartyHeart','reactPartyLaugh','reactPartyClap','reactPartyWow','reactPartyFire',
  'stage','liveStandby','liveSection','queueSection','roomPeople','statsSection',
  'diagLauncher','diagPanel','infoDetails','accessGate'];
 const ids=[...local.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
@@ -72,7 +75,7 @@ check(native.includes('body.addView(overview,0)'),
  'operational status must be prioritized above the decorative hero');
 check(native.includes('headline("CINEMA ZERO",17)'),
  'app bar should remain compact on phones');
-check(local.includes('NEXUS 2.1')&&local.includes('--void:#0c1117')&&
+check(local.includes('NEXUS 2.2')&&local.includes('--void:#0c1117')&&
  local.includes('background:#d8e3eb')&&
  local.includes('body.theater-open .cz-nav{display:none!important}'),
  'room palette or immersive navigation rule missing');
@@ -84,9 +87,9 @@ const theme=read('app/src/main/res/values/styles.xml');
 check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
  theme.includes('android:windowLightStatusBar">false'),
  'Android system bars / platform theme out of sync');
-check(/versionCode\s+22/.test(read('app/build.gradle'))&&
- /versionName '2\.1\.0'/.test(read('app/build.gradle')),
- 'task-first release version must match 2.1.0');
+check(/versionCode\s+23/.test(read('app/build.gradle'))&&
+ /versionName '2\.2\.0'/.test(read('app/build.gradle')),
+ 'social release version must match 2.2.0');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const media3=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
@@ -133,4 +136,19 @@ check(local.includes("party:['queueSection','roomPeople']")&&
 check(local.includes("el('openParty').onclick=()=>cinemaScreen('party')")&&
  local.includes("el('openDirect').onclick=()=>cinemaScreen('live')"),
  'film-first shortcuts must actually navigate to the requested screens');
-console.log('PASS navigation-ui: '+count+' assertions (task-first Android and room UX + preserved controls)');
+check(local.includes('party:[\'socialSection\',\'queueSection\',\'roomPeople\']'),
+ 'social activity belongs to the party workspace, never a fifth destination');
+check(local.includes("if(socialRevisionSeen>=revision)return")&&
+ local.includes('renderSocial(shared);'),
+ 'social events must update independently of playback revisions');
+check(local.includes("body:new URLSearchParams({action:'send',id:presenceId,kind,text})"),
+ 'social posting must bind to the authenticated presence ID');
+check(local.includes('body.textContent=String(item.text')&&
+ !local.includes('body.innerHTML=String(item.text'),
+ 'untrusted chat must render as text, not HTML');
+check(native.includes('ownerRoomUrl+"&view=party"')&&
+ local.includes("fragments.get('view')"),
+ 'Android host shortcut must open Sala Viva directly');
+check(native.includes('NEXUS 2.2 · STUDIO'),
+ 'native header must reflect 2.2.0');
+console.log('PASS navigation-ui: '+count+' assertions (task-first navigation + Sala Viva integration)');

@@ -675,6 +675,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         try{
             CastContext.getSharedInstance(this,command->ui.post(command))
                 .addOnSuccessListener(context->{
+                    if(isFinishing()||isDestroyed()||!active)return;
                     castContext=context;
                     try{
                         CastButtonFactory.setUpMediaRouteButton(getApplicationContext(),castButton);
@@ -686,7 +687,8 @@ public final class RemoteControlActivity extends FragmentActivity {
                         castState.setText("No se pudo abrir el selector Cast: "+error.getClass().getSimpleName());
                     }
                 }).addOnFailureListener(error->{
-                    castState.setText("Google Cast no disponible: comprueba Google Play Services");
+                    if(!isFinishing()&&!isDestroyed()&&active&&castState!=null)
+                        castState.setText("Google Cast no disponible: comprueba Google Play Services");
                 });
         }catch(RuntimeException|LinkageError absent){
             castState.setText("Este móvil no dispone de Google Cast.");
@@ -1005,6 +1007,9 @@ public final class RemoteControlActivity extends FragmentActivity {
         String newInvite=intent==null?null:intent.getStringExtra(EXTRA_OWNER_INVITE);
         setIntent(intent);
         if(!java.util.Objects.equals(oldInvite,newInvite)){
+            active=false;
+            ui.removeCallbacks(updater);
+            stopCastDiscovery();
             // A new room has a different token/PIN/owner secret. Recreate the
             // screen instead of keeping an authenticated cookie for the old one.
             if(newInvite==null){finish();return;}

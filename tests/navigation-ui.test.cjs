@@ -27,6 +27,10 @@ check(native.includes('sourcePickerPanels=new LinearLayout[2]')&&
  'local files and online links must be separate explicit choices');
 check(native.includes('showSessionStep(currentSessionStep-1)'),
  'Android Back must return through the session steps');
+check(native.includes('homePrimaryButton.setText('),
+ 'home primary action should react to active room state');
+check(native.includes('showSourcePicker(0);')&&native.includes('showSourcePicker(1);'),
+ 'imported files and shared links should activate the matching content picker');
 for(const page of ['panel(libraryPage)','panel(roomPage)','panel(livePage)','panel(optionsPage)'])
  check(native.includes(page),'Android feature panel not routed to correct page '+page);
 check(native.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
@@ -56,7 +60,10 @@ for(const id of ['gate','actions','stage','video','advancedMenu','join','activat
 }
 check(remote.includes('<details class="options-menu"'),'remote options must be collapsible');
 check(remote.includes('class="controls primary-controls"'),'remote primary controls not separated');
-check(remote.includes('CINEMA ZERO NEXUS · 2.0'),'remote UI version wrong');
+check(remote.includes('CINEMA ZERO NEXUS · 2.1'),'remote UI version wrong');
+check(remote.indexOf('id="gate"')<remote.indexOf('id="stage" hidden')&&
+ remote.includes('id="actions"'),
+ 'remote login must be PIN-first instead of an empty video-first screen');
 // Design-system guards: prevent accidentally restoring the old saturated gradients.
 check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  native.includes('new android.graphics.drawable.RippleDrawable('),

@@ -42,5 +42,28 @@ for(const id of ['gate','actions','stage','video','advancedMenu','join','activat
 }
 check(remote.includes('<details class="options-menu"'),'remote options must be collapsible');
 check(remote.includes('class="controls primary-controls"'),'remote primary controls not separated');
-check(remote.includes('CINEMA ZERO NEXUS · 1.9'),'remote UI version wrong');
-console.log('PASS navigation-ui: '+count+' assertions (native / LAN / remote preservation)');
+check(remote.includes('CINEMA ZERO NEXUS · 2.0'),'remote UI version wrong');
+// Design-system guards: prevent accidentally restoring the old saturated gradients.
+check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
+ native.includes('new android.graphics.drawable.RippleDrawable('),
+ 'native quiet theme or press feedback missing');
+check(native.includes('body.addView(0,overview)'),
+ 'operational status must be prioritized above the decorative hero');
+check(native.includes('headline("CINEMA ZERO",17)'),
+ 'app bar should remain compact on phones');
+check(local.includes('NEXUS 2.0')&&local.includes('--void:#0c1117')&&
+ local.includes('background:#d8e3eb')&&
+ local.includes('body.theater-open .cz-nav{display:none!important}'),
+ 'room palette or immersive navigation rule missing');
+check(remote.includes('--bg:#0c1117')&&remote.includes('--accent:#d8e3eb')&&
+ remote.includes('CINEMA ZERO NEXUS · 2.0'),
+ 'remote theater palette not aligned');
+const manifest=read('app/src/main/AndroidManifest.xml');
+const theme=read('app/src/main/res/values/styles.xml');
+check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
+ theme.includes('android:windowLightStatusBar">false'),
+ 'Android system bars / platform theme out of sync');
+check(/versionCode\s+21/.test(read('app/build.gradle'))&&
+ /versionName '2\.0\.0'/.test(read('app/build.gradle')),
+ 'design release version must match 2.0.0');
+console.log('PASS navigation-ui: '+count+' assertions (native / LAN / remote preservation + design system)');

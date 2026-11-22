@@ -200,7 +200,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         pauseButton.setOnClickListener(v->action("control","pause",0,""));
         guestPermissionInfo=text("La reproducción está controlada por el anfitrión.",12,MUTED,false);
         add(room,guestPermissionInfo,6);
-        guestPermissionButton=button("Permitir Play/Pausa a invitados",false);
+        guestPermissionButton=button("Permitir controles de invitados",false);
         guestPermissionButton.setEnabled(false);
         guestPermissionButton.setContentDescription("Permitir o restringir que otros dispositivos controlen la reproducción");
         add(room,guestPermissionButton,9);
@@ -463,7 +463,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             "Solo el anfitrión controla la sala. La TV puede activar su vídeo cuando ya se está reproduciendo.");
         if(guestPermissionButton!=null){
             guestPermissionButton.setText(guestsAllowed?
-                "Restringir control al anfitrión":"Permitir Play/Pausa a invitados");
+                "Restringir control al anfitrión":"Permitir controles de invitados");
             guestPermissionButton.setEnabled(true);
         }
         deviceCount.setText("Conectados: "+state.optInt("connected",0)+

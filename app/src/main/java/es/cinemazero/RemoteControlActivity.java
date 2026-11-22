@@ -63,8 +63,10 @@ public final class RemoteControlActivity extends FragmentActivity {
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final AtomicBoolean polling=new AtomicBoolean(false);
     private final String presenceId="remote"+UUID.randomUUID().toString().replace("-","").substring(0,20);
-    private TvRoomLink.Endpoint endpoint;
-    private String ownerSecret="",cookie="";
+    private volatile TvRoomLink.Endpoint endpoint;
+    private String ownerSecret="";
+    // Written from HTTP worker and the UI retry button, read from both.
+    private volatile String cookie="";
     private volatile boolean active=false;
     private int pollCount=0;
     private JSONObject lastState;
@@ -478,6 +480,15 @@ public final class RemoteControlActivity extends FragmentActivity {
         data.put("status","ready");data.put("caps","device=remote,engine=android");
         post("/api/presence",data);
     }
+    /** Reject late UI/Cast operations after the owner controller has gone. */
+    private boolean submitNetwork(Runnable work){
+        if(!active||isFinishing()||isDestroyed())return false;
+        try{network.execute(work);return true;}
+        catch(java.util.concurrent.RejectedExecutionException closed){
+            android.util.Log.d("CinemaOwner","Ignored network command after remote shutdown");
+            return false;
+        }
+    }
     private void refresh(){
         if(!active||!uiReady||isFinishing()||isDestroyed()||
             System.currentTimeMillis()<retryAt||!polling.compareAndSet(false,true))return;
@@ -698,7 +709,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 castEvents.reset();
                 castPending=false;castRetryAfter=0;
                 // No PIN is ever sent to a receiver; revoke its previous bearer.
-                network.execute(()->{
+                submitNetwork(()->{
                     try{if(!cookie.isEmpty())post("/api/cast",
                         java.util.Collections.singletonMap("action","revoke"));}
                     catch(Exception ignored){}
@@ -726,7 +737,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             castState.setText("Autorizando vídeo y preparando recepción Cast…");
             final String expected=key;
             final long target=id,sourceEpoch=epoch;
-            network.execute(()->{
+            if(!submitNetwork(()->{
                 try{
                     if(cookie.isEmpty())join();
                     JSONObject grant=post("/api/cast",
@@ -745,7 +756,10 @@ public final class RemoteControlActivity extends FragmentActivity {
                         if(active)castState.setText("No se pudo enviar a Cast: "+fail.getMessage());
                     });
                 }
-            });
+            })){
+                castPending=false;
+                castRetryAfter=System.currentTimeMillis()+9000;
+            }
             return;
         }
         RemoteMediaClient remote=session.getRemoteMediaClient();
@@ -788,7 +802,7 @@ public final class RemoteControlActivity extends FragmentActivity {
      */
     private void physicalCastCommand(CastReceiverEvents.Event event,long sourceId,long epoch){
         castState.setText("◷ Sincronizando mando físico con la sala…");
-        network.execute(()->{
+        submitNetwork(()->{
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action",event.action);
@@ -942,7 +956,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         }
         if("play".equals(verb)&&lastState.optBoolean("ended",false))verb="replay";
         final String operation=verb;
-        network.execute(()->{
+        submitNetwork(()->{
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action",operation);
@@ -963,7 +977,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             return;
         }
         final boolean wasPaused=!lastState.optBoolean("playing",false);
-        network.execute(()->{
+        submitNetwork(()->{
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action","select");data.put("id",id);

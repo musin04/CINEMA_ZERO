@@ -1,0 +1,238 @@
+import http from 'node:http';
+import crypto from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
+const PORT = Number(process.env.PORT || 3000);
+const ORIGIN = (process.env.PUBLIC_ORIGIN || '').replace(/\/$/, '');
+const ENROLLMENT_KEY = process.env.CZ_ENROLLMENT_KEY || '';
+const TURN_SECRET = process.env.TURN_AUTH_SECRET || '';
+const TURN_URLS = (process.env.TURN_URLS || '').split(',').map(x => x.trim()).filter(Boolean);
+const STUN_URL = process.env.STUN_URL || 'stun:stun.cloudflare.com:3478';
+const MAX_ROOMS = 10;
+const MAX_PEERS = 4;
+const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
+const PEER_TTL_MS = 60_000;
+const rooms = new Map();
+const attempts = new Map();
+const random = n => crypto.randomBytes(n).toString('hex');
+const now = () => Date.now();
+
+if (!ORIGIN.startsWith('https://') || new URL(ORIGIN).origin !== ORIGIN ||
+    ENROLLMENT_KEY.length < 32) {
+  throw Error('PUBLIC_ORIGIN must be an exact HTTPS origin; CZ_ENROLLMENT_KEY must be >=32 chars');
+}
+if (!!TURN_SECRET !== !!TURN_URLS.length) {
+  throw Error('TURN_AUTH_SECRET and TURN_URLS must be configured together');
+}
+if (TURN_URLS.some(x => !/^turns?:[^/\s]+$/i.test(x))) throw Error('Invalid TURN_URLS');
+
+const same = (a,b) => {
+  const left = crypto.createHash('sha256').update(String(a||'')).digest();
+  const right = crypto.createHash('sha256').update(String(b||'')).digest();
+  return crypto.timingSafeEqual(left,right);
+};
+const headers = {
+  'Content-Type':'application/json; charset=utf-8',
+  'Cache-Control':'no-store, max-age=0',
+  'X-Content-Type-Options':'nosniff',
+  'Referrer-Policy':'no-referrer',
+  'X-Frame-Options':'DENY'
+};
+function reply(res,status,payload){
+  res.writeHead(status,headers);
+  res.end(JSON.stringify(payload));
+}
+function fail(status,message){const error=new Error(message);error.status=status;throw error;}
+function bearer(req){
+  const header = String(req.headers.authorization || '');
+  return /^Bearer [a-zA-Z0-9_-]{32,160}$/.test(header) ? header.slice(7) : '';
+}
+function checkOrigin(req){
+  // Browsers carry Origin on requests that mutate state; do not authorize
+  // cross-origin posting even if a token is accidentally exposed.
+  const origin=req.headers.origin;
+  if (origin && origin!==ORIGIN) fail(403,'Origen no permitido');
+}
+function ip(req){
+  // Only Caddy can reach this HTTP container; Caddy overwrites this header.
+  return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0,64);
+}
+function rateLimit(req,scope,max=8,period=60_000){
+  const key=scope+':'+ip(req);
+  const old=attempts.get(key);
+  const current=!old||old.until<now()?{count:0,until:now()+period}:old;
+  current.count++;
+  attempts.set(key,current);
+  if(current.count>max)fail(429,'Demasiados intentos; vuelve más tarde');
+}
+async function body(req,max=16_384){
+  if(!String(req.headers['content-type']||'').startsWith('application/json'))fail(415,'Solo JSON');
+  let size=0,chunks=[];
+  for await(const chunk of req){
+    size+=chunk.length;
+    if(size>max)fail(413,'Solicitud demasiado grande');
+    chunks.push(chunk);
+  }
+  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+  catch{fail(400,'JSON inválido');}
+}
+function roomById(id){
+  const r=rooms.get(id);
+  if(!r || r.expires<now())fail(404,'Sala no disponible');
+  if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
+  return r;
+}
+function owner(req,r){
+  if(!same(bearer(req),r.owner))fail(403,'No autorizado');
+}
+function peer(req,r){
+  const token=bearer(req);
+  const entry=[...r.peers.values()].find(p=>same(token,p.token));
+  if(!entry)fail(403,'Sesión de espectador no válida');
+  entry.seen=now();
+  return entry;
+}
+function addEvent(r,event){
+  r.sequence++;
+  r.events.push({seq:r.sequence,...event});
+  if(r.events.length>256)r.events.splice(0,r.events.length-256);
+}
+function iceServers(identity){
+  const servers=STUN_URL ? [{urls:[STUN_URL]}] : [];
+  if(TURN_SECRET){
+    const username=Math.floor(Date.now()/1000+3600)+':'+identity;
+    const credential=crypto.createHmac('sha1',TURN_SECRET).update(username).digest('base64');
+    servers.push({urls:TURN_URLS,username,credential});
+  }
+  return servers;
+}
+function prune(){
+  for(const [id,r] of rooms){
+    if(r.expires<now() || r.hostSeen+180_000<now()){
+      rooms.delete(id);continue;
+    }
+    for(const [pid,p] of r.peers){
+      if(p.seen+PEER_TTL_MS<now()){
+        r.peers.delete(pid);addEvent(r,{type:'leave',id:pid});
+      }
+    }
+  }
+  for(const [id,entry] of attempts)if(entry.until<now())attempts.delete(id);
+}
+setInterval(prune,15_000).unref();
+
+const remoteHtml = await readFile(new URL('./watch/index.html', import.meta.url));
+const remoteJs = await readFile(new URL('./watch/viewer.js', import.meta.url));
+const server=http.createServer(async(req,res)=>{
+  try{
+    checkOrigin(req);
+    const url=new URL(req.url,'http://localhost');
+    const p=url.pathname;
+    if(req.method==='GET'&&p==='/health'){
+      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:!!TURN_SECRET});return;
+    }
+    if(req.method==='GET'&& /^\/watch\/[a-f0-9]{40}$/.test(p)){
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8',
+        'Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+        'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' stun: turn: turns:; media-src 'self' blob:; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        'X-Content-Type-Options':'nosniff'});
+      res.end(remoteHtml);return;
+    }
+    if(req.method==='GET'&&p==='/watch/viewer.js'){
+      res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store',
+        'X-Content-Type-Options':'nosniff'});
+      res.end(remoteJs);return;
+    }
+    if(req.method==='POST'&&p==='/api/rooms'){
+      rateLimit(req,'create',5);
+      if(!same(bearer(req),ENROLLMENT_KEY))fail(403,'Clave de administración inválida');
+      if(rooms.size>=MAX_ROOMS)fail(429,'Capacidad de salas agotada');
+      const id=random(20),ownerToken=random(32);
+      const pin=String(crypto.randomInt(0,1_000_000)).padStart(6,'0');
+      const r={id,owner:ownerToken,pinDigest:crypto.scryptSync(pin,id,32),
+        expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map()};
+      rooms.set(id,r);
+      reply(res,201,{room:id,ownerToken,pin,watchUrl:ORIGIN+'/watch/'+id+'#pin='+pin,
+        expiresAt:new Date(r.expires).toISOString(),turnConfigured:!!TURN_SECRET});return;
+    }
+    const m=/^\/api\/rooms\/([a-f0-9]{40})(?:\/(.*))?$/.exec(p);
+    if(!m)fail(404,'Ruta no encontrada');
+    const id=m[1],action=m[2]||'';
+    if(action==='join'&&req.method==='POST'){
+      rateLimit(req,'join:'+id,6,60_000);
+      const r=roomById(id);
+      const b=await body(req,128);
+      if(!/^\d{6}$/.test(b.pin||'')||
+         !crypto.timingSafeEqual(crypto.scryptSync(b.pin,id,32),r.pinDigest)){
+        fail(403,'PIN incorrecto');
+      }
+      if(r.peers.size>=MAX_PEERS)fail(409,'Sala completa');
+      const peerId='r'+random(12),token=random(32);
+      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false});
+      reply(res,200,{peerId,token,iceServers:iceServers(peerId),turnConfigured:!!TURN_SECRET});return;
+    }
+    const r=roomById(id);
+    if(action==='host/events'&&req.method==='GET'){
+      owner(req,r);r.hostSeen=now();
+      const since=Math.max(0,Number(url.searchParams.get('since'))||0);
+      const first=r.events.length?r.events[0].seq:r.sequence+1;
+      reply(res,200,{seq:r.sequence,reset:since<first-1,
+        events:r.events.filter(e=>e.seq>since).slice(0,256),
+        peers:[...r.peers.keys()]});return;
+    }
+    if(action==='host/peer'&&req.method==='POST'){
+      owner(req,r);r.hostSeen=now();
+      const b=await body(req,80_000);
+      if(!/^[a-zA-Z0-9_-]{12,64}$/.test(b.id||''))fail(400,'Peer inválido');
+      const target=r.peers.get(b.id);
+      if(!target)fail(404,'Peer caducado');
+      if(typeof b.answer==='string'&&b.answer.length<=14_000&&b.answer.length)target.answer=b.answer;
+      if(Array.isArray(b.candidates)){
+        if(b.candidates.length>32)fail(413,'Demasiados candidatos');
+        for(const c of b.candidates){
+          if(!Number.isInteger(c.line)||c.line<0||c.line>32||
+             typeof c.mid!=='string'||c.mid.length>16||
+             typeof c.data!=='string'||c.data.length>4000)fail(400,'ICE no válido');
+          if(target.candidates.length<128)target.candidates.push(c);
+        }
+      }
+      reply(res,200,{ok:true});return;
+    }
+    if(action==='host/turn'&&req.method==='GET'){
+      owner(req,r);r.hostSeen=now();
+      reply(res,200,{iceServers:iceServers('host'+id.slice(0,12)),turnConfigured:!!TURN_SECRET});return;
+    }
+    if(action==='host'&&req.method==='DELETE'){
+      owner(req,r);rooms.delete(id);reply(res,200,{closed:true});return;
+    }
+    if(action==='guest/offer'&&req.method==='POST'){
+      const v=peer(req,r);const b=await body(req,16_000);
+      if(v.offer||typeof b.sdp!=='string'||b.sdp.length>10_000||
+         !b.sdp.startsWith('v=0')||!b.sdp.includes('m=video'))fail(400,'SDP inválido o repetido');
+      v.offer=true;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
+      reply(res,200,{ok:true});return;
+    }
+    if(action==='guest/candidate'&&req.method==='POST'){
+      const v=peer(req,r);const b=await body(req,4_000);
+      if(typeof b.candidate!=='string'||!b.candidate.startsWith('candidate:')||
+         b.candidate.length>2048||!Number.isInteger(b.line)||b.line<0||b.line>32||
+         typeof b.mid!=='string'||b.mid.length>16)fail(400,'ICE inválido');
+      addEvent(r,{type:'ice',id:v.id,mid:b.mid,line:b.line,candidate:b.candidate});
+      reply(res,200,{ok:true});return;
+    }
+    if(action==='guest/poll'&&req.method==='GET'){
+      const v=peer(req,r);const candidates=v.candidates.splice(0,32);
+      reply(res,200,{active:true,answer:v.answer,candidates});return;
+    }
+    if(action==='guest/leave'&&req.method==='POST'){
+      const v=peer(req,r);r.peers.delete(v.id);addEvent(r,{type:'leave',id:v.id});
+      reply(res,200,{ok:true});return;
+    }
+    fail(404,'Ruta no encontrada');
+  }catch(e){
+    reply(res,e.status||500,{error:e.status?e.message:'Error interno'});
+  }
+});
+server.requestTimeout=12_000;
+server.headersTimeout=10_000;
+server.listen(PORT,'0.0.0.0',()=>console.log('CINEMA ZERO signaling listening on',PORT));

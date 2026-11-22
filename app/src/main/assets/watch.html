@@ -2167,6 +2167,16 @@ function leaveLive(send=true){
  if(document.fullscreenElement===liveSection&&document.exitFullscreen)
   document.exitFullscreen().catch(()=>{});
  liveClearTheater();
+ // A later LIVE session must never inherit the previous crop or rotation.
+ liveRotation=0;liveFrame.classList.remove('manual-rotate','cover');
+ el('liveRotate').textContent='↻ Girar 90°';
+ el('liveRotate').setAttribute('aria-pressed','false');
+ el('liveFit').textContent='▣ Rellenar (recorta)';
+ el('liveFit').setAttribute('aria-pressed','false');
+ if(liveFrame.style){
+  liveFrame.style.aspectRatio='16/9';
+  if(liveFrame.style.setProperty)liveFrame.style.setProperty('--live-aspect','1.777778');
+ }
  liveAnswerSet=false;liveOfferAccepted=false;livePeerId='';
  liveJoinStartedAt=0;liveReceivedFirstFrame=false;liveLastFrameAt=0;
  livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';rtcSample=null;rtcSampleAt=0;

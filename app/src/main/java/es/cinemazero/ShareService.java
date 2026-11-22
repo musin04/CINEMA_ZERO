@@ -65,6 +65,7 @@ public final class ShareService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        CrashDiagnostics.install(getApplicationContext());
         activeService=this;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(CHANNEL, "Sala CINEMA ZERO",

@@ -21,7 +21,7 @@ check(native.includes('sessionSteps=new LinearLayout[stepLabels.length]')&&
  native.includes('String[] stepLabels={"01 · Elegir","02 · Crear","03 · Invitar"}'),
  'session must have an interactive three-stage flow');
 check(native.includes('moveControl(invite,control)')&&
- native.includes('showSession(2); // Offer the invitation immediately after starting.'),
+ native.includes('showSession(2); // The code/QR become available as soon as the server is ready.'),
  'invitation links and controls must follow successful room creation');
 check(native.includes('sourcePickerPanels=new LinearLayout[2]')&&
  native.includes('sourcePickerMode==1?urlInput.getText().toString().trim():""'),

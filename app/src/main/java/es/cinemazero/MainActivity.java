@@ -139,6 +139,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if(savedInstanceState!=null){
+            guidedLivePending=savedInstanceState.getBoolean("guidedLivePending",false);
+            guidedLiveDeadline=savedInstanceState.getLong("guidedLiveDeadline",0L);
+        }
         // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
         acceptSharedYouTube(getIntent());
@@ -146,6 +150,12 @@ public final class MainActivity extends Activity {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 110);
         }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle outState){
+        outState.putBoolean("guidedLivePending",guidedLivePending);
+        outState.putLong("guidedLiveDeadline",guidedLiveDeadline);
+        super.onSaveInstanceState(outState);
     }
 
     @Override protected void onNewIntent(Intent intent) {

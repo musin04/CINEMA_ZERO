@@ -69,7 +69,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     private JSONObject lastState;
     private TextView headline,stateText,positionText,deviceCount,primaryText,feedback;
     private Button playButton,pauseButton,nextButton;
-    private LinearLayout tvChoices,castPanel,roomPanel,screensPanel,recoveryPanel;
+    private LinearLayout tvChoices,castPanel,roomPanel,screensPanel,secondaryPanel,recoveryPanel;
     private TextView recoverySubtitle,recoverySteps;
     private TextView discoveryHint;
     private MediaRouter mediaRouter;
@@ -230,6 +230,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         initCastFramework();
 
         LinearLayout secondary=group(page);
+        secondaryPanel=secondary;
         add(secondary,text("SEGUNDA PANTALLA",11,GREEN,true),3);
         add(secondary,text("Tablet: sala sin vídeo duplicado",19,TEXT,true),3);
         add(secondary,text("Chat, reacciones, cola y participantes sin reproducir audio en la tablet.",13,MUTED,false),10);
@@ -277,6 +278,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         retryButton=button("↻  Reconectar ahora",true);
         retryButton.setVisibility(View.GONE);
         add(recoveryPanel,retryButton,0);
+        page.removeView(recoveryPanel);
+        page.addView(recoveryPanel,Math.min(4,page.getChildCount()));
         retryButton.setOnClickListener(v->{
             reconnectFailures=0;retryAt=0;cookie="";
             feedback.setText("Intentando recuperar la conexión con la sala…");
@@ -380,6 +383,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                         recoveryPanel.setVisibility(View.GONE);
                         screensPanel.setVisibility(View.VISIBLE);
                         roomPanel.setVisibility(View.VISIBLE);
+                        secondaryPanel.setVisibility(View.VISIBLE);
                         playButton.setEnabled(true);pauseButton.setEnabled(true);
                     }
                 });
@@ -415,6 +419,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                         recoveryPanel.setVisibility(View.VISIBLE);
                         screensPanel.setVisibility(View.GONE);
                         roomPanel.setVisibility(View.GONE);
+                        secondaryPanel.setVisibility(View.GONE);
                         retryButton.setVisibility(View.VISIBLE);
                         playButton.setEnabled(false);pauseButton.setEnabled(false);
                     }

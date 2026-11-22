@@ -156,14 +156,42 @@ async function iceServers(identity){
   }
   return servers;
 }
+function trackTurn(r,servers){
+  if(!CF_TURN)return '';
+  const turn=servers.find(entry=>entry.username&&
+    entry.urls.some(u=>u.startsWith('turn')));
+  if(turn){r.turnUsers.add(turn.username);return turn.username;}
+  return '';
+}
+function revokeTurn(username){
+  if(!CF_TURN||!username)return;
+  // Best effort: do not delay room teardown if Cloudflare is unavailable.
+  fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+
+    encodeURIComponent(CF_TURN_KEY_ID)+'/credentials/'+
+    encodeURIComponent(username)+'/revoke',{
+      method:'POST',redirect:'error',
+      headers:{Authorization:'Bearer '+CF_TURN_API_TOKEN},
+      signal:AbortSignal.timeout(5000)
+    }).catch(()=>{});
+}
+function releasePeer(r,p){
+  r.peers.delete(p.id);
+  if(p.turnUsername){r.turnUsers.delete(p.turnUsername);revokeTurn(p.turnUsername);}
+  addEvent(r,{type:'leave',id:p.id});
+}
+function releaseRoom(id,r){
+  rooms.delete(id);
+  for(const username of r.turnUsers)revokeTurn(username);
+  r.turnUsers.clear();
+}
 function prune(){
   for(const [id,r] of rooms){
     if(r.expires<now() || r.hostSeen+180_000<now()){
-      rooms.delete(id);continue;
+      releaseRoom(id,r);continue;
     }
     for(const [pid,p] of r.peers){
       if(p.seen+PEER_TTL_MS<now()){
-        r.peers.delete(pid);addEvent(r,{type:'leave',id:pid});
+        releasePeer(r,p);
       }
     }
   }
@@ -200,7 +228,7 @@ const server=http.createServer(async(req,res)=>{
       const id=random(20),ownerToken=random(32);
       const pin=String(crypto.randomInt(0,1_000_000)).padStart(6,'0');
       const r={id,owner:ownerToken,pinDigest:crypto.scryptSync(pin,id,32),
-        expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map()};
+        expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map(),turnUsers:new Set()};
       rooms.set(id,r);
       reply(res,201,{room:id,ownerToken,pin,watchUrl:ORIGIN+'/watch/'+id+'#pin='+pin,
         expiresAt:new Date(r.expires).toISOString(),turnConfigured:TURN_ENABLED});return;
@@ -219,7 +247,8 @@ const server=http.createServer(async(req,res)=>{
       if(r.peers.size>=MAX_PEERS)fail(409,'Sala completa');
       const peerId='r'+random(12),token=random(32);
       const availableIce=await iceServers(peerId);
-      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,error:''});
+      const turnUsername=trackTurn(r,availableIce);
+      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,error:'',turnUsername});
       reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
     const r=roomById(id);
@@ -252,10 +281,12 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='host/turn'&&req.method==='GET'){
       owner(req,r);r.hostSeen=now();
-      reply(res,200,{iceServers:await iceServers('host'+id.slice(0,12)),turnConfigured:TURN_ENABLED});return;
+      const availableIce=await iceServers('host'+id.slice(0,12));
+      trackTurn(r,availableIce);
+      reply(res,200,{iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
     if(action==='host'&&req.method==='DELETE'){
-      owner(req,r);rooms.delete(id);reply(res,200,{closed:true});return;
+      owner(req,r);releaseRoom(id,r);reply(res,200,{closed:true});return;
     }
     if(action==='guest/offer'&&req.method==='POST'){
       const v=peer(req,r);const b=await body(req,16_000);
@@ -277,7 +308,7 @@ const server=http.createServer(async(req,res)=>{
       reply(res,200,{active:true,answer:v.answer,candidates,error:v.error});return;
     }
     if(action==='guest/leave'&&req.method==='POST'){
-      const v=peer(req,r);r.peers.delete(v.id);addEvent(r,{type:'leave',id:v.id});
+      const v=peer(req,r);releasePeer(r,v);
       reply(res,200,{ok:true});return;
     }
     fail(404,'Ruta no encontrada');

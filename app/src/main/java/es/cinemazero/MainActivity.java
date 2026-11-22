@@ -478,7 +478,8 @@ public final class MainActivity extends Activity {
         convertButton=button("⇄  Crear MP4 compatible (H.264 + AAC)");
         addButton(content,convertButton,false);
         convertButton.setOnClickListener(v->convertLocalVideo(false));
-        content.addView(text("Los archivos MKV/TS locales se adaptarán al iniciar la sala: Media3 copiará pistas compatibles (remux) o las recodificará si hace falta y el dispositivo lo permite. Se requiere espacio extra; puedes cancelar. La fuente original nunca se modifica.",12,CZ_MUTED));
+        TextView compatibilityInfo=text("Para MKV/TS, Media3 puede adaptar el vídeo si tu dispositivo lo permite. La copia original se conserva.",12,CZ_MUTED);
+        content.addView(compatibilityInfo);
         Button demo=button("▶  Probar vídeo de demostración");
         addButton(content,demo,false);
         demo.setOnClickListener(v->loadDemo());
@@ -565,7 +566,7 @@ public final class MainActivity extends Activity {
         content.addView(sourceSwitch,3);
         content.addView(sourcePickerPanels[0],4);
         content.addView(sourcePickerPanels[1],5);
-        for(View view:new View[]{chosenText,browseButton,cancelImportButton})
+        for(View view:new View[]{chosenText,browseButton,cancelImportButton,compatibilityInfo})
             moveControl(sourcePickerPanels[0],view);
         for(View view:new View[]{onlineLabel,urlInput,sourceMode})
             moveControl(sourcePickerPanels[1],view);
@@ -952,7 +953,8 @@ public final class MainActivity extends Activity {
                 localTitle = "Demostración CINEMA ZERO";
                 ui.post(() -> {
                     urlInput.setText("");
-                    chosenText.setText("✓ Vídeo de prueba listo. Pulsa Iniciar sala.");
+                    showSourcePicker(0);
+                    chosenText.setText("✓ Vídeo de prueba listo. Pulsa Crear sala.");
                     updateSourceMode();
                     importing = false;
                     browseButton.setEnabled(true);
@@ -1028,6 +1030,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (requestCode != REQUEST_VIDEO || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        showSourcePicker(0);
         importMediaUri(data.getData());
     }
 
@@ -1125,6 +1128,7 @@ public final class MainActivity extends Activity {
                 ui.post(()->{
                     localPath=target.getAbsolutePath();localTitle=title;
                     urlInput.setText("");
+                    showSourcePicker(0);
                     chosenText.setText("✓ "+title+" · "+properties+
                         " · compatibilidad final depende del receptor");
                     updateSourceMode();

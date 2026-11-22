@@ -1169,10 +1169,9 @@ public final class MainActivity extends Activity {
         }));
         Button open=button("⛶  ENTRAR COMO ANFITRIÓN");
         addButton(live,open,true);
-        open.setOnClickListener(v->withReachableRoom(()->{
-            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(
-                ownerRoomUrl==null?currentRoomUrl:ownerRoomUrl)));
-        }));
+        // Managing an Android-owned room is a native task: never bounce the
+        // owner into Chrome, where a lost browser tab looks like a lost room.
+        open.setOnClickListener(v->withReachableRoom(()->openEcosystem()));
         // Room actions must stay reachable above QR and long invitation links.
         android.view.ViewGroup.LayoutParams openLayout=open.getLayoutParams();
         live.removeView(open);

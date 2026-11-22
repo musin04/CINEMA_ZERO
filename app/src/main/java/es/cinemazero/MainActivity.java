@@ -1201,7 +1201,10 @@ public final class MainActivity extends Activity {
         addButton(live,open,true);
         // Managing an Android-owned room is a native task: never bounce the
         // owner into Chrome, where a lost browser tab looks like a lost room.
-        open.setOnClickListener(v->withReachableRoom(()->openEcosystem()));
+        // Owner controls use authenticated local loopback and require only our
+        // actual running service. A Wi-Fi invitation probe is for GUEST links,
+        // not for the host's native management button.
+        open.setOnClickListener(v->openEcosystem());
         // Room actions must stay reachable above QR and long invitation links.
         android.view.ViewGroup.LayoutParams openLayout=open.getLayoutParams();
         live.removeView(open);

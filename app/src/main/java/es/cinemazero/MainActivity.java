@@ -304,6 +304,29 @@ public final class MainActivity extends Activity {
         tile.setOnClickListener(v->action.run());
         return tile;
     }
+    private void sectionLead(LinearLayout parent,int art,String overline,
+                             String title,String subtitle,int accent){
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout illustration=iconArt(art,accent,52);
+        LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(dp(52),dp(52));
+        artParams.setMargins(0,0,dp(13),0);
+        row.addView(illustration,artParams);
+        LinearLayout info=new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        TextView eyebrow=kicker(overline);
+        eyebrow.setTextColor(accent);
+        info.addView(eyebrow);
+        info.addView(headline(title,20));
+        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+        parent.addView(row);
+        if(subtitle!=null&&!subtitle.isEmpty()){
+            gap(parent,7);
+            parent.addView(text(subtitle,13,CZ_MUTED));
+        }
+        gap(parent,9);
+    }
     private void tilePair(LinearLayout parent,LinearLayout first,LinearLayout second){
         LinearLayout row=new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -485,22 +508,20 @@ public final class MainActivity extends Activity {
         navigationScroll.addView(centered);
         shell.addView(navigationScroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        // Compact app bar: contrast, hierarchy, and safe targets without decoration.
+        // Compact illuminated app bar: controls remain reachable in one touch.
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo=headline("▶",20);
-        logo.setGravity(Gravity.CENTER);
-        logo.setTextColor(CZ_PRIMARY_INK);
-        logo.setBackground(rounded(CZ_ACCENT,0,12));
+        FrameLayout logo=iconArt(R.drawable.cz_art_movie,CZ_ACCENT,43);
         header.addView(logo,new LinearLayout.LayoutParams(dp(43),dp(43)));
         LinearLayout meta=new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(11),0,0,0);
         meta.addView(headline("CINEMA ZERO",17));
-        meta.addView(kicker("NEXUS 2.2 · STUDIO"));
+        meta.addView(kicker("NEXUS 2.3 · LUMEN"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         header.setPadding(dp(16),dp(9),dp(12),dp(9));
-        header.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));
+        header.setBackground(gradient(new int[]{CZ_HEADER,mixColor(CZ_HEADER,CZ_ACCENT,.10f)},
+            0,CZ_BORDER_SOFT));
         headerStatus=text("○ SIN SALA",10,CZ_MUTED);
         headerStatus.setGravity(Gravity.CENTER);
         // The state is also visible on the first card; avoid crushing the title on small phones.
@@ -517,22 +538,30 @@ public final class MainActivity extends Activity {
         gap(body,13);
 
         LinearLayout feature=new LinearLayout(this);
-        feature.setOrientation(LinearLayout.VERTICAL);
-        feature.setPadding(dp(21),dp(21),dp(21),dp(20));
-        feature.setBackground(rounded(Color.TRANSPARENT,0,0));
-        feature.addView(kicker("TU ESPACIO"));
-        gap(feature,4);
-        feature.addView(headline("Una noche de cine empieza aquí.",22));
-        TextView intro=text("Elige qué ver, abre tu sala e invita. Sin configuraciones innecesarias.",13,CZ_MUTED);
-        intro.setLineSpacing(dp(3),1.06f);
-        feature.addView(intro);
+        feature.setOrientation(LinearLayout.HORIZONTAL);
+        feature.setGravity(Gravity.CENTER_VERTICAL);
+        feature.setPadding(dp(19),dp(17),dp(16),dp(17));
+        feature.setBackground(gradient(new int[]{mixColor(CZ_SURFACE,CZ_LILAC,.19f),
+            mixColor(CZ_SURFACE,CZ_ACCENT,.09f)},22,mixColor(CZ_BORDER,CZ_LILAC,.45f)));
+        LinearLayout story=new LinearLayout(this);
+        story.setOrientation(LinearLayout.VERTICAL);
+        TextView storyKicker=kicker("TU PROPIO CINE");
+        storyKicker.setTextColor(CZ_GOLD);
+        story.addView(storyKicker);
+        story.addView(headline("Una sesión para recordar.",21));
+        TextView intro=text("Elige, invita, mira y reacciona. Todo fluye en un mismo lugar.",13,CZ_MUTED);
+        intro.setLineSpacing(dp(2),1.05f);
+        story.addView(intro);
+        feature.addView(story,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams promoArt=new LinearLayout.LayoutParams(dp(56),dp(56));
+        promoArt.setMargins(dp(9),0,0,0);
+        feature.addView(iconArt(R.drawable.cz_art_movie,CZ_GOLD,56),promoArt);
         body.addView(feature);
-        gap(body,20);
+        gap(body,15);
 
         LinearLayout content=panel(libraryPage);
-        content.addView(kicker("PASO 1 · CONTENIDO"));
-        content.addView(headline("¿Qué vamos a ver?",22));
-        content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube · NEXUS",13,CZ_MUTED));
+        sectionLead(content,R.drawable.cz_art_movie,"PASO 1 · CONTENIDO",
+            "¿Qué vamos a ver?","Un archivo del móvil o un enlace compatible.",CZ_GOLD);
         gap(content,8);
         chosenText=text("Todavía no has seleccionado ningún archivo",13,CZ_TEXT);
         chosenText.setPadding(dp(12),dp(12),dp(12),dp(12));
@@ -654,9 +683,8 @@ public final class MainActivity extends Activity {
             urlInput.getText().length()>0?1:0));
 
         LinearLayout net=panel(optionsPage);
-        net.addView(kicker("02  /  CONEXIÓN LOCAL"));
-        net.addView(headline("Cerca es mejor",22));
-        net.addView(text("Activa tu punto de acceso o conecta todos los dispositivos a la misma Wi-Fi.",14,CZ_MUTED));
+        sectionLead(net,R.drawable.cz_art_wifi,"CONEXIÓN LOCAL",
+            "Wi-Fi y punto de acceso","Conecta tus dispositivos a la misma red para compartir.",CZ_ACCENT);
         Button hotspot=button("⌁  Abrir ajustes de punto de acceso");
         addButton(net,hotspot,false);
         hotspot.setOnClickListener(v->{
@@ -691,9 +719,8 @@ public final class MainActivity extends Activity {
         net.addView(text("Por privacidad la sala no se anuncia automáticamente: actívalo solo en tu Wi-Fi de confianza. La búsqueda comparte el identificador de ruta, nunca el PIN. La sala sigue funcionando por QR cuando el anuncio está desactivado.",12,CZ_MUTED));
 
         LinearLayout live=panel(roomPage);
-        live.addView(kicker("PASO 2 · CREAR SALA"));
-        live.addView(headline("Ponle nombre y empieza",22));
-        live.addView(text("Tu vídeo se reproducirá en una sala privada. Después podrás invitar a los demás.",13,CZ_MUTED));
+        sectionLead(live,R.drawable.cz_art_room,"PASO 2 · CREAR SALA",
+            "Ponle nombre y empieza","Comparte tu vídeo en una sala privada.",CZ_MINT);
         live.addView(kicker("NOMBRE DE TU SALA"));
         roomNameInput=new EditText(this);
         roomNameInput.setSingleLine(true);
@@ -803,8 +830,8 @@ public final class MainActivity extends Activity {
         });
         gap(livePage,10);
         LinearLayout cast=panel(livePage);
-        cast.addView(kicker("COMPARTIR PANTALLA"));
-        cast.addView(headline("Enseña lo que ves",22));
+        sectionLead(cast,R.drawable.cz_art_live,"COMPARTIR PANTALLA",
+            "Enseña lo que ves",null,CZ_CORAL);
         cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; gira el móvil para adaptar la captura y usa Pantalla completa/Horizontal en los receptores. El bitrate es un máximo solicitado, no una velocidad garantizada.",13,CZ_MUTED));
         Button beginLive=button("◎  Compartir mi pantalla · LIVE");
         addButton(cast,beginLive,true);
@@ -817,8 +844,8 @@ public final class MainActivity extends Activity {
         gap(livePage,10);
 
         LinearLayout remote=panel(livePage);
-        remote.addView(kicker("OTRA RED · OPCIONAL"));
-        remote.addView(headline("Conecta con alguien a distancia",22));
+        sectionLead(remote,R.drawable.cz_art_invite,"OTRA RED · OPCIONAL",
+            "Comparte a distancia",null,CZ_LILAC);
         remote.addView(text("Primero inicia LIVE SHARE. Para conectarte desde redes diferentes se necesita un servidor independiente con HTTPS y TURN configurado. No se publica directamente tu móvil en Internet.",13,CZ_MUTED));
         Button remoteOptions=button("⚙  Configurar acceso HTTPS");
         addButton(remote,remoteOptions,false);

@@ -104,7 +104,7 @@ public final class MainActivity extends Activity {
     private TextView[] sessionTabs,sourcePickerTabs;
     private int sourcePickerMode=0;
     private int currentTab=0,currentSessionStep=0;
-    private static final String[] MAIN_AREAS={"Inicio","Salas","Actividad","Perfil"};
+    private static final String[] MAIN_AREAS={"Inicio","Salas","Compartir","Ajustes"};
 
     private ImageView qrView;
     private String qrUrl;
@@ -1508,7 +1508,7 @@ public final class MainActivity extends Activity {
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(dp(7),dp(5),dp(7),dp(8));
         bottom.setBackground(gradient(new int[]{0xff171026,0xff110B20},0,0));
-        String[] tabs={"Inicio","Salas","Actividad","Perfil"};
+        String[] tabs={"Inicio","Salas","Compartir","Ajustes"};
         int[] tabIcons={R.drawable.cz_art_home,R.drawable.cz_art_room,
             R.drawable.cz_art_activity,R.drawable.cz_art_profile};
         navigationTabs=new TextView[tabs.length];
@@ -1577,6 +1577,7 @@ public final class MainActivity extends Activity {
                 target.delete();
                 ui.post(() -> {
                     chosenText.setText("No se pudo cargar la demostración: " + e.getMessage());
+                    guidedLivePending=false;guidedLiveDeadline=0L;
                     oneTapAutoDiscovery=false;
                     importing = false;
                     browseButton.setEnabled(true);
@@ -1641,7 +1642,10 @@ public final class MainActivity extends Activity {
                     .putExtra(ShareService.EXTRA_INTERNAL_AUDIO,selectedLiveInternal);
                 try{startService(start);statusText.setText("LIVE: iniciando captura WebRTC…");}
                 catch(Exception error){statusText.setText("Error al iniciar LIVE: "+error.getMessage());}
-            }else statusText.setText("LIVE cancelado: Android no concedió la captura.");
+            }else {
+                statusText.setText("Pantalla no compartida. Si quieres volver a intentarlo, pulsa Compartir mi pantalla.");
+                Toast.makeText(this,"Puedes seguir usando la sala. No se activó la captura.",Toast.LENGTH_LONG).show();
+            }
             return;
         }
         if(requestCode==REQUEST_VIDEO && (resultCode!=RESULT_OK||data==null||data.getData()==null)){
@@ -2038,9 +2042,12 @@ public final class MainActivity extends Activity {
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(command);
             else startService(command);
-            statusText.setText("Estado: iniciando…");
-            showSession(2); // Offer the invitation immediately after starting.
-        } catch (Exception e) { statusText.setText("No se pudo iniciar: " + e.getMessage()); }
+            statusText.setText("Preparando la sala privada…");
+            showSession(2); // The code/QR become available as soon as the server is ready.
+        } catch (Exception e) {
+            guidedLivePending=false;guidedLiveDeadline=0L;
+            statusText.setText("No se pudo iniciar: " + e.getMessage());
+        }
     }
     private final Runnable ticker = new Runnable() {
         @Override public void run() { updateStatus(); ui.postDelayed(this, 1000); }
@@ -2092,7 +2099,7 @@ public final class MainActivity extends Activity {
             headerStatus.setTextColor(roomActive?CZ_SUCCESS:CZ_MUTED);
         }
         if(homePrimaryButton!=null)homePrimaryButton.setText(
-            roomActive?"▶  Continuar sala":"▶  Ver juntos");
+            roomActive?"▶  Continuar mi sala":"▶  Ver juntos");
         if(homeStatus!=null)homeStatus.setText(roomActive?
             "● Sala activa"+(live?" · pantalla compartida":"")+" · lista para invitar":
             status.startsWith("ERROR")?"⚠ No se pudo crear la sala · vuelve a intentarlo":

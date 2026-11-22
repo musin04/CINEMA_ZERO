@@ -92,6 +92,18 @@ try{
     'guest answer or ICE missing');
   check((await call('GET',prefix+'/guest/poll',first.token)).data.candidates.length===0,
     'ICE retransmitted after delivery');
+  // A host must be able to resume its session after being offline >45s.
+  // Unauthenticated guests stay blocked until owner token is verified.
+  const realClock=Date.now;
+  try{
+    Date.now=()=>realClock()+46_000;
+    check((await call('GET',prefix+'/guest/poll',first.token)).status===503,
+      'guest request ignored host outage');
+    check((await call('GET',prefix+'/host/events?since=0','bad')).status===403,
+      'unauthenticated host bypassed stale-room protection');
+    check((await call('GET',prefix+'/host/events?since=0',ownerToken)).status===200,
+      'valid host cannot resume after transient network failure');
+  }finally{Date.now=realClock;}
   check((await call('POST',prefix+'/guest/leave',first.token,{})).status===200,
     'guest leave failed');
   check((await call('GET',prefix+'/guest/poll',first.token)).status===403,

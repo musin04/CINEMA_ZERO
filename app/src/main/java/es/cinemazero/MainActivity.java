@@ -390,11 +390,21 @@ public final class MainActivity extends Activity {
     /** Phone owns controls only; never copies the owner's secret into guest links. */
     private void openEcosystem(){
         if(ownerRoomUrl==null){
-            Toast.makeText(this,"Inicia una sala para activar el mando multidispositivo",Toast.LENGTH_LONG).show();
-            showSession(0);return;
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Ecosistema CINEMA ZERO")
+                .setMessage("¿Este dispositivo va a dirigir una sala o acompañarla?")
+                .setItems(new CharSequence[]{"Crear sala como anfitrión",
+                    "Unirme como segunda pantalla"},(dialog,choice)->{
+                        if(choice==0)showSession(0);
+                        else openTabletCompanion();
+                    }).show();
+            return;
         }
         startActivity(new Intent(this,RemoteControlActivity.class)
             .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
+    }
+    private void openTabletCompanion(){
+        startActivity(new Intent(this,TabletCompanionActivity.class));
     }
     private void shareTabletLink(){
         if(currentRoomUrl==null){
@@ -1111,6 +1121,9 @@ public final class MainActivity extends Activity {
         Button tabletInvite=button("▤  Compartir segunda pantalla con tablet");
         addButton(tvPanel,tabletInvite,false);
         tabletInvite.setOnClickListener(v->shareTabletLink());
+        Button joinAsTablet=button("▣  Usar este Android como segunda pantalla");
+        addButton(tvPanel,joinAsTablet,false);
+        joinAsTablet.setOnClickListener(v->openTabletCompanion());
         optionsPanels=new LinearLayout[]{net,tvPanel,compatibilityPanel,privacyPanel};
         optionsHub=new LinearLayout(this);
         optionsHub.setOrientation(LinearLayout.VERTICAL);

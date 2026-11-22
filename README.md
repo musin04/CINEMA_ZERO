@@ -1,3 +1,15 @@
+# CINEMA ZERO 2.4.0 — ECOSISTEMA MULTIDISPOSITIVO
+
+**Móvil como mando · Android TV como pantalla principal · tablet como segunda pantalla · continuidad sin perder la posición.** Nueva pantalla Android de control de sala con botones de reproducción, pausa, ±15 segundos, avance de cola y selección segura de TV. La segunda pantalla muestra chat, reacciones, cola y dispositivos sin descargar ni reproducir otro vídeo.
+
+**Cómo empezar:** inicia una sala con el Android anfitrión, abre **Inicio → Ecosistema**, activa si quieres descubrimiento Android TV, une el receptor con el PIN y toca **Continuar en TV**. Comparte después el enlace **Tablet Companion** desde el mismo mando. Todo funciona en la misma red local, sin hosting adicional.
+
+Versión Android `2.4.0` · versionCode `25`. [Guía técnica, pruebas, seguridad y límites](docs/NEXUS_2_4_ECOSISTEMA_MULTIDISPOSITIVO.md).
+
+**Importante:** la TV debe tener Android TV/Google TV y un receptor compatible; no equivale a Cast universal. El Android anfitrión debe mantener la sala activa. El APK automático es Debug, por lo que una firma distinta puede impedir actualizar una instalación previa sin desinstalar.
+
+---
+
 # CINEMA ZERO NEXUS 2.3.0 — LUMEN
 
 **Rediseño visual completo y funcional de Inicio, Más, sala web LAN y visor remoto.** La identidad LUMEN reemplaza el aspecto gris apagado por azul noche, contraste alto, iluminación contenida y acentos semánticos. Las funciones disponen de **10 ilustraciones vectoriales propias** y descripciones comprensibles: Ver juntos, Sala Viva, LIVE Share, dispositivos, Wi-Fi, TV, diagnóstico, privacidad, cola e invitaciones.

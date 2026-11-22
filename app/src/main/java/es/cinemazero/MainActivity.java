@@ -276,7 +276,7 @@ public final class MainActivity extends Activity {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(13),0,0,0);
         meta.addView(headline("CINEMA ZERO NEXUS",18));
-        meta.addView(kicker("NEXUS  1.4.0   /   SOURCE ENGINE 2.0"));
+        meta.addView(kicker("NEXUS  1.6.0   /   REMOTE LIVE + SOURCE ENGINE"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         body.addView(header);
         gap(body,20);

@@ -68,6 +68,7 @@ public final class MainActivity extends Activity {
     private TextView[] navigationTabs;
     private ScrollView navigationScroll;
     private TextView headerStatus,homeStatus,sessionSummary;
+    private Button homePrimaryButton;
     private LinearLayout[] sessionSteps,sourcePickerPanels;
     private TextView[] sessionTabs,sourcePickerTabs;
     private int sourcePickerMode=0;
@@ -825,8 +826,11 @@ public final class MainActivity extends Activity {
         overview.addView(homeStatus);
         gap(overview,9);
         Button openRoom=button("＋  Preparar mi sesión");
+        homePrimaryButton=openRoom;
         addButton(overview,openRoom,true);
-        openRoom.setOnClickListener(v->showSession(0));
+        openRoom.setOnClickListener(v->showSession(
+            "EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
+                .getString("status",""))?2:0));
         Button findContent=button("▶  Gestionar sala e invitaciones");
         addButton(overview,findContent,false);
         findContent.setOnClickListener(v->showSession(1));
@@ -1416,6 +1420,8 @@ public final class MainActivity extends Activity {
             headerStatus.setText(roomActive?(live?"● LIVE":"● SALA"):"○ OFF");
             headerStatus.setTextColor(roomActive?CZ_SUCCESS:CZ_MUTED);
         }
+        if(homePrimaryButton!=null)homePrimaryButton.setText(
+            roomActive?"↗  Invitar a mi sala":"＋  Preparar mi sesión");
         if(homeStatus!=null)homeStatus.setText(roomActive?
             "● Sala activa"+(live?" · pantalla compartida":"")+" · lista para invitar":
             "○ Aún no hay ninguna sesión activa");

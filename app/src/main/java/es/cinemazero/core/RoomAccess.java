@@ -22,9 +22,19 @@ public final class RoomAccess {
     public final String pin;
     public final String ownerSecret;
     private static final class Failures{int count;long resetAt;Failures(long now){resetAt=now+ATTEMPT_WINDOW;}}
-    public RoomAccess(){
-        pin=String.format(java.util.Locale.US,"%06d",RANDOM.nextInt(1_000_000));
-        ownerSecret=randomHex(32);
+    public RoomAccess(){this(null,null);}
+    /** Restore only application-owned private credentials after Android restarts the room service. */
+    public RoomAccess(String previousPin,String previousOwnerSecret){
+        if(previousPin==null&&previousOwnerSecret==null){
+            pin=String.format(java.util.Locale.US,"%06d",RANDOM.nextInt(1_000_000));
+            ownerSecret=randomHex(32);
+        }else{
+            if(previousPin==null||!previousPin.matches("[0-9]{6}")||
+                previousOwnerSecret==null||!previousOwnerSecret.matches("[0-9a-f]{64}"))
+                throw new IllegalArgumentException("Credenciales de sala no válidas");
+            pin=previousPin;
+            ownerSecret=previousOwnerSecret;
+        }
     }
     private static String randomHex(int bytes){
         byte[] b=new byte[bytes];RANDOM.nextBytes(b);

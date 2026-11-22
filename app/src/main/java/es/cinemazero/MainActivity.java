@@ -179,7 +179,7 @@ public final class MainActivity extends Activity {
         return d;
     }
     private TextView kicker(String label) {
-        TextView t=text(label,11,0xff9a9bff);
+        TextView t=text(label,11,0xff77dfda);
         t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         t.setLetterSpacing(.14f);
         return t;
@@ -197,8 +197,8 @@ public final class MainActivity extends Activity {
     private LinearLayout panel(LinearLayout parent) {
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(19),dp(21),dp(19),dp(21));
-        card.setBackground(rounded(0xff141c2d,0xff303d56,23));
+        card.setPadding(dp(17),dp(19),dp(17),dp(19));
+        card.setBackground(rounded(0xff122434,0xff2c4656,18));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin=dp(14);
         parent.addView(card,params);
@@ -208,10 +208,10 @@ public final class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
         b.setTextSize(14);
-        b.setTextColor(accent?0xff0a1030:0xfff2f4ff);
+        b.setTextColor(accent?0xff052b31:0xffeaf5ff);
         b.setMinHeight(dp(52));
         b.setPadding(dp(12),dp(10),dp(12),dp(10));
-        b.setBackground(rounded(accent?0xff9a91ff:0xff25334d,accent?0xffb7b1ff:0xff394a69,14));
+        b.setBackground(rounded(accent?0xff7ae0d8:0xff1f3849,accent?0xffa4f1e9:0xff35566a,14));
         b.setElevation(0);
         b.setStateListAnimator(null);
     }
@@ -328,13 +328,13 @@ public final class MainActivity extends Activity {
         TextView logo=headline("▶",27);
         logo.setGravity(Gravity.CENTER);
         logo.setTextColor(0xff0d1330);
-        logo.setBackground(gradient(new int[]{0xffc6b6ff,0xff7b83ff},17,0));
+        logo.setBackground(gradient(new int[]{0xffa0f2e5,0xff54b4cc},17,0));
         header.addView(logo,new LinearLayout.LayoutParams(dp(56),dp(56)));
         LinearLayout meta=new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(13),0,0,0);
         meta.addView(headline("CINEMA ZERO NEXUS",18));
-        meta.addView(kicker("NEXUS 1.9 · TODO ORGANIZADO"));
+        meta.addView(kicker("NEXUS 1.9 · STUDIO"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         header.setPadding(dp(14),dp(10),dp(14),dp(10));
         header.setBackground(rounded(0xff102339,0xff264357,0));
@@ -354,8 +354,8 @@ public final class MainActivity extends Activity {
         feature.setOrientation(LinearLayout.VERTICAL);
         feature.setPadding(dp(23),dp(25),dp(23),dp(23));
         feature.setBackground(gradient(
-            new int[]{0xff2b2860,0xff191f42,0xff121c33},24,0xff45446f));
-        feature.addView(kicker("SISTEMA NEXUS · CINE PRIVADO"));
+            new int[]{0xff123d45,0xff162d45,0xff101e32},22,0xff2a6770));
+        feature.addView(kicker("CINEMA ZERO · TU ESTUDIO PRIVADO"));
         gap(feature,8);
         feature.addView(headline("Tu cine.\nSin complicaciones.",31));
         TextView intro=text("Cinco espacios claros: prepara tu contenido, abre una sala, comparte LIVE o configura tus dispositivos. Sin pantallas interminables.",14,0xffc0c9e5);

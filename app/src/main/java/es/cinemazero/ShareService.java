@@ -471,7 +471,13 @@ public final class ShareService extends Service {
         if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()){
             try{tasks.execute(cleanup);}
             catch(java.util.concurrent.RejectedExecutionException stopped){
-                android.util.Log.w("CinemaLive","Service closed before LIVE teardown");
+                // Android may deliver MediaProjection.onStop after service
+                // destruction. Do not abandon an old native stream merely
+                // because the serialized executor was already shut down.
+                android.util.Log.w("CinemaLive","Service closed; releasing LIVE in emergency worker");
+                Thread emergency=new Thread(cleanup,"CinemaLiveFinalCleanup");
+                emergency.setDaemon(true);
+                emergency.start();
             }
         }else cleanup.run();
     }

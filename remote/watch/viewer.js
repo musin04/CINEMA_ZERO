@@ -154,7 +154,7 @@ async function connect(){
     await poll();
   }catch(e){
     message('No se pudo conectar: '+e.message);
-    disconnect(false);
+    disconnect(true); // Revoke the allocated guest slot when offer fails.
     element('join').disabled=false;
   }
 }
@@ -164,16 +164,24 @@ function disconnect(send=true){
   if(peer){try{peer.close()}catch{}peer=null;}
   if(audioCtx){try{audioCtx.close()}catch{}audioCtx=null;audioAt=0;}
   video.pause();video.srcObject=null;
-  if(send&&viewerToken)api('guest/leave',{method:'POST',body:{},keepalive:true}).catch(()=>{});
+  const leaving=send&&viewerToken?
+    api('guest/leave',{method:'POST',body:{},keepalive:true}).catch(()=>{}):
+    Promise.resolve();
   viewerToken='';peerId='';remoteReady=false;pending=[];seenAnswer=false;
   iceQueue=[];iceSending=false;pollBusy=false;
   element('join').disabled=false;element('gate').hidden=false;element('actions').hidden=true;
+  return leaving;
 }
 const fragment=new URLSearchParams(location.hash.slice(1));
 if(/^\d{6}$/.test(fragment.get('pin')||''))element('pin').value=fragment.get('pin');
 history.replaceState(null,'',location.pathname);
 element('join').addEventListener('click',connect);
 element('disconnect').addEventListener('click',()=>{disconnect();message('Has salido del directo.')});
+element('reconnect').addEventListener('click',async()=>{
+  await disconnect(true);
+  if(!closed)return;
+  await connect();
+});
 element('activate').addEventListener('click',async()=>{
   if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});
   await video.play().catch(()=>message('Tu navegador no ha autorizado la reproducción.'));

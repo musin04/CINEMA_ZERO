@@ -144,7 +144,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         setContentView(scroll);
         Button back=button("←  Volver a CINEMA ZERO",false);
         add(page,back,14);back.setOnClickListener(v->finish());
-        TextView kicker=text("NEXUS 2.4 · ECOSISTEMA",11,ACCENT,true);
+        TextView kicker=text("NEXUS 2.5 · CAST",11,ACCENT,true);
         kicker.setLetterSpacing(.12f);add(page,kicker,1);
         add(page,text("Tu móvil es el mando.",26,TEXT,true),5);
         add(page,text("La TV muestra la película. La tablet acompaña. Todo sigue el mismo reloj de sala.",13,MUTED,false),15);

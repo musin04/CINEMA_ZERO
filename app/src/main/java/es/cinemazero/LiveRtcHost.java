@@ -27,6 +27,8 @@ import java.util.Base64;
  */
 public final class LiveRtcHost implements LiveSession, AutoCloseable {
     public static final int MAX_VIEWERS=4;
+    // Public identifier of one projection; never used as an access secret.
+    private final String sessionId=java.util.UUID.randomUUID().toString();
     // Abandoned browser peers must not block a fresh join for 45 seconds.
     private static final long PEER_TTL=25000;
     private final Context context;
@@ -232,7 +234,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     }
     @Override public synchronized String statusJson(){
         evictStale();
-        return "{\"active\":"+active+",\"width\":"+width+",\"height\":"+height+
+        return "{\"active\":"+active+",\"session\":"+RoomQueue.quote(sessionId)+",\"width\":"+width+",\"height\":"+height+
             ",\"fps\":"+fps+",\"bitrate\":"+bitrate+",\"viewers\":"+viewers.size()+
             ",\"maxViewers\":"+MAX_VIEWERS+",\"audio\":"+
             RoomQueue.quote(microphone?"microphone":internalAudioReady?"internal":"off")+

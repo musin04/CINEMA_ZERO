@@ -14,7 +14,7 @@ for(const name of ['navigationPages','navigationTabs','navigationScroll','showTa
 check(native.includes('setContentView(shell)')&&!native.includes('setContentView(scroll)'),
  'Android still uses the original one-page scrolling root');
 check(native.includes('new LinearLayout[4]'),'Android must expose four task-first main destinations');
-check(native.includes('String[] tabs={"Inicio","Mi sesión","Directo","Más"}')&&
+check(native.includes('String[] tabs={"Inicio","Salas","Actividad","Perfil"}')&&
  native.includes('nav.setCompoundDrawables(null,tabIcon,null,null)'),
  'main navigation must reflect the four user goals');
 check(native.includes('sessionSteps=new LinearLayout[stepLabels.length]')&&
@@ -73,34 +73,37 @@ check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  native.includes('new android.graphics.drawable.RippleDrawable('),
  'native quiet theme or press feedback missing');
 check(native.includes('homePrimaryButton=watchTogether')&&
- native.includes('body.addView(overview,1)')&&native.includes('headerStatus=text('),
- 'ONE TAP primary action must lead, with session status immediately below and in app bar');
-check(native.includes('headline("CINEMA ZERO",17)'),
- 'app bar should remain compact on phones');
-check(local.includes('NEXUS 2.5 · CAST')&&local.includes('--void:#0b1220')&&
- local.includes('background:linear-gradient(122deg,#83caff,#b2e1ff)')&&
+ native.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
+ native.includes('CinemaArtworkView art=new CinemaArtworkView(this)')&&
+ native.includes('headerStatus=text('),
+ 'premium ONE TAP hero must precede concise live-room status');
+check(native.includes('brand=headline("CINEMA ZERO",18)')&&
+ native.includes('wordmark.setSpan('),
+ 'premium wordmark must retain readable typography and violet accent');
+check(local.includes('--void:#0c0718')&&
+ local.includes('.btn-primary{background:linear-gradient(120deg,#ce7fff,#952de9,#7422bf)')&&
  local.includes('body.theater-open .cz-nav{display:none!important}'),
- 'room palette or immersive navigation rule missing');
-check(remote.includes('--bg:#0b1220')&&remote.includes('--accent:#83caff')&&
+ 'premium violet room palette or immersive navigation rule missing');
+check(remote.includes('--bg:#0c0718')&&remote.includes('--accent:#b95bfa')&&
  remote.includes('CINEMA ZERO · LUMEN 2.3'),
- 'remote theater palette not aligned');
+ 'remote theater palette not aligned with violet theme');
 const manifest=read('app/src/main/AndroidManifest.xml');
 const theme=read('app/src/main/res/values/styles.xml');
 check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
  theme.includes('android:windowLightStatusBar">false'),
  'Android system bars / platform theme out of sync');
-check(/versionCode\s+30/.test(read('app/build.gradle'))&&
- /versionName '3\.0\.0'/.test(read('app/build.gradle')),
- 'Cast release version must match 3.0.0');
+check(/versionCode\s+31/.test(read('app/build.gradle'))&&
+ /versionName '3\.1\.0'/.test(read('app/build.gradle')),
+ 'AURA release version must match 3.1.0');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const media3=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
 const banner=read('app/src/main/res/drawable/cinema_tv_banner.xml');
 check(!tv.includes('0xff6662cc')&&!tv.includes('0xff7269C8')&&
  !media3.includes('0xffb1a7ff'),'old saturated TV/Media3 colors remain');
-check(icon.includes('#83CAFF')&&!icon.includes('#8C86FF')&&
- banner.includes('#83CAFF')&&!banner.includes('#7269C8'),
- 'launcher icon / TV banner must use the LUMEN accent');
+check(icon.includes('#B95BFA')&&!icon.includes('#83CAFF')&&
+ banner.includes('#B95BFA')&&!banner.includes('#83CAFF'),
+ 'launcher icon / TV banner must use violet accent');
 check(native.includes('if(getResources().getConfiguration().screenWidthDp<380)'),
  'small Android phones need a compact header fallback');
 // Concrete WCAG contrast checks for the visible neutral backgrounds and labels.
@@ -128,8 +131,8 @@ for(const [foreground,background] of [
  check(contrast(nativeColor(foreground),nativeColor(background))>=4.5,
    'insufficient text contrast '+foreground+' against '+background);
 }
-check(native.includes('b.setMinHeight(dp(52))')&&
- native.includes('nav.setMinHeight(dp(58))')&&
+check(native.includes('b.setMinHeight(dp(accent?56:52))')&&
+ native.includes('nav.setMinHeight(dp(56))')&&
  remote.includes('min-height:47px'),
  'tap targets reduced below comfortable mobile sizes');
 check(local.includes("party:['socialSection','queueSection','roomPeople']")&&
@@ -194,7 +197,7 @@ for(const id of ['landscape','rotate','fit','pip','reconnect']){
   remote.includes('class="remote-option-icon"'),
   'remote option visuals must preserve their original button id '+id);
 }
-check(theme.includes('android:colorAccent">#83CAFF')&&
- theme.includes('android:windowBackground">#0B1220'),
- 'platform theme not aligned to LUMEN');
-console.log('PASS navigation-ui: '+count+' assertions (LUMEN native / web / remote visual UX + retained functionality)');
+check(theme.includes('android:colorAccent">#B95BFA')&&
+ theme.includes('android:windowBackground">#0C0718'),
+ 'platform theme not aligned to AURA ultraviolet');
+console.log('PASS navigation-ui: '+count+' assertions (AURA premium native / web / remote visual UX + retained functionality)');

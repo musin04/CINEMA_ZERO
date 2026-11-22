@@ -42,6 +42,13 @@ public final class CastManifestUrlsTest {
             "malformed bearer rejected");
         fails(()->CastManifestUrls.itemBase(origin,room,ticket,-1,"hls"),
             "invalid source rejected");
+        HlsRelay firstEpoch=new HlsRelay(room,"exampleSecretWithMoreThan32Characters123:1");
+        HlsRelay nextEpoch=new HlsRelay(room,"exampleSecretWithMoreThan32Characters123:2");
+        String firstSigned=firstEpoch.itemPath(new URI("https://cdn.example.com/movie1.ts"))
+            .substring(("/hls/"+room+"/item/").length());
+        boolean rejected=false;
+        try{nextEpoch.parseItem(firstSigned);}catch(java.io.IOException expected){rejected=true;}
+        check(rejected,"HLS source epoch rotation invalidates old signed segments");
         System.out.println("PASS CastManifestUrlsTest: "+checks+" checks");
     }
 }

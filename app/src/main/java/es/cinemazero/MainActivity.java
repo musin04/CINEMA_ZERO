@@ -581,6 +581,32 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(
                 ownerRoomUrl==null?currentRoomUrl:ownerRoomUrl)));
         });
+        // Room actions must stay reachable above QR and long invitation links.
+        android.view.ViewGroup.LayoutParams openLayout=open.getLayoutParams();
+        live.removeView(open);
+        live.addView(open,live.indexOfChild(stop)+1,openLayout);
+        // The QR takes up 235dp; show it only when explicitly requested.
+        LinearLayout qrDrawer=new LinearLayout(this);
+        qrDrawer.setOrientation(LinearLayout.VERTICAL);
+        qrDrawer.setVisibility(View.GONE);
+        android.view.ViewGroup.LayoutParams qrLayoutPreserved=qrView.getLayoutParams();
+        live.removeView(qrView);
+        qrDrawer.addView(qrView,qrLayoutPreserved);
+        Button qrDisclosure=button("▧  Mostrar QR de invitación");
+        styleButton(qrDisclosure,false);
+        LinearLayout.LayoutParams qrButtonLayout=new LinearLayout.LayoutParams(-1,dp(53));
+        qrButtonLayout.topMargin=dp(8);
+        int qrIndex=live.indexOfChild(copyButton);
+        live.addView(qrDisclosure,qrIndex,qrButtonLayout);
+        live.addView(qrDrawer,qrIndex+1,new LinearLayout.LayoutParams(-1,-2));
+        qrDisclosure.setOnClickListener(v->{
+            if(currentRoomUrl==null){
+                Toast.makeText(this,"Inicia tu sala para mostrar el QR",Toast.LENGTH_SHORT).show();return;
+            }
+            boolean expanded=qrDrawer.getVisibility()!=View.VISIBLE;
+            qrDrawer.setVisibility(expanded?View.VISIBLE:View.GONE);
+            qrDisclosure.setText(expanded?"⌃  Ocultar QR":"▧  Mostrar QR de invitación");
+        });
         gap(livePage,10);
         LinearLayout cast=panel(livePage);
         cast.addView(kicker("08 / LIVE SHARE · CONSENTIMIENTO ANDROID"));

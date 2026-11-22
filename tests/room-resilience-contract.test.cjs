@@ -26,7 +26,7 @@ assert.match(room,/String previousToken,String previousPin,String previousOwnerS
 assert.match(main,/private void withReachableRoom\(Runnable verifiedAction\)/);
 assert.match(main,/connection\.setRequestMethod\("HEAD"\)/);
 assert.match(main,/share\.setOnClickListener\(v->withReachableRoom/);
-assert.match(main,/open\.setOnClickListener\(v->withReachableRoom/);
+assert.match(main,/open\.setOnClickListener\(v->openEcosystem\(\)\)/);
 assert.match(main,/boolean roomActive="EMITIENDO"\.equals\(status\)&&ShareService\.isRoomServing\(token\)/);
 assert.match(main,/String roomPath=!roomActive\|\|/);
 assert.match(main,/ShareService\.ACTION_RECOVER/);
@@ -36,5 +36,5 @@ assert.match(manifest,/android:launchMode="singleTop"/);
 assert.match(service,/Intent\.FLAG_ACTIVITY_CLEAR_TOP\|Intent\.FLAG_ACTIVITY_SINGLE_TOP/);
 assert.match(net,/name\.startsWith\("wlan"\)/);
 assert.match(net,/if\(priority==10\)continue/);
-assert.match(read('app/build.gradle'),/versionName '3\.2\.5'/);
+assert.match(read('app/build.gradle'),/versionName '3\.2\.6'/);
 console.log('PASS room-resilience-contract: real socket, sticky recovery, LAN browser checks, no stale invite and single task');

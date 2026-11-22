@@ -43,6 +43,6 @@ assert.match(crashes,/original\.uncaughtException\(thread,error\)/);
 assert.doesNotMatch(crashes,/getMessage\(\)/,
     'Do not save private invite URL or secrets through exception text');
 assert.match(service,/putBoolean\("resumeRoom",false\)/);
-assert.match(gradle,/versionCode 39/);
-assert.match(gradle,/versionName '3\.2\.5'/);
+assert.match(gradle,/versionCode 40/);
+assert.match(gradle,/versionName '3\.2\.6'/);
 console.log('PASS owner remote: AppCompat isolation, lazy Cast, nonfatal native UI and bounded service recovery');

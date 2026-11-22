@@ -64,6 +64,10 @@ public final class MainActivity extends Activity {
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
     private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
     private final ExecutorService connectionProbe = Executors.newSingleThreadExecutor();
+    // Each navigation invalidates stale asynchronous link/browser actions.
+    // An old LAN probe must never open Chrome after a later Gestionar sala tap.
+    private final java.util.concurrent.atomic.AtomicInteger lanActionEpoch=
+        new java.util.concurrent.atomic.AtomicInteger();
     private boolean oneTapPending;
     private boolean oneTapAutoDiscovery;
     // A first-time user can launch LIVE with one action; the demo is only a
@@ -148,6 +152,9 @@ public final class MainActivity extends Activity {
     /** Before sharing a link or opening Chrome, prove the same LAN URL actually responds. */
     private void withReachableRoom(Runnable verifiedAction){
         updateStatus();
+        final int actionEpoch=lanActionEpoch.incrementAndGet();
+        final int originTab=currentTab;
+        final int originStep=currentSessionStep;
         final String invite=currentRoomUrl;
         final String token=getSharedPreferences("session",MODE_PRIVATE).getString("token","");
         if(invite==null||!ShareService.isRoomServing(token)){
@@ -155,7 +162,8 @@ public final class MainActivity extends Activity {
                 Toast.LENGTH_LONG).show();
             return;
         }
-        connectionProbe.execute(()->{
+        if(isFinishing()||isDestroyed())return;
+        try{connectionProbe.execute(()->{
             boolean reachable=false;
             java.net.HttpURLConnection connection=null;
             try{
@@ -174,7 +182,9 @@ public final class MainActivity extends Activity {
             }
             final boolean ready=reachable;
             ui.post(()->{
-                if(isFinishing()||isDestroyed())return;
+                if(isFinishing()||isDestroyed()||
+                    actionEpoch!=lanActionEpoch.get()||
+                    currentTab!=originTab||currentSessionStep!=originStep)return;
                 if(ready&&ShareService.isRoomServing(token)&&invite.equals(currentRoomUrl))
                     verifiedAction.run();
                 else{
@@ -184,7 +194,11 @@ public final class MainActivity extends Activity {
                         Toast.LENGTH_LONG).show();
                 }
             });
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException closing){
+            // Back/navigation may close the Activity before a pending LAN check
+            // enters its worker. Never turn this harmless race into a force close.
+            android.util.Log.d("CinemaOwner","LAN probe skipped: UI already closing");
+        }
     }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -445,6 +459,7 @@ public final class MainActivity extends Activity {
     /** One tab at a time: no more full-app scrolling or destruction of form state. */
     private void showTab(int selected){
         if(navigationPages==null||selected<0||selected>=navigationPages.length)return;
+        if(selected!=currentTab)lanActionEpoch.incrementAndGet();
         for(int i=0;i<navigationPages.length;i++){
             navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE);
             if(navigationTabs!=null){
@@ -465,6 +480,7 @@ public final class MainActivity extends Activity {
     /** A guided flow that preserves actual forms, state and listeners between steps. */
     private void showSessionStep(int step){
         if(sessionSteps==null||step<0||step>=sessionSteps.length)return;
+        if(step!=currentSessionStep)lanActionEpoch.incrementAndGet();
         currentSessionStep=step;
         for(int i=0;i<sessionSteps.length;i++){
             boolean active=i==step;
@@ -480,6 +496,8 @@ public final class MainActivity extends Activity {
     private void showSession(int step){showTab(1);showSessionStep(step);}
     /** Phone owns controls only; never copies the owner's secret into guest links. */
     private void openEcosystem(){
+        // The explicit owner tap wins over any delayed browser / share action.
+        lanActionEpoch.incrementAndGet();
         if(ownerRoomUrl==null){
             new android.app.AlertDialog.Builder(this)
                 .setTitle("Ecosistema CINEMA ZERO")
@@ -501,6 +519,9 @@ public final class MainActivity extends Activity {
             // Manage the host ONLY inside Android. Never redirect owner access
             // to Chrome or expose its private credentials to an external app.
             startActivity(new Intent(this,RemoteControlActivity.class)
+                // Reuse an already-open controller instead of piling up
+                // extra WebRTC/Cast screens after returning from Chrome.
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
         }catch(RuntimeException launchFailure){
             android.util.Log.e("CinemaOwner","Native owner remote could not start",launchFailure);
@@ -1193,7 +1214,10 @@ public final class MainActivity extends Activity {
         addButton(live,open,true);
         // Managing an Android-owned room is a native task: never bounce the
         // owner into Chrome, where a lost browser tab looks like a lost room.
-        open.setOnClickListener(v->withReachableRoom(()->openEcosystem()));
+        // Owner controls use authenticated local loopback and require only our
+        // actual running service. A Wi-Fi invitation probe is for GUEST links,
+        // not for the host's native management button.
+        open.setOnClickListener(v->openEcosystem());
         // Room actions must stay reachable above QR and long invitation links.
         android.view.ViewGroup.LayoutParams openLayout=open.getLayoutParams();
         live.removeView(open);
@@ -2319,7 +2343,7 @@ public final class MainActivity extends Activity {
                 qrView.setVisibility(View.GONE);
             }else{
                 // Encoding 440x440 bitmap off the main thread avoids a visible UI hitch.
-                qrEncoder.execute(()->{
+                try{qrEncoder.execute(()->{
                     try{
                         BitMatrix matrix=new MultiFormatWriter().encode(invite,
                             BarcodeFormat.QR_CODE,440,440);
@@ -2339,7 +2363,11 @@ public final class MainActivity extends Activity {
                             if(invite.equals(qrUrl)&&!isFinishing())qrView.setVisibility(View.GONE);
                         });
                     }
-                });
+                });}catch(java.util.concurrent.RejectedExecutionException closing){
+                    // A network change racing with Activity destruction must
+                    // not restart a QR encoding job on a stopped executor.
+                    android.util.Log.d("CinemaOwner","QR generation skipped: UI already closing");
+                }
             }
             if(changedBefore&&invite!=null&&homeNetworkInfo!=null)
                 homeNetworkInfo.setText("La dirección de la sala cambió. Vuelve a compartir el QR.");
@@ -2376,6 +2404,7 @@ public final class MainActivity extends Activity {
         ui.post(ticker);
     }
     @Override protected void onPause() {
+        lanActionEpoch.incrementAndGet();
         ui.removeCallbacks(ticker);
         if(monitoringNetwork){
             try{

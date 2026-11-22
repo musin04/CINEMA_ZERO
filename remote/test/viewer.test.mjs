@@ -4,7 +4,7 @@ import fs from 'node:fs';
 
 const app=fs.readFileSync(new URL('../watch/viewer.js',import.meta.url),'utf8');
 const elements=new Map();
-for(const id of ['pin','join','disconnect','activate','status','video','gate','actions','quality']){
+for(const id of ['pin','join','disconnect','reconnect','activate','status','video','gate','actions','quality']){
   elements.set(id,{id,value:'',textContent:'',hidden:false,disabled:false,
     listeners:new Map(),addEventListener(type,fn){this.listeners.set(type,fn);},
     play:async()=>{},pause:()=>{}});
@@ -92,5 +92,6 @@ assert.match(elements.get('status').textContent,/TURN RELÉ/,'actual selected re
 elements.get('disconnect').listeners.get('click')();
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(leavePosts,1,'guest leave not delivered');
+assert(elements.get('reconnect').listeners.has('click'),'reconnect button not bound');
 assert.equal(elements.get('join').disabled,false,'join control stays disabled');
 console.log('PASS browser remote ICE retries, selected TURN route and cleanup');

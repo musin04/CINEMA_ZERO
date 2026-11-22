@@ -155,7 +155,8 @@ public final class MainActivity extends Activity {
                 Toast.LENGTH_LONG).show();
             return;
         }
-        connectionProbe.execute(()->{
+        if(isFinishing()||isDestroyed())return;
+        try{connectionProbe.execute(()->{
             boolean reachable=false;
             java.net.HttpURLConnection connection=null;
             try{
@@ -184,7 +185,11 @@ public final class MainActivity extends Activity {
                         Toast.LENGTH_LONG).show();
                 }
             });
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException closing){
+            // Back/navigation may close the Activity before a pending LAN check
+            // enters its worker. Never turn this harmless race into a force close.
+            android.util.Log.d("CinemaOwner","LAN probe skipped: UI already closing");
+        }
     }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -2319,7 +2324,7 @@ public final class MainActivity extends Activity {
                 qrView.setVisibility(View.GONE);
             }else{
                 // Encoding 440x440 bitmap off the main thread avoids a visible UI hitch.
-                qrEncoder.execute(()->{
+                try{qrEncoder.execute(()->{
                     try{
                         BitMatrix matrix=new MultiFormatWriter().encode(invite,
                             BarcodeFormat.QR_CODE,440,440);
@@ -2339,7 +2344,11 @@ public final class MainActivity extends Activity {
                             if(invite.equals(qrUrl)&&!isFinishing())qrView.setVisibility(View.GONE);
                         });
                     }
-                });
+                });}catch(java.util.concurrent.RejectedExecutionException closing){
+                    // A network change racing with Activity destruction must
+                    // not restart a QR encoding job on a stopped executor.
+                    android.util.Log.d("CinemaOwner","QR generation skipped: UI already closing");
+                }
             }
             if(changedBefore&&invite!=null&&homeNetworkInfo!=null)
                 homeNetworkInfo.setText("La dirección de la sala cambió. Vuelve a compartir el QR.");

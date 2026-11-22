@@ -731,7 +731,7 @@ public final class MainActivity extends Activity {
         TextView heroTitle=headline("Ver juntos",28);
         heroTitle.setGravity(Gravity.CENTER);
         feature.addView(heroTitle);
-        TextView heroSubtitle=text("Crea una sala, invita a tus amigos\\ny disfrutad en sincronía.",13,CZ_MUTED);
+        TextView heroSubtitle=text("Crea una sala, invita a tus amigos\ny disfrutad en sincronía.",13,CZ_MUTED);
         heroSubtitle.setGravity(Gravity.CENTER);
         heroSubtitle.setLineSpacing(dp(2),1.06f);
         feature.addView(heroSubtitle);
@@ -1262,7 +1262,7 @@ public final class MainActivity extends Activity {
         inviteHeadline=headline("¡Sala creada!",25);
         inviteHeadline.setGravity(Gravity.CENTER);
         invite.addView(inviteHeadline);
-        inviteSubtitle=text("Comparte el acceso e invita a tus personas.\\nTodos podréis ver el vídeo sincronizados.",13,CZ_MUTED);
+        inviteSubtitle=text("Comparte el acceso e invita a tus personas.\nTodos podréis ver el vídeo sincronizados.",13,CZ_MUTED);
         inviteSubtitle.setGravity(Gravity.CENTER);
         invite.addView(inviteSubtitle);
         gap(invite,12);
@@ -1409,7 +1409,12 @@ public final class MainActivity extends Activity {
             });
         }
         shell.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
-        int savedTab=getSharedPreferences("ui",MODE_PRIVATE).getInt("tab",0);
+        android.content.SharedPreferences uiPrefs=getSharedPreferences("ui",MODE_PRIVATE);
+        int savedTab=uiPrefs.getInt("tab",0);
+        if(!uiPrefs.getBoolean("auraDesignSeen",false)){
+            savedTab=0;
+            uiPrefs.edit().putBoolean("auraDesignSeen",true).apply();
+        }
         showTab(Math.max(0,Math.min(3,savedTab)));
     }
 
@@ -1933,7 +1938,7 @@ public final class MainActivity extends Activity {
         if(inviteHeadline!=null)inviteHeadline.setText(roomActive?"¡Sala creada!":
             status.startsWith("ERROR")?"No se pudo crear la sala":"Preparando tu sala");
         if(inviteSubtitle!=null)inviteSubtitle.setText(roomActive?
-            "Escanea el QR o comparte el enlace.\\nLos invitados usarán la misma Wi-Fi.":
+            "Escanea el QR o comparte el enlace.\nLos invitados usarán la misma Wi-Fi.":
             "La invitación estará disponible cuando la sala se active.");
         if(headerStatus!=null){
             headerStatus.setText(roomActive?(live?"● LIVE":"● SALA"):"○ OFF");

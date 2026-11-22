@@ -801,12 +801,71 @@ public final class MainActivity extends Activity {
         body.removeView(overview);
         body.addView(overview,0);
 
-        // Always-visible bottom destinations. Content is never created twice.
+        // ONE user task: choose a source, start the room, and invite guests.
+        // The original functional views are attached once to these stages.
+        sessionPage.addView(kicker("CREAR Y COMPARTIR"));
+        sessionPage.addView(headline("Mi sesión",27));
+        sessionSummary=text("Elige un contenido para empezar.",13,CZ_MUTED);
+        sessionPage.addView(sessionSummary);
+        gap(sessionPage,13);
+        LinearLayout stepsBar=new LinearLayout(this);
+        stepsBar.setOrientation(LinearLayout.HORIZONTAL);
+        stepsBar.setPadding(dp(4),dp(4),dp(4),dp(4));
+        stepsBar.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,14));
+        String[] stepLabels={"01 · Elegir","02 · Crear","03 · Invitar"};
+        sessionSteps=new LinearLayout[stepLabels.length];
+        sessionTabs=new TextView[stepLabels.length];
+        for(int i=0;i<stepLabels.length;i++){
+            final int step=i;
+            TextView tab=text(stepLabels[i],12,CZ_MUTED);
+            tab.setGravity(Gravity.CENTER);
+            tab.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            tab.setMinHeight(dp(48));
+            tab.setClickable(true);
+            tab.setFocusable(true);
+            tab.setContentDescription("Paso "+(i+1)+": "+stepLabels[i].substring(5));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(49),1);
+            p.setMargins(dp(2),0,dp(2),0);
+            stepsBar.addView(tab,p);
+            sessionTabs[i]=tab;
+            tab.setOnClickListener(v->showSessionStep(step));
+            sessionSteps[i]=new LinearLayout(this);
+            sessionSteps[i].setOrientation(LinearLayout.VERTICAL);
+            sessionSteps[i].setVisibility(View.GONE);
+        }
+        sessionPage.addView(stepsBar,new LinearLayout.LayoutParams(-1,-2));
+        gap(sessionPage,14);
+        for(LinearLayout step:sessionSteps)
+            sessionPage.addView(step,new LinearLayout.LayoutParams(-1,-2));
+        sessionSteps[0].addView(libraryPage);
+        Button toRoom=button("Continuar · Crear sala   →");
+        addButton(sessionSteps[0],toRoom,true);
+        toRoom.setOnClickListener(v->showSessionStep(1));
+
+        sessionSteps[1].addView(roomPage);
+        Button toInvite=button("Ver invitaciones   →");
+        addButton(sessionSteps[1],toInvite,false);
+        toInvite.setOnClickListener(v->showSessionStep(2));
+
+        LinearLayout invite=panel(sessionSteps[2]);
+        invite.addView(kicker("PASO 3 · INVITAR"));
+        invite.addView(headline("Comparte tu sala",23));
+        invite.addView(text("Envía el enlace o enseña el código QR. Todos deben estar conectados a la misma Wi-Fi.",13,CZ_MUTED));
+        gap(invite,10);
+        for(View control:new View[]{linkText,joinCodeText,qrDisclosure,qrDrawer,
+            copyButton,share,open})moveControl(invite,control);
+        Button editRoom=button("←  Volver a gestionar sala");
+        addButton(invite,editRoom,false);
+        editRoom.setOnClickListener(v->showSessionStep(1));
+        showSessionStep(Math.max(0,Math.min(2,getSharedPreferences("ui",MODE_PRIVATE)
+            .getInt("sessionStep",0))));
+
+        // Four meaningful destinations. Invitation is a step, not a fifth app.
         LinearLayout bottom=new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(dp(7),dp(6),dp(7),dp(8));
         bottom.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));
-        String[] tabs={"⌂\nInicio","▣\nContenido","▶\nSala","◎\nLIVE","⚙\nOpciones"};
+        String[] tabs={"⌂\nInicio","▶\nMi sesión","◎\nDirecto","☷\nMás"};
         navigationTabs=new TextView[tabs.length];
         for(int i=0;i<tabs.length;i++){
             final int page=i;
@@ -825,7 +884,7 @@ public final class MainActivity extends Activity {
         }
         shell.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
         int savedTab=getSharedPreferences("ui",MODE_PRIVATE).getInt("tab",0);
-        showTab(Math.max(0,Math.min(4,savedTab)));
+        showTab(Math.max(0,Math.min(3,savedTab)));
     }
 
     private void loadDemo() {
@@ -1276,7 +1335,7 @@ public final class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(command);
             else startService(command);
             statusText.setText("Estado: iniciando…");
-            showTab(2); // Present the room status and invite tools immediately.
+            showSession(2); // Offer the invitation immediately after starting.
         } catch (Exception e) { statusText.setText("No se pudo iniciar: " + e.getMessage()); }
     }
     private final Runnable ticker = new Runnable() {
@@ -1304,8 +1363,12 @@ public final class MainActivity extends Activity {
             headerStatus.setTextColor(roomActive?CZ_SUCCESS:CZ_MUTED);
         }
         if(homeStatus!=null)homeStatus.setText(roomActive?
-            "● Sala activa"+(live?" · compartiendo pantalla":"")+" · abre Sala para gestionar":
-            "○ Sala detenida · abre Sala para comenzar");
+            "● Sala activa"+(live?" · pantalla compartida":"")+" · lista para invitar":
+            "○ Aún no hay ninguna sesión activa");
+        if(sessionSummary!=null)sessionSummary.setText(roomActive?
+            "Tu sala está en marcha · Invitar comparte el acceso":
+            currentSessionStep==0?"Elige el contenido y continúa para crear la sala.":
+                "Aún no hay sala activa · completa los pasos para empezar.");
         String localIp = NetAddresses.localAddress();
         String roomPath=token.isEmpty()||localIp==null||pin.isEmpty()?null:
             "http://"+localIp+":8765/room/"+token;

@@ -41,15 +41,22 @@ public final class RoomSocialTest {
         room.publish("session-2","\u202EAnfitrión\u202C","chat","x\\\"y\n\u202Efin");
         eq(room.snapshot().json.contains("x\\\\\\\"y"),"JSON special characters escaped");
         eq(!room.snapshot().json.contains("\u202E"),"bidi controls removed");
-        for(int i=0;i<40;i++)room.publish("user-"+i,"Usuario "+i,"chat","mensaje "+i);
+        for(int i=0;i<80;i++)room.publish("user-"+i,"Usuario "+i,"chat","mensaje "+i);
         RoomSocial.State bounded=room.snapshot();
-        eq(bounded.json.contains("mensaje 39"),"latest messages retained");
+        eq(bounded.json.contains("mensaje 79"),"latest messages retained");
         eq(!bounded.json.contains("mensaje 0\""),"oldest message evicted");
         eq(bounded.json.split("\"kind\":\"chat\"",-1).length-1==RoomSocial.MAX_CHAT,
             "chat buffer strictly bounded");
         room.clear();
         eq(room.snapshot().json.contains("\"events\":[]"),"clear erases chat and reactions");
         eq(room.snapshot().revision>bounded.revision,"clear pushes another revision");
+        room.presence("join","Sara");
+        eq(room.snapshot().json.contains("\"kind\":\"join\""),"join event published");
+        eq(room.snapshot().json.contains("Sara"),"known name reported");
+        room.presence("leave","Sara");
+        eq(room.snapshot().json.contains("\"kind\":\"leave\""),"leave event published");
+        room.clear();
+        eq(room.snapshot().json.contains("\"events\":[]"),"clear removes presence notices");
         System.out.println("PASS RoomSocialTest: "+checks+" checks");
     }
 }

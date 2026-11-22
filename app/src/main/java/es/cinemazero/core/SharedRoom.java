@@ -93,6 +93,7 @@ public final class SharedRoom {
         if(presence==null)throw new IllegalArgumentException("Participante no conectado");
         if(presence.owner)throw new SecurityException("No puedes expulsar al anfitrión");
         clients.remove(client);
+        social.presence("leave",presence.name);
         if(client.equals(primaryDisplayId)){primaryDisplayId="";deviceRevision++;}
         return snapshot();
     }
@@ -120,6 +121,7 @@ public final class SharedRoom {
             Map.Entry<String,ClientPresence> entry=iterator.next();
             if(now-entry.getValue().seenAt>PRESENCE_TTL_NANOS){
                 if(entry.getKey().equals(primaryDisplayId)){primaryDisplayId="";deviceRevision++;}
+                if(!entry.getValue().owner)social.presence("leave",entry.getValue().name);
                 iterator.remove();
             }
         }
@@ -151,6 +153,7 @@ public final class SharedRoom {
         if (!clients.containsKey(client) && clients.size() >= 32) {
             throw new IllegalArgumentException("Sala con demasiados clientes");
         }
+        if(!clients.containsKey(client)&&!owner)social.presence("join",name);
         clients.put(client, new ClientPresence(state,name,capabilities,owner,now));
         if(client.equals(primaryDisplayId)&&!hasDeviceCapability(capabilities,"tv")){
             primaryDisplayId="";deviceRevision++;

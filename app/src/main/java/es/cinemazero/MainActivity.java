@@ -110,6 +110,7 @@ public final class MainActivity extends Activity {
     private String qrUrl;
     private volatile boolean importing;
     private boolean converting,shareOriginalOnce;
+    private boolean projectionRequestPending;
     private String failedConversionSource;
     private File conversionOutput;
     private Transformer mediaTransformer;
@@ -142,6 +143,7 @@ public final class MainActivity extends Activity {
         if(savedInstanceState!=null){
             guidedLivePending=savedInstanceState.getBoolean("guidedLivePending",false);
             guidedLiveDeadline=savedInstanceState.getLong("guidedLiveDeadline",0L);
+            projectionRequestPending=savedInstanceState.getBoolean("projectionRequestPending",false);
         }
         // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
@@ -155,6 +157,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle outState){
         outState.putBoolean("guidedLivePending",guidedLivePending);
         outState.putLong("guidedLiveDeadline",guidedLiveDeadline);
+        outState.putBoolean("projectionRequestPending",projectionRequestPending);
         super.onSaveInstanceState(outState);
     }
 
@@ -1656,6 +1659,7 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if(requestCode==REQUEST_PROJECTION){
+            projectionRequestPending=false;
             if(resultCode==RESULT_OK&&data!=null){
                 Intent start=new Intent(this,ShareService.class)
                     .setAction(ShareService.ACTION_LIVE_START)
@@ -1663,8 +1667,17 @@ public final class MainActivity extends Activity {
                     .putExtra(ShareService.EXTRA_QUALITY,selectedLiveQuality)
                     .putExtra(ShareService.EXTRA_MICROPHONE,selectedLiveMic)
                     .putExtra(ShareService.EXTRA_INTERNAL_AUDIO,selectedLiveInternal);
-                try{startService(start);statusText.setText("LIVE: iniciando captura WebRTC…");}
-                catch(Exception error){statusText.setText("Error al iniciar LIVE: "+error.getMessage());}
+                try{
+                    // A fresh projection permission may need to revive the service.
+                    // Android 8+ then requires foreground promotion immediately.
+                    if(Build.VERSION.SDK_INT>=26)startForegroundService(start);
+                    else startService(start);
+                    statusText.setText("LIVE: permiso concedido; preparando vídeo en segundo plano…");
+                }catch(RuntimeException error){
+                    android.util.Log.e("CinemaLive","Android refused foreground screen capture",error);
+                    statusText.setText("No se inició LIVE: "+error.getClass().getSimpleName()+
+                        ". La sala sigue disponible; revisa los permisos y vuelve a intentar.");
+                }
             }else {
                 statusText.setText("Pantalla no compartida. Si quieres volver a intentarlo, pulsa Compartir mi pantalla.");
                 Toast.makeText(this,"Puedes seguir usando la sala. No se activó la captura.",Toast.LENGTH_LONG).show();
@@ -1857,12 +1870,22 @@ public final class MainActivity extends Activity {
             }).show();
     }
     private void requestProjection(){
+        if(projectionRequestPending){
+            Toast.makeText(this,"Ya hay una solicitud de pantalla pendiente.",Toast.LENGTH_SHORT).show();
+            return;
+        }
         try{
             android.media.projection.MediaProjectionManager manager=
                 (android.media.projection.MediaProjectionManager)
                     getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            if(manager==null)throw new IllegalStateException("Captura de pantalla no disponible");
+            projectionRequestPending=true;
             startActivityForResult(manager.createScreenCaptureIntent(),REQUEST_PROJECTION);
-        }catch(Exception error){statusText.setText("No se pudo pedir la captura: "+error.getMessage());}
+        }catch(RuntimeException error){
+            projectionRequestPending=false;
+            android.util.Log.e("CinemaLive","Projection consent could not be requested",error);
+            statusText.setText("No se pudo pedir la captura: "+error.getMessage());
+        }
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(requestCode,permissions,grants);

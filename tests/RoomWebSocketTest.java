@@ -107,7 +107,8 @@ public final class RoomWebSocketTest {
                     boolean socialObserved=false;
                     for(int attempt=0;attempt<15;attempt++){
                         String next=textFrame(socket.getInputStream());
-                        if(next.contains("\"socialRevision\":1")&&next.contains("¡Qué escena!")){
+                        if(next.contains("\"socialRevision\":"+room.social.snapshot().revision)&&
+                            next.contains("¡Qué escena!")){
                             socialObserved=true;break;
                         }
                     }

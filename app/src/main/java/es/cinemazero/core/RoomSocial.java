@@ -14,7 +14,8 @@ import java.util.Set;
  * All mutations arrive through authenticated, same-origin HTTP endpoints.
  */
 public final class RoomSocial {
-    public static final int MAX_CHAT=32;
+    public static final int MAX_CHAT=64;
+    public static final int MAX_ACTIVITY=32;
     public static final int MAX_REACTIONS=16;
     public static final int MAX_TEXT_CODEPOINTS=160;
     public static final Set<String> EMOJI=Set.of("❤️","😂","👏","😮","🔥");
@@ -24,6 +25,7 @@ public final class RoomSocial {
     private static final int MAX_RATE_IDENTITIES=64;
     private final Deque<Event> messages=new ArrayDeque<>();
     private final Deque<Event> reactions=new ArrayDeque<>();
+    private final Deque<Event> activity=new ArrayDeque<>();
     private final Map<String,Long> lastChat=new LinkedHashMap<>();
     private final Map<String,Long> lastReaction=new LinkedHashMap<>();
     private long revision=0, nextEventId=0;
@@ -113,17 +115,30 @@ public final class RoomSocial {
         expireReactions(now);
         revision++;
     }
+    /** Server-generated, presence-verified notices; never accepts a client-supplied event. */
+    public synchronized void presence(String kind,String rawName){
+        if(!"join".equals(kind)&&!"leave".equals(kind))
+            throw new IllegalArgumentException("Evento de presencia inválido");
+        String name=clean(rawName);
+        if(name.isEmpty())name="Invitado";
+        if(name.codePointCount(0,name.length())>28)
+            name=name.substring(0,name.offsetByCodePoints(0,28));
+        String text="join".equals(kind)?"ha entrado en la sala":"ha salido de la sala";
+        activity.addLast(new Event(++nextEventId,System.currentTimeMillis(),kind,name,text));
+        while(activity.size()>MAX_ACTIVITY)activity.removeFirst();
+        revision++;
+    }
     public synchronized void setEnabled(boolean value){
         if(enabled!=value){enabled=value;revision++;}
     }
     public synchronized void clear(){
-        messages.clear();reactions.clear();revision++;
+        messages.clear();reactions.clear();activity.clear();revision++;
     }
     public synchronized boolean enabled(){return enabled;}
     public synchronized State snapshot(){
         expireReactions(System.currentTimeMillis());
-        List<Event> combined=new ArrayList<>(messages.size()+reactions.size());
-        combined.addAll(messages);combined.addAll(reactions);
+        List<Event> combined=new ArrayList<>(messages.size()+reactions.size()+activity.size());
+        combined.addAll(messages);combined.addAll(reactions);combined.addAll(activity);
         combined.sort((a,b)->Long.compare(a.id,b.id));
         StringBuilder json=new StringBuilder("{\"enabled\":").append(enabled)
             .append(",\"revision\":").append(revision).append(",\"events\":[");

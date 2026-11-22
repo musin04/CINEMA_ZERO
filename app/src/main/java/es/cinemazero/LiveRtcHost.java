@@ -27,7 +27,8 @@ import java.util.Base64;
  */
 public final class LiveRtcHost implements LiveSession, AutoCloseable {
     public static final int MAX_VIEWERS=4;
-    private static final long PEER_TTL=45000;
+    // Abandoned browser peers must not block a fresh join for 45 seconds.
+    private static final long PEER_TTL=25000;
     private final Context context;
     private final Intent capturePermission;
     private final Runnable onStopped;

@@ -8,6 +8,7 @@ const main=file('app/src/main/java/es/cinemazero/MainActivity.java');
 const server=file('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');
 const room=file('app/src/main/java/es/cinemazero/core/SharedRoom.java');
 const policy=file('app/src/main/java/es/cinemazero/core/PlaybackControlPolicy.java');
+const web=file('app/src/main/assets/watch.html');
 const gradle=file('app/build.gradle');
 assert.match(gradle,/versionCode\s+32/);
 assert.match(gradle,/versionName '3\.1\.1'/);
@@ -33,6 +34,10 @@ assert.match(main,/openEcosystem\(\)/);
 assert.match(server,/room\.access\.isOwner\(headers\.get\("x-cinema-owner"\)\)/);
 assert.match(server,/room\.setGuestControls\(/);
 assert.match(room,/private boolean guestControlsAllowed=false/);
+assert.match(web,/el\('play'\)\.disabled=!roomAuthorized/);
+assert.match(web,/el\('play'\)\.textContent='▶ Cómo reproducir'/);
+assert.ok(!web.includes("el('play').disabled=!can&&!shared.playing;"),
+ 'Guest Play must not stay grey merely because host reserved controls');
 assert.match(policy,/if\(!authenticated\|\|!sourceAvailable\)return Action\.JOIN_FIRST/);
 assert.match(policy,/if\(!roomPlaying\)return Action\.OWNER_REQUIRED/);
 console.log('Playback controls PASS: host toggle + local TV activation + intact permissions');

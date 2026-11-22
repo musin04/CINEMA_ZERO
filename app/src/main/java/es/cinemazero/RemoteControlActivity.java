@@ -3,6 +3,7 @@ package es.cinemazero;
 import androidx.fragment.app.FragmentActivity;
 import es.cinemazero.core.CastReceiverEvents;
 import es.cinemazero.core.ConnectionRecovery;
+import es.cinemazero.core.OwnerControlRoute;
 import androidx.mediarouter.media.MediaRouter;
 import androidx.mediarouter.media.MediaRouteSelector;
 import androidx.mediarouter.app.MediaRouteButton;
@@ -391,7 +392,13 @@ public final class RemoteControlActivity extends FragmentActivity {
         else if(castState!=null)castState.setText("Google Cast no está conectado. Prueba de nuevo más tarde.");
     }
     private HttpURLConnection connection(String path,boolean post)throws IOException{
-        HttpURLConnection c=(HttpURLConnection)new URL(endpoint.baseUrl()+path+"/"+endpoint.token).openConnection();
+        // This Android device is the room owner: use loopback while our own
+        // server is alive. The Wi-Fi/hotspot IP may change between screens
+        // without affecting playback, PIN cookies or local owner controls.
+        // Do NOT modify the guest invitation or authentication headers.
+        boolean local=ShareService.isRoomServing(endpoint.token);
+        String base=OwnerControlRoute.baseUrl(endpoint.host,endpoint.port,local);
+        HttpURLConnection c=(HttpURLConnection)new URL(base+path+"/"+endpoint.token).openConnection();
         c.setConnectTimeout(2500);c.setReadTimeout(3500);c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         if(!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);

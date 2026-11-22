@@ -67,7 +67,8 @@ public final class SharedRoom {
             if(!id.matches("[A-Za-z0-9_-]{12,64}"))
                 throw new IllegalArgumentException("Identidad inválida");
             ClientPresence person=clients.get(id);
-            if(person==null||person.owner||!hasDeviceCapability(person.capabilities,"tv"))
+            if(person==null||person.owner||!hasDeviceCapability(person.capabilities,"tv")||
+                !("ready".equals(person.state)||"playing".equals(person.state)))
                 throw new IllegalArgumentException("Debe ser una TV conectada");
         }
         if(!primaryDisplayId.equals(id)){primaryDisplayId=id;deviceRevision++;}

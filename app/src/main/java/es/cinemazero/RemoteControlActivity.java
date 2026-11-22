@@ -168,6 +168,14 @@ public final class RemoteControlActivity extends FragmentActivity {
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
         scroll.setBackgroundColor(BG);
+        if(android.os.Build.VERSION.SDK_INT>=35){
+            scroll.setOnApplyWindowInsetsListener((view,insets)->{
+                android.graphics.Insets safe=insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars());
+                view.setPadding(0,safe.top,0,safe.bottom);
+                return insets;
+            });
+        }
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16),dp(18),dp(16),dp(32));scroll.addView(page);
         setContentView(scroll);

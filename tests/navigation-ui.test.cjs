@@ -1,0 +1,45 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const read=path=>fs.readFileSync(path,'utf8');
+const native=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const local=read('app/src/main/assets/watch.html');
+const remote=read('remote/watch/index.html');
+let count=0;function check(ok,reason){assert(ok,reason);count++;}
+for(const name of ['navigationPages','navigationTabs','navigationScroll','showTab(int selected)',
+ 'navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE)',
+ 'shell.addView(header,0','shell.addView(bottom','showTab(Math.max',
+ 'openNavigationMenu','homeStatus.setText']){
+ check(native.includes(name),'Android missing persistent navigation: '+name);
+}
+check(native.includes('setContentView(shell)')&&!native.includes('setContentView(scroll)'),
+ 'Android still uses the original one-page scrolling root');
+check(native.includes('new LinearLayout[5]'),'Android must present exactly five destinations');
+for(const page of ['panel(libraryPage)','panel(roomPage)','panel(livePage)','panel(optionsPage)'])
+ check(native.includes(page),'Android feature panel not routed to correct page '+page);
+check(native.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
+check(native.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
+check(native.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');
+check(native.includes('getSharedPreferences("ui",MODE_PRIVATE)'),'Android tab persistence missing');
+const required=['czNav','czTabPlayer','czTabLive','czTabQueue','czTabPeople','czTabInfo',
+ 'stage','liveStandby','liveSection','queueSection','roomPeople','statsSection',
+ 'diagLauncher','diagPanel','infoDetails','accessGate'];
+const ids=[...local.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
+check(new Set(ids).size===ids.length,'duplicate local room element id');
+for(const id of required)check(ids.includes(id),'local room navigation lost '+id);
+for(const id of ['play','pause','join','seek','sync','quality','queueHost','queueAdd',
+ 'participants','toggleGuestControls','liveJoin','liveLeave','liveRotate','liveLandscape'])
+ check(ids.includes(id),'redesign deleted original functional control '+id);
+check(local.includes("cinemaScreen(stored)"),'selected local room view not restored');
+check(local.includes("el('liveStandby').hidden=!!info.active"),'live empty-state not linked to real state');
+check(local.includes("body.theater-open .cz-nav{display:none!important}"),
+ 'mobile menu will overlay immersive player');
+check(local.includes('z-index:80')&&local.includes('.access-gate{position:fixed;inset:0;z-index:900'),
+ 'bottom navigation should not overlay PIN access gate');
+for(const id of ['gate','actions','stage','video','advancedMenu','join','activate',
+ 'fullscreen','landscape','rotate','fit','pip','reconnect','disconnect']){
+ check(remote.includes('id="'+id+'"'),'remote web lost control '+id);
+}
+check(remote.includes('<details class="options-menu"'),'remote options must be collapsible');
+check(remote.includes('class="controls primary-controls"'),'remote primary controls not separated');
+check(remote.includes('CINEMA ZERO NEXUS · 1.9'),'remote UI version wrong');
+console.log('PASS navigation-ui: '+count+' assertions (native / LAN / remote preservation)');

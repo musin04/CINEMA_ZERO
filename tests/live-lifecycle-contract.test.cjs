@@ -6,6 +6,7 @@ const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
 const service=read('app/src/main/java/es/cinemazero/ShareService.java');
 const http=read('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');
 const access=read('app/src/main/java/es/cinemazero/core/RoomAccess.java');
+const capture=read('app/src/main/java/es/cinemazero/LiveRtcHost.java');
 const web=read('app/src/main/assets/watch.html');
 
 // Android 14+ full-display consent, never an app-window-only default.
@@ -30,6 +31,18 @@ assert.match(http,/room\.access\.join\(joinForm\.get\("code"\),s\.getInetAddress
 assert.match(web,/width:min\(100%,calc\(72dvh \* var\(--live-aspect/);
 assert.match(web,/liveFrame\.style\.setProperty\('--live-aspect'/);
 assert.match(web,/Rellenar \(recorta\)/);
+// On restarting LIVE, the receiver must abandon the previous projection's SDP.
+assert.match(capture,/UUID\.randomUUID\(\)\.toString\(\)/);
+assert.match(capture,/RoomQueue\.quote\(sessionId\)/);
+assert.match(web,/nextSession!==liveSessionId/);
+assert.match(web,/sessionReplaced/);
+assert.match(web,/response\.status===403\|\|response\.status===409/);
+// Screen resize must never block the Android UI thread.
+assert.match(capture,/newSingleThreadExecutor/);
+assert.match(capture,/queueResize\(newWidth,newHeight\)/);
+assert.match(capture,/resizeWorker\.shutdownNow\(\)/);
+// New sessions discard any previous crop and manual rotation.
+assert.match(web,/liveRotation=0;liveFrame\.classList\.remove\('manual-rotate','cover'\)/);
 // Continually monitor fresh decoded frames, not just the initial onloadeddata.
 assert.match(web,/const watchFrames=\(\)=>/);
 assert.match(web,/liveLastFrameAt=Date\.now\(\)/);

@@ -569,7 +569,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!remote.element('body').classList.contains('tv-mode'),'TV mode can be turned off');
  assert.equal(remote.element('tvModeToggle')['aria-pressed'],'false','TV mode restores accessible state');
  // PIN-only tablet link starts a silent second-screen role.
- const sidecar=makeMock('mp4',{queue:true,companion:true,social:true,owner:false});
+ const sidecar=makeMock('mp4',{queue:true,companion:true,social:true,owner:false,websocket:true});
  await tick();await tick();
  assert(!sidecar.element('companionIntro').classList.contains('cz-not-current'),
   'tablet invitation opens the companion instead of the player');
@@ -589,7 +589,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  nowPlaying.primaryDisplayId='tvAndroidDevice12345';
  nowPlaying.revision++;
  sidecar.setShared(nowPlaying);
- sidecar.runIntervals();await tick();await tick();
+ assert(sidecar.sockets.length>0,'sidecar opens authenticated room state WebSocket');
+ sidecar.sockets[0].state(nowPlaying);await tick();await tick();
  assert.equal(sidecar.element('companionDisplay').textContent,'Salón',
   'tablet sees owner-selected primary TV');
  assert.equal(sidecar.element('companionTitle').textContent,'Primer vídeo',

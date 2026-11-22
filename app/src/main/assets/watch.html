@@ -744,6 +744,7 @@ body.tv-mode{background:#0c1117!important}
  border:1px solid #364958;border-radius:11px;overflow-wrap:anywhere}
 .social-message-meta{font-size:11px;color:#a9c0d0;font-weight:750;margin:0 0 2px}
 .social-message-body{font-size:13px;color:#eef3f7;white-space:pre-wrap}
+.social-activity{font-size:12px;color:#b9d9ee;text-align:center;padding:7px 9px;border-radius:12px;background:#23405660;max-width:100%;align-self:center}
 .social-compose{display:flex;flex-direction:column;gap:7px}
 .social-compose label{font-size:12px;color:#a9b9c5;font-weight:700}
 .social-compose>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -1333,6 +1334,9 @@ let skipStep=10;
 const fragments=new URLSearchParams((window.location.hash||'').replace(/^#/,''));
 function saved(key){try{return window.sessionStorage?.getItem(key)||''}catch(e){return ''}}
 function remember(key,value){try{window.sessionStorage?.setItem(key,value)}catch(e){}}
+// Only a chosen nickname is kept between rooms; NEVER persist PINs or owner secrets.
+function savedNickname(){try{return (window.localStorage?.getItem('cz_nickname')||'').trim().replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e]/gi,'').slice(0,28)}catch(e){return ''}}
+function rememberNickname(value){try{window.localStorage?.setItem('cz_nickname',value)}catch(e){}}
 let joinPin=fragments.get('pin')||saved('cz_pin_'+token);
 let ownerKey=fragments.get('owner')||saved('cz_owner_'+token);
 if(fragments.get('pin'))remember('cz_pin_'+token,joinPin);
@@ -1344,7 +1348,7 @@ const existingId=saved('cz_client_'+token);
 const presenceId=/^[a-zA-Z0-9_-]{12,64}$/.test(existingId)?existingId:
  'cz'+Date.now().toString(36)+Math.random().toString(36).slice(2,16);
 remember('cz_client_'+token,presenceId);
-let displayName=saved('cz_name_'+token)||'Invitado';
+let displayName=saved('cz_name_'+token)||savedNickname()||'Invitado';
 let roomAuthorized=false,isHost=false,playerInitialized=false,joinAttemptInProgress=false;
 let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
 let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
@@ -1374,7 +1378,7 @@ function renderSocial(shared){
  for(const id of Object.keys(socialReactions))el(id).disabled=!enabled;
  if(socialRevisionSeen>=revision)return;
  const events=state.events.filter(item=>item&&Number.isSafeInteger(item.id));
- const chats=events.filter(item=>item.kind==='chat').slice(-32);
+ const chats=events.filter(item=>['chat','join','leave'].includes(item.kind)).slice(-96);
  const feed=el('socialFeed');
  if(chats.length===0){
   const empty=document.createElement('p');empty.className='social-empty';
@@ -1383,6 +1387,12 @@ function renderSocial(shared){
  }else{
   const rows=chats.map(item=>{
    const row=document.createElement('div');row.className='social-message';
+   if(item.kind==='join'||item.kind==='leave'){
+    row.className='social-activity';
+    row.textContent=String(item.name||'Invitado').slice(0,28)+' · '+
+     (item.kind==='join'?'ha entrado en la sala':'ha salido de la sala');
+    return row;
+   }
    const who=document.createElement('div');who.className='social-message-meta';
    who.textContent=String(item.name||'Invitado').slice(0,28);
    const body=document.createElement('div');body.className='social-message-body';
@@ -1403,7 +1413,12 @@ function renderSocial(shared){
    socialPulseTimer=setTimeout(()=>{el('socialPulse').textContent='';socialPulseTimer=null},3600);
   }
   if(currentScreen!=='party'&&currentScreen!=='companion'){
-   unreadSocial=Math.min(99,unreadSocial+incoming.filter(item=>item.kind==='chat').length);
+   const arrivals=incoming.filter(item=>item.kind==='join');
+    if(arrivals.length){
+     const latest=arrivals[arrivals.length-1];
+     el('socialPulse').textContent=String(latest.name||'Invitado').slice(0,28)+' acaba de entrar';
+    }
+    unreadSocial=Math.min(99,unreadSocial+incoming.filter(item=>item.kind==='chat'||item.kind==='join').length);
    if(unreadSocial>0)el('openParty').textContent='▤ Mi sala · '+unreadSocial+' nuevos';
   }
  }
@@ -1573,7 +1588,8 @@ el('renameGuest').onclick=()=>{
  if(result===null)return;
  const sanitized=result.trim().replace(/[\u0000-\u001f]/g,'').slice(0,28);
  if(!sanitized)return;
- displayName=sanitized;remember('cz_name_'+token,displayName);sendPresence(true);
+ displayName=sanitized;remember('cz_name_'+token,displayName);
+  rememberNickname(displayName);sendPresence(true);
 };
 el('toggleGuestControls').onclick=async()=>{
  if(!isHost)return;

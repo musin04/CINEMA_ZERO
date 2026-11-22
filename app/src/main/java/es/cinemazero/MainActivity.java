@@ -463,6 +463,7 @@ public final class MainActivity extends Activity {
         }else showOneTapSources();
     }
     private void showOneTapSources(){
+        oneTapAutoDiscovery=false;
         new android.app.AlertDialog.Builder(this)
             .setTitle("¿Qué quieres ver juntos?")
             .setItems(new String[]{"Vídeo guardado en este móvil",
@@ -1314,6 +1315,7 @@ public final class MainActivity extends Activity {
                 localPath = target.getAbsolutePath();
                 localTitle = "Demostración CINEMA ZERO";
                 ui.post(() -> {
+                    localMp4NeedsAdaptation=false;
                     urlInput.setText("");
                     showSourcePicker(0);
                     chosenText.setText("✓ Vídeo de prueba listo. Pulsa Crear sala.");

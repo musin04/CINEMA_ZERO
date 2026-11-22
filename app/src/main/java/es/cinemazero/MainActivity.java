@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
     private boolean oneTapPending;
     private boolean oneTapAutoDiscovery;
+    private boolean localMp4NeedsAdaptation;
     private String cachedLanIp;
     private long nextLanScanAt;
     private TextView homeNetworkInfo;
@@ -495,8 +496,12 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Cancelar",null)
             .setPositiveButton("Crear sala",(dialog,which)->{
                 String raw=link.getText().toString().trim();
-                if(!raw.startsWith("https://") ||
-                    FormatSupport.detect(raw)==FormatSupport.Kind.UNKNOWN){
+                boolean valid=false;
+                try{
+                    valid=raw.startsWith("https://") &&
+                        FormatSupport.detect(raw)!=FormatSupport.Kind.UNKNOWN;
+                }catch(IllegalArgumentException invalid){}
+                if(!valid){
                     Toast.makeText(this,"Se necesita un enlace HTTPS compatible",Toast.LENGTH_LONG).show();
                     showSession(0);showSourcePicker(1);
                     urlInput.setText(raw);
@@ -1458,6 +1463,7 @@ public final class MainActivity extends Activity {
             kind==FormatSupport.Kind.MATROSKA?".mkv":
             kind==FormatSupport.Kind.MPEG_TS?".ts":".mp4";
         final String title=name;final long expected=hint;
+        final FormatSupport.Kind importedKind=kind;
         if(expected>MAX_IMPORTED_BYTES){
             chosenText.setText("El archivo supera el límite local de 1,5 GB.");return;
         }
@@ -1488,10 +1494,20 @@ public final class MainActivity extends Activity {
                 }
                 if(cancelImport)throw new IOException("Importación cancelada");
                 String properties=inspectLocalMedia(target);
+                boolean adaptMp4=false;
+                if(importedKind==FormatSupport.Kind.MP4){
+                    try{adaptMp4=!compatibleMp4(target);}
+                    catch(IOException|RuntimeException inspectionUnavailable){
+                        // Unknown codec metadata is not proof that conversion is required.
+                        properties+=" · comprueba la reproducción con tus invitados";
+                    }
+                }
+                final boolean requiresAdaptation=adaptMp4;
                 // Old cache copies are not automatically removed while an active
                 // room may still be serving them; clean up only if not in use.
                 ui.post(()->{
                     localPath=target.getAbsolutePath();localTitle=title;
+                    localMp4NeedsAdaptation=requiresAdaptation;
                     urlInput.setText("");
                     showSourcePicker(0);
                     chosenText.setText("✓ "+title+" · "+properties+
@@ -1673,6 +1689,7 @@ public final class MainActivity extends Activity {
                             mediaTransformer=null;conversionOutput=null;
                             ui.removeCallbacks(conversionProgress);
                             localPath=output.getAbsolutePath();
+                            localMp4NeedsAdaptation=false;
                             failedConversionSource=null;
                             browseButton.setEnabled(true);
                             convertButton.setEnabled(true);
@@ -1708,7 +1725,8 @@ public final class MainActivity extends Activity {
         if(importing||converting) { Toast.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
         if(sourcePickerMode==0&&localPath!=null&&!shareOriginalOnce){
             FormatSupport.Kind kind=FormatSupport.detect(localPath);
-            if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS)
+            if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS||
+                kind==FormatSupport.Kind.MP4&&localMp4NeedsAdaptation)
                &&!localPath.equals(failedConversionSource)){
                 convertLocalVideo(true);
                 return;

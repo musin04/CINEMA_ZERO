@@ -1,3 +1,11 @@
+# CINEMA ZERO 3.1.1 — REPARACIÓN DE REPRODUCCIÓN
+
+**Corrección del botón «▶ Reproducir» desactivado.** Android TV ahora permite activar el vídeo local cuando la sala ya está reproduciendo y explica cómo obtener permiso cuando está pausada. Los invitados web ven instrucciones en vez de un botón gris. Desde **Salas → Abrir mando para reproducir**, el anfitrión puede iniciar la película y permitir/restringir controles de invitados con confirmación. Conserva por defecto las restricciones de acceso, PIN, LIVE Share, Cast y todo el diseño AURA 3.1.
+
+[Detalles y pruebas de permisos](docs/PLAYBACK_CONTROLS_3_1_1.md) · [APK más reciente](https://github.com/musin0402/CINEMA_ZERO/releases/latest)
+
+---
+
 # CINEMA ZERO 3.1.0 — AURA Premium
 
 **Nuevo diseño violeta y negro aprobado**: portada de cine original offline, cabecera «CINEMA ZERO», botón «Ver juntos», tarjetas directas **Vídeo local / Enlace / Demostración**, navegación inferior **Inicio / Salas / Actividad / Perfil**, invitación con QR real y PIN privado, selector de TV/Cast y vista de autorreparación. El reproductor Media3 y las vistas Android TV/web comparten la paleta. Conserva todas las funciones y flujos ONE TAP 3.0.

@@ -35,7 +35,7 @@ assert.match(main,/quickSource\(mode\)/);
 assert.match(main,/oneTapPending=true/);
 assert.match(main,/showOneTapLink\(\)/);
 assert.match(main,/loadDemo\(\)/);
-assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Actividad","Perfil"\}/);
+assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Compartir","Ajustes"\}/);
 assert.match(main,/body\.addView\(overview,body\.indexOfChild\(feature\)\+1\)/);
 assert.match(main,/auraDesignSeen/);
 assert.match(main,/if\(Build\.VERSION\.SDK_INT>=35\)/);

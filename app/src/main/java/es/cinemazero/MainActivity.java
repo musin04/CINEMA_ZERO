@@ -440,7 +440,25 @@ public final class MainActivity extends Activity {
             chosenText.setText("✓ Enlace oficial preparado. Pulsa Iniciar emisión.");
             updateSourceMode();
         });
-        content.addView(text("El modo YouTube carga el reproductor oficial; su marca y anuncios permanecen cuando correspondan. MP4/HLS no requieren Internet exterior en los invitados.",12,0xff9caec9));
+        // Secondary media tools live behind a disclosure, not in the main flow.
+        Button toolsToggle=button("⚙  Más herramientas de contenido");
+        addButton(content,toolsToggle,false);
+        LinearLayout toolsDrawer=new LinearLayout(this);
+        toolsDrawer.setOrientation(LinearLayout.VERTICAL);
+        toolsDrawer.setVisibility(View.GONE);
+        toolsDrawer.setPadding(dp(9),dp(5),dp(9),dp(10));
+        toolsDrawer.setBackground(rounded(0xff101d30,0xff304759,13));
+        for(Button action:new Button[]{preview,convertButton,demo,ytExample}){
+            ((android.view.ViewGroup)action.getParent()).removeView(action);
+            addButton(toolsDrawer,action,false);
+        }
+        content.addView(toolsDrawer);
+        toolsToggle.setOnClickListener(v->{
+            boolean open=toolsDrawer.getVisibility()!=View.VISIBLE;
+            toolsDrawer.setVisibility(open?View.VISIBLE:View.GONE);
+            toolsToggle.setText(open?"⌃  Ocultar herramientas":"⚙  Más herramientas de contenido");
+        });
+        content.addView(text("YouTube usa el reproductor oficial, con anuncios cuando correspondan. El archivo original siempre se conserva.",12,0xff9caec9));
 
         LinearLayout net=panel(optionsPage);
         net.addView(kicker("02  /  CONEXIÓN LOCAL"));
@@ -582,6 +600,19 @@ public final class MainActivity extends Activity {
         remote.addView(kicker("11 / LIVE SHARE ENTRE REDES · HTTPS"));
         remote.addView(headline("Comparte desde otra ciudad",22));
         remote.addView(text("Primero inicia LIVE SHARE. Para conectarte desde redes diferentes se necesita un servidor independiente con HTTPS y TURN configurado. No se publica directamente tu móvil en Internet.",13,0xffb6c6e4));
+        Button remoteOptions=button("⚙  Configurar acceso HTTPS");
+        addButton(remote,remoteOptions,false);
+        LinearLayout remoteSettings=new LinearLayout(this);
+        remoteSettings.setOrientation(LinearLayout.VERTICAL);
+        remoteSettings.setPadding(dp(10),dp(12),dp(10),dp(12));
+        remoteSettings.setBackground(rounded(0xff0b192a,0xff30516a,13));
+        remoteSettings.setVisibility(View.GONE);
+        remote.addView(remoteSettings);
+        remoteOptions.setOnClickListener(v->{
+            boolean open=remoteSettings.getVisibility()!=View.VISIBLE;
+            remoteSettings.setVisibility(open?View.VISIBLE:View.GONE);
+            remoteOptions.setText(open?"⌃  Ocultar configuración":"⚙  Configurar acceso HTTPS");
+        });
         remoteOriginInput=new EditText(this);
         remoteOriginInput.setTextColor(0xfff2f5ff);
         remoteOriginInput.setHintTextColor(0xff889dbf);
@@ -591,8 +622,8 @@ public final class MainActivity extends Activity {
         remoteOriginInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("remoteOrigin","https://cinema-zero-https-production.up.railway.app"));
         remoteOriginInput.setPadding(dp(13),dp(12),dp(13),dp(12));
         remoteOriginInput.setBackground(rounded(0xff0c182a,0xff3b4f70,11));
-        remote.addView(kicker("URL HTTPS DEL SERVIDOR REMOTO"));
-        remote.addView(remoteOriginInput);
+        remoteSettings.addView(kicker("URL HTTPS DEL SERVIDOR REMOTO"));
+        remoteSettings.addView(remoteOriginInput);
         remoteKeyInput=new EditText(this);
         remoteKeyInput.setTextColor(0xfff2f5ff);
         remoteKeyInput.setHintTextColor(0xff889dbf);
@@ -601,10 +632,10 @@ public final class MainActivity extends Activity {
         remoteKeyInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         remoteKeyInput.setPadding(dp(13),dp(12),dp(13),dp(12));
         remoteKeyInput.setBackground(rounded(0xff0c182a,0xff3b4f70,11));
-        gap(remote,10);
-        remote.addView(remoteKeyInput);
+        gap(remoteSettings,10);
+        remoteSettings.addView(remoteKeyInput);
         Button remoteStart=button("◎ Habilitar acceso remoto LIVE");
-        addButton(remote,remoteStart,true);
+        addButton(remoteSettings,remoteStart,true);
         remoteStart.setOnClickListener(v->{
             boolean activeLive=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
             if(!activeLive){

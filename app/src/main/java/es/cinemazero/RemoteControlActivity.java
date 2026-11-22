@@ -179,6 +179,8 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     private void showSafeControllerFailure(Throwable broken){
         uiReady=false;
+        active=false;
+        ui.removeCallbacks(updater);
         String diagnostic=broken.getClass().getSimpleName();
         StackTraceElement[] trace=broken.getStackTrace();
         if(trace.length>0)diagnostic+=" · "+trace[0].getClassName()+"."+trace[0].getMethodName()+
@@ -470,15 +472,16 @@ public final class RemoteControlActivity extends FragmentActivity {
         post("/api/presence",data);
     }
     private void refresh(){
-        if(System.currentTimeMillis()<retryAt||!polling.compareAndSet(false,true))return;
-        network.execute(()->{
+        if(!active||!uiReady||isFinishing()||isDestroyed()||
+            System.currentTimeMillis()<retryAt||!polling.compareAndSet(false,true))return;
+        try{network.execute(()->{
             try{
                 if(cookie.isEmpty())join();
                 if(++pollCount%3==0)announce();
                 JSONObject snapshot=state();
                 reconnectFailures=0;retryAt=0;
                 ui.post(()->{
-                    if(active){
+                    if(active&&uiReady)try{
                         render(snapshot);
                         retryButton.setVisibility(View.GONE);
                         recoveryPanel.setVisibility(View.GONE);
@@ -487,6 +490,9 @@ public final class RemoteControlActivity extends FragmentActivity {
                         secondaryPanel.setVisibility(View.VISIBLE);
                         playButton.setEnabled(true);pauseButton.setEnabled(true);
                         guestPermissionButton.setEnabled(!guestPermissionInFlight);
+                    }catch(RuntimeException|LinkageError badUi){
+                        android.util.Log.e("CinemaOwner","Owner UI update failed",badUi);
+                        showSafeControllerFailure(badUi);
                     }
                 });
             }catch(Exception failure){
@@ -531,7 +537,10 @@ public final class RemoteControlActivity extends FragmentActivity {
                     }
                 });
             }finally{polling.set(false);}
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException stopped){
+            // A queued refresh may race with the Activity being destroyed.
+            polling.set(false);
+        }
     }
     private static String clock(double seconds){
         int s=(int)Math.max(0,Math.min(86400,seconds));
@@ -621,11 +630,11 @@ public final class RemoteControlActivity extends FragmentActivity {
             mediaRouter.addCallback(castSelector,routeCallback,MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
             routesRegistered=true;
             refreshCastRoutes();
-        }catch(RuntimeException invalid){routesRegistered=false;}
+        }catch(RuntimeException|LinkageError invalid){routesRegistered=false;}
     }
     private void stopCastDiscovery(){
         if(mediaRouter!=null&&routesRegistered){
-            try{mediaRouter.removeCallback(routeCallback);}catch(RuntimeException ignored){}
+            try{mediaRouter.removeCallback(routeCallback);}catch(RuntimeException|LinkageError ignored){}
             routesRegistered=false;
         }
     }
@@ -641,7 +650,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             if(castAvailable&&castState!=null&&(session==null||!session.isConnected()))
                 castState.setText("✓ Receptor Cast detectado · elige dónde reproducir");
             updateDeviceHint();
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException|LinkageError ignored){}
     }
     /** Cast discovery is provided by the official Google Play Services sender SDK. */
     private void initCastFramework(){

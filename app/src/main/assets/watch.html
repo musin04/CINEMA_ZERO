@@ -1362,7 +1362,7 @@ let liveStatusBusy=false;
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let liveWasActive=false,liveAutoOpened=false,liveAutoAttempts=0,liveAutoRetryAt=0,liveJoining=false;
 let liveOptedOut=saved('cz_live_optout_'+token)==='1',liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
-let liveLastFrameAt=0,liveLastFrameTimeout=8500;
+let liveLastFrameAt=0,liveLastFrameTimeout=16000;
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 
 function roomControlsAllowed(){
@@ -1938,7 +1938,10 @@ async function refreshLiveStatus(){
   // the stream still advances after rotation or resuming the app.
   if(livePc&&liveJoinStartedAt&&!liveJoining&&
      ((!liveReceivedFirstFrame&&Date.now()-liveJoinStartedAt>10000)||
-      (liveReceivedFirstFrame&&liveLastFrameAt>0&&Date.now()-liveLastFrameAt>liveLastFrameTimeout))){
+      (liveReceivedFirstFrame&&liveLastFrameAt>0&&
+       Date.now()-liveLastFrameAt>liveLastFrameTimeout&&
+       (livePc.connectionState==='failed'||livePc.connectionState==='disconnected'||
+        (liveVideo.readyState!==undefined&&liveVideo.readyState<2))))){
    if(liveAutoAttempts<3&&!liveOptedOut){
     leaveLive(true);
     liveAutoRetryAt=Date.now()+1600;
@@ -2058,6 +2061,7 @@ async function joinLive(automatic=false){
  try{pc=new window.RTCPeerConnection({iceServers:[]})}
  catch(e){liveJoining=false;liveState('WebRTC no disponible en este receptor: '+String(e.message||e));return}
  livePc=pc;
+ let videoFrameWatcherStarted=false;
  const current=()=>liveGeneration===attempt&&livePc===pc&&livePeerId===id;
  liveJoinStartedAt=Date.now();liveReceivedFirstFrame=false;liveMissingFrameWarned=false;
  liveLastFrameAt=0;
@@ -2083,7 +2087,8 @@ async function joinLive(automatic=false){
   updateLiveLayout();
   liveVideo.play().catch(()=>{if(current())liveState('Imagen recibida. Pulsa Activar sonido para permitir la reproducción aquí.')});
   // A painted frame is stronger evidence than an established ICE connection.
-  if(typeof liveVideo.requestVideoFrameCallback==='function'){
+  if(!videoFrameWatcherStarted&&typeof liveVideo.requestVideoFrameCallback==='function'){
+   videoFrameWatcherStarted=true;
    const watchFrames=()=>{
     if(!current())return;
     liveVideo.requestVideoFrameCallback((_,meta)=>{

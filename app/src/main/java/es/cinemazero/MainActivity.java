@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
     private static final int CZ_BLUE=0xffC597FF;
     private static final int REQUEST_VIDEO = 1001;
     private static final int REQUEST_PROJECTION=1002, REQUEST_MICROPHONE=1003;
-    private int selectedLiveQuality=1;
+    private int selectedLiveQuality=1; // Balanced preview; HD is selectable per device.
     private boolean selectedLiveMic=false;
     private boolean selectedLiveInternal=false;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -86,11 +86,11 @@ public final class MainActivity extends Activity {
         ui.post(()->{nextLanScanAt=0; if(!isFinishing()&&!isDestroyed())updateStatus();});
     }
     private EditText urlInput;
-    private TextView statusText, linkText, chosenText, joinCodeText;
+    private TextView statusText, linkText, chosenText, joinCodeText, liveStateCard;
     private EditText roomNameInput,remoteOriginInput,remoteKeyInput;
     private TextView remoteStatusText,remoteInviteText;
     private Button remoteCopyButton;
-    private Button copyButton, browseButton,tvDiscoveryButton,convertButton;
+    private Button copyButton, browseButton,tvDiscoveryButton,convertButton,stopLiveButton;
     private TextView sourceMode;
     private LinearLayout[] navigationPages;
     private TextView[] navigationTabs;
@@ -1052,15 +1052,19 @@ public final class MainActivity extends Activity {
         roomNameLayout.topMargin=dp(8);
         roomNameLayout.bottomMargin=dp(11);
         live.addView(roomNameInput,roomNameLayout);
-        Button start=button("▶  INICIAR EMISIÓN");
+        Button start=button("▶  CREAR SALA");
         addButton(live,start,true);
         start.setOnClickListener(v->startRoom());
-        Button stop=button("■  Detener emisión");
+        Button stop=button("■  Cerrar sala definitivamente");
         addButton(live,stop,false);
-        stop.setOnClickListener(v->{
-            Intent command=new Intent(this,ShareService.class).setAction(ShareService.ACTION_STOP);
-            startService(command);
-        });
+        stop.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
+            .setTitle("¿Cerrar toda la sala?")
+            .setMessage("Esto desconecta a todos los invitados y desactiva LIVE SHARE. Para dejar de compartir solamente tu pantalla usa Detener LIVE en Compartir.")
+            .setNegativeButton("Cancelar",null)
+            .setPositiveButton("Cerrar sala",(dialog,which)->
+                startService(new Intent(this,ShareService.class)
+                    .setAction(ShareService.ACTION_STOP)))
+            .show());
         gap(live,15);
         statusText=text("● SALA DETENIDA",14,CZ_SUCCESS);
         statusText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
@@ -1149,9 +1153,30 @@ public final class MainActivity extends Activity {
         sectionLead(cast,R.drawable.cz_art_live,"COMPARTIR PANTALLA",
             "Enseña lo que ves",null,CZ_CORAL);
         cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; gira el móvil para adaptar la captura y usa Pantalla completa/Horizontal en los receptores. El bitrate es un máximo solicitado, no una velocidad garantizada.",13,CZ_MUTED));
-        Button beginLive=button("◎  Compartir mi pantalla · LIVE");
+        liveStateCard=text("○ LIVE detenido · sala independiente",14,CZ_MUTED);
+        liveStateCard.setPadding(dp(14),dp(14),dp(14),dp(14));
+        liveStateCard.setBackground(rounded(CZ_SURFACE,CZ_BORDER,12));
+        cast.addView(liveStateCard);
+        gap(cast,10);
+        Button beginLive=button("◎  Compartir pantalla completa");
         addButton(cast,beginLive,true);
         beginLive.setOnClickListener(v->startGuidedScreenShare());
+        stopLiveButton=button("■  Detener LIVE · conservar mi sala");
+        addButton(cast,stopLiveButton,false);
+        stopLiveButton.setOnClickListener(v->{
+            if(!getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false)){
+                Toast.makeText(this,"No hay pantalla compartida. La sala sigue disponible.",Toast.LENGTH_SHORT).show();
+                return;
+            }
+            liveStateCard.setText("◌ Deteniendo solo la pantalla… Sala e invitados conservados.");
+            stopLiveButton.setEnabled(false);
+            try{startService(new Intent(this,ShareService.class)
+                .setAction(ShareService.ACTION_LIVE_STOP));}
+            catch(RuntimeException problem){
+                stopLiveButton.setEnabled(true);
+                liveStateCard.setText("No se pudo detener LIVE: "+problem.getMessage());
+            }
+        });
         Button advancedLive=button("⚙  Elegir calidad y opciones de audio");
         addButton(cast,advancedLive,false);
         advancedLive.setOnClickListener(v->startLiveShare());
@@ -1171,10 +1196,7 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(this,RemoteControlActivity.class)
                 .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
         });
-        Button stopLive=button("■  Detener solo LIVE SHARE");
-        addButton(cast,stopLive,false);
-        stopLive.setOnClickListener(v->startService(new Intent(this,ShareService.class)
-            .setAction(ShareService.ACTION_LIVE_STOP)));
+        cast.addView(text("Detener LIVE corta la pantalla sin cerrar la sala, conservarás tu enlace y PIN. Cerrar sala está separado en Salas.",12,CZ_MUTED));
         cast.addView(text("El anfitrión controla quién puede pausar o reproducir. La pantalla se recibe por Wi-Fi local (misma red, sin aislamiento de dispositivos). Android solicita autorización por cada captura. El audio interno solo funciona con aplicaciones que permitan capturarlo; contenido DRM no se puede compartir.",12,CZ_MUTED));
         gap(livePage,10);
 
@@ -1880,7 +1902,13 @@ public final class MainActivity extends Activity {
                     getSystemService(Context.MEDIA_PROJECTION_SERVICE);
             if(manager==null)throw new IllegalStateException("Captura de pantalla no disponible");
             projectionRequestPending=true;
-            startActivityForResult(manager.createScreenCaptureIntent(),REQUEST_PROJECTION);
+            // Android 14+ otherwise defaults to offering an individual app window.
+            // We share the complete phone display, with the user's consent.
+            Intent consent=Build.VERSION.SDK_INT>=34?
+                manager.createScreenCaptureIntent(
+                    android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()):
+                manager.createScreenCaptureIntent();
+            startActivityForResult(consent,REQUEST_PROJECTION);
         }catch(RuntimeException error){
             projectionRequestPending=false;
             android.util.Log.e("CinemaLive","Projection consent could not be requested",error);
@@ -2115,6 +2143,11 @@ public final class MainActivity extends Activity {
             liveError.isEmpty()?"":" · LIVE: "+liveError));
         joinCodeText.setText(pin.isEmpty()?"CÓDIGO DE SALA: —":"CÓDIGO DE SALA   ·   "+pin);
         boolean roomActive="EMITIENDO".equals(status);
+        if(liveStateCard!=null)liveStateCard.setText(live?
+            "● LIVE ACTIVO · Pantalla compartida. Puedes detener solo la pantalla.":
+            roomActive?"○ Pantalla detenida · Sala y enlace disponibles":
+            "○ Sin sala activa · crea o reabre una sala para emitir");
+        if(stopLiveButton!=null)stopLiveButton.setEnabled(live);
         if(guidedLivePending){
             if(roomActive&&!isFinishing()&&!isDestroyed()){
                 beginGuidedLiveConsent();

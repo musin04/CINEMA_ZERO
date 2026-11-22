@@ -42,7 +42,7 @@ assert.match(main,/if\(Build\.VERSION\.SDK_INT>=35\)/);
 assert.match(main,/WindowInsets\.Type\.systemBars\(\)/);
 assert.match(main,/inviteHeadline=headline\("¡Sala creada!",25\)/);
 assert.match(main,/qrDrawer\.setVisibility\(View\.VISIBLE\)/);
-assert.match(main,/joinCodeText\.setText\(pin\.isEmpty\(\)\?/);
+assert.match(main,/joinCodeText\.setText\(!roomActive\|\|pin\.isEmpty\(\)\?/);
 assert.match(main,/CÓDIGO DE SALA/);
 assert.match(main,/inviteHeadline\.setText\(roomActive\?/);
 assert.match(main,/share\.setText\("↗  Compartir invitación"\)/);

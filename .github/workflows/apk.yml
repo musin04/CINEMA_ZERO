@@ -1,9 +1,15 @@
 name: CINEMA ZERO | Android CI
+# Run Android CI once per pull request; private-repo runner minutes
+# must not be wasted by duplicate push and PR jobs on fix/** branches.
 on:
   push:
-    branches: [main, master, feat/**, fix/**]
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
   workflow_dispatch:
 permissions:
   contents: read

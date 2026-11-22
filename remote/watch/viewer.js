@@ -41,6 +41,7 @@ async function poll(){
   if(!peer || closed || !viewerToken)return;
   try{
     const data=await api('guest/poll');
+    if(data.error){message('El anfitrión rechazó el directo: '+String(data.error));disconnect(false);return;}
     if(data.answer&&!seenAnswer){
       await peer.setRemoteDescription({type:'answer',sdp:data.answer});
       seenAnswer=true;

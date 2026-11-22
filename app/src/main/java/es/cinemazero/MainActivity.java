@@ -189,6 +189,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashDiagnostics.install(getApplicationContext());
         selectedLiveQuality=Math.max(0,Math.min(2,
             getSharedPreferences("live_preferences",MODE_PRIVATE).getInt("quality",1)));
         if(savedInstanceState!=null){
@@ -490,8 +491,22 @@ public final class MainActivity extends Activity {
                     }).show();
             return;
         }
-        startActivity(new Intent(this,RemoteControlActivity.class)
-            .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
+        if(!isActiveRoom()){
+            Toast.makeText(this,"Tu sala no está conectada. Vuelve a Salas y crea o recupera la sala.",
+                Toast.LENGTH_LONG).show();
+            showSession(2);
+            return;
+        }
+        try{
+            // Manage the host ONLY inside Android. Never redirect owner access
+            // to Chrome or expose its private credentials to an external app.
+            startActivity(new Intent(this,RemoteControlActivity.class)
+                .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
+        }catch(RuntimeException launchFailure){
+            android.util.Log.e("CinemaOwner","Native owner remote could not start",launchFailure);
+            Toast.makeText(this,"No se pudo abrir el mando. Tu sala sigue en Salas.",
+                Toast.LENGTH_LONG).show();
+        }
     }
     private void openTabletCompanion(){
         startActivity(new Intent(this,TabletCompanionActivity.class));
@@ -514,7 +529,14 @@ public final class MainActivity extends Activity {
             Toast.makeText(this,"Crea una sala privada para activar Sala Viva",Toast.LENGTH_SHORT).show();
             showSession(0);return;
         }
-        startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
+        withReachableRoom(()->{
+            try{
+                startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
+            }catch(RuntimeException browserUnavailable){
+                Toast.makeText(this,"No se puede abrir Sala Viva en un navegador de este dispositivo.",
+                    Toast.LENGTH_LONG).show();
+            }
+        });
     }
     /**
      * Screen-first onboarding. When no room exists, prepare a private demo room
@@ -1236,16 +1258,7 @@ public final class MainActivity extends Activity {
         cast.addView(text("1. Pulsa Compartir mi pantalla: la sala se crea sola si hace falta. 2. Acepta Compartir pantalla en Android. 3. Pulsa Enviar enlace a los invitados. 4. El otro móvil abre Directo y, si quiere, activa el sonido. Si no llega imagen, pulsa Reconectar.",12,CZ_MUTED));
         Button guestControl=button("👥  Dar o quitar control a invitados");
         addButton(cast,guestControl,false);
-        guestControl.setOnClickListener(v->{
-            if(ownerRoomUrl==null){
-                Toast.makeText(this,"Inicia una sala antes de gestionar invitados.",Toast.LENGTH_LONG).show();
-                return;
-            }
-            // Reuse the authenticated native owner remote; never expose its secret
-            // in the invitation sent to guests.
-            startActivity(new Intent(this,RemoteControlActivity.class)
-                .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
-        });
+        guestControl.setOnClickListener(v->openEcosystem());
         cast.addView(text("Detener LIVE corta la pantalla sin cerrar la sala, conservarás tu enlace y PIN. Cerrar sala está separado en Salas.",12,CZ_MUTED));
         cast.addView(text("El anfitrión controla quién puede pausar o reproducir. La pantalla se recibe por Wi-Fi local (misma red, sin aislamiento de dispositivos). Android solicita autorización por cada captura. El audio interno solo funciona con aplicaciones que permitan capturarlo; contenido DRM no se puede compartir.",12,CZ_MUTED));
         gap(livePage,10);
@@ -1331,16 +1344,43 @@ public final class MainActivity extends Activity {
         sectionLead(compatibilityPanel,R.drawable.cz_art_diagnostics,"FORMATOS Y RENDIMIENTO",
             "Compatibilidad y diagnóstico","Comprueba qué puede reproducir cada dispositivo.",CZ_GOLD);
         compatibilityPanel.addView(text("Vídeos MP4, WebM y archivos compatibles por LAN. HLS/DASH VOD se comparten con segmentos controlados; YouTube utiliza su reproductor oficial. Los DRM y anuncios obligatorios se respetan.",13,CZ_MUTED));
-        Button diagnostic=button("↗  Abrir diagnóstico de mi sala");
+        Button diagnostic=button("↗  Abrir diagnóstico web de mi sala");
         addButton(compatibilityPanel,diagnostic,true);
         diagnostic.setOnClickListener(v->{
             if(ownerRoomUrl==null){
                 Toast.makeText(this,"Inicia una sala para consultar su calidad",Toast.LENGTH_SHORT).show();
                 showSession(0);return;
             }
-            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=info")));
+            withReachableRoom(()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=info")));}
+                catch(RuntimeException browserUnavailable){
+                    Toast.makeText(this,"No se puede abrir el diagnóstico web",Toast.LENGTH_LONG).show();
+                }
+            });
         });
         compatibilityPanel.addView(text("El panel del navegador permite consultar búfer, resolución, sincronización y estado WebSocket cuando estén disponibles.",12,CZ_MUTED));
+        try{
+            String installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+            compatibilityPanel.addView(text("Versión instalada de la APK: "+installed,12,CZ_MUTED));
+        }catch(Exception ignored){}
+        Button lastCrash=button("Copiar diagnóstico del último cierre");
+        addButton(compatibilityPanel,lastCrash,false);
+        final String previousCrash=CrashDiagnostics.lastReport(this);
+        if(previousCrash.isEmpty()){
+            lastCrash.setText("✓ Sin cierres Java registrados");
+            lastCrash.setEnabled(false);
+        }else{
+            lastCrash.setOnClickListener(v->{
+                android.content.ClipboardManager clipboard=(android.content.ClipboardManager)
+                    getSystemService(CLIPBOARD_SERVICE);
+                if(clipboard!=null){
+                    clipboard.setPrimaryClip(ClipData.newPlainText(
+                        "CINEMA ZERO diagnóstico del cierre",previousCrash));
+                    Toast.makeText(this,"Diagnóstico copiado · puedes compartirlo con soporte",
+                        Toast.LENGTH_LONG).show();
+                }
+            });
+        }
         LinearLayout privacyPanel=panel(optionsPage);
         sectionLead(privacyPanel,R.drawable.cz_art_privacy,"SEGURIDAD DE SALA",
             "Privacidad y permisos","El control de la experiencia está en tus manos.",CZ_MINT);
@@ -1378,7 +1418,7 @@ public final class MainActivity extends Activity {
             actionTile(R.drawable.cz_art_room,"Ver juntos",
                 "Crea una sesión para tu gente.",CZ_ACCENT,()->showSession(0)),
             actionTile(R.drawable.cz_art_chat,"Sala Viva",
-                "Chat y reacciones durante la película.",CZ_LILAC,()->openSalaViva()));
+                "Chat y reacciones · se abre en navegador.",CZ_LILAC,()->openSalaViva()));
         tilePair(extraPanel,
             actionTile(R.drawable.cz_art_live,"LIVE Share",
                 "Enseña tu pantalla en directo.",CZ_CORAL,()->showTab(2)),

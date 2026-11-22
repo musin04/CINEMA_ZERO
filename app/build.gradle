@@ -47,8 +47,8 @@ android {
         applicationId 'es.cinemazero'
         minSdk 26
         targetSdk 36
-        versionCode 38
-        versionName '3.2.4'
+        versionCode 39
+        versionName '3.2.5'
     }
 
     buildTypes {
@@ -77,5 +77,7 @@ dependencies {
     implementation "androidx.media3:media3-ui:$media3Version"
     implementation "androidx.media3:media3-cast:$media3Version"
     implementation 'androidx.fragment:fragment:1.8.9'
+    // MediaRouteButton and its dialogs require an AppCompat-descendant theme.
+    implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation "androidx.media3:media3-transformer:$media3Version"
 }

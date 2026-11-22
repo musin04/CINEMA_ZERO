@@ -43,6 +43,7 @@ public final class ShareService extends Service {
     private LiveRtcHost liveHost;
     private RemoteLiveBridge remoteBridge;
     private final AtomicInteger generation = new AtomicInteger();
+    private final AtomicInteger liveGeneration = new AtomicInteger();
 
     @Override public void onCreate() {
         super.onCreate();
@@ -58,6 +59,7 @@ public final class ShareService extends Service {
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
             generation.incrementAndGet();
+            liveGeneration.incrementAndGet();
             stopSharing();
             stopSelf();
             return START_NOT_STICKY;
@@ -68,6 +70,7 @@ public final class ShareService extends Service {
             return START_NOT_STICKY;
         }
         if(ACTION_LIVE_STOP.equals(action)){
+            liveGeneration.incrementAndGet();
             stopLive(true);
             return START_NOT_STICKY;
         }
@@ -78,11 +81,40 @@ public final class ShareService extends Service {
             startRemote(intent);return START_NOT_STICKY;
         }
         if(ACTION_LIVE_START.equals(action)){
-            startLive(intent);
+            final int requestEpoch=liveGeneration.incrementAndGet();
+            // Promote immediately after consent, satisfying Android's 5-second FGS rule.
+            // WebRTC initialization must not block the Android main thread.
+            try{
+                startVisibleNotification(true);
+                tasks.execute(()->{
+                    try{startLive(intent,requestEpoch);}
+                    catch(RuntimeException|LinkageError failure){
+                        android.util.Log.e("CinemaLive","LIVE initialization failed",failure);
+                        getSharedPreferences("session",MODE_PRIVATE).edit()
+                            .putBoolean("live",false)
+                            .putString("liveError","No se pudo iniciar la captura: "+failure.getClass().getSimpleName()).apply();
+                        try{startVisibleNotification(false);}catch(RuntimeException ignored){}
+                    }
+                });
+            }catch(RuntimeException|LinkageError error){
+                android.util.Log.e("CinemaLive","Screen sharing permission/foreground error",error);
+                getSharedPreferences("session",MODE_PRIVATE).edit()
+                    .putBoolean("live",false)
+                    .putString("liveError","Android rechazó el inicio de LIVE: "+error.getClass().getSimpleName()).apply();
+                try{if(roomServer!=null)startVisibleNotification(false);
+                    else{stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}}
+                catch(RuntimeException ignored){stopSelf();}
+            }
             return START_NOT_STICKY;
         }
         if (!ACTION_START.equals(action)) return START_NOT_STICKY;
-        startVisibleNotification();
+        try{startVisibleNotification();}
+        catch(RuntimeException|LinkageError error){
+            android.util.Log.e("CinemaLive","Room foreground startup failed",error);
+            state("ERROR: Android no permitió mantener la sala activa","");
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         final String kind = intent.getStringExtra(EXTRA_KIND);
         final String path = intent.getStringExtra(EXTRA_PATH);
         final String title = intent.getStringExtra(EXTRA_TITLE);
@@ -220,11 +252,14 @@ public final class ShareService extends Service {
             .putString("pin",pin).putString("ownerSecret",ownerSecret).apply();
     }
     /** Projection begins only after an explicit Android consent result. */
-    private void startLive(Intent intent){
+    private void startLive(Intent intent,int requestEpoch){
+        if(requestEpoch!=liveGeneration.get())return;
         RoomHttpServer server;
         synchronized(this){server=roomServer;}
         if(server==null){
             getSharedPreferences("session",MODE_PRIVATE).edit().putString("liveError","Primero inicia una sala").apply();
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
             return;
         }
         Intent capture;
@@ -237,22 +272,31 @@ public final class ShareService extends Service {
         stopLive(false);
         LiveRtcHost host=null;
         try{
-            // Android 14+ requires FGS mediaProjection *before* getMediaProjection().
-            startVisibleNotification(true);
+            // FGS mediaProjection was already promoted on the main thread after consent.
             host=new LiveRtcHost(this,capture,intent.getIntExtra(EXTRA_QUALITY,1),
                 intent.getBooleanExtra(EXTRA_MICROPHONE,false),
                 intent.getBooleanExtra(EXTRA_INTERNAL_AUDIO,false),
                 ()->stopLive(true));
             host.start();
             synchronized(this){
-                if(roomServer!=server){host.close();startVisibleNotification(false);return;}
+                if(roomServer!=server||requestEpoch!=liveGeneration.get()){
+                    host.close();
+                    if(roomServer!=null)startVisibleNotification(false);
+                    return;
+                }
                 liveHost=host;server.setLiveSession(host);
             }
             getSharedPreferences("session",MODE_PRIVATE).edit()
                 .putBoolean("live",true).remove("liveError").apply();
         }catch(Exception|LinkageError error){
-            if(host!=null)host.close();
-            startVisibleNotification(false);
+            if(host!=null){try{host.close();}catch(RuntimeException cleanup){
+                android.util.Log.w("CinemaLive","LIVE cleanup failed",cleanup);
+            }}
+            try{if(roomServer!=null)startVisibleNotification(false);}
+            catch(RuntimeException restore){
+                android.util.Log.w("CinemaLive","Could not restore foreground notification",restore);
+            }
+            android.util.Log.e("CinemaLive","LIVE capture failed",error);
             getSharedPreferences("session",MODE_PRIVATE).edit()
                 .putBoolean("live",false).putString("liveError",
                     error.getMessage()==null?"No se pudo iniciar WebRTC":error.getMessage()).apply();
@@ -285,7 +329,10 @@ public final class ShareService extends Service {
         LiveRtcHost old=liveHost;liveHost=null;
         if(old!=null)old.close();
         getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
-        if(restoreNotification&&roomServer!=null)startVisibleNotification(false);
+        if(restoreNotification&&roomServer!=null){
+            try{startVisibleNotification(false);}
+            catch(RuntimeException failure){android.util.Log.w("CinemaLive","Notification restore failed",failure);}
+        }
     }
     /**
      * Never broadcast the random room routing token by default.
@@ -319,6 +366,7 @@ public final class ShareService extends Service {
             .putLong("tvDiscoverUntil",0).apply();
     }
     private synchronized void stopEngineOnly() {
+        liveGeneration.incrementAndGet();
         stopLive(false);
         if(roomAdvertiser!=null){roomAdvertiser.close();roomAdvertiser=null;}
         if (roomServer != null) { roomServer.close(); roomServer = null; }
@@ -338,6 +386,7 @@ public final class ShareService extends Service {
     }
     @Override public void onDestroy() {
         generation.incrementAndGet();
+        liveGeneration.incrementAndGet();
         stopEngineOnly();
         // Preserve the diagnostic error message if server startup failed.
         String status = getSharedPreferences("session", MODE_PRIVATE).getString("status", "");

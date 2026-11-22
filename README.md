@@ -1,10 +1,12 @@
-# CINEMA ZERO NEXUS 1.8.0 — LIVE HORIZONTAL + EXPERIENCIA WEB
+# CINEMA ZERO NEXUS 1.9.0 — STUDIO · NAVEGACIÓN REDISEÑADA
 
-**Versión 1.8.0 (versionCode 18).** La captura Android cambia de tamaño con la rotación de pantalla y con los cambios de ventana capturada en Android 14+. No solicita una segunda autorización MediaProjection. El visor web local y el remoto incorporan pantalla completa, intento de bloqueo horizontal, giro visual manual de 90°/180°/270°, ajuste Encajar/Rellenar, modo Picture-in-Picture cuando el navegador lo permita, estado de orientación/resolución y reconexión.
+**Versión 1.9.0 (versionCode 19).** Rediseño de la experiencia: la APK ya no muestra todas las funciones en un mismo desplazamiento. Presenta cinco pantallas (Inicio, Contenido, Sala, LIVE y Opciones), barra inferior fija, menú desplegable y herramientas avanzadas ocultables. La web LAN usa pestañas Reproductor, LIVE, Lista, Invitados y Opciones, con la sesión WebRTC y los controles montados durante los cambios de vista. El visor HTTPS prioriza el vídeo con configuración plegable. Se preservan las funciones existentes.
+
+**Herencia 1.8:** La captura Android cambia de tamaño con la rotación de pantalla y con los cambios de ventana capturada en Android 14+. No solicita una segunda autorización MediaProjection. El visor web local y el remoto incorporan pantalla completa, intento de bloqueo horizontal, giro visual manual de 90°/180°/270°, ajuste Encajar/Rellenar, modo Picture-in-Picture cuando el navegador lo permita, estado de orientación/resolución y reconexión.
 
 **Importante:** bloquear la orientación de un dispositivo ajeno no siempre es posible por políticas del navegador; se ofrece alternativa de rotación manual. La señalización HTTPS remota permanece en Railway. TURN externo sigue sin activarse y el paso por redes muy restrictivas necesita proveedor de relay. No se ha demostrado reproducción entre dispositivos físicos ni captura de contenido protegido.
 
-[Auditoría técnica 1.8 y comprobaciones pendientes](docs/NEXUS_1_8_AUDIT.md).
+[Auditoría estructural 1.9](docs/NEXUS_1_9_DESIGN_AUDIT.md) · [Auditoría técnica 1.8](docs/NEXUS_1_8_AUDIT.md).
 
 ---
 

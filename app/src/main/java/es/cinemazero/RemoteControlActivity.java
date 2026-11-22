@@ -69,6 +69,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     private JSONObject lastState;
     private TextView headline,stateText,positionText,deviceCount,primaryText,feedback;
     private Button playButton,pauseButton,nextButton,guestPermissionButton;
+    private volatile boolean guestPermissionInFlight=false;
     private TextView guestPermissionInfo;
     private LinearLayout tvChoices,castPanel,roomPanel,screensPanel,secondaryPanel,recoveryPanel;
     private TextView recoverySubtitle,recoverySteps;
@@ -406,7 +407,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                         roomPanel.setVisibility(View.VISIBLE);
                         secondaryPanel.setVisibility(View.VISIBLE);
                         playButton.setEnabled(true);pauseButton.setEnabled(true);
-                        guestPermissionButton.setEnabled(true);
+                        guestPermissionButton.setEnabled(!guestPermissionInFlight);
                     }
                 });
             }catch(Exception failure){
@@ -469,7 +470,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         if(guestPermissionButton!=null){
             guestPermissionButton.setText(guestsAllowed?
                 "Restringir control al anfitrión":"Permitir controles de invitados");
-            guestPermissionButton.setEnabled(true);
+            guestPermissionButton.setEnabled(!guestPermissionInFlight);
         }
         deviceCount.setText("Conectados: "+state.optInt("connected",0)+
             " · preparados: "+state.optInt("ready",0));
@@ -781,26 +782,33 @@ public final class RemoteControlActivity extends FragmentActivity {
     /** The mobile owner uses the existing server permission endpoint; no
      * guest is given owner credentials and the server remains the authority. */
     private void toggleGuestPermission(){
+        if(!active||isFinishing()||isDestroyed()||guestPermissionInFlight)return;
         if(lastState==null||cookie.isEmpty()){
             Toast.makeText(this,"Conecta primero el mando a tu sala.",Toast.LENGTH_LONG).show();
             return;
         }
         boolean currentlyAllowed=lastState.optBoolean("guestControls",false);
         if(currentlyAllowed){setGuestPermission(false);return;}
-        new android.app.AlertDialog.Builder(this)
+        try{new android.app.AlertDialog.Builder(this)
             .setTitle("¿Permitir controles a los invitados?")
             .setMessage("Todos los invitados conectados con el PIN podrán reproducir, pausar y adelantar la película, incluida la TV. Puedes retirar este permiso cuando quieras.")
             .setNegativeButton("Cancelar",null)
-            .setPositiveButton("Permitir",(dialog,which)->setGuestPermission(true)).show();
+            .setPositiveButton("Permitir",(dialog,which)->setGuestPermission(true)).show();}
+        catch(RuntimeException unable){
+            Toast.makeText(this,"No se pudo abrir el permiso. Vuelve al mando y reintenta.",Toast.LENGTH_LONG).show();
+        }
     }
     private void setGuestPermission(boolean allow){
+        if(guestPermissionInFlight||!active)return;
+        guestPermissionInFlight=true;
         if(guestPermissionButton!=null)guestPermissionButton.setEnabled(false);
-        network.execute(()->{
+        try{network.execute(()->{
             try{
                 Map<String,String> form=new LinkedHashMap<>();
                 form.put("allow",allow?"true":"false");
                 JSONObject result=post("/api/permissions",form);
                 ui.post(()->{
+                    guestPermissionInFlight=false;
                     if(active){
                         render(result);
                         feedback.setText(allow?"✓ Controles invitados activados.":
@@ -809,12 +817,17 @@ public final class RemoteControlActivity extends FragmentActivity {
                 });
             }catch(Exception failure){
                 ui.post(()->{
+                    guestPermissionInFlight=false;
                     if(!active)return;
                     if(guestPermissionButton!=null)guestPermissionButton.setEnabled(true);
                     feedback.setText("No se pudieron cambiar los permisos: "+failure.getMessage());
                 });
             }
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException stopped){
+            guestPermissionInFlight=false;
+            if(guestPermissionButton!=null)guestPermissionButton.setEnabled(true);
+            if(active)feedback.setText("El mando ya no está activo. Ábrelo de nuevo.");
+        }
     }
     private void seek(int delta){
         if(lastState==null){Toast.makeText(this,"Esperando conexión",Toast.LENGTH_SHORT).show();return;}

@@ -21,6 +21,12 @@ try {
     }
     $javaVersion = (& java -version 2>&1 | Select-Object -First 1) -join ''
     Write-Host "Java: $javaVersion"
+    if ($javaVersion -match 'version "([0-9]+)') {
+        $major = [int]$Matches[1]
+        if ($major -lt 17 -or $major -gt 24) {
+            throw "Java $major no es compatible con Gradle 8.14.3. Configura JAVA_HOME y PATH para JDK 17 o 21."
+        }
+    }
 
     $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) {
         $env:ANDROID_SDK_ROOT

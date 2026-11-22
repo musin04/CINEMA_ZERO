@@ -304,37 +304,61 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             videoSender.setParameters(parameters);
         }
         if(audioTrack!=null)connection.addTrack(audioTrack,Collections.singletonList("cinema-live"));
-        connection.setRemoteDescription(new Observer(){
-            @Override public void onSetSuccess(){
-                synchronized(LiveRtcHost.this){
-                    if(viewers.get(id)!=viewer)return;
-                    viewer.remoteReady=true;
-                    for(IceCandidate early:viewer.early)viewer.peer.addIceCandidate(early);
-                    viewer.early.clear();
-                }
-                connection.createAnswer(new Observer(){
-                    @Override public void onCreateSuccess(SessionDescription answer){
-                        connection.setLocalDescription(new Observer(){
-                            @Override public void onSetSuccess(){
-                                synchronized(LiveRtcHost.this){
-                                    if(viewers.get(id)==viewer)
-                                        viewer.answer=encode(answer.description);
+        // Signaling callbacks may arrive after Android stops MediaProjection,
+        // after a viewer leaves, or after another offer replaces this peer.
+        // Never use a disposed native PeerConnection from an asynchronous callback.
+        try{
+            connection.setRemoteDescription(new Observer(){
+                @Override public void onSetSuccess(){
+                    synchronized(LiveRtcHost.this){
+                        if(closed||!active||viewers.get(id)!=viewer)return;
+                        try{
+                            viewer.remoteReady=true;
+                            for(IceCandidate early:viewer.early)viewer.peer.addIceCandidate(early);
+                            viewer.early.clear();
+                            connection.createAnswer(new Observer(){
+                                @Override public void onCreateSuccess(SessionDescription answer){
+                                    synchronized(LiveRtcHost.this){
+                                        if(closed||!active||viewers.get(id)!=viewer)return;
+                                        try{
+                                            connection.setLocalDescription(new Observer(){
+                                                @Override public void onSetSuccess(){
+                                                    synchronized(LiveRtcHost.this){
+                                                        if(!closed&&active&&viewers.get(id)==viewer)
+                                                            viewer.answer=encode(answer.description);
+                                                    }
+                                                }
+                                                @Override public void onSetFailure(String reason){
+                                                    synchronized(LiveRtcHost.this){
+                                                        if(viewers.get(id)==viewer)leave(id);
+                                                    }
+                                                }
+                                            },answer);
+                                        }catch(RuntimeException|LinkageError failed){
+                                            Log.w("CinemaLive","ICE local SDP rejected",failed);
+                                            if(viewers.get(id)==viewer)leave(id);
+                                        }
+                                    }
                                 }
-                            }
-                            @Override public void onSetFailure(String reason){
-                                synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
-                            }
-                        },answer);
+                                @Override public void onCreateFailure(String reason){
+                                    synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
+                                }
+                            },new MediaConstraints());
+                        }catch(RuntimeException|LinkageError failed){
+                            Log.w("CinemaLive","ICE answer initialization failed",failed);
+                            if(viewers.get(id)==viewer)leave(id);
+                        }
                     }
-                    @Override public void onCreateFailure(String reason){
-                        synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
-                    }
-                },new MediaConstraints());
-            }
-            @Override public void onSetFailure(String reason){
-                synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
-            }
-        },new SessionDescription(SessionDescription.Type.OFFER,sdp));
+                }
+                @Override public void onSetFailure(String reason){
+                    synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
+                }
+            },new SessionDescription(SessionDescription.Type.OFFER,sdp));
+        }catch(RuntimeException|LinkageError failed){
+            // A failed offer must never leave a native peer occupying a slot.
+            if(viewers.get(id)==viewer)leave(id);
+            throw new IllegalStateException("No se pudo negociar la sesión WebRTC",failed);
+        }
     }
     private static String encode(String s){
         return Base64.getEncoder().encodeToString(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));

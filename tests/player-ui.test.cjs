@@ -7,7 +7,11 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagIssues','kickGuestTools','diagToggle','diagClose','liveSection','liveVideo','liveFrame','liveJoin','liveLeave','liveInfo','liveState','liveFullscreen','liveLandscape','liveRotate','liveFit','livePip','liveRetry','livePictureInfo','tvModeToggle']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagIssues','kickGuestTools','diagToggle','diagClose','liveSection','liveVideo','liveFrame','liveJoin','liveLeave','liveInfo','liveState','liveFullscreen','liveLandscape','liveRotate','liveFit','livePip','liveRetry','livePictureInfo','tvModeToggle','socialSection','socialFeed','socialForm','socialText',
+ 'socialSend','socialLiveChip','socialStatus','socialModeration','socialToggle','socialClear',
+ 'socialPulse','reactWatchHeart','reactWatchLaugh','reactWatchClap','reactWatchWow',
+ 'reactWatchFire','reactPartyHeart','reactPartyLaugh','reactPartyClap','reactPartyWow',
+ 'reactPartyFire']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -48,7 +52,8 @@ function makeMock(format, options={}) {
    {id:12,title:'Siguiente YouTube',format:'youtube',current:false}
   ]
  };
- let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],kickActions=[],sockets=[],ytOptions=null,
+ if(options.social)shared.social={enabled:true,revision:0,events:[]};
+ let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],socialActions=[],kickActions=[],sockets=[],ytOptions=null,
   ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[],rtcPeers=[],livePosts=[];
  const mockYT={Player:function(id,options){
@@ -171,6 +176,21 @@ function makeMock(format, options={}) {
    }
    return {ok:true,async json(){return {...shared}}};
   }
+  if(String(url).includes('/api/social/')){
+   const payload=Object.fromEntries(request.body.entries());
+   socialActions.push(payload);
+   if(!shared.social)return {ok:false,status:404};
+   if(payload.action==='send'){
+    if(shared.social.enabled===false)return {ok:false,status:403};
+    shared.social.events.push({id:shared.social.events.length+1,at:Date.now(),
+     kind:payload.kind,name:options.owner===false?'Invitado':'Anfitrión',text:payload.text});
+   }else if(payload.action==='clear')shared.social.events=[];
+   else if(payload.action==='enable')shared.social.enabled=true;
+   else if(payload.action==='disable')shared.social.enabled=false;
+   shared.social.revision++;
+   shared.socialRevision=shared.social.revision;
+   return {ok:true,async json(){return {...shared,social:{...shared.social}}}};
+  }
   if(String(url).includes('/api/kick/')){
    kickActions.push(Object.fromEntries(request.body.entries()));
    shared.participants=shared.participants.filter(p=>p.id!==kickActions[kickActions.length-1].id);
@@ -222,7 +242,7 @@ function makeMock(format, options={}) {
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
    .replace('__SOURCE_ID__',options.queue?'11':'1');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
- return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,kickActions,sockets,
+ return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,sockets,
    rtcPeers,livePosts,
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
@@ -576,6 +596,38 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   'switching back to player should restore screen without remount');
  assert.equal(organized.sockets.length,1,
   'tab navigation must not recreate session WebSocket connections');
+ // Sala Viva updates the shared session, not a local-only animation.
+ const social=makeMock('mp4',{social:true,websocket:true});
+ await tick();await tick();
+ assert(!social.element('socialModeration').hidden,'host sees discussion moderation');
+ const messageBox=social.element('socialText');
+ messageBox.value='<img src=x onerror=alert(1)>';
+ await social.element('socialForm').onsubmit({preventDefault(){}});
+ await tick();
+ assert.equal(social.socialActions[0].action,'send','chat is posted to room API');
+ assert.equal(social.socialActions[0].kind,'chat','chat action type included');
+ assert.equal(messageBox.value,'','successful chat clears input');
+ const socialRow=social.element('socialFeed').children[0];
+ assert.equal(socialRow.children[1].textContent,'<img src=x onerror=alert(1)>',
+  'chat text is inert even when it resembles HTML');
+ await social.element('reactWatchFire').onclick();
+ await tick();
+ assert(social.socialActions.some(a=>a.kind==='reaction'&&a.text==='🔥'),
+  'quick reactions posted to authenticated social endpoint');
+ assert(social.element('socialPulse').textContent.includes('🔥'),
+  'reactions appear in video-adjacent pulse, not over movie controls');
+ await social.element('socialToggle').onclick();
+ await tick();
+ assert(social.element('socialText').disabled,'host mute disables composition');
+ assert(social.element('reactWatchHeart').disabled,'host mute disables reactions');
+ await social.element('socialToggle').onclick();
+ await tick();
+ assert(!social.element('socialText').disabled,'unmute restores composition');
+ await social.element('socialClear').onclick();
+ await tick();
+ assert.equal(social.getShared().social.events.length,0,'host moderation clears chat');
+ assert.equal(social.sockets.length,1,'social never opens a new WebSocket');
+
  const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true});
  await tick();await tick();liveRtc.runIntervals();await tick();
  await liveRtc.element('liveJoin').onclick();

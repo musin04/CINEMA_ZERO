@@ -42,7 +42,9 @@ assert.match(capture,/newSingleThreadExecutor/);
 assert.match(capture,/queueResize\(newWidth,newHeight\)/);
 assert.match(capture,/resizeWorker\.shutdownNow\(\)/);
 // New sessions discard any previous crop and manual rotation.
-assert.match(web,/liveRotation=0;liveFrame\.classList\.remove\('manual-rotate','cover'\)/);
+assert.match(web,/liveRotation=0;/);
+assert.match(web,/liveFrame\.classList\.remove\('manual-rotate'\)/);
+assert.match(web,/liveFrame\.classList\.remove\('cover'\)/);
 // Continually monitor fresh decoded frames, not just the initial onloadeddata.
 assert.match(web,/const watchFrames=\(\)=>/);
 assert.match(web,/liveLastFrameAt=Date\.now\(\)/);

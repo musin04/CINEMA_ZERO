@@ -13,7 +13,7 @@ function message(s){info.textContent=s;}
 function updateVideoLayout(){
   const width=Number(video.videoWidth)||16,height=Number(video.videoHeight)||9;
   const swapped=rotation===90||rotation===270;
-  const portrait=swapped?height>width:width<height;
+  const portrait=swapped?height<width:width<height;
   stage.classList.toggle('manual-rotate',rotation!==0);
   if(stage.style){
     stage.style.aspectRatio=swapped?height+'/'+width:width+'/'+height;

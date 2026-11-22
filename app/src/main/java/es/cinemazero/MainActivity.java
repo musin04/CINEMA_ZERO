@@ -33,28 +33,28 @@ import androidx.media3.transformer.ProgressHolder;
 import androidx.media3.transformer.Transformer;
 
 public final class MainActivity extends Activity {
-    // NEXUS LUMEN 2.3 — cinematic blue-night system, semantic lively accents.
-    // Color has a job: actions, status, types of tools, never random decoration.
-    private static final int CZ_BG=0xff0B1220;
-    private static final int CZ_HEADER=0xff121D2D;
-    private static final int CZ_SURFACE=0xff162235;
-    private static final int CZ_RAISED=0xff203047;
-    private static final int CZ_INPUT=0xff101A2A;
-    private static final int CZ_BORDER=0xff344D68;
-    private static final int CZ_BORDER_SOFT=0xff293B52;
-    private static final int CZ_TEXT=0xffF5F8FF;
-    private static final int CZ_MUTED=0xffB1C3D6;
-    private static final int CZ_ACCENT=0xff83CAFF;
-    private static final int CZ_SUCCESS=0xff88E2BF;
-    private static final int CZ_ERROR=0xffFFADAE;
-    private static final int CZ_PRIMARY_INK=0xff0C1A2B;
-    private static final int CZ_PRIMARY_TEXT=0xffF5F8FF;
-    private static final int CZ_QR_BORDER=0xffD9E1E7;
-    private static final int CZ_GOLD=0xffF6C872;
-    private static final int CZ_MINT=0xff7FDFC6;
-    private static final int CZ_LILAC=0xffBEA5FF;
-    private static final int CZ_CORAL=0xffFF9AA5;
-    private static final int CZ_BLUE=0xff94DAF7;
+    // AURA 3.1 — reference-matched ultraviolet cinema design.
+    // UI assets are local, accessible and lightweight; player/room logic is untouched.
+    private static final int CZ_BG=0xff0C0718;
+    private static final int CZ_HEADER=0xff100A20;
+    private static final int CZ_SURFACE=0xff19112B;
+    private static final int CZ_RAISED=0xff241934;
+    private static final int CZ_INPUT=0xff130C23;
+    private static final int CZ_BORDER=0xff4D336A;
+    private static final int CZ_BORDER_SOFT=0xff342349;
+    private static final int CZ_TEXT=0xffF8F1FF;
+    private static final int CZ_MUTED=0xffBAACCD;
+    private static final int CZ_ACCENT=0xffB95BFA;
+    private static final int CZ_SUCCESS=0xff59E09F;
+    private static final int CZ_ERROR=0xffFF9EAF;
+    private static final int CZ_PRIMARY_INK=0xffFFFFFF;
+    private static final int CZ_PRIMARY_TEXT=0xffF8F1FF;
+    private static final int CZ_QR_BORDER=0xffE4D7F6;
+    private static final int CZ_GOLD=0xffFFCC82;
+    private static final int CZ_MINT=0xff82E9BA;
+    private static final int CZ_LILAC=0xffD99AFF;
+    private static final int CZ_CORAL=0xffFF9EBF;
+    private static final int CZ_BLUE=0xffC597FF;
     private static final int REQUEST_VIDEO = 1001;
     private static final int REQUEST_PROJECTION=1002, REQUEST_MICROPHONE=1003;
     private int selectedLiveQuality=1;
@@ -99,7 +99,7 @@ public final class MainActivity extends Activity {
     private TextView[] sessionTabs,sourcePickerTabs;
     private int sourcePickerMode=0;
     private int currentTab=0,currentSessionStep=0;
-    private static final String[] MAIN_AREAS={"Inicio","Mi sesión","En directo","Más"};
+    private static final String[] MAIN_AREAS={"Inicio","Salas","Actividad","Perfil"};
 
     private ImageView qrView;
     private String qrUrl;
@@ -248,8 +248,8 @@ public final class MainActivity extends Activity {
     private LinearLayout panel(LinearLayout parent) {
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(20),dp(19),dp(20),dp(20));
-        card.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,16));
+        card.setPadding(dp(18),dp(17),dp(18),dp(18));
+        card.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,21));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin=dp(14);
         parent.addView(card,params);
@@ -258,21 +258,21 @@ public final class MainActivity extends Activity {
     private void styleButton(Button b, boolean accent) {
         b.setAllCaps(false);
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        b.setTextSize(14);
+        b.setTextSize(accent?15:14);
         b.setTextColor(accent?CZ_PRIMARY_INK:CZ_TEXT);
-        b.setMinHeight(dp(52));
+        b.setMinHeight(dp(accent?56:52));
         b.setPadding(dp(14),dp(10),dp(14),dp(10));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x4483CAFF),
-            accent?gradient(new int[]{CZ_ACCENT,0xffA7DFFF},12,CZ_ACCENT):
-                rounded(CZ_RAISED,CZ_BORDER_SOFT,12),
+            android.content.res.ColorStateList.valueOf(0x55D28BFF),
+            accent?gradient(new int[]{0xffCA73FF,0xff8A2AE4,0xff6F20BE},28,0xffBD66FF):
+                gradient(new int[]{CZ_RAISED,CZ_INPUT},15,CZ_BORDER_SOFT),
             null));
         b.setElevation(0);
         b.setStateListAnimator(null);
     }
     private void addButton(LinearLayout card,Button b,boolean accent) {
         styleButton(b,accent);
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(53));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(accent?58:53));
         params.topMargin=dp(8);
         card.addView(b,params);
     }
@@ -303,11 +303,11 @@ public final class MainActivity extends Activity {
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.TOP);
         tile.setPadding(dp(15),dp(14),dp(13),dp(15));
-        tile.setMinimumHeight(dp(158));
+        tile.setMinimumHeight(dp(148));
         tile.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(mixColor(CZ_RAISED,accent,.48f)),
-            gradient(new int[]{mixColor(CZ_SURFACE,accent,.17f),
-                mixColor(CZ_SURFACE,accent,.045f)},18,mixColor(CZ_BORDER_SOFT,accent,.42f)),null));
+            android.content.res.ColorStateList.valueOf(0x44BB69FF),
+            gradient(new int[]{mixColor(CZ_SURFACE,accent,.11f),
+                CZ_SURFACE},18,mixColor(CZ_BORDER_SOFT,accent,.25f)),null));
         tile.addView(iconArt(vector,accent,49),new LinearLayout.LayoutParams(dp(49),dp(49)));
         gap(tile,9);
         TextView name=headline(title,15);
@@ -515,6 +515,57 @@ public final class MainActivity extends Activity {
             }).show();
     }
 
+    /** Visible quick-source cards use the same real import/URL/demo workflows. */
+    private void quickSource(int mode){
+        if(importing||converting){
+            Toast.makeText(this,"La preparación del vídeo aún está en marcha",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean activeRoom="EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
+            .getString("status",""));
+        if(activeRoom){
+            new android.app.AlertDialog.Builder(this).setTitle("Tu sala está activa")
+                .setMessage("Elegir otro contenido creará una sala nueva. Los invitados anteriores tendrán que volver a entrar.")
+                .setNegativeButton("Cancelar",null)
+                .setNeutralButton("Continuar con la sala",(d,w)->showSession(2))
+                .setPositiveButton("Nueva sala",(d,w)->launchQuickSource(mode)).show();
+        }else launchQuickSource(mode);
+    }
+    private void launchQuickSource(int mode){
+        if(mode==0){
+            oneTapPending=true;
+            try{chooseVideo();}
+            catch(RuntimeException unavailable){
+                oneTapPending=false;
+                Toast.makeText(this,"No se puede abrir el selector de archivos",Toast.LENGTH_LONG).show();
+            }
+        }else if(mode==1)showOneTapLink();
+        else{oneTapPending=true;loadDemo();}
+    }
+    /** Visual-first source card with real action, no duplicate input state. */
+    private LinearLayout quickSourceTile(int icon,String name,int mode){
+        LinearLayout tile=new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(4),dp(11),dp(4),dp(9));
+        tile.setMinimumHeight(dp(94));
+        tile.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x55C576FF),
+            gradient(new int[]{0xff281A3D,0xff181028},17,0xff3C2855),null));
+        ImageView image=new ImageView(this);image.setImageResource(icon);
+        image.setImageTintList(android.content.res.ColorStateList.valueOf(CZ_TEXT));
+        tile.addView(image,new LinearLayout.LayoutParams(dp(28),dp(28)));
+        TextView text=text(name,11,CZ_TEXT);
+        text.setGravity(Gravity.CENTER);
+        text.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        LinearLayout.LayoutParams label=new LinearLayout.LayoutParams(-1,-2);
+        label.topMargin=dp(10);tile.addView(text,label);
+        tile.setClickable(true);tile.setFocusable(true);
+        tile.setContentDescription(name+". Seleccionar contenido y crear sala.");
+        tile.setOnClickListener(v->quickSource(mode));
+        return tile;
+    }
+
     private void showSourcePicker(int mode){
         if(sourcePickerPanels==null||mode<0||mode>1)return;
         sourcePickerMode=mode;
@@ -637,66 +688,75 @@ public final class MainActivity extends Activity {
         navigationScroll.addView(centered);
         shell.addView(navigationScroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        // Compact illuminated app bar: controls remain reachable in one touch.
+        // Brand chrome: violet play mark + wordmark + compact crown/menu.
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout logo=iconArt(R.drawable.cz_art_movie,CZ_ACCENT,43);
-        header.addView(logo,new LinearLayout.LayoutParams(dp(43),dp(43)));
-        LinearLayout meta=new LinearLayout(this);
-        meta.setOrientation(LinearLayout.VERTICAL);
-        meta.setPadding(dp(11),0,0,0);
-        meta.addView(headline("CINEMA ZERO",17));
-        meta.addView(kicker("3.0 · ONE TAP"));
-        header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-        header.setPadding(dp(16),dp(9),dp(12),dp(9));
-        header.setBackground(gradient(new int[]{CZ_HEADER,mixColor(CZ_HEADER,CZ_ACCENT,.10f)},
-            0,CZ_BORDER_SOFT));
-        headerStatus=text("○ SIN SALA",10,CZ_MUTED);
+        header.setPadding(dp(18),dp(9),dp(12),dp(8));
+        header.setBackground(gradient(new int[]{CZ_HEADER,0xff140C24},0,0));
+        ImageView brandMark=new ImageView(this);
+        brandMark.setImageResource(R.drawable.cz_art_play);
+        brandMark.setImageTintList(android.content.res.ColorStateList.valueOf(CZ_ACCENT));
+        header.addView(brandMark,new LinearLayout.LayoutParams(dp(34),dp(34)));
+        TextView brand=headline("CINEMA ZERO",18);
+        android.text.SpannableString wordmark=new android.text.SpannableString("CINEMA ZERO");
+        wordmark.setSpan(new android.text.style.ForegroundColorSpan(CZ_ACCENT),7,11,
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        brand.setText(wordmark);
+        brand.setSingleLine(true);
+        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams wordmarkParams=new LinearLayout.LayoutParams(0,-2,1);
+        wordmarkParams.leftMargin=dp(8);header.addView(brand,wordmarkParams);
+        headerStatus=text("○",10,CZ_SUCCESS);
         headerStatus.setGravity(Gravity.CENTER);
-        // The state is also visible on the first card; avoid crushing the title on small phones.
-        if(getResources().getConfiguration().screenWidthDp<380)
-            headerStatus.setVisibility(View.GONE);
-        header.addView(headerStatus);
-        TextView menuButton=headline("⋮",26);
+        headerStatus.setVisibility(View.GONE); // Full readable state is on the next card.
+        TextView menuButton=headline("♛",26);
+        menuButton.setTextColor(CZ_GOLD);
         menuButton.setMinWidth(dp(48));menuButton.setMinHeight(dp(48));
         menuButton.setGravity(Gravity.CENTER);
         menuButton.setContentDescription("Abrir menú de CINEMA ZERO");
         menuButton.setOnClickListener(v->openNavigationMenu(menuButton));
         header.addView(menuButton);
         shell.addView(header,0,new LinearLayout.LayoutParams(-1,-2));
-        gap(body,13);
 
-        // ONE TAP: a single action first; advanced features never block this flow.
+        // AURA reference: cinema artwork, centered title, luminous CTA and three
+        // equal source cards. All actions call the existing real room workflows.
         LinearLayout feature=new LinearLayout(this);
         feature.setOrientation(LinearLayout.VERTICAL);
-        feature.setPadding(dp(19),dp(18),dp(19),dp(17));
-        feature.setBackground(gradient(new int[]{mixColor(CZ_SURFACE,CZ_ACCENT,.20f),
-            mixColor(CZ_SURFACE,CZ_LILAC,.10f)},22,mixColor(CZ_BORDER,CZ_ACCENT,.44f)));
-        TextView storyKicker=kicker("CINEMA ZERO 3.0 · ONE TAP");
-        storyKicker.setTextColor(CZ_GOLD);feature.addView(storyKicker);
-        gap(feature,8);
-        feature.addView(headline("Tu cine, en un toque.",26));
-        feature.addView(text("Elige tu vídeo. La app prepara la sala y te ayuda a invitar.",14,CZ_MUTED));
-        gap(feature,15);
-        Button watchTogether=button("▶  VER JUNTOS");
+        feature.setPadding(dp(12),dp(12),dp(12),dp(16));
+        feature.setBackground(gradient(new int[]{0xff170D2B,0xff10091E},23,0xff39214F));
+        CinemaArtworkView art=new CinemaArtworkView(this);
+        int artHeight=getResources().getConfiguration().screenWidthDp<360?dp(148):dp(174);
+        feature.addView(art,new LinearLayout.LayoutParams(-1,artHeight));
+        gap(feature,16);
+        TextView heroTitle=headline("Ver juntos",28);
+        heroTitle.setGravity(Gravity.CENTER);
+        feature.addView(heroTitle);
+        TextView heroSubtitle=text("Crea una sala, invita a tus amigos\\ny disfrutad en sincronía.",13,CZ_MUTED);
+        heroSubtitle.setGravity(Gravity.CENTER);
+        heroSubtitle.setLineSpacing(dp(2),1.06f);
+        feature.addView(heroSubtitle);
+        gap(feature,14);
+        Button watchTogether=button("▶  Ver juntos");
         homePrimaryButton=watchTogether;
         watchTogether.setContentDescription("Ver juntos. Elegir vídeo y crear sala automáticamente.");
         addButton(feature,watchTogether,true);
         watchTogether.setOnClickListener(v->startOneTap());
-        LinearLayout quickActions=new LinearLayout(this);
-        quickActions.setOrientation(LinearLayout.HORIZONTAL);
-        Button receive=button("Unirme");
-        Button devices=button("Mis dispositivos");
-        LinearLayout.LayoutParams leftQuick=new LinearLayout.LayoutParams(0,dp(54),1);
-        LinearLayout.LayoutParams rightQuick=new LinearLayout.LayoutParams(0,dp(54),1);
-        leftQuick.rightMargin=dp(5);rightQuick.leftMargin=dp(5);
-        styleButton(receive,false);styleButton(devices,false);
-        quickActions.addView(receive,leftQuick);quickActions.addView(devices,rightQuick);
-        feature.addView(quickActions);
-        receive.setOnClickListener(v->startActivity(new Intent(this,TvRoomActivity.class)));
-        devices.setOnClickListener(v->openEcosystem());
-        body.addView(feature);
-        gap(body,13);
+        gap(feature,14);
+        LinearLayout sources=new LinearLayout(this);
+        sources.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(0,dp(100),1);
+        l.rightMargin=dp(6);
+        LinearLayout.LayoutParams center=new LinearLayout.LayoutParams(0,dp(100),1);
+        center.leftMargin=dp(3);center.rightMargin=dp(3);
+        LinearLayout.LayoutParams r=new LinearLayout.LayoutParams(0,dp(100),1);
+        r.leftMargin=dp(6);
+        sources.addView(quickSourceTile(R.drawable.cz_art_folder,"Vídeo local",0),l);
+        sources.addView(quickSourceTile(R.drawable.cz_art_link,"Enlace",1),center);
+        sources.addView(quickSourceTile(R.drawable.cz_art_demo,"Demostración",2),r);
+        feature.addView(sources);
+        LinearLayout.LayoutParams featuredParams=new LinearLayout.LayoutParams(-1,-2);
+        featuredParams.bottomMargin=dp(12);
+        body.addView(feature,featuredParams);
 
         LinearLayout content=panel(libraryPage);
         sectionLead(content,R.drawable.cz_art_movie,"PASO 1 · CONTENIDO",
@@ -1084,15 +1144,14 @@ public final class MainActivity extends Activity {
         privateRoom.setOnClickListener(v->showSession(2));
         // LUMEN HOME: one prominent current state, one primary CTA, four illustrated journeys.
         LinearLayout overview=panel(body);
-        overview.setBackground(gradient(new int[]{mixColor(CZ_SURFACE,CZ_ACCENT,.10f),
-            mixColor(CZ_SURFACE,CZ_LILAC,.07f)},20,mixColor(CZ_BORDER,CZ_ACCENT,.30f)));
-        TextView dashboardEyebrow=kicker("TU SALA · AHORA MISMO");
-        dashboardEyebrow.setTextColor(CZ_ACCENT);
+        overview.setBackground(gradient(new int[]{0xff19112B,0xff130C23},18,0xff352349));
+        overview.setPadding(dp(13),dp(9),dp(13),dp(10));
+        TextView dashboardEyebrow=kicker("ESTADO DE TU CINE");
+        dashboardEyebrow.setTextColor(CZ_MUTED);
         overview.addView(dashboardEyebrow);
-        homeStatus=text("Aún no hay ninguna sesión activa",15,CZ_SUCCESS);
+        homeStatus=text("● Todo listo para ver juntos",13,CZ_SUCCESS);
         homeStatus.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        homeStatus.setPadding(dp(14),dp(12),dp(14),dp(12));
-        homeStatus.setBackground(rounded(CZ_INPUT,mixColor(CZ_BORDER,CZ_ACCENT,.25f),12));
+        homeStatus.setPadding(dp(3),dp(4),dp(3),dp(4));
         overview.addView(homeStatus);
         gap(overview,8);
         homeNetworkInfo=text("Comprobando conexión local…",12,CZ_MUTED);
@@ -1138,14 +1197,14 @@ public final class MainActivity extends Activity {
         });
         // State stays at the very top; illustrations are below the operational action.
         body.removeView(overview);
-        body.addView(overview,1);
+        body.addView(overview,body.indexOfChild(feature)+1);
 
         // The old buttons and listener references are replaced by direct, task-specific tiles.
         // The web room keeps the exact same media, PIN and session implementation.
         // ONE user task: choose a source, start the room, and invite guests.
         // The original functional views are attached once to these stages.
         sessionPage.addView(kicker("CREAR Y COMPARTIR"));
-        sessionPage.addView(headline("Mi sesión",27));
+        sessionPage.addView(headline("Mis salas",27));
         sessionSummary=text("Elige un contenido para empezar.",13,CZ_MUTED);
         sessionPage.addView(sessionSummary);
         gap(sessionPage,13);
@@ -1262,16 +1321,16 @@ public final class MainActivity extends Activity {
         // Four meaningful destinations. Invitation is a step, not a fifth app.
         LinearLayout bottom=new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
-        bottom.setPadding(dp(7),dp(6),dp(7),dp(8));
-        bottom.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));
-        String[] tabs={"Inicio","Mi sesión","Directo","Más"};
-        int[] tabIcons={R.drawable.cz_art_movie,R.drawable.cz_art_room,
-            R.drawable.cz_art_live,R.drawable.cz_art_diagnostics};
+        bottom.setPadding(dp(7),dp(5),dp(7),dp(8));
+        bottom.setBackground(gradient(new int[]{0xff171026,0xff110B20},0,0));
+        String[] tabs={"Inicio","Salas","Actividad","Perfil"};
+        int[] tabIcons={R.drawable.cz_art_home,R.drawable.cz_art_room,
+            R.drawable.cz_art_activity,R.drawable.cz_art_profile};
         navigationTabs=new TextView[tabs.length];
         for(int i=0;i<tabs.length;i++){
             final int page=i;
             TextView nav=new TextView(this);
-            nav.setText(tabs[i]);nav.setTextSize(11);
+            nav.setText(tabs[i]);nav.setTextSize(10);
             android.graphics.drawable.Drawable tabIcon=getDrawable(tabIcons[i]).mutate();
             tabIcon.setTint(CZ_MUTED);
             tabIcon.setBounds(0,0,dp(23),dp(23));
@@ -1279,10 +1338,10 @@ public final class MainActivity extends Activity {
             nav.setCompoundDrawablePadding(dp(3));
             nav.setGravity(Gravity.CENTER);
             nav.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-            nav.setMinHeight(dp(58));
+            nav.setMinHeight(dp(56));
             nav.setContentDescription("Ir a "+tabs[i]);
             nav.setClickable(true);nav.setFocusable(true);
-            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(60),1);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(59),1);
             params.setMargins(dp(2),0,dp(2),0);
             bottom.addView(nav,params);
             navigationTabs[i]=nav;
@@ -1818,7 +1877,7 @@ public final class MainActivity extends Activity {
             headerStatus.setTextColor(roomActive?CZ_SUCCESS:CZ_MUTED);
         }
         if(homePrimaryButton!=null)homePrimaryButton.setText(
-            roomActive?"▶  CONTINUAR MI SALA":"▶  VER JUNTOS");
+            roomActive?"▶  Continuar sala":"▶  Ver juntos");
         if(homeStatus!=null)homeStatus.setText(roomActive?
             "● Sala activa"+(live?" · pantalla compartida":"")+" · lista para invitar":
             status.startsWith("ERROR")?"⚠ No se pudo crear la sala · vuelve a intentarlo":

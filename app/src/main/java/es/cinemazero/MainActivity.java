@@ -90,7 +90,7 @@ public final class MainActivity extends Activity {
     private LinearLayout[] navigationPages;
     private TextView[] navigationTabs;
     private ScrollView navigationScroll;
-    private TextView headerStatus,homeStatus,sessionSummary;
+    private TextView headerStatus,homeStatus,sessionSummary,inviteHeadline,inviteSubtitle;
     private Button socialEntryButton;
     private Button homePrimaryButton;
     private LinearLayout[] sessionSteps,sourcePickerPanels,optionsPanels;
@@ -1247,16 +1247,74 @@ public final class MainActivity extends Activity {
         addButton(sessionSteps[1],toInvite,false);
         toInvite.setOnClickListener(v->showSessionStep(2));
 
+        // AURA invitation: success mark, readable PIN, luminous real QR and two
+        // prominent actions. Advanced links remain available but are collapsed.
         LinearLayout invite=panel(sessionSteps[2]);
-        invite.addView(kicker("PASO 3 · INVITAR"));
-        invite.addView(headline("Comparte tu sala",23));
-        invite.addView(text("Envía el enlace o enseña el código QR. Todos deben estar conectados a la misma Wi-Fi.",13,CZ_MUTED));
-        gap(invite,10);
+        invite.setPadding(dp(18),dp(25),dp(18),dp(21));
+        invite.setBackground(gradient(new int[]{0xff201234,0xff10091F},23,0xff4A2A67));
+        TextView successMark=headline("✓",34);
+        successMark.setGravity(Gravity.CENTER);
+        successMark.setTextColor(CZ_ACCENT);
+        successMark.setBackground(rounded(0xff32164E,0xff9950E4,50));
+        LinearLayout.LayoutParams successParams=new LinearLayout.LayoutParams(dp(76),dp(76));
+        successParams.gravity=Gravity.CENTER_HORIZONTAL;
+        successParams.bottomMargin=dp(14);invite.addView(successMark,successParams);
+        inviteHeadline=headline("¡Sala creada!",25);
+        inviteHeadline.setGravity(Gravity.CENTER);
+        invite.addView(inviteHeadline);
+        inviteSubtitle=text("Comparte el acceso e invita a tus personas.\\nTodos podréis ver el vídeo sincronizados.",13,CZ_MUTED);
+        inviteSubtitle.setGravity(Gravity.CENTER);
+        invite.addView(inviteSubtitle);
+        gap(invite,12);
         for(View control:new View[]{linkText,joinCodeText,qrNotice,qrDisclosure,qrDrawer,
             copyButton,share,open})moveControl(invite,control);
-        Button editRoom=button("←  Volver a gestionar sala");
-        addButton(invite,editRoom,false);
+        qrDrawer.setVisibility(View.VISIBLE);
+        qrDisclosure.setVisibility(View.GONE);
+        joinCodeText.setTextSize(18);
+        joinCodeText.setTextColor(CZ_TEXT);
+        joinCodeText.setGravity(Gravity.CENTER);
+        joinCodeText.setBackground(rounded(CZ_INPUT,CZ_BORDER_SOFT,15));
+        qrView.setBackground(rounded(Color.WHITE,0xffA763FF,19));
+        qrView.setPadding(dp(14),dp(14),dp(14),dp(14));
+        linkText.setVisibility(View.GONE);
+        qrNotice.setVisibility(View.GONE);
+        invite.removeView(qrDrawer);
+        invite.removeView(joinCodeText);
+        invite.addView(qrDrawer,new LinearLayout.LayoutParams(-1,-2));
+        invite.addView(joinCodeText,new LinearLayout.LayoutParams(-1,-2));
+        invite.removeView(share);
+        invite.addView(share,new LinearLayout.LayoutParams(-1,dp(60)));
+        share.setText("↗  Compartir invitación");
+        styleButton(share,true);
+        invite.removeView(open);
+        invite.addView(open,new LinearLayout.LayoutParams(-1,dp(53)));
+        open.setText("⚙  Gestionar sala");
+        styleButton(open,false);
+        LinearLayout details=new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setVisibility(View.GONE);
+        invite.addView(details);
+        for(View control:new View[]{linkText,qrNotice,qrDisclosure,copyButton})
+            moveControl(details,control);
+        linkText.setVisibility(View.VISIBLE);
+        qrNotice.setVisibility(View.VISIBLE);
+        qrDisclosure.setVisibility(View.VISIBLE);
+        qrDisclosure.setText("⌃  Ocultar QR");
+        qrDisclosure.setOnClickListener(v->{
+            boolean expanded=qrDrawer.getVisibility()!=View.VISIBLE;
+            qrDrawer.setVisibility(expanded?View.VISIBLE:View.GONE);
+            qrDisclosure.setText(expanded?"⌃  Ocultar QR":"▧  Mostrar QR");
+        });
+        Button editRoom=button("←  Ajustar los detalles de la sala");
+        addButton(details,editRoom,false);
         editRoom.setOnClickListener(v->showSessionStep(1));
+        Button more=button("⋯  Opciones adicionales");
+        addButton(invite,more,false);
+        more.setOnClickListener(v->{
+            boolean expanded=details.getVisibility()!=View.VISIBLE;
+            details.setVisibility(expanded?View.VISIBLE:View.GONE);
+            more.setText(expanded?"⌃  Ocultar opciones":"⋯  Opciones adicionales");
+        });
         showSessionStep(Math.max(0,Math.min(2,getSharedPreferences("ui",MODE_PRIVATE)
             .getInt("sessionStep",0))));
 
@@ -1870,8 +1928,13 @@ public final class MainActivity extends Activity {
             "📺 Hacer visible esta sala para Android TV (5 min)");
         statusText.setText("Estado: "+status+(live?" · ● LIVE SHARE activo":
             liveError.isEmpty()?"":" · LIVE: "+liveError));
-        joinCodeText.setText(pin.isEmpty()?"CÓDIGO PRIVADO: —":"CÓDIGO PRIVADO: "+pin);
+        joinCodeText.setText(pin.isEmpty()?"CÓDIGO DE SALA: —":"CÓDIGO DE SALA   ·   "+pin);
         boolean roomActive="EMITIENDO".equals(status);
+        if(inviteHeadline!=null)inviteHeadline.setText(roomActive?"¡Sala creada!":
+            status.startsWith("ERROR")?"No se pudo crear la sala":"Preparando tu sala");
+        if(inviteSubtitle!=null)inviteSubtitle.setText(roomActive?
+            "Escanea el QR o comparte el enlace.\\nLos invitados usarán la misma Wi-Fi.":
+            "La invitación estará disponible cuando la sala se active.");
         if(headerStatus!=null){
             headerStatus.setText(roomActive?(live?"● LIVE":"● SALA"):"○ OFF");
             headerStatus.setTextColor(roomActive?CZ_SUCCESS:CZ_MUTED);

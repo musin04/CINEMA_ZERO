@@ -31,9 +31,9 @@ small{display:block;color:#95a6c8;margin-top:9px}
 </head>
 <body>
 <main>
-<div class="banner">CINEMA ZERO · LIVE SHARE A DISTANCIA</div>
+<div class="banner">CINEMA ZERO 1.7 · LIVE SHARE A DISTANCIA</div>
 <h1>Una sala, estés donde estés.</h1>
-<p>Conéctate al directo privado de tu anfitrión desde otra red. El código de seis cifras protege el acceso. Las conexiones intentan WebRTC directo y, si se configura, TURN.</p>
+<p>Conéctate al directo privado de tu anfitrión desde otra red. El código de seis cifras protege el acceso. Las conexiones intentan WebRTC directo y, si se configura, TURN. El indicador de conexión muestra si se usa un relay. Si falla, sal y vuelve a entrar.</p>
 <div class="stage"><video id="video" playsinline controls autoplay></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div></div>
 <section class="panel" id="gate">
 <label for="pin">PIN de seis cifras</label>
@@ -42,7 +42,7 @@ small{display:block;color:#95a6c8;margin-top:9px}
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>
 </section>
 <section class="panel" id="actions" hidden>
-<div class="controls"><button id="activate">▶ Activar imagen y sonido</button><button class="secondary" id="disconnect">Salir</button></div>
+<div class="controls"><button id="activate">▶ Activar imagen y sonido</button><button class="secondary" id="reconnect">↻ Reconectar</button><button class="secondary" id="disconnect">Salir</button></div>
 <small id="quality">WebRTC cifrado extremo a extremo con DTLS. Las apps protegidas no permiten captura de su imagen o sonido.</small>
 </section>
 </main>

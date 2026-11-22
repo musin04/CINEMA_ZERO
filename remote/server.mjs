@@ -8,6 +8,10 @@ const ENROLLMENT_KEY = process.env.CZ_ENROLLMENT_KEY || '';
 const TURN_SECRET = process.env.TURN_AUTH_SECRET || '';
 const TURN_URLS = (process.env.TURN_URLS || '').split(',').map(x => x.trim()).filter(Boolean);
 const STUN_URL = process.env.STUN_URL || 'stun:stun.cloudflare.com:3478';
+const CF_TURN_KEY_ID=process.env.CF_TURN_KEY_ID||'';
+const CF_TURN_API_TOKEN=process.env.CF_TURN_API_TOKEN||'';
+const CF_TURN=!!CF_TURN_KEY_ID&&!!CF_TURN_API_TOKEN;
+const TURN_ENABLED=!!TURN_SECRET||CF_TURN;
 const MAX_ROOMS = 10;
 const MAX_PEERS = 4;
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
@@ -25,6 +29,11 @@ if (!!TURN_SECRET !== !!TURN_URLS.length) {
   throw Error('TURN_AUTH_SECRET and TURN_URLS must be configured together');
 }
 if (TURN_URLS.some(x => !/^turns?:[^/\s]+$/i.test(x))) throw Error('Invalid TURN_URLS');
+if (!!CF_TURN_KEY_ID !== !!CF_TURN_API_TOKEN || (CF_TURN && TURN_SECRET)) {
+  throw Error('Configure exactly one complete TURN provider: coturn OR Cloudflare');
+}
+if(CF_TURN && (!/^[a-zA-Z0-9_-]{8,128}$/.test(CF_TURN_KEY_ID)||
+  CF_TURN_API_TOKEN.length<24))throw Error('Cloudflare TURN key malformed');
 
 const same = (a,b) => {
   const left = crypto.createHash('sha256').update(String(a||'')).digest();
@@ -54,8 +63,10 @@ function checkOrigin(req){
   if (origin && origin!==ORIGIN) fail(403,'Origen no permitido');
 }
 function ip(req){
-  // Only Caddy can reach this HTTP container; Caddy overwrites this header.
-  return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0,64);
+  // TRUST_PROXY_CLIENT_IP=1 only behind an edge that OVERWRITES X-Real-IP
+  // and denies direct access. Otherwise ignore attacker-controlled headers.
+  const real=process.env.TRUST_PROXY_CLIENT_IP==='1'?req.headers['x-real-ip']:'';
+  return String(real||req.socket.remoteAddress||'unknown').trim().slice(0,64);
 }
 function rateLimit(req,scope,max=8,period=60_000){
   const key=scope+':'+ip(req);
@@ -76,10 +87,10 @@ async function body(req,max=16_384){
   try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
   catch{fail(400,'JSON inválido');}
 }
-function roomById(id){
+function roomById(id,allowHostResume=false){
   const r=rooms.get(id);
   if(!r || r.expires<now())fail(404,'Sala no disponible');
-  if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
+  if(!allowHostResume&&r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
   return r;
 }
 function owner(req,r){
@@ -95,25 +106,92 @@ function peer(req,r){
 function addEvent(r,event){
   r.sequence++;
   r.events.push({seq:r.sequence,...event});
-  if(r.events.length>256)r.events.splice(0,r.events.length-256);
+  if(r.events.length>1024)r.events.splice(0,r.events.length-1024);
 }
-function iceServers(identity){
-  const servers=STUN_URL ? [{urls:[STUN_URL]}] : [];
+async function iceServers(identity){
+  const servers=STUN_URL?[{urls:[STUN_URL]}]:[];
   if(TURN_SECRET){
-    const username=Math.floor(Date.now()/1000+3600)+':'+identity;
+    // Longer than three-hour room lifetime, including negotiation and cleanup.
+    const username=Math.floor(Date.now()/1000+14400)+':'+identity;
     const credential=crypto.createHmac('sha1',TURN_SECRET).update(username).digest('base64');
     servers.push({urls:TURN_URLS,username,credential});
   }
+  if(CF_TURN){
+    // The Cloudflare TURN key is NEVER sent to an Android or web client.
+    let response,data;
+    try{
+      response=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+
+        encodeURIComponent(CF_TURN_KEY_ID)+'/credentials/generate-ice-servers',{
+          method:'POST',cache:'no-store',redirect:'error',
+          headers:{Authorization:'Bearer '+CF_TURN_API_TOKEN,'Content-Type':'application/json'},
+          body:JSON.stringify({ttl:14400}),signal:AbortSignal.timeout(6000)
+        });
+      if(!response.ok)fail(503,'Proveedor TURN no disponible');
+      data=await response.json();
+    }catch(e){
+      if(e.status)throw e;
+      fail(503,'Proveedor TURN temporalmente inaccesible');
+    }
+    const list=data&&data.iceServers;
+    if(!Array.isArray(list)||list.length>6)fail(502,'Respuesta TURN inválida');
+    const allowed=/^(?:stun:stun\.cloudflare\.com:3478|turn:turn\.cloudflare\.com:(?:3478\?transport=(?:udp|tcp)|80\?transport=tcp)|turns:turn\.cloudflare\.com:(?:443|5349)\?transport=tcp)$/;
+    const out=[];
+    for(const entry of list){
+      if(!entry||!Array.isArray(entry.urls))continue;
+      const urls=entry.urls.filter(url=>typeof url==='string'&&allowed.test(url));
+      if(!urls.length)continue;
+      const next={urls};
+      if(entry.username!==undefined||entry.credential!==undefined){
+        if(typeof entry.username!=='string'||entry.username.length<8||
+           entry.username.length>150||typeof entry.credential!=='string'||
+           entry.credential.length<16||entry.credential.length>256)
+          fail(502,'Credenciales TURN inválidas');
+        next.username=entry.username;next.credential=entry.credential;
+      }
+      out.push(next);
+    }
+    if(!out.some(entry=>entry.username&&entry.urls.some(u=>u.startsWith('turn'))))
+      fail(502,'No se emitieron servidores TURN');
+    return servers.concat(out);
+  }
   return servers;
+}
+function trackTurn(r,servers){
+  if(!CF_TURN)return '';
+  const turn=servers.find(entry=>entry.username&&
+    entry.urls.some(u=>u.startsWith('turn')));
+  if(turn){r.turnUsers.add(turn.username);return turn.username;}
+  return '';
+}
+function revokeTurn(username){
+  if(!CF_TURN||!username)return;
+  // Best effort: do not delay room teardown if Cloudflare is unavailable.
+  fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+
+    encodeURIComponent(CF_TURN_KEY_ID)+'/credentials/'+
+    encodeURIComponent(username)+'/revoke',{
+      method:'POST',redirect:'error',
+      headers:{Authorization:'Bearer '+CF_TURN_API_TOKEN},
+      signal:AbortSignal.timeout(5000)
+    }).catch(()=>{});
+}
+function releasePeer(r,p){
+  r.peers.delete(p.id);
+  if(p.turnUsername){r.turnUsers.delete(p.turnUsername);revokeTurn(p.turnUsername);}
+  addEvent(r,{type:'leave',id:p.id});
+}
+function releaseRoom(id,r){
+  rooms.delete(id);
+  for(const username of r.turnUsers)revokeTurn(username);
+  r.turnUsers.clear();
 }
 function prune(){
   for(const [id,r] of rooms){
     if(r.expires<now() || r.hostSeen+180_000<now()){
-      rooms.delete(id);continue;
+      releaseRoom(id,r);continue;
     }
     for(const [pid,p] of r.peers){
       if(p.seen+PEER_TTL_MS<now()){
-        r.peers.delete(pid);addEvent(r,{type:'leave',id:pid});
+        releasePeer(r,p);
       }
     }
   }
@@ -129,7 +207,7 @@ const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const p=url.pathname;
     if(req.method==='GET'&&p==='/health'){
-      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:!!TURN_SECRET});return;
+      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:TURN_ENABLED});return;
     }
     if(req.method==='GET'&& /^\/watch\/[a-f0-9]{40}$/.test(p)){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8',
@@ -150,10 +228,10 @@ const server=http.createServer(async(req,res)=>{
       const id=random(20),ownerToken=random(32);
       const pin=String(crypto.randomInt(0,1_000_000)).padStart(6,'0');
       const r={id,owner:ownerToken,pinDigest:crypto.scryptSync(pin,id,32),
-        expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map()};
+        expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map(),turnUsers:new Set()};
       rooms.set(id,r);
       reply(res,201,{room:id,ownerToken,pin,watchUrl:ORIGIN+'/watch/'+id+'#pin='+pin,
-        expiresAt:new Date(r.expires).toISOString(),turnConfigured:!!TURN_SECRET});return;
+        expiresAt:new Date(r.expires).toISOString(),turnConfigured:TURN_ENABLED});return;
     }
     const m=/^\/api\/rooms\/([a-f0-9]{40})(?:\/(.*))?$/.exec(p);
     if(!m)fail(404,'Ruta no encontrada');
@@ -168,16 +246,20 @@ const server=http.createServer(async(req,res)=>{
       }
       if(r.peers.size>=MAX_PEERS)fail(409,'Sala completa');
       const peerId='r'+random(12),token=random(32);
-      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,error:''});
-      reply(res,200,{peerId,token,iceServers:iceServers(peerId),turnConfigured:!!TURN_SECRET});return;
+      const availableIce=await iceServers(peerId);
+      const turnUsername=trackTurn(r,availableIce);
+      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,iceCount:0,error:'',turnUsername});
+      reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
-    const r=roomById(id);
+    // An authenticated host may resume after 45s offline (before room expiry).
+    // Guests remain blocked until the host has confirmed its presence again.
+    const r=roomById(id,action.startsWith('host'));
     if(action==='host/events'&&req.method==='GET'){
       owner(req,r);r.hostSeen=now();
       const since=Math.max(0,Number(url.searchParams.get('since'))||0);
       const first=r.events.length?r.events[0].seq:r.sequence+1;
       reply(res,200,{seq:r.sequence,reset:since<first-1,
-        events:r.events.filter(e=>e.seq>since).slice(0,256),
+        events:r.events.filter(e=>e.seq>since).slice(0,16),
         peers:[...r.peers.keys()]});return;
     }
     if(action==='host/peer'&&req.method==='POST'){
@@ -201,23 +283,28 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='host/turn'&&req.method==='GET'){
       owner(req,r);r.hostSeen=now();
-      reply(res,200,{iceServers:iceServers('host'+id.slice(0,12)),turnConfigured:!!TURN_SECRET});return;
+      const availableIce=await iceServers('host'+id.slice(0,12));
+      trackTurn(r,availableIce);
+      reply(res,200,{iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
     if(action==='host'&&req.method==='DELETE'){
-      owner(req,r);rooms.delete(id);reply(res,200,{closed:true});return;
+      owner(req,r);releaseRoom(id,r);reply(res,200,{closed:true});return;
     }
     if(action==='guest/offer'&&req.method==='POST'){
-      const v=peer(req,r);const b=await body(req,16_000);
-      if(v.offer||typeof b.sdp!=='string'||b.sdp.length>10_000||
+      const v=peer(req,r);const b=await body(req,40_000);
+      if(v.offer||typeof b.sdp!=='string'||b.sdp.length>32_000||
          !b.sdp.startsWith('v=0')||!b.sdp.includes('m=video'))fail(400,'SDP inválido o repetido');
       v.offer=true;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
       reply(res,200,{ok:true});return;
     }
     if(action==='guest/candidate'&&req.method==='POST'){
-      const v=peer(req,r);const b=await body(req,4_000);
+      const v=peer(req,r);if(!v.offer)fail(409,'ICE antes de oferta');
+      if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
+      const b=await body(req,4_000);
       if(typeof b.candidate!=='string'||!b.candidate.startsWith('candidate:')||
          b.candidate.length>2048||!Number.isInteger(b.line)||b.line<0||b.line>32||
          typeof b.mid!=='string'||b.mid.length>16)fail(400,'ICE inválido');
+      v.iceCount++;
       addEvent(r,{type:'ice',id:v.id,mid:b.mid,line:b.line,candidate:b.candidate});
       reply(res,200,{ok:true});return;
     }
@@ -226,7 +313,7 @@ const server=http.createServer(async(req,res)=>{
       reply(res,200,{active:true,answer:v.answer,candidates,error:v.error});return;
     }
     if(action==='guest/leave'&&req.method==='POST'){
-      const v=peer(req,r);r.peers.delete(v.id);addEvent(r,{type:'leave',id:v.id});
+      const v=peer(req,r);releasePeer(r,v);
       reply(res,200,{ok:true});return;
     }
     fail(404,'Ruta no encontrada');

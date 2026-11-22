@@ -181,7 +181,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     public synchronized void offerWithIce(String id,String sdp,
                     List<PeerConnection.IceServer> iceServers){
         if(!active||closed)throw new IllegalStateException("Live detenido");
-        if(sdp==null||sdp.length()>10000)throw new IllegalArgumentException("SDP excesivo");
+        if(sdp==null||sdp.length()>32000)throw new IllegalArgumentException("SDP excesivo");
         evictStale();
         if(viewers.containsKey(id))leave(id);
         if(viewers.size()>=MAX_VIEWERS)throw new IllegalStateException("Límite de espectadores");

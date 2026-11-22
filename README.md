@@ -1,10 +1,13 @@
-# CINEMA ZERO NEXUS 1.6.0 — REMOTE LIVE (CANDIDATA)
+# CINEMA ZERO NEXUS 1.7.0 — LIVE SHARE REMOTO ROBUSTO
 
-Se ha implementado la base de señalización HTTPS para invitados en redes diferentes, cliente Android saliente, visor web remoto y despliegue opcional coturn + Caddy. Las pruebas automáticas no sustituyen un servidor real. **No se ha desplegado ninguna infraestructura pública todavía y las salas remotas no están operativas hasta configurar dominio, servidor y secretos.**
+**VersionCode 17.** Corregido el bloqueo de candidatos ICE en lotes de más de 32, reintentos de ICE en el visor, detección del tipo de ruta (directa/relay) y servicio de credenciales temporales Cloudflare TURN opcional en backend. Tests contractuales, simulación de cliente web y pruebas de integración. La APK no puede romper el cifrado de contenidos DRM ni evitar todos los firewalls y restricciones del proveedor.
 
-[Manual completo para habilitar el servidor HTTPS/TURN](remote/README.md) · [Código del servicio remoto](remote/server.mjs).
+**Servidor HTTPS realmente desplegado:** https://cinema-zero-https-production.up.railway.app/health. Esta señalización remota usa Railway con PIN, registro privado del anfitrión y cuatro invitados máximos; no utiliza CASA360. El servidor TURN todavía **NO está activado** porque faltan credenciales de un proveedor. No debe confundirse una prueba de CI verde con vídeo verificado entre redes físicas.
+
+[Manual actualizado de redes remotas y TURN](remote/README.md) · [Auditoría técnica 1.7](docs/NEXUS_1_7_AUDIT.md).
 
 ---
+
 
 # CINEMA ZERO NEXUS 1.5.0 — CANDIDATA
 

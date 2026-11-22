@@ -44,6 +44,25 @@ try{
   }
   check((await call('POST',prefix+'/join',null,{pin})).status===409,
     'max four guest limit bypassed');
+  // Regression 1.7: the broker rejects 33 ICE candidates at once. Android
+  // must submit them in <=32 chunks or the queue stalls indefinitely.
+  const second=viewers[1];
+  const candidateBatch=Array.from({length:33},(_,i)=>({
+    mid:'0',line:0,data:Buffer.from('candidate:'+i+' 1 UDP 123 203.0.113.1 5000 typ srflx').toString('base64')
+  }));
+  check((await call('POST',prefix+'/host/peer',ownerToken,{
+    id:second.peerId,candidates:candidateBatch})).status===413,
+    'broker incorrectly accepted oversize ICE batch');
+  check((await call('POST',prefix+'/host/peer',ownerToken,{
+    id:second.peerId,candidates:candidateBatch.slice(0,32)})).status===200,
+    'first 32-candidate batch rejected');
+  check((await call('POST',prefix+'/host/peer',ownerToken,{
+    id:second.peerId,candidates:candidateBatch.slice(32)})).status===200,
+    'remainder candidate batch rejected');
+  check((await call('GET',prefix+'/guest/poll',second.token)).data.candidates.length===32,
+    'first ICE batch incomplete');
+  check((await call('GET',prefix+'/guest/poll',second.token)).data.candidates.length===1,
+    'queued ICE remainder lost');
   const first=viewers[0];
   check(first.iceServers.some(s=>s.urls.some(u=>u.startsWith('turn:'))),'TURN urls not provided');
   const turn=first.iceServers.find(s=>s.username);
@@ -73,6 +92,18 @@ try{
     'guest answer or ICE missing');
   check((await call('GET',prefix+'/guest/poll',first.token)).data.candidates.length===0,
     'ICE retransmitted after delivery');
+  // A host must be able to resume its session after being offline >45s.
+  // Unauthenticated guests stay blocked until owner token is verified.
+  const realClock=Date.now;
+  try{
+    Date.now=()=>realClock()+46_000;
+    check((await call('GET',prefix+'/guest/poll',first.token)).status===503,
+      'guest request ignored host outage');
+    check((await call('GET',prefix+'/host/events?since=0','bad')).status===403,
+      'unauthenticated host bypassed stale-room protection');
+    check((await call('GET',prefix+'/host/events?since=0',ownerToken)).status===200,
+      'valid host cannot resume after transient network failure');
+  }finally{Date.now=realClock;}
   check((await call('POST',prefix+'/guest/leave',first.token,{})).status===200,
     'guest leave failed');
   check((await call('GET',prefix+'/guest/poll',first.token)).status===403,

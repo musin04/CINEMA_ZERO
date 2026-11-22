@@ -17,7 +17,8 @@ assert.match(main,/if\(autoStart&&!isFinishing\(\)&&!isDestroyed\(\)\)startRoom\
 assert.match(main,/startRoom\(\)[\s\S]*?NetAddresses\.localAddress\(\)==null/);
 const service=read('app/src/main/java/es/cinemazero/ShareService.java');
 assert.match(main,/EXTRA_AUTO_TV_DISCOVERY,advertiseTv/);
-assert.match(service,/if\(intent\.getBooleanExtra\(EXTRA_AUTO_TV_DISCOVERY,false\)\)/);
+assert.match(service,/final boolean discoverTv=!recovering&&intent\.getBooleanExtra\(EXTRA_AUTO_TV_DISCOVERY,false\)/);
+assert.match(service,/if\(discoverTv\)/);
 assert.match(service,/advertiseTvRoom\(\)/);
 assert.match(main,/compatibleMp4\(target\)/);
 assert.match(main,/localMp4NeedsAdaptation=requiresAdaptation/);

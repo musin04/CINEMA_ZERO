@@ -584,6 +584,28 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!organized.element('roomPeople').classList.contains('cz-not-current'),
   'reselecting Mi sala must keep the participants visible');
  organized.element('czTabInfo').onclick();
+ assert(!organized.element('infoDashboard').hidden,
+  'LUMEN options show illustrated destinations rather than all technical panels');
+ organized.element('infoDiagnostics').onclick();
+ assert(organized.element('infoDashboard').hidden,
+  'opening diagnostics replaces the gallery');
+ assert(!organized.element('infoBack').hidden,'focused view has an explicit way back');
+ assert(!organized.element('diagPanel').hidden,
+  'the diagnostic card directly opens the working measurements');
+ organized.element('infoBackButton').onclick();
+ assert(!organized.element('infoDashboard').hidden,'Back restores the illustrated gallery');
+ organized.element('infoQuality').onclick();
+ assert(!organized.element('statsSection').classList.contains('cz-detail-hidden'),
+  'quality card reveals actual playback metrics');
+ assert(organized.element('infoDetails').classList.contains('cz-detail-hidden'),
+  'unrelated explanations remain hidden');
+ organized.element('infoBackButton').onclick();
+ organized.element('infoTV').onclick();
+ assert(organized.element('body').classList.contains('tv-mode'),
+  'TV card activates large-screen navigation');
+ organized.element('infoTV').onclick();
+ assert(!organized.element('body').classList.contains('tv-mode'),
+  'TV card switches TV mode back off');
  assert(!organized.element('statsSection').classList.contains('cz-not-current'),
   'technical details only appear in Opciones');
  assert(!organized.element('diagLauncher').classList.contains('cz-not-current'),

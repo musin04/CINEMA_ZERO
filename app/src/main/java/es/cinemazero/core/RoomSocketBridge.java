@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.concurrent.Semaphore;
 
 /**
- * RFC 6455 read-only LAN state push. No third-party dependency or remote server.
+ * RFC 6455 read-only LAN playback, queue and Sala Viva push.
  * Browser socket can only read authenticated room state; all mutations remain
  * protected by HTTP owner/guest authorization.
  */
@@ -46,7 +46,8 @@ public final class RoomSocketBridge {
                 "Cache-Control: no-store\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             out.flush();
             socket.setSoTimeout(1400);
-            long lastRevision=Long.MIN_VALUE,lastQueue=Long.MIN_VALUE,lastPush=0;
+            long lastRevision=Long.MIN_VALUE,lastQueue=Long.MIN_VALUE;
+            long lastSocial=Long.MIN_VALUE,lastPush=0;
             long lastAuthCheck=0;
             final String cookie=headers.get("cookie");
             while(running && !socket.isClosed()){
@@ -60,11 +61,13 @@ public final class RoomSocketBridge {
                 SharedRoom.Snapshot state=room.snapshot();
                 // Fast push on controls/queue changes; heartbeat while playing.
                 if(state.revision!=lastRevision||state.queueRevision!=lastQueue||
+                   state.socialRevision!=lastSocial||
                    now-lastPush>(state.playing?450:1400)){
                     String json="{\"kind\":\"state\",\"sentAt\":"+now+",\"state\":"+state.toJson()+"}";
                     writeFrame(out,1,json.getBytes(StandardCharsets.UTF_8));
                     lastRevision=state.revision;
                     lastQueue=state.queueRevision;
+                    lastSocial=state.socialRevision;
                     lastPush=now;
                 }
                 // Client text ping gets an immediate ping/pong RTT sample.

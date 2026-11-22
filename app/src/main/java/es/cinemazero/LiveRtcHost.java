@@ -274,8 +274,10 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             @Override public void onSignalingChange(PeerConnection.SignalingState state){}
             @Override public void onIceConnectionChange(PeerConnection.IceConnectionState state){
                 synchronized(LiveRtcHost.this){
-                    Viewer v=slot[0];if(v!=null)v.connected=state==PeerConnection.IceConnectionState.CONNECTED||
-                        state==PeerConnection.IceConnectionState.COMPLETED;
+                    Viewer v=slot[0];
+                    if(v!=null&&!closed&&active&&viewers.get(id)==v)
+                        v.connected=state==PeerConnection.IceConnectionState.CONNECTED||
+                            state==PeerConnection.IceConnectionState.COMPLETED;
                 }
             }
             @Override public void onIceConnectionReceivingChange(boolean receiving){}

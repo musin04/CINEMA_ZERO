@@ -13,6 +13,11 @@ public final class OwnerControlRoute {
         if(port!=8765)throw new IllegalArgumentException("Puerto de sala inválido");
         if(!TvRoomLink.privateIpv4(advertisedIp))
             throw new IllegalArgumentException("Dirección LAN inválida");
-        return "http://"+(ownedServerIsRunning?"127.0.0.1":advertisedIp)+":"+port;
+        // Never send the owner's private X-Cinema-Owner credential to a LAN
+        // address after the verified in-process server has gone away. Another
+        // device might receive that IP after a Wi-Fi/hotspot change.
+        if(!ownedServerIsRunning)
+            throw new IllegalStateException("La sala de este móvil no está activa");
+        return "http://127.0.0.1:"+port;
     }
 }

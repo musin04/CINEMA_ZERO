@@ -100,6 +100,10 @@ assert.equal(ctx.location.hash,'#pin=123456'); // replaceState stub only
 const click=elements.get('join').listeners.get('click');
 assert(click);
 await click();
+assert.equal(elements.get('stage').hidden,false,
+  'the video must become visible after a successful private join');
+assert.equal(elements.get('gate').hidden,true,
+  'the PIN form must disappear once authenticated');
 await new Promise(resolve=>setImmediate(resolve));
 assert(candidatePosts>=2,'ICE candidate was not retried after the first 503');
 assert.equal(successfulCandidates,1,'ICE retry must eventually succeed exactly once');
@@ -137,6 +141,10 @@ assert.equal(doc.fullscreenElement,null,'fullscreen exit did not release browser
 elements.get('disconnect').listeners.get('click')();
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(leavePosts,1,'guest leave not delivered');
+assert.equal(elements.get('stage').hidden,true,
+  'the video should hide again after disconnect');
+assert.equal(elements.get('gate').hidden,false,
+  'the PIN form should be immediately visible after disconnect');
 assert(elements.get('reconnect').listeners.has('click'),'reconnect button not bound');
 assert.equal(elements.get('join').disabled,false,'join control stays disabled');
 console.log('PASS browser remote ICE retries, selected TURN route and cleanup');

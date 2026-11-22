@@ -1361,7 +1361,7 @@ let liveGeneration=0,liveLeavePending=Promise.resolve(),liveReconnectTimer=null;
 let liveStatusBusy=false;
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let liveWasActive=false,liveAutoOpened=false,liveAutoAttempts=0,liveAutoRetryAt=0,liveJoining=false;
-let liveOptedOut=false,liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
+let liveOptedOut=saved('cz_live_optout_'+token)==='1',liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 
 function roomControlsAllowed(){
@@ -1870,7 +1870,7 @@ el('livePip').onclick=async()=>{
  }catch(e){liveState('El navegador no ha permitido la ventana flotante');}
 };
 el('liveRetry').onclick=async()=>{
- liveOptedOut=false;
+ liveOptedOut=false;remember('cz_live_optout_'+token,'0');
  liveAutoAttempts=0;liveAutoRetryAt=0;
  liveMissingFrameWarned=false;
  await leaveLive();
@@ -1923,6 +1923,7 @@ async function refreshLiveStatus(){
   el('liveStandby').hidden=!!info.active;
   if(!info.active){
    liveAutoAttempts=0;liveAutoOpened=false;liveAutoRetryAt=0;liveOptedOut=false;
+   remember('cz_live_optout_'+token,'0');
    if(livePc)leaveLive(false);
    return;
   }
@@ -2161,10 +2162,10 @@ liveVideo.onloadeddata=()=>{
  }
 };
 el('liveJoin').onclick=()=>{
- liveOptedOut=false;liveAutoAttempts=0;liveAutoRetryAt=0;
+ liveOptedOut=false;remember('cz_live_optout_'+token,'0');liveAutoAttempts=0;liveAutoRetryAt=0;
  return joinLive(false);
 };
-el('liveLeave').onclick=()=>{liveOptedOut=true;leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
+el('liveLeave').onclick=()=>{liveOptedOut=true;remember('cz_live_optout_'+token,'1');leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
 async function sampleRtcStats(){
  if(!diagOpen||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
  rtcStatsBusy=true;rtcSampleAt=Date.now();
@@ -3071,6 +3072,14 @@ document.addEventListener('keydown',event=>{
  }
 });
 window.addEventListener('focus',()=>{poll(true);openRealtime()});
+window.addEventListener('pageshow',event=>{
+ // Back/forward cache restores JS state, not a valid WebRTC peer or decoder.
+ if(!event||!event.persisted)return;
+ if(roomAuthorized){
+  openRealtime();poll(true);refreshLiveStatus();
+  if(playerInitialized&&(format==='hls'||format==='dash'))initialize();
+ }else if(joinPin)enterPrivateRoom(joinPin);
+});
 window.addEventListener('pagehide',()=>{
  leaveLive();
  if(hls){hls.destroy();hls=null}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 const realFetch=globalThis.fetch;
 let issued=0,providerDown=false;
+const revoked=[];
 const turnUrls=[
   'turn:turn.cloudflare.com:3478?transport=udp',
   'turn:turn.cloudflare.com:3478?transport=tcp',
@@ -11,6 +12,10 @@ const turnUrls=[
 globalThis.fetch=async(url,options={})=>{
   if(String(url).startsWith('https://rtc.live.cloudflare.com/')){
     assert.equal(options.headers.Authorization,'Bearer '+process.env.CF_TURN_API_TOKEN);
+    if(String(url).endsWith('/revoke')){
+      assert.equal(options.method,'POST');revoked.push(String(url));
+      return new Response(null,{status:204});
+    }
     assert.equal(JSON.parse(options.body).ttl,14400);
     issued++;
     if(providerDown)return new Response('down',{status:503});
@@ -72,6 +77,10 @@ try{
   const blocked=await call('POST',prefix+'/join',null,{pin:'000bad'},
     {'X-Forwarded-For':'198.51.100.240'});
   assert.equal(blocked.status,429,'spoofed XFF bypassed PIN rate limit');
+  assert.equal((await call('POST',prefix+'/guest/leave',joined.data.token,{})).status,200);
+  assert.equal(revoked.length,1,'exiting guest TURN token not revoked');
+  assert.equal((await call('DELETE',prefix+'/host',made.data.ownerToken)).status,200);
+  assert.equal(revoked.length,2,'host TURN token not revoked on room close');
   console.log('PASS Cloudflare TURN provider, private secrets, fail closed, spoof-resistant IP limit');
 }finally{
   globalThis.fetch=realFetch;

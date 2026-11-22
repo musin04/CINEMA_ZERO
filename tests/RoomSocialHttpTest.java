@@ -71,6 +71,13 @@ public final class RoomSocialHttpTest {
                     "social revisions independent of playback clock");
                 eq(post(base,path,form,guest.cookie,null).code==429,
                     "rapid messages throttled by server");
+                eq(post(base,presence,
+                    "id=guestAlternate1234&status=ready&name=Otro",guest.cookie,null).code==200,
+                    "same PIN cookie can announce another local tab");
+                eq(post(base,path,
+                    "action=send&id=guestAlternate1234&kind=chat&text=Bypass",
+                    guest.cookie,null).code==429,
+                    "changing participant ID cannot bypass cookie rate limiting");
                 eq(post(base,path,
                     "action=send&id=memberGuest1234&kind=reaction&text=%F0%9F%94%A5",
                     guest.cookie,null).code==200,"allowed emoji reaction");
@@ -92,6 +99,9 @@ public final class RoomSocialHttpTest {
                 Reply cleared=post(base,path,"action=clear",host.cookie,room.access.ownerSecret);
                 eq(cleared.code==200&&cleared.content.contains("\"events\":[]"),
                     "owner can empty all ephemeral events");
+                room.access.revokeParticipant("memberGuest1234");
+                eq(post(base,path,form,guest.cookie,null).code==401,
+                    "revoked guest cookie cannot post after being expelled");
             }
         }finally{Files.deleteIfExists(file);}
         System.out.println("PASS RoomSocialHttpTest: "+checks+" checks");

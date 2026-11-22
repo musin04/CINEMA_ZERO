@@ -178,6 +178,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(method.equals("OPTIONS")){
                     Map<String,String> extra=new LinkedHashMap<>();
                     extra.put("Access-Control-Allow-Origin","*");
+                    extra.put("Access-Control-Allow-Private-Network","true");
                     extra.put("Access-Control-Allow-Methods","GET, HEAD, OPTIONS");
                     extra.put("Access-Control-Allow-Headers","Range");
                     extra.put("Access-Control-Max-Age","600");
@@ -700,7 +701,11 @@ public final class RoomHttpServer implements AutoCloseable {
         }
         Map<String, String> extra = new LinkedHashMap<>();
         extra.put("Accept-Ranges", "bytes");
-        if(forCast)extra.put("Access-Control-Allow-Origin","*");
+        if(forCast){
+            extra.put("Access-Control-Allow-Origin","*");
+            extra.put("Access-Control-Allow-Private-Network","true");
+            extra.put("Access-Control-Expose-Headers","Content-Range, Accept-Ranges");
+        }
         if (partial) extra.put("Content-Range", "bytes " + first + "-" + last + "/" + length);
         // Keep the correct container MIME: Chrome can decode WebM only if the
         // video codecs and the Content-Type agree. MKV/TS remain host-preview only.
@@ -740,7 +745,11 @@ public final class RoomHttpServer implements AutoCloseable {
             if (type == null || type.trim().isEmpty()) type = "video/mp4";
             Map<String, String> extra = new LinkedHashMap<>();
             extra.put("Accept-Ranges", "bytes");
-            if(forCast)extra.put("Access-Control-Allow-Origin","*");
+            if(forCast){
+            extra.put("Access-Control-Allow-Origin","*");
+            extra.put("Access-Control-Allow-Private-Network","true");
+            extra.put("Access-Control-Expose-Headers","Content-Range, Accept-Ranges");
+        }
             String contentRange = remote.getHeaderField("Content-Range");
             if (contentRange != null && status == 206) extra.put("Content-Range", contentRange);
             long size = remote.getContentLengthLong();

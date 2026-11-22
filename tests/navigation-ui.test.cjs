@@ -151,8 +151,8 @@ check(local.includes('body.textContent=String(item.text')&&
 check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
-check(native.includes('NEXUS 2.5 · CAST'),
- 'native header must reflect Cast 2.5.0');
+check(native.includes('3.0 · ONE TAP')&&native.includes('homePrimaryButton=watchTogether'),
+ 'native app bar and primary action must reflect ONE TAP 3.0');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
 const artNames=['movie','room','live','chat','wifi','tv','diagnostics','privacy','queue','invite'];
 for(const name of artNames){

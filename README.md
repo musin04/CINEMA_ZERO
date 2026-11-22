@@ -1,3 +1,11 @@
+# CINEMA ZERO NEXUS 2.1.0 — EXPERIENCIA REDISEÑADA
+
+**Versión Android 2.1.0 (versionCode 22).** No es otro retoque de colores. El flujo se ha reestructurado en **Inicio / Mi sesión / Directo / Más**, con una única sesión guiada **Elegir → Crear → Invitar** y un selector exclusivo **Archivo / Enlace**. La sala web reúne lista e invitados en «Mi sala» y ofrece accesos directos desde el reproductor; el visor remoto solicita el PIN antes de mostrar el vídeo. Los controles anteriores se conservan, sin cambiar WebRTC, sincronización, PIN ni formatos.
+
+[Diseño y pruebas de la experiencia 2.1](docs/NEXUS_2_1_TASK_FIRST_UX.md). El backend Railway actualmente no se actualiza automáticamente con el código del repositorio (issue #21).
+
+---
+
 # CINEMA ZERO NEXUS 2.0.0 — STUDIO · DISEÑO GRAFITO
 
 **Versión 2.0.0 (versionCode 21).** Rediseño integral del aspecto visual: una paleta grafito y gris azulado, superficies limpias, tipografía y espaciados consistentes, botones jerarquizados, feedback táctil y menos distracciones. Inicio prioriza el estado real y las acciones principales; la navegación inferior de cinco pantallas, los controles y los formularios se preservan. Se actualizan también la sala LAN web, el visor HTTPS versionado, Media3, Android TV, el icono y el banner. Las pruebas automatizadas validan contratos de navegación y contraste de texto.

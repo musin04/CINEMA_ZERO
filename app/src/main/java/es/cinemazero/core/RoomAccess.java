@@ -122,6 +122,10 @@ public final class RoomAccess {
         java.util.Set<String> peers=livePeers.get(token);
         if(peers!=null){peers.remove(liveId);if(peers.isEmpty())livePeers.remove(token);}
     }
+    /** MediaProjection stopped: no old receiver ID may occupy a new LIVE session. */
+    public synchronized void clearLivePeers(){
+        livePeers.clear();
+    }
     /** Invalidate a participant's current PIN cookie and every LIVE peer bound to it. */
     public synchronized java.util.Set<String> revokeParticipant(String client){
         String token=participantSessions.remove(client);

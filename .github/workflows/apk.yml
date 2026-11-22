@@ -77,6 +77,8 @@ jobs:
           node --check /tmp/cinema-player.js
       - name: Check ONE TAP UI and automatic recovery safeguards
         run: node tests/one-tap-contract.test.cjs
+      - name: Audit AURA premium design and retained functional controls
+        run: node tests/aura-ui-contract.test.cjs
       - name: Validate APK distribution and size safeguards
         run: node tests/apk-distribution.test.cjs
       - name: Run simulated player behavior tests

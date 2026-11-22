@@ -225,6 +225,21 @@ public final class SharedRoom {
     public synchronized Snapshot command(String action, double time, long expectedRevision) {
         return command(action,time,expectedRevision,null);
     }
+    /**
+     * Physical Cast remote commands are accepted only for the source and
+     * authoritative room revision that produced the receiver event.
+     * A null result signals a stale or ended room and maps to HTTP 409.
+     */
+    public synchronized Snapshot castCommand(String action,double time,long expectedRevision,
+                                              long sourceId,long sourceEpoch,String commandId){
+        if(expectedRevision<0||sourceId<=0||sourceEpoch<=0||
+           !("play".equals(action)||"pause".equals(action)||"seek".equals(action)))
+            throw new IllegalArgumentException("Evento Cast incorrecto");
+        if(revision!=expectedRevision||queue.current().id!=sourceId||
+           queue.epoch()!=sourceEpoch||ended)return null;
+        return command(action,time,-1,commandId);
+    }
+
     /** At-most-once per optional client request ID, even after network retry. */
     public synchronized Snapshot command(String action,double time,long expectedRevision,String id) {
         if(id!=null){

@@ -447,7 +447,25 @@ public final class RoomHttpServer implements AutoCloseable {
                         try { expected = Long.parseLong(q.getOrDefault("revision", "-1")); }
                         catch (NumberFormatException invalid) { expected = -1L; }
                     }
-                    SharedRoom.Snapshot result = room.command(q.get("action"), t, expected,q.get("commandId"));
+                    // Receiver hardware events are conditional: never overwrite a
+                    // newer room instruction or a changed queue source.
+                    boolean cast=q.containsKey("castRevision")||q.containsKey("castSource")||
+                                 q.containsKey("castEpoch");
+                    SharedRoom.Snapshot result;
+                    if(cast){
+                        if(!owner){respondText(output,403,"Forbidden","Solo anfitrión controla Cast");return;}
+                        if(!q.containsKey("castRevision")||!q.containsKey("castSource")||
+                           !q.containsKey("castEpoch")){
+                            respondText(output,400,"Bad Request","Referencia Cast incompleta");return;
+                        }
+                        result=room.castCommand(q.get("action"),t,
+                            Long.parseLong(q.get("castRevision")),
+                            Long.parseLong(q.get("castSource")),
+                            Long.parseLong(q.get("castEpoch")),q.get("commandId"));
+                        if(result==null){
+                            respondText(output,409,"Conflict","Evento Cast desactualizado");return;
+                        }
+                    }else result=room.command(q.get("action"),t,expected,q.get("commandId"));
                     respondBytes(output, 200, "OK", "application/json; charset=utf-8", result.toJson().getBytes(StandardCharsets.UTF_8), false);
                 } catch (IllegalArgumentException e) {
                     respondText(output, 400, "Bad Request", "Control incorrecto");

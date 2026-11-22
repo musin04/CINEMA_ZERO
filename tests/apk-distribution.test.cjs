@@ -7,7 +7,7 @@ const gradle=read('app/build.gradle');
 const ci=read('.github/workflows/apk.yml');
 const publisher=read('.github/workflows/release-apk.yml');
 const sign=read('.github/workflows/sign-release.yml');
-assert.match(gradle,/versionCode\s+32/);
+assert.match(gradle,/versionCode\\s+33/);
 assert.match(gradle,/versionName '3\.1\.1'/);
 assert.match(gradle,/providers\.gradleProperty\('cinemaAbiSplits'\)/);
 assert.match(gradle,/universalApk true/);

@@ -7,7 +7,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length,1,'one inline controller');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 assert.equal(ids.length,new Set(ids).size,'unique DOM ids');
-for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagIssues','kickGuestTools','diagToggle','diagClose','liveSection','liveVideo','liveJoin','liveLeave','liveInfo','liveState','tvModeToggle']){
+for (const id of ['stage','youtubeHolder','youtubePlayer','closeTheater','full','sound','play','pause','seek','status','sync','jumpStep','controlReveal','railCaption','dockPin','dockLock','fitMode','theaterExit','cinemaDock','activateCard','activateNow','activateTitle','activateHint','peers','accessGate','pinInput','enterRoom','pinMessage','participants','roomRole','ownerTools','toggleGuestControls','renameGuest','queueItems','queueHost','queueMeta','queueConnection','queueUrl','queueTitle','queueNext','queuePrevious','queueAdd','queueAuto','diagPanel','diagGrid','diagIssues','kickGuestTools','diagToggle','diagClose','liveSection','liveVideo','liveFrame','liveJoin','liveLeave','liveInfo','liveState','liveFullscreen','liveLandscape','liveRotate','liveFit','livePip','liveRetry','livePictureInfo','tvModeToggle']){
  assert(ids.includes(id),'missing control '+id);
 }
 for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{playsinline:1,controls:0,fs:0,disablekb:1','lastState&&lastState.playing','height:100dvh!important','cinemaScheduleHide()','controlsLocked']){
@@ -21,7 +21,7 @@ function makeMock(format, options={}) {
  function element(id){
   if(elements.has(id))return elements.get(id);
   const classes=new Set();
-  const el={id,hidden:['diagPanel','liveSection','liveVideo','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,
+  const el={id,hidden:['diagPanel','liveSection','liveVideo','liveFrame','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,
    classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
@@ -563,6 +563,29 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  liveRtc.rtcPeers[0].ontrack({streams:[{id:'video-stream'}]});
  assert.equal(liveRtc.element('liveVideo').srcObject.id,'video-stream','guest attaches received stream');
  assert(!liveRtc.element('liveVideo').hidden,'LIVE video visible after remote track');
+ assert(!liveRtc.element('liveFrame').hidden,'responsive LIVE viewport shown with track');
+ liveRtc.element('liveVideo').videoWidth=1920;
+ liveRtc.element('liveVideo').videoHeight=1080;
+ liveRtc.element('liveVideo').onresize();
+ assert(liveRtc.element('livePictureInfo').textContent.includes('Horizontal'),
+  'real stream resize should update LAN landscape indicator');
+ liveRtc.element('liveRotate').onclick();
+ assert(liveRtc.element('liveFrame').classList.contains('manual-rotate'),
+  'LAN guest manual rotation not activated');
+ assert(liveRtc.element('livePictureInfo').textContent.includes('Vertical'),
+  'LAN guest manual rotation must invert aspect');
+ liveRtc.element('liveFit').onclick();
+ assert(liveRtc.element('liveFrame').classList.contains('cover'),
+  'LAN LIVE fit-to-cover control did not apply');
+ await liveRtc.element('liveFullscreen').onclick();
+ assert(liveRtc.element('liveSection').classList.contains('live-expanded'),
+  'LAN insecure origin must use fullscreen CSS fallback');
+ await liveRtc.element('liveLandscape').onclick();
+ assert(liveRtc.element('liveState').textContent.includes('Bloqueo horizontal no compatible'),
+  'LAN browser should explain unsupported orientation lock');
+ await liveRtc.element('liveFullscreen').onclick();
+ assert(!liveRtc.element('liveSection').classList.contains('live-expanded'),
+  'LAN fullscreen fallback must exit');
  liveRtc.element('liveLeave').onclick();
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');

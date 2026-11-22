@@ -14,10 +14,19 @@ h1{font-size:clamp(28px,5vw,46px);margin:5px 0 10px}
 p{color:#aab9d8;line-height:1.5}
 .banner{font-size:12px;letter-spacing:.18em;color:#aeb2ff;font-weight:800}
 .stage{position:relative;aspect-ratio:16/9;background:#010204;border:1px solid #34486d;border-radius:20px;overflow:hidden;display:flex;justify-content:center;align-items:center}
-video{height:100%;width:100%;object-fit:contain}
+.stage:fullscreen,.stage.theater{width:100vw;height:100dvh;max-width:none;max-height:none;aspect-ratio:auto!important;border:0;border-radius:0;background:#000}
+.stage.theater{position:fixed;inset:0;z-index:9999}
+.stage.cover video{object-fit:cover}
+.stage.manual-rotate video{position:absolute;top:50%;left:50%;width:var(--rotated-width,100%);height:var(--rotated-height,100%);transform:translate(-50%,-50%) rotate(var(--rotation,90deg));transform-origin:center}
+.stage .close-screen{display:none;position:absolute;z-index:3;right:12px;top:12px;border-radius:99px;background:#1b2642e8;color:white;padding:7px 14px;min-height:44px}
+.stage:fullscreen .close-screen,.stage.theater .close-screen{display:block}
+body.remote-theater{overflow:hidden}
+video{height:100%;width:100%;object-fit:contain;display:block}
 .status{position:absolute;bottom:12px;left:12px;right:12px;text-align:center;background:#091020d9;border-radius:11px;padding:8px;color:#ced5f2;pointer-events:none}
 .panel{background:#141c32;border:1px solid #324364;padding:20px;border-radius:18px;margin-top:15px}
 .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.controls button[aria-pressed=true]{outline:2px solid #89e4ff;outline-offset:1px}
+.live-data{font-variant-numeric:tabular-nums;color:#b6c6e4;margin-top:10px}
 label{display:block;font-weight:650;margin-bottom:9px}
 input{background:#090f20;border:1px solid #516088;color:white;padding:12px 14px;border-radius:10px;font:inherit;max-width:200px}
 button{background:#8b8cfb;color:#11142b;border:0;border-radius:12px;padding:12px 20px;min-height:48px;font:inherit;font-weight:750;cursor:pointer}
@@ -26,15 +35,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible,input:focus-visible{outline:3px solid #e8bfff;outline-offset:3px}
 small{display:block;color:#95a6c8;margin-top:9px}
 [hidden]{display:none!important}
-@media(max-width:600px){.stage{aspect-ratio:9/12}main{padding:12px}}
+@media(max-width:600px){main{padding:12px}.stage{max-height:72dvh}}
 </style>
 </head>
 <body>
 <main>
-<div class="banner">CINEMA ZERO 1.7 · LIVE SHARE A DISTANCIA</div>
+<div class="banner">CINEMA ZERO 1.8 · LIVE SHARE A DISTANCIA</div>
 <h1>Una sala, estés donde estés.</h1>
 <p>Conéctate al directo privado de tu anfitrión desde otra red. El código de seis cifras protege el acceso. Las conexiones intentan WebRTC directo y, si se configura, TURN. El indicador de conexión muestra si se usa un relay. Si falla, sal y vuelve a entrar.</p>
-<div class="stage"><video id="video" playsinline controls autoplay></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div></div>
+<div class="stage" id="stage"><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
 <section class="panel" id="gate">
 <label for="pin">PIN de seis cifras</label>
 <div class="controls"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000">
@@ -42,8 +51,9 @@ small{display:block;color:#95a6c8;margin-top:9px}
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>
 </section>
 <section class="panel" id="actions" hidden>
-<div class="controls"><button id="activate">▶ Activar imagen y sonido</button><button class="secondary" id="reconnect">↻ Reconectar</button><button class="secondary" id="disconnect">Salir</button></div>
-<small id="quality">WebRTC cifrado extremo a extremo con DTLS. Las apps protegidas no permiten captura de su imagen o sonido.</small>
+<div class="controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button id="landscape" class="secondary">↔ Horizontal</button><button id="rotate" class="secondary" aria-pressed="false">↻ Girar 90°</button><button id="fit" class="secondary" aria-pressed="false">▣ Rellenar</button><button id="pip" class="secondary">▣ Ventana flotante</button><button class="secondary" id="reconnect">↻ Reconectar</button><button class="secondary" id="disconnect">Salir</button></div>
+<small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small>
+<small id="quality">Gira el teléfono anfitrión para emitir en horizontal. En el receptor usa Horizontal, Girar o Pantalla completa. El bloqueo horizontal requiere compatibilidad del navegador. WebRTC cifrado extremo a extremo con DTLS. Las apps protegidas no permiten captura de su imagen o sonido.</small>
 </section>
 </main>
 <script src="/watch/viewer.js" defer></script>

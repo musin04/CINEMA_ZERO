@@ -73,6 +73,12 @@ check(/Build\.VERSION\.SDK_INT<29/.test(audioCapture)&&/MediaProjection projecti
  'internal audio only Android 10+ and same screen projection');
 check(/FRAME_SAMPLES=960/.test(audioCapture)&&/ENCODING_PCM_16BIT/.test(audioCapture),
  'bounded 20ms 48k PCM16 frames');
+check(/changeCaptureFormat\(/.test(rtc)&&/onCapturedContentResize\(/.test(rtc)&&
+ /registerDisplayListener\(/.test(rtc)&&/unregisterDisplayListener\(/.test(rtc),
+ 'MediaProjection dynamically adapts orientation and releases display observer');
+check(/id="liveFullscreen"/.test(html)&&/id="liveLandscape"/.test(html)&&
+ /id="liveRotate"/.test(html)&&/id="livePip"/.test(html)&&
+ /updateLiveLayout\(/.test(html),'LAN LIVE has full viewer orientation toolkit');
 check(/internalAudioReady/.test(rtc)&&/DataChannel\.State\.OPEN/.test(rtc)&&
  /bufferedAmount\(\)>160_000L/.test(rtc),
  'WebRTC audio transport drops queued packets instead of growing latency');

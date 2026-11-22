@@ -465,6 +465,19 @@ body{background:radial-gradient(ellipse 67% 26% at 50% -8%,#29304677,transparent
 .live-video{width:100%;max-height:65vh;background:#000;object-fit:contain;border-radius:13px;margin-top:12px}
 .live-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.live-actions .btn{min-height:42px}
 .live-caption{color:#acbdd5;font-size:12px}
+.live-frame{position:relative;width:100%;aspect-ratio:16/9;max-height:72dvh;background:#000;border-radius:13px;overflow:hidden;margin-top:12px;display:grid;place-items:center}
+.live-frame[hidden]{display:none!important}
+.live-frame .live-video{width:100%;height:100%;max-height:none;margin:0;border-radius:0;display:block;object-fit:contain}
+.live-frame.cover .live-video{object-fit:cover}
+.live-frame.manual-rotate .live-video{position:absolute;left:50%;top:50%;width:var(--rotated-width,100%);height:var(--rotated-height,100%);transform:translate(-50%,-50%) rotate(var(--rotation,90deg));transform-origin:center}
+.live-actions button[aria-pressed=true]{outline:2px solid #67f0d4;outline-offset:1px}
+.live-section:fullscreen,.live-section.live-expanded{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;background:#07111e;border:0;border-radius:0;margin:0;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));z-index:10050;display:flex;flex-direction:column;gap:6px;overflow:auto}
+.live-section:fullscreen .live-frame,.live-section.live-expanded .live-frame{flex:1;min-height:140px;max-height:none;aspect-ratio:auto!important;margin:0}
+.live-section:fullscreen .live-actions,.live-section.live-expanded .live-actions{flex:none;display:flex;margin:0}
+.live-section:fullscreen .live-caption,.live-section.live-expanded .live-caption{margin:0}
+body.live-lockscroll{overflow:hidden}
+@media(orientation:landscape) and (max-height:560px){.live-section:fullscreen .queue-heading,.live-section.live-expanded .queue-heading,.live-section:fullscreen .live-caption,.live-section.live-expanded .live-caption{display:none}.live-section:fullscreen .live-actions .btn,.live-section.live-expanded .live-actions .btn{min-height:36px;padding:6px 9px}}
+@media(max-width:650px){.live-section{padding:12px}.live-actions{gap:7px}.live-actions .btn{flex:1 1 135px}.live-frame{max-height:75dvh}}
 
 /* Block 10: tablet, ten-foot TV view, D-pad/keyboard focus and oversized targets. */
 @media (min-width:731px) and (max-width:1180px){
@@ -614,12 +627,19 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
  <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
  <span id="liveState" class="queue-connection">Disponible por Wi-Fi</span></div>
- <video id="liveVideo" class="live-video" playsinline autoplay controls hidden aria-label="Pantalla compartida en directo"></video>
+ <div id="liveFrame" class="live-frame" hidden><video id="liveVideo" class="live-video" playsinline autoplay controls hidden aria-label="Pantalla compartida en directo"></video></div>
  <div class="live-actions">
   <button class="btn btn-primary" id="liveJoin" type="button">▶ Ver pantalla en directo</button>
-  <button class="btn btn-quiet" id="liveLeave" type="button" hidden>Salir del directo</button>
+  <button class="btn btn-quiet" id="liveFullscreen" type="button">⛶ Pantalla completa</button>
+   <button class="btn btn-quiet" id="liveLandscape" type="button">↔ Horizontal</button>
+   <button class="btn btn-quiet" id="liveRotate" type="button" aria-pressed="false">↻ Girar 90°</button>
+   <button class="btn btn-quiet" id="liveFit" type="button" aria-pressed="false">▣ Rellenar</button>
+   <button class="btn btn-quiet" id="livePip" type="button">▣ Ventana flotante</button>
+   <button class="btn btn-quiet" id="liveRetry" type="button">↻ Reconectar</button>
+   <button class="btn btn-quiet" id="liveLeave" type="button" hidden>Salir del directo</button>
  </div>
- <p class="live-caption">WebRTC solo en esta Wi-Fi. La reproducción puede necesitar una pulsación para activar el audio del micrófono. El sistema Android oculta contenido protegido.</p>
+ <p id="livePictureInfo" class="live-caption" aria-live="polite">Resolución y orientación del directo pendientes…</p>
+  <p class="live-caption">Gira la pantalla del anfitrión: los receptores adaptarán el vídeo. Horizontal intenta bloquear la orientación del receptor; Girar 90° funciona incluso si el navegador no permite hacerlo. WebRTC solo por Wi-Fi; Android oculta contenidos protegidos.</p>
 </section>
 <section class="queue-section" aria-label="Lista de reproducción compartida">
  <div class="queue-heading"><div>
@@ -1014,6 +1034,93 @@ el('diagToggle').onclick=()=>toggleDiagnostics(!diagOpen);
 el('diagClose').onclick=()=>toggleDiagnostics(false);
 const liveVideo=el('liveVideo');
 function liveState(message){el('liveState').textContent=message;}
+const liveFrame=el('liveFrame'),liveSection=el('liveSection');
+let liveRotation=0;
+function updateLiveLayout(){
+ const w=Number(liveVideo.videoWidth)||16,h=Number(liveVideo.videoHeight)||9;
+ const sideways=liveRotation===90||liveRotation===270;
+ liveFrame.classList.toggle('manual-rotate',liveRotation!==0);
+ if(liveFrame.style){
+  liveFrame.style.aspectRatio=sideways?h+'/'+w:w+'/'+h;
+  const bounds=typeof liveFrame.getBoundingClientRect==='function'?
+   liveFrame.getBoundingClientRect():{width:0,height:0};
+  if(bounds.width>0&&bounds.height>0&&liveFrame.style.setProperty){
+   liveFrame.style.setProperty('--rotation',liveRotation+'deg');
+   liveFrame.style.setProperty('--rotated-width',(sideways?bounds.height:bounds.width)+'px');
+   liveFrame.style.setProperty('--rotated-height',(sideways?bounds.width:bounds.height)+'px');
+  }
+ }
+ el('livePictureInfo').textContent=liveVideo.videoWidth&&liveVideo.videoHeight?
+  'Imagen '+w+' × '+h+' · '+((sideways?h<w:w<h)?'Vertical':'Horizontal')+
+  (liveRotation?' · Giro local '+liveRotation+'°':''):
+  'Esperando fotogramas del directo';
+}
+function liveClearTheater(){
+ liveSection.classList.remove('live-expanded');
+ document.body.classList.remove('live-lockscroll');
+}
+async function liveEnterFullscreen(){
+ liveClearTheater();
+ if(document.fullscreenEnabled&&liveSection.requestFullscreen){
+  try{await liveSection.requestFullscreen();updateLiveLayout();return}catch(e){}
+ }
+ if(typeof liveVideo.webkitEnterFullscreen==='function'){
+  try{liveVideo.webkitEnterFullscreen();return}catch(e){}
+ }
+ liveSection.classList.add('live-expanded');
+ document.body.classList.add('live-lockscroll');
+ updateLiveLayout();
+}
+async function liveExitFullscreen(){
+ if(document.fullscreenElement===liveSection&&document.exitFullscreen)
+  try{await document.exitFullscreen()}catch(e){}
+ liveClearTheater();updateLiveLayout();
+}
+el('liveFullscreen').onclick=async()=>{
+ if(document.fullscreenElement===liveSection||liveSection.classList.contains('live-expanded'))
+  await liveExitFullscreen();
+ else await liveEnterFullscreen();
+};
+el('liveLandscape').onclick=async()=>{
+ if(document.fullscreenElement!==liveSection&&!liveSection.classList.contains('live-expanded'))
+  await liveEnterFullscreen();
+ const orientation=window.screen&&window.screen.orientation;
+ if(orientation&&typeof orientation.lock==='function'){
+  try{await orientation.lock('landscape');liveState('Vista horizontal activada');return}catch(e){}
+ }
+ liveState('Bloqueo horizontal no compatible: activa giro automático o usa Girar 90°.');
+};
+el('liveRotate').onclick=()=>{
+ liveRotation=(liveRotation+90)%360;
+ el('liveRotate').textContent='↻ Girar '+((liveRotation+90)%360)+'°';
+ el('liveRotate').setAttribute('aria-pressed',liveRotation?'true':'false');
+ updateLiveLayout();
+};
+el('liveFit').onclick=()=>{
+ const cover=!liveFrame.classList.contains('cover');
+ liveFrame.classList.toggle('cover',cover);
+ el('liveFit').setAttribute('aria-pressed',cover?'true':'false');
+ el('liveFit').textContent=cover?'▣ Encajar':'▣ Rellenar';
+};
+el('livePip').onclick=async()=>{
+ try{
+  if(document.pictureInPictureElement===liveVideo&&document.exitPictureInPicture)
+   await document.exitPictureInPicture();
+  else if(document.pictureInPictureEnabled&&liveVideo.requestPictureInPicture&&liveVideo.srcObject)
+   await liveVideo.requestPictureInPicture();
+  else if(liveVideo.webkitSupportsPresentationMode&&liveVideo.webkitSupportsPresentationMode('picture-in-picture'))
+   liveVideo.webkitSetPresentationMode('picture-in-picture');
+  else liveState('Ventana flotante no disponible en este navegador');
+ }catch(e){liveState('El navegador no ha permitido la ventana flotante');}
+};
+el('liveRetry').onclick=async()=>{leaveLive();await joinLive()};
+liveVideo.onresize=updateLiveLayout;
+if(window.addEventListener)window.addEventListener('resize',updateLiveLayout);
+document.addEventListener('fullscreenchange',()=>{
+ if(document.fullscreenElement!==liveSection)liveClearTheater();
+ updateLiveLayout();
+});
+updateLiveLayout();
 // Internal audio is optional PCM16 mono 48k over the authenticated RTC
 // DataChannel. It is not an RTP audio track, and cannot bypass Android's
 // capture restrictions or guarantee A/V sync on all browsers.
@@ -1124,7 +1231,8 @@ async function joinLive(){
    if(!stream&&typeof window.MediaStream==='function')stream=new window.MediaStream();
    if(stream&&stream.addTrack){stream.addTrack(event.track);liveVideo.srcObject=stream}
   }
-  liveVideo.hidden=false;
+  liveVideo.hidden=false;liveFrame.hidden=false;
+  updateLiveLayout();
   liveVideo.play().catch(()=>liveState('Toca Activar vídeo/audio para comenzar'));
  };
  pc.onicecandidate=event=>{
@@ -1155,7 +1263,8 @@ function leaveLive(send=true){
  if(livePc){try{livePc.close()}catch(e){}livePc=null}
  if(liveAudioCtx){try{liveAudioCtx.close()}catch(e){}liveAudioCtx=null;}
  liveAudioNextAt=0;
- liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;
+ liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;liveFrame.hidden=true;
+ liveClearTheater();
  liveAnswerSet=false;liveOfferAccepted=false;livePeerId='';
  livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';rtcSample=null;rtcSampleAt=0;
  el('liveJoin').textContent='▶ Ver pantalla en directo';

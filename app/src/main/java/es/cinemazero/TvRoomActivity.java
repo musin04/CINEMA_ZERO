@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import es.cinemazero.core.TvRoomLink;
+import es.cinemazero.core.PlaybackControlPolicy;
 import org.json.JSONObject;
 import java.io.*;
 import java.net.*;
@@ -262,29 +263,31 @@ public final class TvRoomActivity extends Activity {
     /** A disabled guest control is not a useful instruction. Playback in one TV
      * may be activated locally ONLY when the authoritative room is already playing. */
     private void onTvPlayPressed(){
-        if(endpoint==null||cookie==null||activeSource<0){
-            message("Entra con el PIN y espera a que se cargue el vídeo.");
-            return;
+        PlaybackControlPolicy.Action decision=PlaybackControlPolicy.forTvPlay(
+            endpoint!=null&&cookie!=null,activeSource>=0,guestControls,roomPlaying,
+            webReceiverActive,player!=null&&player.getMediaItemCount()>0);
+        switch(decision){
+            case JOIN_FIRST:
+                message("Entra con el PIN y espera a que se cargue el vídeo.");
+                break;
+            case CONTROL_ROOM:
+                control("play");
+                break;
+            case OWNER_REQUIRED:
+                explainGuestPermission();
+                break;
+            case FOCUS_WEB:
+                message("La sala ya está reproduciendo. Pulsa Play en el reproductor web de esta TV.");
+                if(webReceiver!=null)webReceiver.requestFocus();
+                break;
+            case WAIT_FOR_VIDEO:
+                message("Preparando el vídeo. Pulsa Sincronizar si sigue sin aparecer.");
+                break;
+            case RESUME_LOCAL:
+                player.play();
+                message("▶ Reproducción activada en esta TV. El anfitrión conserva el control de la sala.");
+                break;
         }
-        if(guestControls){
-            control("play");
-            return;
-        }
-        if(!roomPlaying){
-            explainGuestPermission();
-            return;
-        }
-        if(webReceiverActive){
-            message("La sala ya está reproduciendo. Pulsa Play en el reproductor web de esta TV.");
-            if(webReceiver!=null)webReceiver.requestFocus();
-            return;
-        }
-        if(player==null||player.getMediaItemCount()==0){
-            message("El vídeo aún no se ha preparado. Sincroniza la sala y prueba otra vez.");
-            return;
-        }
-        player.play();
-        message("▶ Reproducción activada en esta TV. La sala sigue controlada por el anfitrión.");
     }
     private void explainGuestPermission(){
         new android.app.AlertDialog.Builder(this)

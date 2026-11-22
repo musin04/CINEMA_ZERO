@@ -228,7 +228,8 @@ const server=http.createServer(async(req,res)=>{
       const id=random(20),ownerToken=random(32);
       const pin=String(crypto.randomInt(0,1_000_000)).padStart(6,'0');
       const r={id,owner:ownerToken,pinDigest:crypto.scryptSync(pin,id,32),
-        expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map(),turnUsers:new Set()};
+        expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map(),
+        pendingJoins:0,hostIcePromise:null,turnUsers:new Set()};
       rooms.set(id,r);
       reply(res,201,{room:id,ownerToken,pin,watchUrl:ORIGIN+'/watch/'+id+'#pin='+pin,
         expiresAt:new Date(r.expires).toISOString(),turnConfigured:TURN_ENABLED});return;
@@ -244,12 +245,22 @@ const server=http.createServer(async(req,res)=>{
          !crypto.timingSafeEqual(crypto.scryptSync(b.pin,id,32),r.pinDigest)){
         fail(403,'PIN incorrecto');
       }
-      if(r.peers.size>=MAX_PEERS)fail(409,'Sala completa');
-      const peerId='r'+random(12),token=random(32);
-      const availableIce=await iceServers(peerId);
-      const turnUsername=trackTurn(r,availableIce);
-      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,iceCount:0,error:'',turnUsername});
-      reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
+      // Reserve before the awaited TURN provider call. Otherwise simultaneous
+      // joins can all observe a free slot and overflow the room capacity.
+      if(r.peers.size+r.pendingJoins>=MAX_PEERS)fail(409,'Sala completa');
+      r.pendingJoins++;
+      try{
+        const peerId='r'+random(12),token=random(32);
+        const availableIce=await iceServers(peerId);
+        const turnUsername=trackTurn(r,availableIce);
+        // The room may have been closed while an external TURN call was pending.
+        if(rooms.get(id)!==r || r.expires<now() || r.hostSeen+45_000<now()){
+          if(turnUsername){r.turnUsers.delete(turnUsername);revokeTurn(turnUsername);}
+          fail(410,'Sala cerrada durante la negociación');
+        }
+        r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,iceCount:0,error:'',turnUsername});
+        reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
+      }finally{r.pendingJoins--;}
     }
     // An authenticated host may resume after 45s offline (before room expiry).
     // Guests remain blocked until the host has confirmed its presence again.
@@ -283,8 +294,21 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='host/turn'&&req.method==='GET'){
       owner(req,r);r.hostSeen=now();
-      const availableIce=await iceServers('host'+id.slice(0,12));
-      trackTurn(r,availableIce);
+      // Reuse a single four-hour TURN grant during this three-hour room.
+      // Concurrent requests share the same Promise and do not mint extra grants.
+      if(!r.hostIcePromise){
+        r.hostIcePromise=iceServers('host'+id.slice(0,12)).then(servers=>{
+          if(rooms.get(id)!==r || r.expires<now()){
+            const turn=servers.find(entry=>entry.username&&
+              entry.urls.some(u=>u.startsWith('turn')));
+            if(turn&&CF_TURN)revokeTurn(turn.username);
+            fail(410,'Sala cerrada durante la negociación');
+          }
+          trackTurn(r,servers);
+          return servers;
+        }).catch(error=>{r.hostIcePromise=null;throw error;});
+      }
+      const availableIce=await r.hostIcePromise;
       reply(res,200,{iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
     if(action==='host'&&req.method==='DELETE'){

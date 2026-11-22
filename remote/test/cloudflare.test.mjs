@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const realFetch=globalThis.fetch;
-let issued=0,providerDown=false;
+let issued=0,providerDown=false,credentialGate=null;
 const revoked=[];
 const turnUrls=[
   'turn:turn.cloudflare.com:3478?transport=udp',
@@ -18,6 +18,7 @@ globalThis.fetch=async(url,options={})=>{
     }
     assert.equal(JSON.parse(options.body).ttl,14400);
     issued++;
+    if(credentialGate)await credentialGate;
     if(providerDown)return new Response('down',{status:503});
     return new Response(JSON.stringify({iceServers:[
       {urls:['stun:stun.cloudflare.com:3478','stun:stun.cloudflare.com:53']},
@@ -58,6 +59,10 @@ try{
   assert(host.data.iceServers.some(s=>s.urls.includes('turns:turn.cloudflare.com:443?transport=tcp')));
   assert(!host.data.iceServers.some(s=>s.urls.some(u=>u.includes(':53')||u.includes('evil'))));
   assert(!JSON.stringify(host.data).includes(process.env.CF_TURN_API_TOKEN),'provider key leaked');
+  const hostAgain=await call('GET',prefix+'/host/turn',made.data.ownerToken);
+  assert.deepEqual(hostAgain.data.iceServers,host.data.iceServers,
+    'host TURN credentials changed on repeated request');
+  assert.equal(issued,1,'duplicate host TURN credentials unnecessarily issued');
   const joined=await call('POST',prefix+'/join',null,{pin:made.data.pin});
   assert.equal(joined.status,200);
   assert(joined.data.iceServers.some(s=>typeof s.username==='string'&&s.username.startsWith('abcdef0123456789')));
@@ -81,7 +86,37 @@ try{
   assert.equal(revoked.length,1,'exiting guest TURN token not revoked');
   assert.equal((await call('DELETE',prefix+'/host',made.data.ownerToken)).status,200);
   assert.equal(revoked.length,2,'host TURN token not revoked on room close');
-  console.log('PASS Cloudflare TURN provider, private secrets, fail closed, spoof-resistant IP limit');
+
+  // Race regression: four pending TURN requests must reserve all four slots.
+  // A fifth join is rejected even before the provider resolves its promises.
+  providerDown=false;
+  const concurrentRoom=await call('POST','/api/rooms',process.env.CZ_ENROLLMENT_KEY,{});
+  assert.equal(concurrentRoom.status,201);
+  const concurrentPrefix='/api/rooms/'+concurrentRoom.data.room;
+  let releaseGate;
+  credentialGate=new Promise(resolve=>{releaseGate=resolve;});
+  const priorIssued=issued;
+  const simultaneous=Array.from({length:4},()=>call('POST',concurrentPrefix+'/join',null,
+    {pin:concurrentRoom.data.pin}));
+  try{
+    for(let retry=0;retry<100&&issued<priorIssued+4;retry++)
+      await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(issued,priorIssued+4,'not all four concurrent joins reached TURN');
+    const overflow=await call('POST',concurrentPrefix+'/join',null,{pin:concurrentRoom.data.pin});
+    assert.equal(overflow.status,409,'fifth join bypassed four-slot reservation');
+    assert.equal(issued,priorIssued+4,'overflow join consumed TURN credentials');
+  }finally{
+    credentialGate=null;releaseGate();
+  }
+  const established=await Promise.all(simultaneous);
+  assert(established.every(entry=>entry.status===200),'reserved joins failed');
+  const concurrentEvents=await call('GET',concurrentPrefix+'/host/events?since=0',
+    concurrentRoom.data.ownerToken);
+  assert.equal(concurrentEvents.data.peers.length,4,'room exceeded capacity');
+  assert.equal((await call('DELETE',concurrentPrefix+'/host',
+    concurrentRoom.data.ownerToken)).status,200);
+
+  console.log('PASS Cloudflare TURN caching, atomic joins, permissions, revocation and safe rate limits');
 }finally{
   globalThis.fetch=realFetch;
   await new Promise(resolve=>server.close(resolve));

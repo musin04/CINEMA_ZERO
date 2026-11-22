@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+process.env.PORT='0';
+process.env.PUBLIC_ORIGIN='https://cinema.test.example';
+process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);
+process.env.TURN_AUTH_SECRET='b'.repeat(64);
+process.env.TURN_URLS='turn:turn.example.org:3478?transport=udp';
+const {server}=await import('../server.mjs');
+if(!server.listening)await new Promise(resolve=>server.once('listening',resolve));
+const base='http://127.0.0.1:'+server.address().port;
+const admin=process.env.CZ_ENROLLMENT_KEY;
+let assertions=0;
+function check(condition,reason){assert(condition,reason);assertions++;}
+async function call(method,path,token,body,origin){
+  const response=await fetch(base+path,{
+    method,
+    headers:{...(token?{Authorization:'Bearer '+token}:{}),
+      ...(body?{'Content-Type':'application/json'}:{}),
+      ...(origin?{Origin:origin}:{})},
+    body:body?JSON.stringify(body):undefined
+  });
+  return {status:response.status,data:await response.json()};
+}
+try{
+  check((await call('GET','/health')).data.turnConfigured===true,'TURN not configured');
+  check((await call('POST','/api/rooms','wrong')).status===403,'room created without secret');
+  const created=await call('POST','/api/rooms',admin,{});
+  check(created.status===201,'room creation failed');
+  const {room,ownerToken,pin,watchUrl}=created.data;
+  check(room.length===40&&ownerToken.length===64&&/^\d{6}$/.test(pin),'room secrets malformed');
+  check(watchUrl==='https://cinema.test.example/watch/'+room+'#pin='+pin,'PIN URL malformed');
+  check((await call('POST','/api/rooms',admin,{},'https://evil.test')).status===403,
+    'cross origin mutation accepted');
+  const prefix='/api/rooms/'+room;
+  check((await call('POST',prefix+'/join',null,{pin:'zzzzzz'})).status===403,
+    'invalid guest PIN accepted');
+  check((await call('GET',prefix+'/host/events?since=0','bad')).status===403,
+    'invalid host token accepted');
+  const viewers=[];
+  for(let i=0;i<4;i++){
+    const joined=await call('POST',prefix+'/join',null,{pin});
+    check(joined.status===200,'guest refused');
+    viewers.push(joined.data);
+  }
+  check((await call('POST',prefix+'/join',null,{pin})).status===409,
+    'max four guest limit bypassed');
+  const first=viewers[0];
+  check(first.iceServers.some(s=>s.urls.some(u=>u.startsWith('turn:'))),'TURN urls not provided');
+  const turn=first.iceServers.find(s=>s.username);
+  const expected=crypto.createHmac('sha1',process.env.TURN_AUTH_SECRET)
+    .update(turn.username).digest('base64');
+  check(turn.credential===expected,'coturn time-limited password invalid');
+  const offer='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96';
+  check((await call('POST',prefix+'/guest/offer',first.token,{sdp:offer})).status===200,
+    'SDP offer rejected');
+  check((await call('POST',prefix+'/guest/offer',first.token,{sdp:offer})).status===400,
+    'replayed SDP offer accepted');
+  const events=await call('GET',prefix+'/host/events?since=0',ownerToken);
+  check(events.data.events.length===1&&events.data.events[0].sdp===offer,
+    'host did not receive offer');
+  const candidate='candidate:1 1 UDP 123 192.168.0.1 5500 typ host';
+  check((await call('POST',prefix+'/guest/candidate',first.token,{
+    candidate,mid:'0',line:0})).status===200,'guest candidate rejected');
+  const ice=await call('GET',prefix+'/host/events?since=1',ownerToken);
+  check(ice.data.events.length===1&&ice.data.events[0].candidate===candidate,
+    'host ICE bridge broken');
+  const hostPayload={id:first.peerId,answer:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96',
+    candidates:[{mid:'0',line:0,data:Buffer.from(candidate).toString('base64')}]};
+  check((await call('POST',prefix+'/host/peer',ownerToken,hostPayload)).status===200,
+    'host answer delivery rejected');
+  const response=await call('GET',prefix+'/guest/poll',first.token);
+  check(response.data.answer===hostPayload.answer&&response.data.candidates.length===1,
+    'guest answer or ICE missing');
+  check((await call('GET',prefix+'/guest/poll',first.token)).data.candidates.length===0,
+    'ICE retransmitted after delivery');
+  check((await call('POST',prefix+'/guest/leave',first.token,{})).status===200,
+    'guest leave failed');
+  check((await call('GET',prefix+'/guest/poll',first.token)).status===403,
+    'revoked guest can still poll');
+  check((await call('DELETE',prefix+'/host',ownerToken)).status===200,
+    'host close failed');
+  check((await call('GET',prefix+'/host/events?since=0',ownerToken)).status===404,
+    'deleted room still active');
+  console.log('PASS CINEMA ZERO remote broker '+assertions+' contract checks');
+}finally{
+  await new Promise(resolve=>server.close(resolve));
+}

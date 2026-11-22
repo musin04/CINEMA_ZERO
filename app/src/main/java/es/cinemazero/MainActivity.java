@@ -510,9 +510,22 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Crear sala y continuar",(dialog,which)->{
                 guidedLivePending=true;
                 guidedLiveDeadline=SystemClock.elapsedRealtime()+60000L;
-                oneTapPending=true;
-                loadDemo(); // No need to manually select a movie for LIVE.
-                showSession(2);
+                // The foreground service prepares the small internal demo.
+                // This avoids losing the room if Android recreates this Activity.
+                Intent start=new Intent(this,ShareService.class)
+                    .setAction(ShareService.ACTION_START)
+                    .putExtra(ShareService.EXTRA_KIND,"demo")
+                    .putExtra(ShareService.EXTRA_TITLE,"Pantalla compartida")
+                    .putExtra(ShareService.EXTRA_AUTO_TV_DISCOVERY,true);
+                try{
+                    if(Build.VERSION.SDK_INT>=26)startForegroundService(start);
+                    else startService(start);
+                    showSession(2);
+                }catch(RuntimeException failed){
+                    guidedLivePending=false;guidedLiveDeadline=0L;
+                    Toast.makeText(this,"No se pudo preparar la sala: "+failed.getMessage(),
+                        Toast.LENGTH_LONG).show();
+                }
             }).show();
     }
     private void beginGuidedLiveConsent(){

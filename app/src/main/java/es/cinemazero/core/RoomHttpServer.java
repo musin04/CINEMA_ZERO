@@ -258,7 +258,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(!sameOriginControl(headers)){
                     respondText(output,403,"Forbidden","Origen de interacción no autorizado");return;
                 }
-                Map<String,String> data=readFormBody(input,headers,800);
+                Map<String,String> data=readFormBody(input,headers,2800);
                 if(data==null){
                     respondText(output,400,"Bad Request","Mensaje demasiado grande o inválido");return;
                 }

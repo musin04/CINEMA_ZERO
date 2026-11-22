@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0c1117">
+<meta name="theme-color" content="#0b1220">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>__ROOM_TITLE__ — CINEMA ZERO</title>
 <style>
@@ -783,6 +783,190 @@ body.tv-mode{background:#0c1117!important}
 }
 @media(prefers-reduced-motion:reduce){.social-react{transition:none}.social-react:hover{transform:none}}
 
+
+/* CINEMA ZERO 2.3 LUMEN — dimensional blue-night cinema, restrained semantic light. */
+:root{
+ --void:#0b1220;--surface:#162235;--surface2:#203047;--line:#344d68;
+ --white:#f5f8ff;--muted:#b1c3d6;--violet:#bea5ff;
+ --aqua:#83caff;--danger:#ffadae;--radius:18px
+}
+html,body{background:#0b1220!important;color:var(--white)}
+body{
+ background:radial-gradient(ellipse 80% 32% at 13% -10%,#244a6d68,transparent 70%),
+  radial-gradient(ellipse 55% 36% at 102% 24%,#42397131,transparent 74%),
+  #0b1220!important
+}
+body.tv-mode{background:#0b1220!important}
+.app{max-width:1260px}
+.topbar{border-bottom-color:#34485f;margin-bottom:18px}
+.identity{color:#f5f8ff;letter-spacing:.09em}
+.mark{background:linear-gradient(135deg,#83caff,#a9dfff);
+ border:1px solid #badfff;color:#0a1a2c;
+ box-shadow:0 6px 23px #3488bf39;font-weight:900}
+.ver{color:#b9daf4;background:#1b3047;border-color:#41658a}
+.hero{
+ max-width:none;margin:0 0 16px;padding:18px 22px;border-radius:18px;
+ border:1px solid #3d5771;
+ background:linear-gradient(116deg,#20364f 0%,#17243a 54%,#26243d 100%);
+ box-shadow:0 16px 36px #03081035;
+ position:relative;overflow:hidden
+}
+.hero::after{content:'✦';position:absolute;right:26px;top:4px;
+ font-size:86px;color:#83caff1c;pointer-events:none}
+.hero h1{font-size:clamp(24px,3.2vw,36px);position:relative;z-index:1;
+ letter-spacing:-.035em}
+.hero p{color:#c0d1e3;position:relative;z-index:1}
+.hero .kicker{color:#83caff}
+.hero .kicker:before{background:#83caff}
+.cz-nav{
+ border-color:#3d5772;background:#142337f5;box-shadow:0 10px 32px #02060e52;
+ padding:7px;gap:5px;border-radius:16px
+}
+.cz-tab{color:#a9c1d7;gap:5px;min-height:59px;border-radius:12px}
+.cz-tab-art{width:28px;height:25px;display:grid;place-items:center;
+ color:#a8c5dd;transition:color .16s,transform .16s}
+.cz-tab-art svg{width:23px;height:23px;display:block}
+.cz-tab.is-active{color:#e7f5ff;background:linear-gradient(132deg,#274c6a,#1e3853);
+ box-shadow:inset 0 0 0 1px #477aa3,0 3px 13px #07101e55}
+.cz-tab.is-active .cz-tab-art{color:#83caff;transform:translateY(-1px)}
+.cz-tab:focus-visible{outline:3px solid #83caff;outline-offset:2px}
+.stage{background:#162235!important;border-color:#385572!important;
+ box-shadow:0 22px 56px #03070f8c!important;border-radius:19px!important}
+.stage-dot{background:#82d6c6;box-shadow:0 0 16px #82d6c690}
+.stage-name{color:#f5f8ff}
+.stage-sub,.format{color:#afc6d9}
+.mode-chip{background:#23364c;border-color:#436484;color:#c7e5fc}
+.source-mark{background:#244560;color:#ace0ff;border-color:#477ba0}
+.btn,.btn-small,.queue-item button{
+ border-color:#405975;background:#243751;color:#edf6ff;
+ transition:transform .16s,background-color .16s,border-color .16s;
+ border-radius:11px
+}
+.btn:hover,.btn-small:hover,.queue-item button:hover{
+ background:#30506c;border-color:#5f8cae
+}
+.btn:active,.option-card:active{transform:scale(.985)}
+.btn-primary{
+ background:linear-gradient(122deg,#83caff,#b2e1ff)!important;
+ border-color:#b7e3ff!important;color:#0c1a2b!important;
+ box-shadow:0 6px 19px #2673ac36!important
+}
+.btn-primary:hover{background:linear-gradient(122deg,#9ed6ff,#caeaff)!important}
+.btn-quiet{background:#1d2d42;color:#dfebf5;border-color:#3a536e}
+.quality,select,input,.queue-host input,.gate-panel input{
+ background:#101d2d;color:#f5f8ff;border-color:#45607e
+}
+.seek{accent-color:#83caff}
+.status,.status.warn{border-radius:12px;background:#1b3047;border-color:#41617c;
+ color:#dcebf8}
+.status .status-indicator{background:#83caff;box-shadow:0 0 14px #83caff55}
+.stat,.info,.activation-card,.queue-section,.room-people,.live-section,.diag-panel,
+.cz-live-standby,.social-section{
+ background:linear-gradient(145deg,#1a2a3e,#162235)!important;
+ border:1px solid #364e66!important;border-radius:17px!important;
+ box-shadow:0 10px 32px #01050d25!important
+}
+.stat-label,.info p,.live-caption,.queue-heading p,.people-heading p{
+ color:#b5c9da
+}
+.stat-value,.queue-item-title{color:#f1f7ff}
+.queue-item{background:#213247;border-color:#3b5870}
+.queue-item.current{background:#284663;border-color:#74a8c9}
+.person,.person.owner,.owner-tools{background:#20334a;color:#e9f3ff;border-color:#3e607c}
+.connection,.connection.online,.connection.offline{background:#1a3047;color:#d7eaff;
+ border-color:#3c5e7a}
+.connection.online{background:#183d38;border-color:#3c856d;color:#b1f2d9}
+.connection.online::before{background:#82e6c3}
+.connection.offline{background:#402a36;border-color:#89546a;color:#ffbcc4}
+.gate-panel{background:linear-gradient(138deg,#1e3650,#121d2f)!important;
+ border-color:#567e9c;box-shadow:0 30px 100px #000b}
+:where(button,input,select,a,[tabindex]):focus-visible,
+body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
+ outline:3px solid #83caff!important;outline-offset:3px!important;
+ box-shadow:0 0 0 5px #0b1220!important
+}
+.room-shortcuts{background:linear-gradient(116deg,#1c354c,#1b293f);
+ border-color:#456782;border-radius:16px}
+.room-shortcuts strong{color:#f2f8ff}
+.social-section{border-color:#405d79!important}
+.social-feed{background:#0f1c2d;border-color:#3b556f}
+.social-message{background:#273b53;border-color:#456079}
+.social-message-meta{color:#a9d9ff}
+.social-react{background:#293c53;border-color:#48657e;box-shadow:0 3px 11px #060f1b49}
+.social-react:hover{background:#335875}
+.social-watch-bar{border-top-color:#48627c}
+.social-chip{background:#1b3d39;color:#b6f4d8;border-color:#387763}
+
+/* Option cards: their illustrations describe the destination; no decorative dead controls. */
+.cz-detail-hidden{display:none!important}
+.options-hub{padding:clamp(16px,2vw,24px);border-radius:19px;
+ border:1px solid #395772;
+ background:linear-gradient(130deg,#1a2e46,#162235 75%);
+ box-shadow:0 14px 42px #0207104d}
+.options-head{margin-bottom:18px}
+.options-head .kicker{color:#8bceff}
+.options-head .kicker:before{background:#8bceff}
+.options-head h2{font-size:clamp(22px,3vw,30px);margin:7px 0 5px;
+ line-height:1.19;letter-spacing:-.04em;color:#f5f8ff}
+.options-head p{font-size:13px;color:#bdd1e2;margin:0}
+.options-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.option-card{
+ --tone:#83caff;--wash:#1b3a53;
+ display:flex;align-items:center;gap:14px;
+ width:100%;min-width:0;min-height:124px;text-align:left;
+ padding:15px;border-radius:17px;
+ color:#f3f9ff;border:1px solid #446782;
+ background:linear-gradient(115deg,var(--wash),#19283c 85%);
+ box-shadow:0 4px 16px #0003;
+ cursor:pointer;transition:transform .18s,border-color .18s,background-color .18s
+}
+.option-card:hover{transform:translateY(-2px);border-color:var(--tone)}
+.option-card:focus-visible{outline:3px solid var(--tone);outline-offset:3px}
+.option-thumb{
+ width:68px;height:68px;flex:none;display:grid;place-items:center;
+ border-radius:16px;color:var(--tone);
+ background:#ffffff0b;border:1px solid #ffffff22
+}
+.option-thumb svg{width:40px;height:40px;display:block}
+.option-copy{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.option-copy strong{font-size:16px;line-height:1.2;font-weight:780}
+.option-copy small{font-size:12px;line-height:1.42;color:#b9cddd}
+.option-arrow{color:var(--tone);font-size:19px;align-self:flex-start}
+.color-sky{--tone:#83caff;--wash:#214260}
+.color-gold{--tone:#f6c872;--wash:#423828}
+.color-lilac{--tone:#bea5ff;--wash:#353151}
+.color-mint{--tone:#7fdfc6;--wash:#1c3e42}
+.options-back{margin:0 0 13px}
+.options-back .btn{background:#1e354a;color:#c7e8ff;border-color:#466e8a}
+@media(max-width:730px){
+ .app{padding:12px 12px calc(102px + env(safe-area-inset-bottom))!important}
+ .hero{padding:13px 15px;margin-bottom:12px;border-radius:13px}
+ .hero h1{font-size:clamp(20px,5vw,26px)}
+ .hero p{display:none}
+ .cz-nav{
+  background:#112238fa;border-color:#416381;border-radius:0;
+  padding:6px max(5px,env(safe-area-inset-right))
+    max(7px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));
+  box-shadow:0 -7px 28px #0207109c
+ }
+ .cz-tab{min-height:58px;font-size:11px}
+ .cz-tab-art{height:24px}
+ .cz-tab-art svg{width:23px;height:23px}
+ .options-hub{padding:13px;border-radius:14px}
+ .options-tiles{grid-template-columns:1fr;gap:10px}
+ .option-card{min-height:95px;padding:12px;gap:12px;border-radius:13px}
+ .option-thumb{width:56px;height:56px;border-radius:12px}
+ .option-thumb svg{width:33px;height:33px}
+ .option-copy strong{font-size:14px}
+ .option-copy small{font-size:12px}
+ .stage{border-radius:14px!important}
+}
+@media(min-width:1050px){.options-tiles{gap:15px}.option-card{min-height:132px}}
+@media(prefers-reduced-motion:reduce){
+ .option-card,.cz-tab-art{transition:none!important}
+ .option-card:hover{transform:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -800,7 +984,7 @@ body.tv-mode{background:#0c1117!important}
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">NEXUS 2.2</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">NEXUS 2.3 · LUMEN</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">SALA PRIVADA · VER JUNTOS</div>
@@ -808,10 +992,10 @@ body.tv-mode{background:#0c1117!important}
  <p>Disfruta de la película y gestiona la sala sin perderte entre menús.</p>
 </div>
 <nav class="cz-nav" id="czNav" role="tablist" aria-label="Navegación de sala">
- <button id="czTabPlayer" class="cz-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="stage"><span aria-hidden="true">▶</span><span>Ver</span></button>
- <button id="czTabParty" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="queueSection"><span aria-hidden="true">▤</span><span>Mi sala</span></button>
- <button id="czTabLive" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="liveSection"><span aria-hidden="true">◎</span><span>Directo</span></button>
- <button id="czTabInfo" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="statsSection"><span aria-hidden="true">⚙</span><span>Más</span></button>
+ <button id="czTabPlayer" class="cz-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="stage"><span class="cz-tab-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="12" width="34" height="25" rx="4"/><path d="m19 19 12 5-12 6V19Z"/><path d="M12 7h7m5 0h7m5 0h3"/></svg></span><span>Ver</span></button>
+ <button id="czTabParty" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="queueSection"><span class="cz-tab-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="38" height="33" rx="5"/><circle cx="24" cy="21" r="5"/><path d="M13 35c2-7 20-7 22 0"/></svg></span><span>Mi sala</span></button>
+ <button id="czTabLive" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="liveSection"><span class="cz-tab-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="14" width="28" height="22" rx="3"/><path d="m16 20 10 5-10 6V20Zm-5 21h17m-8-5v5M37 17q5 7 0 14m4-19q9 12 0 24"/></svg></span><span>Directo</span></button>
+ <button id="czTabInfo" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="statsSection"><span class="cz-tab-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7v34h35M12 31l8-12 9 7 11-17"/><path d="M16 40v-5m10 5v-8m10 5V26"/></svg></span><span>Más</span></button>
 </nav>
 <main id="roomMain">
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
@@ -963,6 +1147,13 @@ body.tv-mode{background:#0c1117!important}
   <button id="toggleGuestControls" class="btn btn-quiet" type="button">Permitir controles invitados</button>
  </div>
 </section>
+<section id="infoDashboard" class="options-hub" aria-label="Centro visual de opciones">
+<div class="options-head"><span class="kicker">CINEMA ZERO · LUMEN</span><h2>Tu sala, a tu manera.</h2><p>Elige una tarjeta para descubrir sus herramientas. Sin menús interminables.</p></div>
+<div class="options-tiles"><button id="infoQuality" type="button" class="option-card color-sky" aria-label="Estado y calidad. Resolución, conexiones y reproducción."><span class="option-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="12" width="34" height="25" rx="4"/><path d="m19 19 12 5-12 6V19Z"/><path d="M12 7h7m5 0h7m5 0h3"/></svg></span><span class="option-copy"><strong>Estado y calidad</strong><small>Resolución, conexiones y reproducción.</small></span><span class="option-arrow" aria-hidden="true">↗</span></button>
+<button id="infoDiagnostics" type="button" class="option-card color-gold" aria-label="Diagnóstico. Búfer, FPS, red y sincronización."><span class="option-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7v34h35M12 31l8-12 9 7 11-17"/><path d="M16 40v-5m10 5v-8m10 5V26"/></svg></span><span class="option-copy"><strong>Diagnóstico</strong><small>Búfer, FPS, red y sincronización.</small></span><span class="option-arrow" aria-hidden="true">↗</span></button>
+<button id="infoHelp" type="button" class="option-card color-lilac" aria-label="Cómo funciona. Privacidad, formatos y restricciones."><span class="option-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 4 40 12v12c0 11-7 17-16 21C15 41 8 35 8 24V12L24 4Z"/><path d="m16 24 6 6 12-13"/></svg></span><span class="option-copy"><strong>Cómo funciona</strong><small>Privacidad, formatos y restricciones.</small></span><span class="option-arrow" aria-hidden="true">↗</span></button>
+<button id="infoTV" type="button" class="option-card color-mint" aria-label="Vista televisión. Adapta controles para pantalla grande."><span class="option-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="11" width="36" height="26" rx="4"/><path d="M16 43h16m-8-6v6m-6-25 13 7-13 7V18Z"/></svg></span><span class="option-copy"><strong>Vista televisión</strong><small>Adapta controles para pantalla grande.</small></span><span class="option-arrow" aria-hidden="true">↗</span></button></div></section>
+<div id="infoBack" class="options-back" hidden><button type="button" id="infoBackButton" class="btn btn-quiet">← Todas las opciones</button></div>
 <section id="statsSection" class="stats" aria-label="Datos de reproducción">
  <div class="stat"><div class="stat-label">Reproducción</div><div class="stat-value" id="partyState">Esperando vídeo</div></div>
  <div class="stat"><div class="stat-label">Conexión local</div><div class="stat-value" id="latency">Sin medir</div></div>
@@ -981,7 +1172,7 @@ body.tv-mode{background:#0c1117!important}
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · NEXUS 2.2 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · NEXUS 2.3 · LUMEN · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -995,7 +1186,7 @@ const el=id=>document.getElementById(id);
  const czScreens={
   player:['stage','watchShortcuts'],party:['socialSection','queueSection','roomPeople'],
   live:['liveStandby','liveSection'],
-  info:['statsSection','diagPanel','diagLauncher','infoDetails']
+  info:['infoDashboard','infoBack','statsSection','diagPanel','diagLauncher','infoDetails']
  };
  const czTabButtons={player:'czTabPlayer',party:'czTabParty',
   live:'czTabLive',info:'czTabInfo'};
@@ -1004,6 +1195,7 @@ const el=id=>document.getElementById(id);
   // Saved tabs from earlier builds are mapped into the new combined area.
   if(screen==='queue'||screen==='people')screen='party';
   if(!Object.prototype.hasOwnProperty.call(czScreens,screen))screen='player';
+  if(screen==='info'&&currentScreen!=='info')showInfoCategory(null);
   if(screen!=='player'&&focusActive)exitCinema();
   for(const [destination,ids] of Object.entries(czScreens)){
    for(const id of ids)el(id).classList.toggle('cz-not-current',destination!==screen);
@@ -1021,6 +1213,30 @@ const el=id=>document.getElementById(id);
   el(czTabButtons[name]).onclick=()=>cinemaScreen(name);
  el('openParty').onclick=()=>cinemaScreen('party');
  el('openDirect').onclick=()=>cinemaScreen('live');
+ /** One focused option panel. Reuses the same technical views and their listeners. */
+ function showInfoCategory(category){
+  const groups={quality:['statsSection'],diagnostics:['diagLauncher','diagPanel'],
+   help:['infoDetails']};
+  el('infoDashboard').hidden=category!==null;
+  el('infoBack').hidden=category===null;
+  for(const [name,ids] of Object.entries(groups))
+   for(const id of ids)
+    el(id).classList.toggle('cz-detail-hidden',category!==name);
+  if(window.scrollTo)window.scrollTo({top:0,behavior:'instant'});
+ }
+ el('infoQuality').onclick=()=>showInfoCategory('quality');
+ el('infoDiagnostics').onclick=()=>{
+  showInfoCategory('diagnostics');
+  if(el('diagPanel').hidden&&typeof el('diagToggle').onclick==='function')
+   el('diagToggle').onclick();
+ };
+ el('infoHelp').onclick=()=>showInfoCategory('help');
+ el('infoTV').onclick=()=>{
+  if(typeof el('tvModeToggle').onclick==='function')el('tvModeToggle').onclick();
+  showInfoCategory(null);
+ };
+ el('infoBackButton').onclick=()=>showInfoCategory(null);
+ showInfoCategory(null);
 
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');

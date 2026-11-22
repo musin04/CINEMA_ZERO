@@ -1,3 +1,15 @@
+# CINEMA ZERO NEXUS 2.3.0 — LUMEN
+
+**Rediseño visual completo y funcional de Inicio, Más, sala web LAN y visor remoto.** La identidad LUMEN reemplaza el aspecto gris apagado por azul noche, contraste alto, iluminación contenida y acentos semánticos. Las funciones disponen de **10 ilustraciones vectoriales propias** y descripciones comprensibles: Ver juntos, Sala Viva, LIVE Share, dispositivos, Wi-Fi, TV, diagnóstico, privacidad, cola e invitaciones.
+
+**Menos desplazamiento y menos ruido:** Inicio ofrece cuatro tarjetas interactivas; Más presenta cuatro categorías visuales, cada una abre exclusivamente sus controles reales; las opciones remotas se despliegan solo cuando se solicitan. La sala web tiene galería de herramientas con modo diagnóstico, calidad y TV. No se alteran WebRTC, PIN, cola, chat ni sincronización.
+
+Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](docs/NEXUS_2_3_LUMEN_VISUAL_ARCHITECTURE.md).
+
+**Importante:** la APK CI es Debug y el visor remoto alojado en Railway no se actualiza automáticamente al modificar GitHub. Todavía hace falta validación visual en dispositivos físicos.
+
+---
+
 # CINEMA ZERO NEXUS 2.2.0 — SALA VIVA
 
 **Nueva funcionalidad social real para las salas LAN.** La sala incorpora chat de grupo privado, reacciones ❤️ 😂 👏 😮 🔥 durante la película, avisos de nuevos mensajes y moderación para el anfitrión. Los eventos viajan por el WebSocket local autenticado y se respaldan por HTTP, sin usar cuentas, bases de datos o servidores de pago. Los invitados solo participan después del PIN; cada sesión está limitada contra spam. El anfitrión dispone de un acceso directo en Android.

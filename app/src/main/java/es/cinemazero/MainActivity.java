@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
     private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
+    private final ExecutorService connectionProbe = Executors.newSingleThreadExecutor();
     private boolean oneTapPending;
     private boolean oneTapAutoDiscovery;
     // A first-time user can launch LIVE with one action; the demo is only a
@@ -137,6 +138,54 @@ public final class MainActivity extends Activity {
     private String localPath;
     private String localTitle;
     private String currentRoomUrl,ownerRoomUrl;
+
+    private boolean isActiveRoom() {
+        android.content.SharedPreferences session=getSharedPreferences("session",MODE_PRIVATE);
+        return "EMITIENDO".equals(session.getString("status","")) &&
+            ShareService.isRoomServing(session.getString("token",""));
+    }
+
+    /** Before sharing a link or opening Chrome, prove the same LAN URL actually responds. */
+    private void withReachableRoom(Runnable verifiedAction){
+        updateStatus();
+        final String invite=currentRoomUrl;
+        final String token=getSharedPreferences("session",MODE_PRIVATE).getString("token","");
+        if(invite==null||!ShareService.isRoomServing(token)){
+            Toast.makeText(this,"La sala no está conectada. Abre CINEMA ZERO y vuelve a iniciar la sala.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        connectionProbe.execute(()->{
+            boolean reachable=false;
+            java.net.HttpURLConnection connection=null;
+            try{
+                connection=(java.net.HttpURLConnection)new java.net.URL(
+                    invite.substring(0,invite.indexOf('#'))).openConnection();
+                connection.setRequestMethod("HEAD");
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(1800);
+                connection.setReadTimeout(1800);
+                connection.setUseCaches(false);
+                reachable=connection.getResponseCode()==200;
+            }catch(Exception problem){
+                android.util.Log.w("CinemaLive","LAN invite health check failed",problem);
+            }finally{
+                if(connection!=null)connection.disconnect();
+            }
+            final boolean ready=reachable;
+            ui.post(()->{
+                if(isFinishing()||isDestroyed())return;
+                if(ready&&ShareService.isRoomServing(token)&&invite.equals(currentRoomUrl))
+                    verifiedAction.run();
+                else{
+                    updateStatus();
+                    Toast.makeText(this,
+                        "No se puede abrir la sala desde esta red. Comprueba Wi-Fi, punto de acceso y aislamiento entre dispositivos; vuelve a intentar.",
+                        Toast.LENGTH_LONG).show();
+                }
+            });
+        });
+    }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -480,7 +529,7 @@ public final class MainActivity extends Activity {
         }
         String status=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
         boolean alreadyLive=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
-        if("EMITIENDO".equals(status)){
+        if("EMITIENDO".equals(status)&&isActiveRoom()){
             if(alreadyLive){
                 showTab(2);
                 Toast.makeText(this,"Ya compartes tu pantalla. Envía la invitación desde Salas.",
@@ -490,7 +539,7 @@ public final class MainActivity extends Activity {
             beginGuidedLiveConsent();
             return;
         }
-        if(status.startsWith("Preparando")){
+        if(ShareService.isPreparingRoom()){
             guidedLivePending=true;
             guidedLiveDeadline=SystemClock.elapsedRealtime()+60000L;
             showSession(2);
@@ -555,8 +604,7 @@ public final class MainActivity extends Activity {
             Toast.makeText(this,"Termina la preparación actual antes de empezar otra.",Toast.LENGTH_SHORT).show();
             return;
         }
-        boolean running="EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
-            .getString("status",""));
+        boolean running=isActiveRoom();
         if(running){
             new android.app.AlertDialog.Builder(this)
                 .setTitle("Tu sala sigue activa")
@@ -627,8 +675,7 @@ public final class MainActivity extends Activity {
             Toast.makeText(this,"La preparación del vídeo aún está en marcha",Toast.LENGTH_SHORT).show();
             return;
         }
-        boolean activeRoom="EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
-            .getString("status",""));
+        boolean activeRoom=isActiveRoom();
         if(activeRoom){
             new android.app.AlertDialog.Builder(this).setTitle("Tu sala está activa")
                 .setMessage("Elegir otro contenido creará una sala nueva. Los invitados anteriores tendrán que volver a entrar.")
@@ -1024,7 +1071,7 @@ public final class MainActivity extends Activity {
         addButton(net,tvDiscoveryButton,false);
         tvDiscoveryButton.setOnClickListener(v->{
             String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
-            if(!"EMITIENDO".equals(state)){
+            if(!isActiveRoom()){
                 Toast.makeText(this,"Primero inicia tu sala.",Toast.LENGTH_LONG).show();return;
             }
             long expires=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
@@ -1114,20 +1161,18 @@ public final class MainActivity extends Activity {
         });
         Button share=button("↗  Compartir invitación");
         addButton(live,share,false);
-        share.setOnClickListener(v->{
-            if(currentRoomUrl==null){Toast.makeText(this,"Inicia la sala primero",Toast.LENGTH_SHORT).show();return;}
+        share.setOnClickListener(v->withReachableRoom(()->{
             Intent send=new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_TEXT,"Únete a mi sala CINEMA ZERO desde la misma Wi-Fi:\n"+currentRoomUrl);
             startActivity(Intent.createChooser(send,"Compartir acceso privado"));
-        });
+        }));
         Button open=button("⛶  ENTRAR COMO ANFITRIÓN");
         addButton(live,open,true);
-        open.setOnClickListener(v->{
-            if(currentRoomUrl==null){Toast.makeText(this,"Inicia la sala primero",Toast.LENGTH_SHORT).show();return;}
+        open.setOnClickListener(v->withReachableRoom(()->{
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(
                 ownerRoomUrl==null?currentRoomUrl:ownerRoomUrl)));
-        });
+        }));
         // Room actions must stay reachable above QR and long invitation links.
         android.view.ViewGroup.LayoutParams openLayout=open.getLayoutParams();
         live.removeView(open);
@@ -1455,8 +1500,7 @@ public final class MainActivity extends Activity {
         addButton(invite,openOwnerPlayback,true);
         openOwnerPlayback.setContentDescription("Abrir el mando del anfitrión para reproducir o pausar la sala");
         openOwnerPlayback.setOnClickListener(v->{
-            if(!"EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
-                    .getString("status",""))||ownerRoomUrl==null){
+            if(!isActiveRoom()||ownerRoomUrl==null){
                 Toast.makeText(this,"La sala aún no está preparada para reproducir.",
                     Toast.LENGTH_LONG).show();
                 return;
@@ -1852,8 +1896,8 @@ public final class MainActivity extends Activity {
     }
     private void startLiveShare(){
         String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
-        if(!"EMITIENDO".equals(state)){
-            Toast.makeText(this,"Inicia una sala antes de compartir la pantalla",Toast.LENGTH_LONG).show();
+        if(!isActiveRoom()){
+            Toast.makeText(this,"La sala no está disponible. Espera la recuperación o crea una nueva.",Toast.LENGTH_LONG).show();
             return;
         }
         LinearLayout choices=new LinearLayout(this);
@@ -2147,10 +2191,12 @@ public final class MainActivity extends Activity {
             "■ Ocultar sala a televisores · visible "+
                 Math.max(1,(tvUntil-System.currentTimeMillis()+59999)/60000)+" min":
             "📺 Hacer visible esta sala para Android TV (5 min)");
-        statusText.setText("Estado: "+status+(live?" · ● LIVE SHARE activo":
-            liveError.isEmpty()?"":" · LIVE: "+liveError));
-        joinCodeText.setText(pin.isEmpty()?"CÓDIGO DE SALA: —":"CÓDIGO DE SALA   ·   "+pin);
-        boolean roomActive="EMITIENDO".equals(status);
+        boolean roomActive="EMITIENDO".equals(status)&&ShareService.isRoomServing(token);
+        boolean interrupted="EMITIENDO".equals(status)&&!roomActive;
+        live=roomActive&&live;
+        statusText.setText("Estado: "+(interrupted?"⚠ Sala desconectada · recuperando conexión":status)+
+            (live?" · ● LIVE SHARE activo":liveError.isEmpty()?"":" · LIVE: "+liveError));
+        joinCodeText.setText(!roomActive||pin.isEmpty()?"CÓDIGO DE SALA: —":"CÓDIGO DE SALA   ·   "+pin);
         if(liveStateCard!=null)liveStateCard.setText(live?
             "● LIVE ACTIVO · Pantalla compartida. Puedes detener solo la pantalla.":
             roomActive?"○ Pantalla detenida · Sala y enlace disponibles":
@@ -2204,7 +2250,7 @@ public final class MainActivity extends Activity {
         if(homeNetworkInfo!=null)homeNetworkInfo.setText(localIp==null?
             "⚠ No hay red local. Activa Wi-Fi o punto de acceso.":
             "✓ Red local lista · los invitados deben conectarse a la misma Wi-Fi");
-        String roomPath=token.isEmpty()||localIp==null||pin.isEmpty()?null:
+        String roomPath=!roomActive||token.isEmpty()||localIp==null||pin.isEmpty()?null:
             "http://"+localIp+":8765/room/"+token;
         currentRoomUrl=roomPath==null?null:roomPath+"#pin="+pin;
         ownerRoomUrl=roomPath==null||owner.isEmpty()?null:
@@ -2262,6 +2308,22 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        // When Android killed the old service, restore the room without ever
+        // reusing an old MediaProjection permission or opening a dead URL.
+        android.content.SharedPreferences session=getSharedPreferences("session",MODE_PRIVATE);
+        if(session.getBoolean("resumeRoom",false)&&
+            !ShareService.isRoomServing(session.getString("resumeToken",""))&&
+            !ShareService.isPreparingRoom()){
+            try{
+                Intent recover=new Intent(this,ShareService.class).setAction(ShareService.ACTION_RECOVER);
+                if(Build.VERSION.SDK_INT>=26)startForegroundService(recover);
+                else startService(recover);
+            }catch(RuntimeException denied){
+                android.util.Log.w("CinemaLive","Android blocked room recovery",denied);
+                Toast.makeText(this,"Android no permitió recuperar la sala. Vuelve a abrirla desde Salas.",
+                    Toast.LENGTH_LONG).show();
+            }
+        }
         ui.removeCallbacks(ticker);
         nextLanScanAt=0;
         try{
@@ -2289,7 +2351,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         cancelVideoConversion();
         ui.removeCallbacks(conversionProgress);
-        fileCopy.shutdownNow();qrEncoder.shutdownNow();
+        fileCopy.shutdownNow();qrEncoder.shutdownNow();connectionProbe.shutdownNow();
         super.onDestroy();
     }
 }

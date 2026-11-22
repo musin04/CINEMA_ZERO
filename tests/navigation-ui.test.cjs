@@ -104,8 +104,10 @@ check(!tv.includes('0xff6662cc')&&!tv.includes('0xff7269C8')&&
 check(icon.includes('#B95BFA')&&!icon.includes('#83CAFF')&&
  banner.includes('#B95BFA')&&!banner.includes('#83CAFF'),
  'launcher icon / TV banner must use violet accent');
-check(native.includes('if(getResources().getConfiguration().screenWidthDp<380)'),
- 'small Android phones need a compact header fallback');
+check(native.includes('brand.setEllipsize(android.text.TextUtils.TruncateAt.END)')&&
+ native.includes('screenWidthDp<360?dp(148):dp(174)')&&
+ native.includes('new LinearLayout.LayoutParams(0,-2,1)'),
+ 'small Android phones need responsive wordmark and hero image sizing');
 // Concrete WCAG contrast checks for the visible neutral backgrounds and labels.
 const luminance=hex=>{
  const rgb=hex.match(/[0-9a-f]{2}/gi).slice(-3).map(n=>parseInt(n,16)/255);

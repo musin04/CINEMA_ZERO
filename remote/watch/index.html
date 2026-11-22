@@ -103,18 +103,26 @@ small{display:block;color:var(--muted);margin-top:9px;font-size:12px;line-height
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{transition:none!important;animation:none!important}
 }
+
+/* 2.1: no empty video above the login form, clearer first action on phones. */
+#gate{margin:clamp(22px,5vh,55px) auto;padding:clamp(19px,4vw,30px)}
+.gate-heading{font-size:clamp(19px,3vw,25px);letter-spacing:-.03em;margin:0 0 17px}
+#gate .controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch}
+#gate input{width:100%;max-width:none;font-size:19px;letter-spacing:.13em}
+@media(max-width:520px){#gate .controls{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <main>
-<header class="remote-header"><div><div class="banner">CINEMA ZERO NEXUS · 2.0</div><h1>Sala LIVE remota</h1><p>Vídeo privado desde cualquier red compatible · acceso protegido por PIN.</p></div><div class="header-chip">● WEBRTC</div></header>
-<div class="stage" id="stage"><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
+<header class="remote-header"><div><div class="banner">CINEMA ZERO NEXUS · 2.1</div><h1>Sala LIVE remota</h1><p>Vídeo privado desde cualquier red compatible · acceso protegido por PIN.</p></div><div class="header-chip">● WEBRTC</div></header>
 <section class="panel" id="gate">
-<label for="pin">PIN de seis cifras</label>
+<h2 class="gate-heading">Entrar a una sala</h2>
+<label for="pin">Código de acceso de seis cifras</label>
 <div class="controls"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000">
 <button id="join">Entrar y conectar</button></div>
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>
 </section>
+<div class="stage" id="stage" hidden><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
 <section class="panel control-panel" id="actions" hidden>
 <div class="control-heading"><div><strong>Controles del directo</strong><small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small></div><span class="header-chip">En vivo</span></div>
 <div class="controls primary-controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button class="secondary" id="disconnect">Salir</button></div>

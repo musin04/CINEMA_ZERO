@@ -424,19 +424,19 @@ public final class MainActivity extends Activity {
         LinearLayout feature=new LinearLayout(this);
         feature.setOrientation(LinearLayout.VERTICAL);
         feature.setPadding(dp(21),dp(21),dp(21),dp(20));
-        feature.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,16));
-        feature.addView(kicker("ESTUDIO PRIVADO"));
-        gap(feature,5);
-        feature.addView(headline("Tu cine, bajo control.",26));
-        TextView intro=text("Prepara contenido, abre una sala e invita a otros dispositivos. Todo desde un mismo lugar.",13,CZ_MUTED);
+        feature.setBackground(rounded(Color.TRANSPARENT,0,0));
+        feature.addView(kicker("TU ESPACIO"));
+        gap(feature,4);
+        feature.addView(headline("Una noche de cine empieza aquí.",22));
+        TextView intro=text("Elige qué ver, abre tu sala e invita. Sin configuraciones innecesarias.",13,CZ_MUTED);
         intro.setLineSpacing(dp(3),1.06f);
         feature.addView(intro);
         body.addView(feature);
         gap(body,20);
 
         LinearLayout content=panel(libraryPage);
-        content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
-        content.addView(headline("¿Qué vemos hoy?",22));
+        content.addView(kicker("PASO 1 · CONTENIDO"));
+        content.addView(headline("¿Qué vamos a ver?",22));
         content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube · NEXUS",13,CZ_MUTED));
         gap(content,8);
         chosenText=text("Todavía no has seleccionado ningún archivo",13,CZ_TEXT);
@@ -562,9 +562,9 @@ public final class MainActivity extends Activity {
         net.addView(text("Por privacidad la sala no se anuncia automáticamente: actívalo solo en tu Wi-Fi de confianza. La búsqueda comparte el identificador de ruta, nunca el PIN. La sala sigue funcionando por QR cuando el anuncio está desactivado.",12,CZ_MUTED));
 
         LinearLayout live=panel(roomPage);
-        live.addView(kicker("03  /  TU SALA"));
-        live.addView(headline("Enciende el cine",22));
-        live.addView(text("Inicia la emisión y comparte el QR con quienes quieras invitar.",13,CZ_MUTED));
+        live.addView(kicker("PASO 2 · CREAR SALA"));
+        live.addView(headline("Ponle nombre y empieza",22));
+        live.addView(text("Tu vídeo se reproducirá en una sala privada. Después podrás invitar a los demás.",13,CZ_MUTED));
         live.addView(kicker("NOMBRE DE TU SALA"));
         roomNameInput=new EditText(this);
         roomNameInput.setSingleLine(true);
@@ -673,8 +673,8 @@ public final class MainActivity extends Activity {
         });
         gap(livePage,10);
         LinearLayout cast=panel(livePage);
-        cast.addView(kicker("08 / LIVE SHARE · CONSENTIMIENTO ANDROID"));
-        cast.addView(headline("Tu pantalla, en la sala",22));
+        cast.addView(kicker("COMPARTIR PANTALLA"));
+        cast.addView(headline("Enseña lo que ves",22));
         cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; gira el móvil para adaptar la captura y usa Pantalla completa/Horizontal en los receptores. El bitrate es un máximo solicitado, no una velocidad garantizada.",13,CZ_MUTED));
         Button beginLive=button("◎  Compartir mi pantalla · LIVE");
         addButton(cast,beginLive,true);
@@ -687,8 +687,8 @@ public final class MainActivity extends Activity {
         gap(livePage,10);
 
         LinearLayout remote=panel(livePage);
-        remote.addView(kicker("11 / LIVE SHARE ENTRE REDES · HTTPS"));
-        remote.addView(headline("Comparte desde otra ciudad",22));
+        remote.addView(kicker("OTRA RED · OPCIONAL"));
+        remote.addView(headline("Conecta con alguien a distancia",22));
         remote.addView(text("Primero inicia LIVE SHARE. Para conectarte desde redes diferentes se necesita un servidor independiente con HTTPS y TURN configurado. No se publica directamente tu móvil en Internet.",13,CZ_MUTED));
         Button remoteOptions=button("⚙  Configurar acceso HTTPS");
         addButton(remote,remoteOptions,false);
@@ -763,31 +763,40 @@ public final class MainActivity extends Activity {
         });
         remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,CZ_MUTED));
         gap(body,10);
-        optionsPage.addView(kicker("CINEMA ZERO NEXUS · 2.0 ESTUDIO"));
+        optionsPage.addView(kicker("MÁS · DISPOSITIVOS Y RED"));
+        optionsPage.addView(headline("Tu configuración",23));
         optionsPage.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,CZ_MUTED));
         // Dashboard gives an actual overview and the three most useful flows.
         LinearLayout overview=panel(body);
         overview.addView(kicker("ESTADO DE TU SALA"));
-        homeStatus=text("Sala detenida · abre Sala para comenzar",15,CZ_SUCCESS);
+        homeStatus=text("Aún no hay ninguna sesión activa",15,CZ_SUCCESS);
         homeStatus.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         homeStatus.setPadding(dp(14),dp(15),dp(14),dp(15));
         homeStatus.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,13));
         overview.addView(homeStatus);
         gap(overview,9);
-        Button openRoom=button("▶  Iniciar / gestionar una sala");
+        Button openRoom=button("＋  Preparar mi sesión");
         addButton(overview,openRoom,true);
-        openRoom.setOnClickListener(v->showTab(2));
-        Button findContent=button("▣  Seleccionar vídeo o enlace");
+        openRoom.setOnClickListener(v->showSession(0));
+        Button findContent=button("▶  Gestionar sala e invitaciones");
         addButton(overview,findContent,false);
-        findContent.setOnClickListener(v->showTab(1));
-        Button openLive=button("◎  Compartir pantalla o remoto");
+        findContent.setOnClickListener(v->showSession(1));
+        Button openLive=button("◎  Compartir pantalla en directo");
         addButton(overview,openLive,false);
-        openLive.setOnClickListener(v->showTab(3));
+        openLive.setOnClickListener(v->showTab(2));
+        Button tipsToggle=button("ⓘ  Cómo funciona");
+        addButton(body,tipsToggle,false);
         LinearLayout guide=panel(body);
-        guide.addView(kicker("GUÍA RÁPIDA"));
-        guide.addView(headline("Tres pasos para empezar.",20));
-        guide.addView(text("01  Elige un vídeo o enlace.\n02  Inicia la sala y comparte el acceso.\n03  Opcional: transmite tu pantalla con LIVE.",13,CZ_MUTED));
-        guide.addView(text("Wi-Fi, Android TV y herramientas adicionales están en Opciones.",12,CZ_MUTED));
+        guide.setVisibility(View.GONE);
+        guide.addView(kicker("EN TRES PASOS"));
+        guide.addView(headline("De la idea a la sala.",20));
+        guide.addView(text("01  Selecciona un vídeo o enlace.\n02  Inicia tu sala privada.\n03  Comparte el código o QR.",13,CZ_MUTED));
+        guide.addView(text("Para mostrar tu pantalla en lugar de un vídeo, abre Directo. Las opciones de red y televisión están en Más.",12,CZ_MUTED));
+        tipsToggle.setOnClickListener(v->{
+            boolean expanded=guide.getVisibility()!=View.VISIBLE;
+            guide.setVisibility(expanded?View.VISIBLE:View.GONE);
+            tipsToggle.setText(expanded?"⌃  Ocultar ayuda":"ⓘ  Cómo funciona");
+        });
         // Prioritize operational status instead of a large promotional hero.
         body.removeView(overview);
         body.addView(overview,0);

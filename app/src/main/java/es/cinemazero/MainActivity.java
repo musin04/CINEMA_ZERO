@@ -55,6 +55,13 @@ public final class MainActivity extends Activity {
     private final Runnable conversionProgress=new Runnable(){
         @Override public void run(){
             if(!converting||mediaTransformer==null)return;
+            if(conversionOutput!=null&&
+               (conversionOutput.length()>1_500_000_000L||
+                getCacheDir().getUsableSpace()<64_000_000L)){
+                cancelVideoConversion();
+                chosenText.setText("Conversión detenida: límite de 1,5 GB o reserva mínima de 64 MB alcanzados. Original conservado.");
+                return;
+            }
             ProgressHolder progress=new ProgressHolder();
             try{
                 int state=mediaTransformer.getProgress(progress);

@@ -304,6 +304,18 @@ public final class RemoteControlActivity extends FragmentActivity {
         page.addView(recoveryPanel,Math.min(4,page.getChildCount()));
         retryButton.setOnClickListener(v->{
             reconnectFailures=0;retryAt=0;cookie="";
+            android.content.SharedPreferences session=getSharedPreferences("session",MODE_PRIVATE);
+            if(session.getBoolean("resumeRoom",false)&&
+                !ShareService.isRoomServing(session.getString("resumeToken",""))&&
+                !ShareService.isPreparingRoom()){
+                try{
+                    Intent recover=new Intent(this,ShareService.class).setAction(ShareService.ACTION_RECOVER);
+                    if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(recover);
+                    else startService(recover);
+                }catch(RuntimeException refused){
+                    android.util.Log.w("CinemaLive","Remote recovery request failed",refused);
+                }
+            }
             feedback.setText("Intentando recuperar la conexión con la sala…");
             retryButton.setVisibility(View.GONE);
             refresh();
@@ -416,7 +428,8 @@ public final class RemoteControlActivity extends FragmentActivity {
                 String nextIp=NetAddresses.localAddress();
                 String activeToken=getSharedPreferences("session",MODE_PRIVATE)
                     .getString("token","");
-                boolean sameRoom="EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
+                boolean serverReady=ShareService.isRoomServing(activeToken);
+                boolean sameRoom=serverReady&&"EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
                     .getString("status","")) &&
                     ConnectionRecovery.canSwitchHost(endpoint.host,nextIp,
                         activeToken,endpoint.token);
@@ -427,7 +440,9 @@ public final class RemoteControlActivity extends FragmentActivity {
                 reconnectFailures=Math.min(32,reconnectFailures+1);
                 long pause=ConnectionRecovery.delayMs(reconnectFailures);
                 retryAt=System.currentTimeMillis()+pause;
-                String message=sameRoom?
+                String message=!serverReady?
+                    "El servidor de la sala se desconectó. Vuelve a Salas o pulsa Reconectar para recuperarlo.":
+                    sameRoom?
                     "Tu Wi-Fi cambió. Recuperando la sala con una dirección nueva…":
                     nextIp==null?
                     "Sin red local. Activa Wi-Fi o punto de acceso y pulsa Reconectar.":

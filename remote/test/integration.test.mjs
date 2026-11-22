@@ -44,6 +44,25 @@ try{
   }
   check((await call('POST',prefix+'/join',null,{pin})).status===409,
     'max four guest limit bypassed');
+  // Regression 1.7: the broker rejects 33 ICE candidates at once. Android
+  // must submit them in <=32 chunks or the queue stalls indefinitely.
+  const second=viewers[1];
+  const candidateBatch=Array.from({length:33},(_,i)=>({
+    mid:'0',line:0,data:Buffer.from('candidate:'+i+' 1 UDP 123 203.0.113.1 5000 typ srflx').toString('base64')
+  }));
+  check((await call('POST',prefix+'/host/peer',ownerToken,{
+    id:second.peerId,candidates:candidateBatch})).status===413,
+    'broker incorrectly accepted oversize ICE batch');
+  check((await call('POST',prefix+'/host/peer',ownerToken,{
+    id:second.peerId,candidates:candidateBatch.slice(0,32)})).status===200,
+    'first 32-candidate batch rejected');
+  check((await call('POST',prefix+'/host/peer',ownerToken,{
+    id:second.peerId,candidates:candidateBatch.slice(32)})).status===200,
+    'remainder candidate batch rejected');
+  check((await call('GET',prefix+'/guest/poll',second.token)).data.candidates.length===32,
+    'first ICE batch incomplete');
+  check((await call('GET',prefix+'/guest/poll',second.token)).data.candidates.length===1,
+    'queued ICE remainder lost');
   const first=viewers[0];
   check(first.iceServers.some(s=>s.urls.some(u=>u.startsWith('turn:'))),'TURN urls not provided');
   const turn=first.iceServers.find(s=>s.username);

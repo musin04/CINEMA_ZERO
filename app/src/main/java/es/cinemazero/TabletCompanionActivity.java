@@ -125,8 +125,10 @@ public final class TabletCompanionActivity extends Activity {
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest request,
                     android.webkit.WebResourceError error){
-                if(request.isForMainFrame())runOnUiThread(()->hint.setText(
-                    "No se pudo conectar. Comprueba la Wi-Fi y que el Android anfitrión siga activo."));
+                if(request.isForMainFrame())runOnUiThread(()->{
+                    disconnect();
+                    hint.setText("No se pudo conectar. Comprueba la Wi-Fi y que el Android anfitrión siga activo.");
+                });
             }
         });
         companion.setWebChromeClient(new WebChromeClient(){

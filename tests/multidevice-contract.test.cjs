@@ -89,4 +89,54 @@ check(/cz-internal-pcm/.test(html)&&/playLiveInternalPcm\(/.test(html)&&
  'browser has opt-in audio decoder and closes audio on disconnect');
 check(/EXTRA_INTERNAL_AUDIO/.test(host)&&/selectedLiveInternal/.test(main),
  'internal audio consent choice passed through foreground service');
+// NEXUS 2.4: native smartphone remote + owner-authenticated continuity + silent tablet.
+const handset=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
+const server=read('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');
+const room=read('app/src/main/java/es/cinemazero/core/SharedRoom.java');
+const sockets=read('app/src/main/java/es/cinemazero/core/RoomSocketBridge.java');
+check(/android:name="\.RemoteControlActivity"/.test(manifest)&&
+ /android:exported="false"/.test(manifest),'host mobile controller stays internal');
+check(/openEcosystem\(\)/.test(main)&&
+ /RemoteControlActivity\.EXTRA_OWNER_INVITE/.test(main),
+ 'the owner home tile must open actual native controller');
+check(/TvRoomLink\.parse\(invite\)/.test(handset)&&
+ /ownerSecret\.matches\("\[0-9a-f\]\{64\}"\)/.test(handset),
+ 'native host controller verifies LAN and rejects missing owner key');
+check(/X-Cinema-Owner/.test(handset)&&/X-Cinema-Control/.test(handset)&&
+ /room\.access\.isOwner|room\.canControl/.test(server),
+ 'phone remote uses session and owner authorization');
+check(/action\("control","play"/.test(handset)&&
+ /action\("control","pause"/.test(handset)&&/action\("queue","next"/.test(handset),
+ 'phone has actual shared play, pause and next controls');
+check(/private void handoff\(String id\)/.test(handset)&&
+ /post\("\/api\/display",data\)/.test(handset),
+ 'phone can actually designate a connected TV for continuity');
+check(/path\.equals\("\/api\/display\/"/.test(server)&&
+ /room\.selectPrimaryDisplay\(/.test(server),
+ 'server includes owner-protected primary display endpoint');
+check(/device=tv/.test(tv)&&
+ /primaryDisplayId/.test(tv)&&/Math\.abs\(drift\)>1250/.test(tv),
+ 'TV identifies itself, receives selected role and retains clock correction');
+check(/primaryDisplayId/.test(room)&&/deviceRevision/.test(room)&&
+ /deviceRevision!=lastDevices/.test(sockets),
+ 'TV handoff publishes device changes independently of media playhead');
+check(/id="companionIntro"/.test(html)&&
+ /id="companionTitle"/.test(html)&&
+ /id="companionDisplay"/.test(html)&&
+ /id="companionWatchHere"/.test(html),
+ 'tablet companion has now-playing status and explicit watch-here option');
+check(/companion:\['companionIntro','socialSection','queueSection','roomPeople'\]/.test(html)&&
+ /currentScreen==='companion'\)return 'ready'/.test(html),
+ 'second screen keeps chat, queue and presence without local video');
+check(/'device='\+\(currentScreen==='companion'\?'tablet':'browser'\)/.test(html),
+ 'tablet reports an explicit device role');
+check(/if\(currentScreen==='companion'\)\{[\s\S]*?activeSourceId=shared\.source\.id;/.test(html)&&
+ /currentScreen==='companion'&&roomAuthorized/.test(html),
+ 'companion does not download video but may switch to playback explicitly');
+check(/currentRoomUrl\+"&view=companion"/.test(main)&&
+ /!ownerRoomUrl\.equals|Never include the owner's remote-control secret/.test(main),
+ 'tablet invitations must contain guest PIN, never owner credentials');
+check(/versionCode\s+25/.test(gradle)&&
+ /versionName '2\.4\.0'/.test(gradle),
+ 'ecosystem APK version must increase to 2.4.0');
 console.log('PASS multidevice-contract.test.cjs: '+count+' checks');

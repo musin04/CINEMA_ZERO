@@ -287,7 +287,9 @@ public final class ShareService extends Service {
 
     private void startVisibleNotification() { startVisibleNotification(false); }
     private void startVisibleNotification(boolean live) {
-        Intent open = new Intent(this, MainActivity.class);
+        // Return to the existing task instead of creating a duplicate activity.
+        Intent open = new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stopPending = PendingIntent.getService(this, 1,

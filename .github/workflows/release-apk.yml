@@ -95,6 +95,8 @@ jobs:
           else
             gh release create "$RELEASE_TAG" \
               "release/$RELEASE_ASSET" \
+              "release/$RELEASE_ARM64" \
+              "release/$RELEASE_ARM32" \
               "release/SHA256SUMS.txt" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$VERIFIED_SHA" \

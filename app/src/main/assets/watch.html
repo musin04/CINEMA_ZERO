@@ -766,6 +766,7 @@ body.tv-mode{background:#0c1117!important}
 .social-moderation[hidden]{display:none!important}
 .social-moderation strong{color:#cad5de;font-size:12px;margin-right:auto}
 .social-moderation .btn{font-size:11px;min-height:40px}
+.room-shortcuts{flex-wrap:wrap}
 .social-watch-bar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;flex-basis:100%;
  padding-top:11px;border-top:1px solid #303d49;margin-top:3px}
 .social-watch-bar .social-react{min-width:39px;min-height:39px;font-size:18px;border-radius:9px}
@@ -1012,6 +1013,7 @@ const el=id=>document.getElementById(id);
    button.tabIndex=destination===screen?0:-1;
   }
   currentScreen=screen;
+  if(screen==='party'){unreadSocial=0;el('openParty').textContent='▤ Mi sala'}
   try{window.sessionStorage?.setItem('cz_view_'+token,screen)}catch(e){}
   if(window.scrollTo)window.scrollTo({top:0,behavior:'instant'});
  }
@@ -1050,6 +1052,7 @@ let roomAuthorized=false,isHost=false,playerInitialized=false,joinAttemptInProgr
 let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
 let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
 let diagOpen=false,frameSample=null;
+let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false;
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
 let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
@@ -1059,6 +1062,109 @@ let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 function roomControlsAllowed(){
  return isHost||!lastState||lastState.guestControls!==false;
 }
+
+/** The server broadcasts social updates inside the authenticated room snapshot. */
+function renderSocial(shared){
+ if(!shared||!shared.social||!Array.isArray(shared.social.events))return;
+ const state=shared.social,revision=Number(state.revision),enabled=state.enabled!==false;
+ el('socialLiveChip').textContent=enabled?'● Disponible':'○ En pausa';
+ el('socialModeration').hidden=!isHost;
+ el('socialToggle').textContent=enabled?'Pausar chat y reacciones':'Activar chat y reacciones';
+ el('socialText').disabled=!enabled;
+ el('socialSend').disabled=!enabled;
+ for(const id of Object.keys(socialReactions))el(id).disabled=!enabled;
+ if(socialRevisionSeen===revision)return;
+ const events=state.events.filter(item=>item&&Number.isSafeInteger(item.id));
+ const chats=events.filter(item=>item.kind==='chat').slice(-32);
+ const feed=el('socialFeed');
+ if(chats.length===0){
+  const empty=document.createElement('p');empty.className='social-empty';
+  empty.textContent='La conversación empieza cuando alguien escribe.';
+  feed.replaceChildren(empty);
+ }else{
+  const rows=chats.map(item=>{
+   const row=document.createElement('div');row.className='social-message';
+   const who=document.createElement('div');who.className='social-message-meta';
+   who.textContent=String(item.name||'Invitado').slice(0,28);
+   const body=document.createElement('div');body.className='social-message-body';
+   // Inert plain text, never HTML from participants.
+   body.textContent=String(item.text||'').slice(0,240);
+   row.append(who,body);return row;
+  });
+  feed.replaceChildren(...rows);
+  feed.scrollTop=feed.scrollHeight;
+ }
+ if(socialRevisionSeen>=0){
+  const incoming=events.filter(item=>item.id>socialEventSeen);
+  const reaction=incoming.filter(item=>item.kind==='reaction').slice(-1)[0];
+  if(reaction)el('socialPulse').textContent=String(reaction.text)+' · '+
+    String(reaction.name||'Invitado').slice(0,28);
+  if(currentScreen!=='party'){
+   unreadSocial=Math.min(99,unreadSocial+incoming.filter(item=>item.kind==='chat').length);
+   if(unreadSocial>0)el('openParty').textContent='▤ Mi sala · '+unreadSocial+' nuevos';
+  }
+ }
+ socialRevisionSeen=revision;
+ socialEventSeen=Math.max(socialEventSeen,0,...events.map(item=>item.id));
+}
+async function sendSocial(kind,value){
+ if(!roomAuthorized){el('socialStatus').textContent='Primero entra con tu PIN.';return;}
+ if(socialSending)return;
+ const text=String(value||'').trim();
+ if(kind==='chat'&&(text.length===0||text.length>160))return;
+ socialSending=true;
+ try{
+  await sendPresence(true); // Bind our participant identity to the PIN session first.
+  const response=await fetch('/api/social/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
+   body:new URLSearchParams({action:'send',id:presenceId,kind,text}),
+   credentials:'same-origin',cache:'no-store'
+  });
+  if(!response.ok){
+   if(response.status===429)throw Error('Demasiado rápido. Prueba otra vez.');
+   if(response.status===403)throw Error('Chat pausado o tu sesión todavía no está lista.');
+   throw Error('No se pudo enviar ('+response.status+').');
+  }
+  renderSocial(await response.json());
+  if(kind==='chat')el('socialText').value='';
+  el('socialStatus').textContent=kind==='chat'?'Mensaje compartido':'Reacción enviada';
+ }catch(error){el('socialStatus').textContent=String(error.message||error)}
+ finally{socialSending=false}
+}
+async function moderateSocial(action){
+ if(!roomAuthorized||!isHost)return;
+ try{
+  const response=await fetch('/api/social/'+token,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+    'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},
+   body:new URLSearchParams({action}),credentials:'same-origin',cache:'no-store'
+  });
+  if(!response.ok)throw Error('No autorizado ('+response.status+')');
+  const state=await response.json();
+  renderSocial(state);
+  if(lastState)lastState.social=state.social;
+  el('socialStatus').textContent=action==='clear'?'Mensajes vaciados':
+   action==='enable'?'Conversación activada':'Conversación en pausa';
+ }catch(error){el('socialStatus').textContent=String(error.message||error)}
+}
+const socialReactions={
+ reactWatchHeart:'❤️',reactWatchLaugh:'😂',reactWatchClap:'👏',
+ reactWatchWow:'😮',reactWatchFire:'🔥',
+ reactPartyHeart:'❤️',reactPartyLaugh:'😂',reactPartyClap:'👏',
+ reactPartyWow:'😮',reactPartyFire:'🔥'
+};
+for(const [id,emoji] of Object.entries(socialReactions))
+ el(id).onclick=()=>sendSocial('reaction',emoji);
+el('socialForm').onsubmit=event=>{
+ if(event&&typeof event.preventDefault==='function')event.preventDefault();
+ return sendSocial('chat',el('socialText').value);
+};
+el('socialToggle').onclick=()=>moderateSocial(lastState?.social?.enabled===false?'enable':'disable');
+el('socialClear').onclick=()=>{
+ if(typeof window.confirm==='function'&&!window.confirm('¿Borrar el chat de esta sesión?'))return;
+ return moderateSocial('clear');
+};
 function renderPeople(shared){
  const people=Array.isArray(shared.participants)?shared.participants:[];
  el('participants').textContent=people.length?people.map(p=>
@@ -2007,6 +2113,8 @@ video.onerror=()=>{if(!isYouTube)setMediaError('Este dispositivo no puede decodi
 
 async function apply(shared,force=false){
  if(!shared||!Number.isFinite(shared.position))return;
+ // Chat may advance without changing the authoritative playback revision.
+ renderSocial(shared);
  // Ignore responses from older polling requests or before END was committed.
  // Never replace the known authoritative state with an earlier revision.
  if(Number.isSafeInteger(shared.revision)&&shared.revision<lastRevision)return;

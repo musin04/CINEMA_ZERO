@@ -1735,10 +1735,11 @@ public final class MainActivity extends Activity {
                         throw new IOException("Preparación cancelada al salir");
                     dest.write(data, 0, n);
                 }
-                localPath = target.getAbsolutePath();
-                localTitle = "Demostración CINEMA ZERO";
                 ui.post(() -> {
                     if(isFinishing()||isDestroyed()){target.delete();return;}
+                    // Never publish a partially copied video to UI state.
+                    localPath = target.getAbsolutePath();
+                    localTitle = "Demostración CINEMA ZERO";
                     localMp4NeedsAdaptation=false;
                     urlInput.setText("");
                     showSourcePicker(0);

@@ -272,8 +272,14 @@ public final class ShareService extends Service {
                 // Rejoining clients reauthenticate with their existing private invitation PIN.
                 getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putBoolean("resumeRoom",true)
-                    .putInt("recoveryAttempts",0)
-                    .putLong("recoveryWindowStarted",0L)
+                    // A successful socket bind during an automatic recovery is
+                    // NOT proof of process stability. Preserve the retry budget
+                    // in case Android immediately restarts a crashing process.
+                    // Only an explicit fresh start resets the budget.
+                    .putInt("recoveryAttempts",recovering?
+                        previous.getInt("recoveryAttempts",0):0)
+                    .putLong("recoveryWindowStarted",recovering?
+                        previous.getLong("recoveryWindowStarted",0L):0L)
                     .putString("resumeKind",kind)
                     .putString("resumePath",path==null?"":path)
                     .putString("resumeTitle",title==null?"":title)

@@ -124,6 +124,19 @@ public final class RoomAccess {
         return peers==null?java.util.Collections.emptySet():
             new java.util.LinkedHashSet<>(peers);
     }
+    /**
+     * Social messages are bound to the actual authenticated session, not a client-
+     * supplied identity. Returns a server-only key for per-session rate limiting.
+     */
+    public synchronized String requireParticipant(String rawCookie,String id){
+        if(id==null||!id.matches("[A-Za-z0-9_-]{12,64}"))
+            throw new SecurityException("Identidad inválida");
+        prune(System.currentTimeMillis());
+        String token=sessionToken(rawCookie);
+        if(token==null||!token.equals(participantSessions.get(id)))
+            throw new SecurityException("Primero conecta tu dispositivo a la sala");
+        return token;
+    }
     public synchronized boolean hasParticipant(String id){
         return participantSessions.containsKey(id);
     }

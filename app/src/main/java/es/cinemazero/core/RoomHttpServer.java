@@ -259,6 +259,11 @@ public final class RoomHttpServer implements AutoCloseable {
                         if(!validLiveId(query.get("id"))){
                             respondText(output,400,"Bad Request","Participante inválido");return;
                         }
+                        try{
+                            room.access.requireLivePeer(headers.get("cookie"),query.get("id"));
+                        }catch(SecurityException denied){
+                            respondText(output,403,"Forbidden","Este directo pertenece a otra sesión");return;
+                        }
                         json=bridge==null?"{\"active\":false}":bridge.poll(query.get("id"));
                     }else json=bridge==null?"{\"active\":false,\"audio\":\"off\"}":bridge.statusJson();
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
@@ -285,6 +290,7 @@ public final class RoomHttpServer implements AutoCloseable {
                                 throw new IllegalArgumentException("SDP inválido");
                             bridge.offer(id,sdp);
                         }else if("ice".equals(action)){
+                            room.access.requireLivePeer(headers.get("cookie"),id);
                             String mid=form.getOrDefault("mid","");
                             if(!mid.matches("[a-zA-Z0-9_-]{0,16}"))
                                 throw new IllegalArgumentException("MID inválido");
@@ -292,11 +298,14 @@ public final class RoomHttpServer implements AutoCloseable {
                             if(line<0||line>32)throw new IllegalArgumentException("MLine inválido");
                             bridge.candidate(id,mid,line,decodeLive(form.get("data"),2048));
                         }else if("leave".equals(action)){
+                            room.access.requireLivePeer(headers.get("cookie"),id);
                             bridge.leave(id);room.access.removeLivePeer(headers.get("cookie"),id);
                         }
                         else throw new IllegalArgumentException("Acción inválida");
                         respondBytes(output,200,"OK","application/json",
                             "{\"ok\":true}".getBytes(StandardCharsets.UTF_8),false);
+                    }catch(SecurityException denied){
+                        respondText(output,403,"Forbidden","Receptor LIVE no autorizado");return;
                     }catch(IllegalArgumentException invalid){
                         respondText(output,400,"Bad Request","Señalización rechazada");return;
                     }catch(IllegalStateException busy){

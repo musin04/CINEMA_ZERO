@@ -2186,7 +2186,9 @@ function leaveLive(send=true){
   document.exitFullscreen().catch(()=>{});
  liveClearTheater();
  // A later LIVE session must never inherit the previous crop or rotation.
- liveRotation=0;liveFrame.classList.remove('manual-rotate','cover');
+ liveRotation=0;
+ liveFrame.classList.remove('manual-rotate');
+ liveFrame.classList.remove('cover');
  el('liveRotate').textContent='↻ Girar 90°';
  el('liveRotate').setAttribute('aria-pressed','false');
  el('liveFit').textContent='▣ Rellenar (recorta)';

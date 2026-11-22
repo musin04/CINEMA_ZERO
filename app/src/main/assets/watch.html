@@ -2044,10 +2044,10 @@ async function joinLive(automatic=false){
   liveState('Este navegador no permite recibir WebRTC. Actualiza Chrome o Android System WebView.');return;
  }
  liveJoining=true;
- liveVideo.muted=automatic; // Browser-safe first picture; never force guest audio.
+ liveVideo.muted=true; // Always paint video muted first, including manual reentry.
  livePeerId='live'+Date.now().toString(36)+Math.random().toString(36).slice(2,16);
  const attempt=++liveGeneration,previousLeave=liveLeavePending;
- if(!automatic)enableLiveAudio();
+ // Audio becomes available only after a separate explicit receiver tap.
  liveAudioNextAt=0;
  liveAnswerSet=false;liveOfferAccepted=false;livePendingLocal=[];livePendingRemote=[];
  const id=livePeerId;
@@ -2057,7 +2057,7 @@ async function joinLive(automatic=false){
  livePc=pc;
  const current=()=>liveGeneration===attempt&&livePc===pc&&livePeerId===id;
  liveJoinStartedAt=Date.now();liveReceivedFirstFrame=false;liveMissingFrameWarned=false;
- el('liveJoin').textContent=automatic?'🔊 Activar sonido':'▶ Activar vídeo/audio';
+ el('liveJoin').textContent='🔊 Activar sonido';
  el('liveLeave').hidden=false;liveState('Negociando conexión local…');
  pc.addTransceiver('video',{direction:'recvonly'});
  pc.addTransceiver('audio',{direction:'recvonly'});

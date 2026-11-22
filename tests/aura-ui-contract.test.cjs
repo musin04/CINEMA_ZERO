@@ -14,7 +14,7 @@ const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
 const banner=read('app/src/main/res/drawable/cinema_tv_banner.xml');
 const gradle=read('app/build.gradle');
 
-assert.match(gradle,/versionCode\s+32/);
+assert.match(gradle,/versionCode\\s+33/);
 assert.match(gradle,/versionName '3\.1\.1'/);
 for(const token of [
  'CZ_BG=0xff0C0718','CZ_SURFACE=0xff19112B','CZ_ACCENT=0xffB95BFA',

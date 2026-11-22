@@ -250,7 +250,11 @@ public final class RemoteControlActivity extends Activity {
         HttpURLConnection c=connection("/api/state",false);
         try{
             int code=c.getResponseCode();
-            if(code==401){cookie="";join();return state();}
+            if(code==401){
+                // Rejoin on the next poll instead of recursively retrying forever.
+                cookie="";
+                throw new IOException("Sesión caducada: reconectando de forma segura");
+            }
             if(code!=200)throw new IOException("Estado HTTP "+code);
             return new JSONObject(read(c,65536));
         }finally{c.disconnect();}

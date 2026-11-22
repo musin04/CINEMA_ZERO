@@ -184,11 +184,11 @@ public final class RemoteControlActivity extends FragmentActivity {
         add(page,back,17);back.setOnClickListener(v->finish());
         TextView kicker=text("AURA 3.1 · DISPOSITIVOS",11,ACCENT,true);
         kicker.setLetterSpacing(.10f);add(page,kicker,2);
-        add(page,text("Dispositivos",28,TEXT,true),4);
-        add(page,text("Elige dónde reproducir el contenido. Solo se muestran receptores compatibles detectados.",13,MUTED,false),15);
+        add(page,text("Mando de mi sala",28,TEXT,true),4);
+        add(page,text("Primero pulsa Reproducir para empezar la película. Puedes permitir que tus invitados controlen la reproducción. Conectar TV es opcional.",13,MUTED,false),15);
         LinearLayout room=group(page);
         roomPanel=room;
-        add(room,text("REPRODUCCIÓN SINCRONIZADA",11,ACCENT,true),4);
+        add(room,text("PASO 1 · REPRODUCIR EN TODOS",11,ACCENT,true),4);
         headline=text("Conectando con tu sala…",20,TEXT,true);add(room,headline,2);
         stateText=text("Verificando acceso privado…",13,GREEN,false);add(room,stateText,5);
         positionText=text("00:00",30,TEXT,true);
@@ -198,7 +198,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         pair(room,playButton,pauseButton);
         playButton.setOnClickListener(v->action("control","play",0,""));
         pauseButton.setOnClickListener(v->action("control","pause",0,""));
-        guestPermissionInfo=text("La reproducción está controlada por el anfitrión.",12,MUTED,false);
+        guestPermissionInfo=text("Solo tú controlas la película. Si quieres, permite que tus invitados también puedan pulsar Play y Pausa.",12,MUTED,false);
         add(room,guestPermissionInfo,6);
         guestPermissionButton=button("Permitir controles de invitados",false);
         guestPermissionButton.setEnabled(false);
@@ -214,7 +214,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         nextButton.setOnClickListener(v->action("queue","next",0,""));
         LinearLayout screens=group(page);
         screensPanel=screens;
-        add(screens,text("PANTALLAS DISPONIBLES",11,ACCENT,true),2);
+        add(screens,text("PASO 2 · ELEGIR PANTALLA (OPCIONAL)",11,ACCENT,true),2);
         add(screens,text("Enviar a un dispositivo",22,TEXT,true),4);
         primaryText=text("Buscando televisiones conectadas…",13,MUTED,false);
         add(screens,primaryText,9);
@@ -260,12 +260,14 @@ public final class RemoteControlActivity extends FragmentActivity {
         });
         deviceCount=text("Dispositivos: esperando…",13,MUTED,false);
         add(secondary,deviceCount,0);
-        // Front-load discovered screens, then their Cast selector; playback and
-        // companion controls remain intact in the next scroll region.
+        // Beginner-first order: playback/guest permissions ABOVE optional TVs,
+        // Cast, and companion features. Preserve the actual Media3/Cast widgets.
+        page.removeView(room);
+        page.addView(room,Math.min(4,page.getChildCount()));
         page.removeView(screens);
-        page.addView(screens,Math.min(4,page.getChildCount()));
+        page.addView(screens,Math.min(5,page.getChildCount()));
         page.removeView(cast);
-        page.addView(cast,Math.min(5,page.getChildCount()));
+        page.addView(cast,Math.min(6,page.getChildCount()));
 
         recoveryPanel=group(page);
         recoveryPanel.setVisibility(View.GONE);

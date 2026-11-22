@@ -1,0 +1,63 @@
+import es.cinemazero.core.RoomHttpServer;
+import es.cinemazero.core.SharedRoom;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/** Real JVM socket and credential regression for host process recovery. */
+public final class RoomRecoveryTest {
+    private static void check(boolean condition,String message) {
+        if(!condition)throw new AssertionError(message);
+    }
+    private static void rejects(Runnable job,String reason) {
+        try { job.run();throw new AssertionError("Accepted invalid "+reason); }
+        catch(IllegalArgumentException expected) { /* fail closed */ }
+    }
+    public static void main(String[] args)throws Exception {
+        File source=File.createTempFile("cinema-recovery-", ".mp4");
+        try {
+            try(FileOutputStream out=new FileOutputStream(source)) {
+                out.write(new byte[]{0,0,0,1});
+            }
+            SharedRoom first=new SharedRoom("Pantalla",source,null);
+            String oldCookie=first.access.join(first.access.pin,"127.0.0.1");
+            check(first.access.authenticated("cz_session="+oldCookie),
+                "First room failed to authenticate its cookie");
+            SharedRoom restored=new SharedRoom("Pantalla",source,null,
+                first.token,first.access.pin,first.access.ownerSecret);
+            check(first.token.equals(restored.token),"Guest room URL must survive restart");
+            check(first.access.pin.equals(restored.access.pin),"Guest PIN must survive restart");
+            check(first.access.ownerSecret.equals(restored.access.ownerSecret),
+                "Owner must keep the same secret");
+            check(!restored.access.authenticated("cz_session="+oldCookie),
+                "Old cookie cannot silently survive a process restart");
+            String resumedCookie=restored.access.join(restored.access.pin,"127.0.0.1");
+            check(restored.access.authenticated("cz_session="+resumedCookie),
+                "Guest must rejoin with the unchanged private PIN");
+            RoomHttpServer server=new RoomHttpServer(restored,0,
+                "<!doctype html><html><body>OK</body></html>");
+            check(!server.isServing(),"Not started cannot claim to be serving");
+            try {
+                server.start();
+                check(server.isServing(),"Bound room socket must be visible");
+                HttpURLConnection probe=(HttpURLConnection)new URL(
+                    "http://127.0.0.1:"+server.port()+"/room/"+restored.token).openConnection();
+                try {
+                    probe.setConnectTimeout(2500);
+                    probe.setReadTimeout(2500);
+                    probe.setRequestMethod("HEAD");
+                    check(probe.getResponseCode()==200,"Local browser URL must answer HEAD");
+                } finally {probe.disconnect();}
+            } finally {server.close();}
+            check(!server.isServing(),"Closed socket must not show an active room");
+            rejects(()->new SharedRoom("X",source,null,"bad",
+                first.access.pin,first.access.ownerSecret),"routing token");
+            rejects(()->new SharedRoom("X",source,null,first.token,
+                "wrong",first.access.ownerSecret),"PIN");
+            rejects(()->new SharedRoom("X",source,null,first.token,
+                first.access.pin,"invalid"),"owner secret");
+            System.out.println("PASS RoomRecoveryTest: credential continuity, cookie revocation, real HEAD and socket lifecycle");
+        } finally {source.delete();}
+    }
+}

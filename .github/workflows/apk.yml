@@ -1,9 +1,17 @@
 name: CINEMA ZERO | Android CI
+# For a working PR branch, GitHub previously ran this expensive Android CI
+# TWICE on each commit: once as push(fix/**) and once as pull_request(main).
+# The branch push has no useful extra coverage and burns runner quota.
+# Run CI exactly once on PR changes; build on main merges; allow explicit runs.
 on:
   push:
-    branches: [main, master, feat/**, fix/**]
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
   workflow_dispatch:
 permissions:
   contents: read

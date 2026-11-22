@@ -1358,7 +1358,7 @@ let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
 let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
 let liveGeneration=0,liveLeavePending=Promise.resolve(),liveReconnectTimer=null;
-let liveStatusBusy=false;
+let liveStatusBusy=false,liveSessionId='';
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let liveWasActive=false,liveAutoOpened=false,liveAutoAttempts=0,liveAutoRetryAt=0,liveJoining=false;
 let liveOptedOut=saved('cz_live_optout_'+token)==='1',liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
@@ -1919,11 +1919,21 @@ async function refreshLiveStatus(){
   const response=await fetch('/api/live/'+token,{cache:'no-store'});
   if(!response.ok)return;
   const info=await response.json();liveInfo=info;
+  const nextSession=typeof info.session==='string'?info.session:'';
+  const sessionReplaced=!!nextSession&&!!liveSessionId&&
+   nextSession!==liveSessionId;
+  if(sessionReplaced){
+   if(livePc)leaveLive(false);
+   liveAutoAttempts=0;liveAutoRetryAt=0;liveAutoOpened=false;
+   liveState('El anfitrión ha reiniciado LIVE. Conectando a la nueva emisión…');
+  }
+  if(nextSession)liveSessionId=nextSession;
   const wasLive=liveWasActive;
   liveWasActive=!!info.active;
   el('liveSection').hidden=!info.active;
   el('liveStandby').hidden=!!info.active;
   if(!info.active){
+   liveSessionId='';
    liveAutoAttempts=0;liveAutoOpened=false;liveAutoRetryAt=0;liveOptedOut=false;
    remember('cz_live_optout_'+token,'0');
    if(livePc)leaveLive(false);
@@ -1982,6 +1992,14 @@ async function pollLive(){
  try{
   const response=await fetch('/api/live/'+token+'?op=poll&id='+encodeURIComponent(id),
    {cache:'no-store'});
+  if(response.status===403||response.status===409){
+   if(current()){
+    leaveLive(false);
+    liveAutoRetryAt=Date.now()+900;
+    liveState('El anfitrión cambió la emisión. Recuperando la conexión…');
+   }
+   return;
+  }
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
   if(!current())return;

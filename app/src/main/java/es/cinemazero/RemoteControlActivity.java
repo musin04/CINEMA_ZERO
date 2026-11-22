@@ -192,6 +192,16 @@ public final class RemoteControlActivity extends FragmentActivity {
         add(fallback,text("No se pudo abrir el mando",23,TEXT,true),12);
         add(fallback,text("La sala y tu pantalla compartida no se han cerrado. Vuelve a Salas y reintenta. No hace falta cerrar la aplicación.",14,MUTED,false),12);
         add(fallback,text("Diagnóstico: "+diagnostic,12,MUTED,false),10);
+        final String detail=diagnostic;
+        Button copy=button("Copiar diagnóstico del error",false);
+        add(fallback,copy,8);
+        copy.setOnClickListener(v->{
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)
+                getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard!=null)clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                "CINEMA ZERO · diagnóstico del mando",detail));
+            Toast.makeText(this,"Diagnóstico copiado",Toast.LENGTH_SHORT).show();
+        });
         Button back=button("← Volver a Salas",true);
         add(fallback,back,10);
         back.setOnClickListener(v->finish());

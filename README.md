@@ -1,3 +1,13 @@
+# CINEMA ZERO NEXUS 1.5.0 — CANDIDATA
+
+Esta versión amplía NEXUS 1.4.0 con conversión local MP4 H.264/AAC para MKV/MPEG-TS, captura opcional del audio que Android permite retransmitir mediante un canal WebRTC experimental, receptor Android TV con YouTube oficial/LIVE por WebView integrado y corrección del cierre mDNS.
+
+**Estado:** integración en revisión y pruebas CI; no significa que estén completadas las pruebas físicas. El canal de audio PCM/SCTP no es una pista RTP sincronizada, el receptor TV para YouTube/LIVE no es enteramente nativo y **no existe aún infraestructura pública STUN/TURN ni señalización inter-red operativa**. No hay promesa de extraer audio/vídeo de contenidos protegidos.
+
+Documentación de cambios, restricciones y lista de pruebas: [Iteración 1.5 candidata](docs/NEXUS_1_5_CANDIDATE.md).
+
+---
+
 # CINEMA ZERO NEXUS 1.4.0
 
 **Edición NEXUS:** películas en sala privada con WebSocket, cola compartida, Media3, YouTube oficial, Live Share LAN, Android TV y un motor de formatos ampliado.

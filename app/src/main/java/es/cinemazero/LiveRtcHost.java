@@ -55,12 +55,11 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         catch(java.util.concurrent.RejectedExecutionException stopped){}
     }
     private DisplayManager displayManager;
-    private boolean projectionSizeReported=false;
     private final DisplayManager.DisplayListener displayListener=new DisplayManager.DisplayListener(){
         @Override public void onDisplayAdded(int id){}
         @Override public void onDisplayRemoved(int id){}
         @Override public void onDisplayChanged(int id){
-            if(id!=Display.DEFAULT_DISPLAY||projectionSizeReported||closed)return;
+            if(id!=Display.DEFAULT_DISPLAY||closed)return;
             refreshDisplayCapture();
         }
     };
@@ -130,7 +129,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     }
 
     private void refreshDisplayCapture(){
-        if(closed||projectionSizeReported)return;
+        if(closed)return;
         WindowManager wm=(WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
         if(wm==null)return;
         Point size=new Point();
@@ -159,7 +158,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                     // smaller than the entire display. Never force full-screen pixels.
                     resizeHandler.post(()->{
                         if(closed)return;
-                        projectionSizeReported=true;
+                        // Content changes and display rotations share one serial resize worker.
                         queueResize(newWidth,newHeight);
                     });
                 }

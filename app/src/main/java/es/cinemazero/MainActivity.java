@@ -68,8 +68,9 @@ public final class MainActivity extends Activity {
     private TextView[] navigationTabs;
     private ScrollView navigationScroll;
     private TextView headerStatus,homeStatus,sessionSummary;
-    private LinearLayout[] sessionSteps;
-    private TextView[] sessionTabs;
+    private LinearLayout[] sessionSteps,sourcePickerPanels;
+    private TextView[] sessionTabs,sourcePickerTabs;
+    private int sourcePickerMode=0;
     private int currentTab=0,currentSessionStep=0;
     private static final String[] MAIN_AREAS={"Inicio","Mi sesión","En directo","Más"};
 
@@ -134,7 +135,7 @@ public final class MainActivity extends Activity {
                     urlInput.setText(candidate);
                     chosenText.setText("✓ Enlace recibido desde Compartir · "+
                         FormatSupport.label(FormatSupport.detect(candidate)));
-                    showTab(1);return;
+                    showSourcePicker(1);showSession(0);return;
                 }
             }
             if(Build.VERSION.SDK_INT>=33)
@@ -152,13 +153,13 @@ public final class MainActivity extends Activity {
                     urlInput.setText(raw);
                     chosenText.setText("✓ Enlace multimedia abierto · "+
                         FormatSupport.label(FormatSupport.detect(raw)));
-                    showTab(1);return;
+                    showSourcePicker(1);showSession(0);return;
                 }
             }catch(IllegalArgumentException invalid){
                 chosenText.setText("Enlace externo rechazado: "+invalid.getMessage());return;
             }
         }else if("content".equalsIgnoreCase(scheme)||"file".equalsIgnoreCase(scheme)){
-            showTab(1);
+            showSourcePicker(0);showSession(0);
             importMediaUri(incoming);
             return;
         }
@@ -282,6 +283,20 @@ public final class MainActivity extends Activity {
         getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("sessionStep",step).apply();
     }
     private void showSession(int step){showTab(1);showSessionStep(step);}
+    /** The picker makes only one source visible and marks the selected mode. */
+    private void showSourcePicker(int mode){
+        if(sourcePickerPanels==null||mode<0||mode>1)return;
+        sourcePickerMode=mode;
+        for(int i=0;i<2;i++){
+            boolean active=i==mode;
+            sourcePickerPanels[i].setVisibility(active?View.VISIBLE:View.GONE);
+            sourcePickerTabs[i].setSelected(active);
+            sourcePickerTabs[i].setTextColor(active?CZ_PRIMARY_INK:CZ_TEXT);
+            sourcePickerTabs[i].setBackground(rounded(active?CZ_ACCENT:CZ_RAISED,
+                active?CZ_ACCENT:CZ_BORDER_SOFT,11));
+        }
+        getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("sourceMode",mode).apply();
+    }
     /** Reuse the existing widgets: their event listeners and state never get copied. */
     private void moveControl(LinearLayout target,View control){
         android.view.ViewGroup previous=(android.view.ViewGroup)control.getParent();
@@ -336,7 +351,7 @@ public final class MainActivity extends Activity {
     }
     private void updateSourceMode() {
         if (sourceMode == null || urlInput == null) return;
-        String raw = urlInput.getText().toString().trim();
+        String raw = sourcePickerMode==1?urlInput.getText().toString().trim():"";
         String label;
         if (raw.isEmpty()) label = localPath == null ? "○  ESPERANDO TU VÍDEO" : "●  "+FormatSupport.label(FormatSupport.detect(localPath))+"  ·  ORIGINAL IMPORTADO";
         else {
@@ -468,7 +483,8 @@ public final class MainActivity extends Activity {
         addButton(content,demo,false);
         demo.setOnClickListener(v->loadDemo());
         gap(content,17);
-        content.addView(kicker("O PEGA UN ENLACE ONLINE"));
+        TextView onlineLabel=kicker("ENLACE ONLINE");
+        content.addView(onlineLabel);
         urlInput=new EditText(this);
         urlInput.setTextSize(14);
         urlInput.setTextColor(CZ_TEXT);
@@ -501,7 +517,8 @@ public final class MainActivity extends Activity {
         addButton(content,ytExample,false);
         ytExample.setOnClickListener(v -> {
             urlInput.setText("https://www.youtube.com/watch?v=M7lc1UVf-VE");
-            chosenText.setText("✓ Enlace oficial preparado. Pulsa Iniciar emisión.");
+            showSourcePicker(1);
+            chosenText.setText("✓ Ejemplo oficial preparado.");
             updateSourceMode();
         });
         // Secondary media tools live behind a disclosure, not in the main flow.
@@ -522,7 +539,38 @@ public final class MainActivity extends Activity {
             toolsDrawer.setVisibility(open?View.VISIBLE:View.GONE);
             toolsToggle.setText(open?"⌃  Ocultar herramientas":"⚙  Más herramientas de contenido");
         });
-        content.addView(text("YouTube usa el reproductor oficial, con anuncios cuando correspondan. El archivo original siempre se conserva.",12,CZ_MUTED));
+        content.addView(text("YouTube utiliza su reproductor oficial. Los archivos originales nunca se modifican.",12,CZ_MUTED));
+        // One choice at a time: long link forms no longer sit under local import controls.
+        LinearLayout sourceSwitch=new LinearLayout(this);
+        sourceSwitch.setOrientation(LinearLayout.HORIZONTAL);
+        sourceSwitch.setPadding(dp(4),dp(4),dp(4),dp(4));
+        sourceSwitch.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,13));
+        sourcePickerPanels=new LinearLayout[2];
+        sourcePickerTabs=new TextView[2];
+        String[] sourceLabels={"▣  Archivo del móvil","↗  Enlace online"};
+        for(int i=0;i<2;i++){
+            final int choice=i;
+            TextView tab=text(sourceLabels[i],12,CZ_TEXT);
+            tab.setGravity(Gravity.CENTER);
+            tab.setMinHeight(dp(48));tab.setClickable(true);tab.setFocusable(true);
+            tab.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(49),1);
+            p.setMargins(dp(2),0,dp(2),0);
+            sourceSwitch.addView(tab,p);
+            sourcePickerTabs[i]=tab;
+            tab.setOnClickListener(v->showSourcePicker(choice));
+            sourcePickerPanels[i]=new LinearLayout(this);
+            sourcePickerPanels[i].setOrientation(LinearLayout.VERTICAL);
+        }
+        content.addView(sourceSwitch,3);
+        content.addView(sourcePickerPanels[0],4);
+        content.addView(sourcePickerPanels[1],5);
+        for(View view:new View[]{chosenText,browseButton,cancelImportButton})
+            moveControl(sourcePickerPanels[0],view);
+        for(View view:new View[]{onlineLabel,urlInput,sourceMode})
+            moveControl(sourcePickerPanels[1],view);
+        showSourcePicker(getSharedPreferences("ui",MODE_PRIVATE).getInt("sourceMode",
+            urlInput.getText().length()>0?1:0));
 
         LinearLayout net=panel(optionsPage);
         net.addView(kicker("02  /  CONEXIÓN LOCAL"));
@@ -1277,7 +1325,7 @@ public final class MainActivity extends Activity {
 
     private void startRoom() {
         if(importing||converting) { Toast.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
-        if(localPath!=null&&urlInput.getText().toString().trim().isEmpty()&&!shareOriginalOnce){
+        if(sourcePickerMode==0&&localPath!=null&&!shareOriginalOnce){
             FormatSupport.Kind kind=FormatSupport.detect(localPath);
             if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS)
                &&!localPath.equals(failedConversionSource)){
@@ -1311,7 +1359,7 @@ public final class MainActivity extends Activity {
                   "YouTube requiere Internet compartido para cada invitado",
                   Toast.LENGTH_LONG).show();
             }
-        } else if (localPath != null && new File(localPath).isFile()) {
+        } else if (sourcePickerMode==0 && localPath != null && new File(localPath).isFile()) {
             FormatSupport.Kind localKind=FormatSupport.detect(localPath);
             if(!FormatSupport.nativePreviewCandidate(localKind)){
                 statusText.setText("Formato local no compatible con Media3.");
@@ -1321,7 +1369,9 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this,"Los receptores Android Media3 pueden abrir este archivo; algunos navegadores no. Comprueba los códecs.",Toast.LENGTH_LONG).show();
             kind = "file"; path = localPath; title = localTitle;
         } else {
-            statusText.setText("Selecciona un vídeo compatible o pega una URL HTTPS directa."); return;
+            statusText.setText("Elige un archivo o añade un enlace antes de iniciar.");
+            chosenText.setText("Selecciona primero el contenido de la sesión.");
+            showSession(0);return;
         }
         String customName=roomNameInput==null?"":roomNameInput.getText().toString().trim();
         if(!customName.isEmpty())title=customName;

@@ -708,6 +708,25 @@ body.tv-mode{background:#0c1117!important}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* NEXUS 2.1 IA: four destinations, combined party hub, film-first shortcuts. */
+.cz-nav{grid-template-columns:repeat(4,minmax(0,1fr));max-width:760px;margin-inline:auto}
+.room-shortcuts{display:flex;justify-content:space-between;align-items:center;gap:16px;
+ margin:13px 0 20px;padding:15px 17px;border-radius:13px;
+ background:#171f29;border:1px solid #303c49}
+.room-shortcuts strong{font-size:15px;color:#f1f5f8}
+.room-shortcuts p{font-size:12px;margin:4px 0 0;color:#aab9c7;max-width:450px}
+.room-shortcut-actions{display:flex;flex-wrap:wrap;gap:8px}
+.room-shortcut-actions .btn{min-height:43px;white-space:nowrap}
+.queue-section,.room-people{margin:0 0 13px!important}
+@media(min-width:900px){.room-shortcuts{padding:17px 20px}}
+@media(max-width:730px){
+ .room-shortcuts{align-items:stretch;flex-direction:column;gap:9px;margin:10px 0 14px;padding:13px}
+ .room-shortcut-actions{display:grid;grid-template-columns:1fr 1fr}
+ .room-shortcut-actions .btn{min-width:0;font-size:11px;padding:9px 6px}
+ .cz-nav{max-width:none}
+}
+
 </style>
 </head>
 <body>
@@ -881,13 +900,16 @@ let activeSourceId=Number('__SOURCE_ID__'),sourceGeneration=0,lastQueueFingerpri
 const el=id=>document.getElementById(id);
  // Tabs only change visibility. All media/signaling remains mounted.
  const czScreens={
-  player:['stage'],live:['liveStandby','liveSection'],queue:['queueSection'],
-  people:['roomPeople'],info:['statsSection','diagPanel','diagLauncher','infoDetails']
+  player:['stage','watchShortcuts'],party:['queueSection','roomPeople'],
+  live:['liveStandby','liveSection'],
+  info:['statsSection','diagPanel','diagLauncher','infoDetails']
  };
- const czTabButtons={player:'czTabPlayer',live:'czTabLive',
-  queue:'czTabQueue',people:'czTabPeople',info:'czTabInfo'};
+ const czTabButtons={player:'czTabPlayer',party:'czTabParty',
+  live:'czTabLive',info:'czTabInfo'};
  let currentScreen='player';
  function cinemaScreen(screen){
+  // Saved tabs from earlier builds are mapped into the new combined area.
+  if(screen==='queue'||screen==='people')screen='party';
   if(!Object.prototype.hasOwnProperty.call(czScreens,screen))screen='player';
   if(screen!=='player'&&focusActive)exitCinema();
   for(const [destination,ids] of Object.entries(czScreens)){
@@ -903,6 +925,8 @@ const el=id=>document.getElementById(id);
  }
  for(const name of Object.keys(czScreens))
   el(czTabButtons[name]).onclick=()=>cinemaScreen(name);
+ el('openParty').onclick=()=>cinemaScreen('party');
+ el('openDirect').onclick=()=>cinemaScreen('live');
 
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');

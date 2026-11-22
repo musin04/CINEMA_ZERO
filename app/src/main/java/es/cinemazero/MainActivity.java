@@ -347,7 +347,7 @@ public final class MainActivity extends Activity {
         menuButton.setContentDescription("Abrir menú de CINEMA ZERO");
         menuButton.setOnClickListener(v->openNavigationMenu(menuButton));
         header.addView(menuButton);
-        shell.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        shell.addView(header,0,new LinearLayout.LayoutParams(-1,-2));
         gap(body,13);
 
         LinearLayout feature=new LinearLayout(this);
@@ -644,6 +644,55 @@ public final class MainActivity extends Activity {
         gap(body,10);
         optionsPage.addView(kicker("CINEMA ZERO NEXUS · 1.9 ESTUDIO"));
         optionsPage.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
+        // Dashboard gives an actual overview and the three most useful flows.
+        LinearLayout overview=panel(body);
+        overview.addView(kicker("MI ESTUDIO · ESTADO EN TIEMPO REAL"));
+        homeStatus=text("Sala detenida · abre Sala para comenzar",15,0xffbaf8e4);
+        homeStatus.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        homeStatus.setPadding(dp(14),dp(15),dp(14),dp(15));
+        homeStatus.setBackground(rounded(0xff11392f,0xff285c51,13));
+        overview.addView(homeStatus);
+        gap(overview,9);
+        Button openRoom=button("▶  Iniciar / gestionar una sala");
+        addButton(overview,openRoom,true);
+        openRoom.setOnClickListener(v->showTab(2));
+        Button findContent=button("▣  Seleccionar vídeo o enlace");
+        addButton(overview,findContent,false);
+        findContent.setOnClickListener(v->showTab(1));
+        Button openLive=button("◎  Compartir pantalla o remoto");
+        addButton(overview,openLive,false);
+        openLive.setOnClickListener(v->showTab(3));
+        LinearLayout guide=panel(body);
+        guide.addView(kicker("TODO EN SU SITIO"));
+        guide.addView(headline("Tres pasos y a disfrutar.",21));
+        guide.addView(text("1. Contenido: importa o selecciona tu fuente.\n2. Sala: inicia la sesión y comparte el QR.\n3. LIVE: si quieres, comparte la pantalla.",14,0xffbbcadf));
+        guide.addView(text("En Opciones están Wi-Fi, búsqueda de Android TV y herramientas avanzadas. Ninguna función anterior se ha eliminado.",12,0xff8fa5c1));
+
+        // Always-visible bottom destinations. Content is never created twice.
+        LinearLayout bottom=new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setPadding(dp(7),dp(5),dp(7),dp(5));
+        bottom.setBackground(rounded(0xff102438,0xff29475d,0));
+        String[] tabs={"⌂\nInicio","▣\nContenido","▶\nSala","◎\nLIVE","⚙\nOpciones"};
+        navigationTabs=new TextView[tabs.length];
+        for(int i=0;i<tabs.length;i++){
+            final int page=i;
+            TextView nav=new TextView(this);
+            nav.setText(tabs[i]);nav.setTextSize(11);
+            nav.setGravity(Gravity.CENTER);
+            nav.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+            nav.setMinHeight(dp(60));
+            nav.setContentDescription(tabs[i].replace("\n"," "));
+            nav.setClickable(true);nav.setFocusable(true);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(62),1);
+            params.setMargins(dp(2),0,dp(2),0);
+            bottom.addView(nav,params);
+            navigationTabs[i]=nav;
+            nav.setOnClickListener(v->showTab(page));
+        }
+        shell.addView(bottom,new LinearLayout.LayoutParams(-1,-2));
+        int savedTab=getSharedPreferences("ui",MODE_PRIVATE).getInt("tab",0);
+        showTab(Math.max(0,Math.min(4,savedTab)));
     }
 
     private void loadDemo() {
@@ -1115,6 +1164,14 @@ public final class MainActivity extends Activity {
         statusText.setText("Estado: "+status+(live?" · ● LIVE SHARE activo":
             liveError.isEmpty()?"":" · LIVE: "+liveError));
         joinCodeText.setText(pin.isEmpty()?"CÓDIGO PRIVADO: —":"CÓDIGO PRIVADO: "+pin);
+        boolean roomActive="EMITIENDO".equals(status);
+        if(headerStatus!=null){
+            headerStatus.setText(roomActive?(live?"● LIVE":"● SALA"):"○ OFF");
+            headerStatus.setTextColor(roomActive?0xff86f3d7:0xffbbcbdc);
+        }
+        if(homeStatus!=null)homeStatus.setText(roomActive?
+            "● Sala activa"+(live?" · compartiendo pantalla":"")+" · abre Sala para gestionar":
+            "○ Sala detenida · abre Sala para comenzar");
         String localIp = NetAddresses.localAddress();
         String roomPath=token.isEmpty()||localIp==null||pin.isEmpty()?null:
             "http://"+localIp+":8765/room/"+token;

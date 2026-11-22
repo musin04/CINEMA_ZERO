@@ -57,7 +57,7 @@ function makeMock(format, options={}) {
  let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],socialActions=[],kickActions=[],sockets=[],ytOptions=null,
   ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[],rtcPeers=[],livePosts=[];
- let pendingOfferResolves=[];
+ let pendingOfferResolves=[],activeLiveSession='projection-first';
  const mockYT={Player:function(id,options){
    ytOptions=options;
    const yt={getCurrentTime(){return ytPosition},getDuration(){return 120},
@@ -137,7 +137,7 @@ function makeMock(format, options={}) {
      candidates:[{mid:'0',line:0,data:Buffer.from('candidate:host').toString('base64')}]}
    }};
    if(options.live&&String(url).includes('op=poll'))return {ok:true,async json(){return {active:true,answer:'',candidates:[]}}};
-   if(options.live)return {ok:true,async json(){return {active:true,width:1280,height:720,fps:24,bitrate:1800000,audio:'off',viewers:1,maxViewers:4}}};
+   if(options.live)return {ok:true,async json(){return {active:true,session:activeLiveSession,width:1280,height:720,fps:24,bitrate:1800000,audio:'off',viewers:1,maxViewers:4}}};
    return {ok:true,async json(){return {active:false}}};
   }
   if(String(url).includes('/api/join/')){
@@ -250,6 +250,8 @@ function makeMock(format, options={}) {
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,sockets,
    rtcPeers,livePosts,
+   setLiveSession(value){activeLiveSession=value},
+   refreshLiveStatus(){return context.refreshLiveStatus()},
    pendingOfferCount(){return pendingOfferResolves.length},
    releaseOffers(){for(const finish of pendingOfferResolves.splice(0))finish()},
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
@@ -792,6 +794,16 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  rapid.releaseOffers();await tick();await tick();
  assert.equal(rapid.rtcPeers.length,2,'rapid reentry does not duplicate RTC connections');
  assert.equal(rapid.rtcPeers[1].connectionState,'connecting','second receiver remains alive');
+ const reboot=makeMock('mp4',{live:true,liveWebRTC:true,owner:false});
+ await tick();await tick();await reboot.refreshLiveStatus();await tick();await tick();
+ assert.equal(reboot.rtcPeers.length,1,'guest automatically opens the active capture');
+ const stalePeer=reboot.rtcPeers[0];
+ reboot.setLiveSession('projection-second');
+ await reboot.refreshLiveStatus();await tick();await tick();
+ assert.equal(stalePeer.connectionState,'closed','host capture restart closes stale WebRTC receiver');
+ assert.equal(reboot.rtcPeers.length,2,'new host projection opens a new receiver without refreshing');
+ assert(reboot.livePosts.filter(p=>p.action==='offer').length>=2,
+  'receiver negotiates a fresh SDP offer after host restart');
  const admin=makeMock('mp4',{websocket:true});
  await tick();await tick();
  const adminData={...admin.getShared(),revision:12,

@@ -168,7 +168,7 @@ const server=http.createServer(async(req,res)=>{
       }
       if(r.peers.size>=MAX_PEERS)fail(409,'Sala completa');
       const peerId='r'+random(12),token=random(32);
-      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false});
+      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,error:''});
       reply(res,200,{peerId,token,iceServers:iceServers(peerId),turnConfigured:!!TURN_SECRET});return;
     }
     const r=roomById(id);
@@ -187,6 +187,7 @@ const server=http.createServer(async(req,res)=>{
       const target=r.peers.get(b.id);
       if(!target)fail(404,'Peer caducado');
       if(typeof b.answer==='string'&&b.answer.length<=14_000&&b.answer.length)target.answer=b.answer;
+      if(typeof b.error==='string'&&b.error.length<160)target.error=b.error;
       if(Array.isArray(b.candidates)){
         if(b.candidates.length>32)fail(413,'Demasiados candidatos');
         for(const c of b.candidates){
@@ -222,7 +223,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='guest/poll'&&req.method==='GET'){
       const v=peer(req,r);const candidates=v.candidates.splice(0,32);
-      reply(res,200,{active:true,answer:v.answer,candidates});return;
+      reply(res,200,{active:true,answer:v.answer,candidates,error:v.error});return;
     }
     if(action==='guest/leave'&&req.method==='POST'){
       const v=peer(req,r);r.peers.delete(v.id);addEvent(r,{type:'leave',id:v.id});

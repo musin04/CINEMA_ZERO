@@ -26,7 +26,8 @@ function makeMock(format, options={}) {
   if(elements.has(id))return elements.get(id);
   const classes=new Set();
   const el={id,hidden:['diagPanel','liveSection','liveVideo','liveFrame','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,
-   classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
+   style:{setProperty(key,value){this[key]=value}},
+    classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
    add(x){(this.children||=[]).push(x)},
@@ -723,11 +724,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  liveRtc.element('liveVideo').onresize();
  assert(liveRtc.element('livePictureInfo').textContent.includes('Horizontal'),
   'real stream resize should update LAN landscape indicator');
+ assert.equal(liveRtc.element('liveFrame').style.aspectRatio,'1920/1080',
+  'frame must match real landscape video aspect, not fixed 16:9 browser viewport');
+ assert(Math.abs(Number(liveRtc.element('liveFrame').style['--live-aspect'])-1920/1080)<0.001,
+  'CSS should receive the current aspect ratio without cropping');
  liveRtc.element('liveRotate').onclick();
  assert(liveRtc.element('liveFrame').classList.contains('manual-rotate'),
   'LAN guest manual rotation not activated');
  assert(liveRtc.element('livePictureInfo').textContent.includes('Vertical'),
   'LAN guest manual rotation must invert aspect');
+ assert.equal(liveRtc.element('liveFrame').style.aspectRatio,'1080/1920',
+  'manual 90-degree rotation changes container geometry without cropping');
  liveRtc.element('liveFit').onclick();
  assert(liveRtc.element('liveFrame').classList.contains('cover'),
   'LAN LIVE fit-to-cover control did not apply');
@@ -744,6 +751,12 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');
  assert.equal(liveRtc.rtcPeers[0].connectionState,'closed','viewer cleanup closes WebRTC connection');
+ assert(!liveRtc.element('liveFrame').classList.contains('manual-rotate'),
+  'leaving LIVE must reset the previous rotation before next entry');
+ assert(!liveRtc.element('liveFrame').classList.contains('cover'),
+  'leaving LIVE must reset cover cropping');
+ assert.equal(liveRtc.element('liveFrame').style.aspectRatio,'16/9',
+  'leaving LIVE must discard stale stream dimensions');
  // Restoring a back-forward cached page cannot reopen a stream after a deliberate exit.
  assert.equal(liveRtc.window.sessionStorage.getItem('cz_live_optout_testroom'),'1',
   'receiver exit survives tab history/cache restoration');

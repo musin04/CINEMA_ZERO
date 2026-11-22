@@ -16,6 +16,20 @@ public final class SharedRoom {
     public final String remoteUrl;
     public final String youtubeId;
     public final RoomQueue queue;
+    public final RoomSocial social=new RoomSocial();
+    /** Social interactions share the room's presence but never change playback state. */
+    public synchronized Snapshot socialEvent(String session,String client,String kind,String value){
+        expireClients(System.nanoTime());
+        ClientPresence person=clients.get(client);
+        if(person==null)throw new SecurityException("Dispositivo desconectado");
+        social.publish(session,person.name,kind,value);
+        return snapshot();
+    }
+    public synchronized Snapshot socialModerate(boolean enabled,boolean clear){
+        if(clear)social.clear();
+        else social.setEnabled(enabled);
+        return snapshot();
+    }
     public synchronized RoomQueue.Item currentSource(){return queue.current();}
     public synchronized Snapshot queueCommand(String action,String url,String title,long id){
         long before=queue.epoch();
@@ -162,11 +176,12 @@ public final class SharedRoom {
                 .append(",\"owner\":").append(participant.owner).append('}');
         }
         people.append(']');
+        RoomSocial.State conversation=social.snapshot();
         return new Snapshot(playing, ended, positionNow(), revision,
             clients.size(), readyClients, playingClients, blockedClients,
             guestControlsAllowed,people.toString(),
             queue.current().sourceJson(),queue.toJson(),queue.index(),queue.autoNext(),
-            queue.epoch(),queue.revision());
+            queue.epoch(),queue.revision(),conversation.json,conversation.revision);
     }
 
     /** Client requests are serialized; the server owns the playback clock. */
@@ -259,14 +274,16 @@ public final class SharedRoom {
         public final long revision;
         public final int connected, ready, playingClients, blocked;
         public final boolean guestControls;
-        public final String participantsJson,sourceJson,queueJson;
+        public final String participantsJson,sourceJson,queueJson,socialJson;
+        public final long socialRevision;
         public final int queueIndex;
         public final boolean autoNext;
         public final long sourceEpoch,queueRevision,serverMillis;
         private Snapshot(boolean playing, boolean ended, double position, long revision,
                          int connected, int ready, int playingClients, int blocked,
                          boolean guestControls,String participantsJson,String sourceJson,
-                         String queueJson,int queueIndex,boolean autoNext,long sourceEpoch,long queueRevision) {
+                         String queueJson,int queueIndex,boolean autoNext,long sourceEpoch,
+                         long queueRevision,String socialJson,long socialRevision) {
             this.playing=playing;
             this.ended=ended;
             this.position=position;
@@ -283,15 +300,17 @@ public final class SharedRoom {
             this.autoNext=autoNext;
             this.sourceEpoch=sourceEpoch;
             this.queueRevision=queueRevision;
+            this.socialJson=socialJson;
+            this.socialRevision=socialRevision;
             this.serverMillis=System.currentTimeMillis();
         }
         public String toJson() {
             return String.format(Locale.US,
-                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s,\"source\":%s,\"queue\":%s,\"queueIndex\":%d,\"autoNext\":%s,\"sourceEpoch\":%d,\"queueRevision\":%d,\"serverMillis\":%d}",
+                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s,\"source\":%s,\"queue\":%s,\"queueIndex\":%d,\"autoNext\":%s,\"sourceEpoch\":%d,\"queueRevision\":%d,\"serverMillis\":%d,\"socialRevision\":%d,\"social\":%s}",
                 playing ? "true" : "false", ended ? "true" : "false", position, revision,
                 connected, ready, playingClients, blocked, guestControls ? "true" : "false",
                 participantsJson,sourceJson,queueJson,queueIndex,autoNext?"true":"false",
-                sourceEpoch,queueRevision,serverMillis);
+                sourceEpoch,queueRevision,serverMillis,socialRevision,socialJson);
         }
     }
 }

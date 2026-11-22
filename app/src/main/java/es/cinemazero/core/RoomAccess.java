@@ -46,6 +46,14 @@ public final class RoomAccess {
     }
     /** PIN is *additional* to the 160-bit room URL token, never a replacement. */
     public synchronized String join(String candidate,String address){
+        return join(candidate,address,null);
+    }
+    /**
+     * A browser reload must keep its existing authenticated session. Otherwise
+     * the stable participant ID stays bound to an old cookie, and presence/LIVE
+     * fail even though the user just entered the correct PIN.
+     */
+    public synchronized String join(String candidate,String address,String existingCookie){
         long now=System.currentTimeMillis();prune(now);
         if(address==null)address="?";
         if(address.length()>70)address=address.substring(0,70);
@@ -61,6 +69,11 @@ public final class RoomAccess {
             throw new SecurityException("Código incorrecto");
         }
         failedByAddress.remove(address);
+        String existing=sessionToken(existingCookie);
+        if(existing!=null&&address.equals(sessionAddresses.get(existing))){
+            sessions.put(existing,now+TTL);
+            return existing;
+        }
         if(sessions.size()>=64)throw new SecurityException("Sala llena");
         String session=randomHex(24);
         sessions.put(session,now+TTL);

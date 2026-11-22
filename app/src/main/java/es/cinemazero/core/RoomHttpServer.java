@@ -110,6 +110,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 path.equals("/api/permissions/"+room.token)||
                 path.equals("/api/kick/"+room.token)||
                 path.equals("/api/queue/"+room.token)||
+                path.equals("/api/social/"+room.token)||
                 path.equals("/api/live/"+room.token)||
                 path.equals("/ws/"+room.token)||
                 path.equals("/media/"+room.token)||
@@ -252,6 +253,36 @@ public final class RoomHttpServer implements AutoCloseable {
                         result.toJson().getBytes(StandardCharsets.UTF_8),false);
                 }catch(IllegalArgumentException invalid){
                     respondText(output,400,"Bad Request","Elemento de la cola inválido: "+invalid.getMessage());
+                }
+            } else if (path.equals("/api/social/"+room.token) && method.equals("POST")) {
+                if(!sameOriginControl(headers)){
+                    respondText(output,403,"Forbidden","Origen de interacción no autorizado");return;
+                }
+                Map<String,String> data=readFormBody(input,headers,800);
+                if(data==null){
+                    respondText(output,400,"Bad Request","Mensaje demasiado grande o inválido");return;
+                }
+                String action=data.get("action");
+                try {
+                    SharedRoom.Snapshot state;
+                    if("send".equals(action)){
+                        String participant=data.get("id");
+                        // Exact PIN cookie identity. An arbitrary user-supplied ID is not enough.
+                        String session=room.access.requireParticipant(headers.get("cookie"),participant);
+                        state=room.socialEvent(session,participant,data.get("kind"),data.get("text"));
+                    }else if("clear".equals(action)||"enable".equals(action)||"disable".equals(action)){
+                        if(!room.access.isOwner(headers.get("x-cinema-owner")))
+                            throw new SecurityException("Solo el anfitrión puede moderar la sala");
+                        state=room.socialModerate("enable".equals(action),"clear".equals(action));
+                    }else throw new IllegalArgumentException("Acción social desconocida");
+                    respondBytes(output,200,"OK","application/json; charset=utf-8",
+                        state.toJson().getBytes(StandardCharsets.UTF_8),false);
+                }catch(RoomSocial.ThrottledException throttled){
+                    respondText(output,429,"Too Many Requests","Espera antes de enviar otra interacción");
+                }catch(SecurityException denied){
+                    respondText(output,403,"Forbidden","Interacción no permitida");
+                }catch(IllegalArgumentException invalid){
+                    respondText(output,400,"Bad Request","Mensaje o reacción inválida");
                 }
             } else if (path.equals("/api/permissions/" + room.token) && method.equals("POST")) {
                 if(!sameOriginControl(headers)||!room.access.isOwner(headers.get("x-cinema-owner"))){

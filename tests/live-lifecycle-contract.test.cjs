@@ -12,6 +12,10 @@ const web=read('app/src/main/assets/watch.html');
 // Android 14+ full-display consent, never an app-window-only default.
 assert.match(main,/Build\.VERSION\.SDK_INT>=34[\s\S]*?MediaProjectionConfig\.createConfigForDefaultDisplay\(\)/);
 assert.match(main,/manager\.createScreenCaptureIntent\(consent\)|startActivityForResult\(consent,REQUEST_PROJECTION\)/);
+// Reentering LIVE must preserve the last explicit quality choice.
+assert.match(main,/getSharedPreferences\("live_preferences",MODE_PRIVATE\)\.getInt\("quality",1\)/);
+assert.match(main,/outState\.putInt\("selectedLiveQuality",selectedLiveQuality\)/);
+assert.match(main,/putInt\("quality",selectedLiveQuality\)/);
 // Separately and explicitly stop only LIVE or close the whole room.
 assert.match(main,/Detener LIVE · conservar mi sala/);
 assert.match(main,/Cerrar sala definitivamente/);

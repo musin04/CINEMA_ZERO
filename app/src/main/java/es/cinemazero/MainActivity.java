@@ -62,6 +62,15 @@ public final class MainActivity extends Activity {
     private boolean selectedLiveInternal=false;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
+    /** Reject late media tasks after Activity recreation or destruction. */
+    private boolean submitFileCopy(Runnable worker){
+        if(isFinishing()||isDestroyed())return false;
+        try{fileCopy.execute(worker);return true;}
+        catch(java.util.concurrent.RejectedExecutionException stopped){
+            android.util.Log.d("CinemaOwner","Media copy cancelled: screen already closed");
+            return false;
+        }
+    }
     private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
     private final ExecutorService connectionProbe = Executors.newSingleThreadExecutor();
     // Each navigation invalidates stale asynchronous link/browser actions.
@@ -1714,17 +1723,22 @@ public final class MainActivity extends Activity {
         importing = true;
         browseButton.setEnabled(false);
         chosenText.setText("Preparando vídeo de prueba...");
-        fileCopy.execute(() -> {
+        if(!submitFileCopy(() -> {
             File target = new File(getCacheDir(),
                 "cinema-video-demo-" + android.os.SystemClock.elapsedRealtime() + ".mp4");
             try (InputStream source = getAssets().open("prueba-cinema-zero.mp4");
                  OutputStream dest = new BufferedOutputStream(new FileOutputStream(target))) {
                 byte[] data = new byte[32768];
                 int n;
-                while ((n = source.read(data)) != -1) dest.write(data, 0, n);
+                while ((n = source.read(data)) != -1) {
+                    if(Thread.currentThread().isInterrupted())
+                        throw new IOException("Preparación cancelada al salir");
+                    dest.write(data, 0, n);
+                }
                 localPath = target.getAbsolutePath();
                 localTitle = "Demostración CINEMA ZERO";
                 ui.post(() -> {
+                    if(isFinishing()||isDestroyed()){target.delete();return;}
                     localMp4NeedsAdaptation=false;
                     urlInput.setText("");
                     showSourcePicker(0);
@@ -1737,6 +1751,7 @@ public final class MainActivity extends Activity {
             } catch (Exception e) {
                 target.delete();
                 ui.post(() -> {
+                    if(isFinishing()||isDestroyed())return;
                     chosenText.setText("No se pudo cargar la demostración: " + e.getMessage());
                     guidedLivePending=false;guidedLiveDeadline=0L;
                     oneTapAutoDiscovery=false;
@@ -1744,7 +1759,10 @@ public final class MainActivity extends Activity {
                     browseButton.setEnabled(true);
                 });
             }
-        });
+        })){
+            importing=false;oneTapAutoDiscovery=false;
+            browseButton.setEnabled(true);
+        }
     }
 
     private void chooseVideo() {
@@ -1901,7 +1919,7 @@ public final class MainActivity extends Activity {
         if(browseButton!=null)browseButton.setEnabled(false);
         if(cancelImportButton!=null)cancelImportButton.setEnabled(true);
         chosenText.setText("Importando "+title+" · cancelar si necesitas…");
-        fileCopy.execute(()->{
+        if(!submitFileCopy(()->{
             File target=new File(getCacheDir(),"cinema-video-"+System.currentTimeMillis()+suffix);
             try{
                 try(InputStream in=getContentResolver().openInputStream(uri);
@@ -1909,7 +1927,8 @@ public final class MainActivity extends Activity {
                     if(in==null)throw new IOException("No se pudo leer el archivo compartido");
                     byte[] block=new byte[128*1024];int n;long total=0;
                     while((n=in.read(block))!=-1){
-                        if(cancelImport)throw new IOException("Importación cancelada");
+                        if(cancelImport||Thread.currentThread().isInterrupted())
+                            throw new IOException("Importación cancelada");
                         total+=n;
                         if(total>MAX_IMPORTED_BYTES)throw new IOException("Archivo superior a 1,5 GB");
                         if(getCacheDir().getUsableSpace()<64_000_000L)
@@ -1933,6 +1952,7 @@ public final class MainActivity extends Activity {
                 // Old cache copies are not automatically removed while an active
                 // room may still be serving them; clean up only if not in use.
                 ui.post(()->{
+                    if(isFinishing()||isDestroyed()){target.delete();return;}
                     localPath=target.getAbsolutePath();localTitle=title;
                     localMp4NeedsAdaptation=requiresAdaptation;
                     urlInput.setText("");
@@ -1948,6 +1968,7 @@ public final class MainActivity extends Activity {
             }catch(Exception failure){
                 target.delete();
                 ui.post(()->{
+                    if(isFinishing()||isDestroyed())return;
                     chosenText.setText("Importación detenida: "+failure.getMessage());
                     oneTapAutoDiscovery=false;
                     importing=false;
@@ -1955,7 +1976,11 @@ public final class MainActivity extends Activity {
                     if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
                 });
             }
-        });
+        })){
+            importing=false;oneTapAutoDiscovery=false;
+            if(browseButton!=null)browseButton.setEnabled(true);
+            if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+        }
     }
     private void startLiveShare(){
         String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");

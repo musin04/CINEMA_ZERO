@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
+<meta name="theme-color" content="#0c0718">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>__ROOM_TITLE__ — CINEMA ZERO</title>
 <style>
-:root{color-scheme:dark;--void:#070a13;--surface:#111827;--surface2:#182238;--line:rgba(181,200,255,.14);--white:#f6f8ff;--muted:#9daac1;--violet:#a09aff;--aqua:#67f0d4;--danger:#ffa7ae;--radius:22px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+:root{color-scheme:dark;--void:#0c0718;--surface:#19112b;--surface2:#28193c;--line:rgba(190,114,255,.21);--white:#f8f1ff;--muted:#baaccd;--violet:#ba63ff;--aqua:#b95bfa;--danger:#ff9eaf;--radius:22px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 html,body{margin:0;min-height:100%;background:var(--void);color:var(--white)}
-body{line-height:1.48;background:radial-gradient(ellipse 84% 42% at 49% -14%,#383360aa,transparent 73%),radial-gradient(ellipse 45% 26% at 95% 22%,#143f4940,transparent 80%),#080b14}
+body{line-height:1.48;background:radial-gradient(ellipse 84% 42% at 49% -14%,#6a2793aa,transparent 73%),radial-gradient(ellipse 45% 26% at 95% 22%,#50216d40,transparent 80%),#0c0718}
 button,input,select{font:inherit}
 button{cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
@@ -54,8 +54,8 @@ video{height:100%;width:100%;display:block;object-fit:contain;background:#02040a
 .overlay p{margin:0 0 19px;max-width:330px;font-size:13px;color:#aebad3}
 .btn{background:#252e44;border:1px solid #43516d;color:#eef4ff;border-radius:12px;font-size:13px;font-weight:800;min-height:46px;padding:11px 15px;transition:background .15s,transform .15s}
 .btn:hover{background:#354461}.btn:active{transform:scale(.98)}
-.btn-primary{background:linear-gradient(120deg,#b1a9ff,#827eff);border-color:#c1b8ff;color:#11142d;box-shadow:0 7px 24px #8079fa35}
-.btn-primary:hover{background:#bbb2ff}
+.btn-primary{background:linear-gradient(120deg,#ce7fff,#952de9,#7422bf);border-color:#d290ff;color:#fff;box-shadow:0 7px 24px #b34bfa46}
+.btn-primary:hover{background:#a947f0}
 .btn-quiet{border-color:#37435a;background:#1a2537}
 .btn:disabled{opacity:.42;cursor:not-allowed}
 .toolbar{margin-top:13px;padding:0 4px 2px}
@@ -66,7 +66,7 @@ video{height:100%;width:100%;display:block;object-fit:contain;background:#02040a
 .format{font-size:11px;color:#a3b3d1}
 .timeline{display:flex;align-items:center;gap:13px;margin:0 0 12px}
 .time{font-size:12px;color:#aebad3;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
-.seek{flex:1;width:0;accent-color:#9f99ff;min-height:22px;cursor:pointer}
+.seek{flex:1;width:0;accent-color:#bb5aff;min-height:22px;cursor:pointer}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .controls .play{padding-left:19px;padding-right:19px;min-width:164px}
 .spacer{flex:1}
@@ -1028,7 +1028,7 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">NEXUS 2.5 · CAST</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">AURA 3.1 · CINEMA ZERO</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">SALA PRIVADA · VER JUNTOS</div>
@@ -1231,7 +1231,7 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · NEXUS 2.5 · CAST · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · AURA 3.1 · CINEMA ZERO · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';

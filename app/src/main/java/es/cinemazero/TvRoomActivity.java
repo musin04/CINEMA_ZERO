@@ -81,9 +81,9 @@ public final class TvRoomActivity extends Activity {
         v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setTextColor(Color.WHITE);
         v.setFocusable(true);v.setMinHeight(dp(56));v.setPadding(dp(15),dp(9),dp(15),dp(9));
         StateListDrawable states=new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_focused},bg(0xff34536F,0xff83CAFF,12));
+        states.addState(new int[]{android.R.attr.state_focused},bg(0xff553174,0xffB95BFA,12));
         states.addState(new int[]{android.R.attr.state_pressed},bg(0xff273C54,0xffC0D8EA,12));
-        states.addState(new int[]{},bg(0xff203047,0xff46607B,12));
+        states.addState(new int[]{},bg(0xff28193C,0xff493262,12));
         v.setBackground(states);
         v.setOnFocusChangeListener((view,focused)->{
             view.animate().scaleX(focused?1.025f:1f).scaleY(focused?1.025f:1f).setDuration(95).start();
@@ -101,7 +101,7 @@ public final class TvRoomActivity extends Activity {
     private void message(String s){if(connection!=null)connection.setText(s);}
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
-        getWindow().setStatusBarColor(0xff0B1220);getWindow().setNavigationBarColor(0xff0B1220);
+        getWindow().setStatusBarColor(0xff0C0718);getWindow().setNavigationBarColor(0xff0C0718);
         wide=getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)||
             getResources().getConfiguration().screenWidthDp>=900;
         if(getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
@@ -122,7 +122,7 @@ public final class TvRoomActivity extends Activity {
     }
     private void buildLayout(){
         LinearLayout outer=new LinearLayout(this);
-        outer.setBackgroundColor(0xff0B1220);
+        outer.setBackgroundColor(0xff0C0718);
         outer.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         outer.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
         setContentView(outer);
@@ -132,7 +132,7 @@ public final class TvRoomActivity extends Activity {
         menu.setClipToPadding(false);
         sidebar=new LinearLayout(this);sidebar.setOrientation(LinearLayout.VERTICAL);
         sidebar.setPadding(dp(16),dp(17),dp(16),dp(17));
-        sidebar.setBackground(bg(0xff162235,0xff344D68,20));
+        sidebar.setBackground(bg(0xff19112B,0xff4D336A,20));
         menu.addView(sidebar);
 
         add(sidebar,txt("CINEMA ZERO  /  TV",22,true),3);
@@ -146,7 +146,7 @@ public final class TvRoomActivity extends Activity {
         add(sidebar,txt("O pega el enlace privado de la invitación",14,true),4);
         inviteInput=new EditText(this);
         inviteInput.setTextSize(14);inviteInput.setTextColor(Color.WHITE);
-        inviteInput.setHintTextColor(0xffB1C3D6);inviteInput.setHint("http://192.168.1.2:8765/room/...");
+        inviteInput.setHintTextColor(0xffBAACCD);inviteInput.setHint("http://192.168.1.2:8765/room/...");
         inviteInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         inviteInput.setSingleLine(false);inviteInput.setMinLines(2);inviteInput.setMaxLines(4);
         inviteInput.setPadding(dp(13),dp(12),dp(13),dp(12));
@@ -190,7 +190,7 @@ public final class TvRoomActivity extends Activity {
         playButton.setEnabled(false);pauseButton.setEnabled(false);
 
         screen=new FrameLayout(this);
-        screen.setBackground(bg(0xff000000,0xff344D68,19));
+        screen.setBackground(bg(0xff000000,0xff4D336A,19));
         screen.setClipToOutline(true);
         playerView=new PlayerView(this);
         screen.addView(playerView,new FrameLayout.LayoutParams(-1,-1));

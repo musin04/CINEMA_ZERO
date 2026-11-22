@@ -1,3 +1,13 @@
+# CINEMA ZERO 3.1.0 — AURA Premium
+
+**Nuevo diseño violeta y negro aprobado**: portada de cine original offline, cabecera «CINEMA ZERO», botón «Ver juntos», tarjetas directas **Vídeo local / Enlace / Demostración**, navegación inferior **Inicio / Salas / Actividad / Perfil**, invitación con QR real y PIN privado, selector de TV/Cast y vista de autorreparación. El reproductor Media3 y las vistas Android TV/web comparten la paleta. Conserva todas las funciones y flujos ONE TAP 3.0.
+
+**Versión Android:** `3.1.0` / `versionCode 31` · [Documentación y límites](docs/AURA_PREMIUM_3_1.md) · [Últimas APK](https://github.com/musin0402/CINEMA_ZERO/releases/latest).
+
+Los instaladores automáticos de GitHub son APK Debug de prueba. Una Release de producción requiere firma estable y pruebas físicas de Cast, Android TV y distintas pantallas.
+
+---
+
 # CINEMA ZERO 3.0.0 — ONE TAP
 
 **Ver juntos con un toque:** botón principal para importar un vídeo, pegar un enlace compatible o usar la demostración; crea la sala en cuanto el contenido queda preparado. Comprueba la conexión local y explica los pasos necesarios sin bloquear el acceso a las opciones avanzadas. Las pantallas compatibles se descubren mediante el SDK Google Cast y presencia de receptores Android TV autenticados; no se muestra una TV como preparada sin su confirmación. El mando recupera conexiones LAN con reintentos limitados y se adapta a una nueva IP privada solo para la misma sala. El QR se genera fuera del hilo de interfaz.

@@ -33,23 +33,28 @@ import androidx.media3.transformer.ProgressHolder;
 import androidx.media3.transformer.Transformer;
 
 public final class MainActivity extends Activity {
-    // NEXUS 2.0: a single neutral design system for the entire Android shell.
-    // Semantic colors prevent each screen from drifting into a different palette.
-    private static final int CZ_BG=0xff0C1117;
-    private static final int CZ_HEADER=0xff121922;
-    private static final int CZ_SURFACE=0xff171F29;
-    private static final int CZ_RAISED=0xff202A35;
-    private static final int CZ_INPUT=0xff101720;
-    private static final int CZ_BORDER=0xff33414E;
-    private static final int CZ_BORDER_SOFT=0xff293642;
-    private static final int CZ_TEXT=0xffEEF3F7;
-    private static final int CZ_MUTED=0xffA5B4C2;
-    private static final int CZ_ACCENT=0xffD8E3EB;
-    private static final int CZ_SUCCESS=0xffB3CEBE;
-    private static final int CZ_ERROR=0xffE6A9AD;
-    private static final int CZ_PRIMARY_INK=0xff111922;
-    private static final int CZ_PRIMARY_TEXT=0xffF2F7FA;
+    // NEXUS LUMEN 2.3 — cinematic blue-night system, semantic lively accents.
+    // Color has a job: actions, status, types of tools, never random decoration.
+    private static final int CZ_BG=0xff0B1220;
+    private static final int CZ_HEADER=0xff121D2D;
+    private static final int CZ_SURFACE=0xff162235;
+    private static final int CZ_RAISED=0xff203047;
+    private static final int CZ_INPUT=0xff101A2A;
+    private static final int CZ_BORDER=0xff344D68;
+    private static final int CZ_BORDER_SOFT=0xff293B52;
+    private static final int CZ_TEXT=0xffF5F8FF;
+    private static final int CZ_MUTED=0xffB1C3D6;
+    private static final int CZ_ACCENT=0xff83CAFF;
+    private static final int CZ_SUCCESS=0xff88E2BF;
+    private static final int CZ_ERROR=0xffFFADAE;
+    private static final int CZ_PRIMARY_INK=0xff0C1A2B;
+    private static final int CZ_PRIMARY_TEXT=0xffF5F8FF;
     private static final int CZ_QR_BORDER=0xffD9E1E7;
+    private static final int CZ_GOLD=0xffF6C872;
+    private static final int CZ_MINT=0xff7FDFC6;
+    private static final int CZ_LILAC=0xffBEA5FF;
+    private static final int CZ_CORAL=0xffFF9AA5;
+    private static final int CZ_BLUE=0xff94DAF7;
     private static final int REQUEST_VIDEO = 1001;
     private static final int REQUEST_PROJECTION=1002, REQUEST_MICROPHONE=1003;
     private int selectedLiveQuality=1;
@@ -70,7 +75,9 @@ public final class MainActivity extends Activity {
     private TextView headerStatus,homeStatus,sessionSummary;
     private Button socialEntryButton;
     private Button homePrimaryButton;
-    private LinearLayout[] sessionSteps,sourcePickerPanels;
+    private LinearLayout[] sessionSteps,sourcePickerPanels,optionsPanels;
+    private LinearLayout optionsHub,optionsDetailHost;
+    private int currentOptionsCategory=-1;
     private TextView[] sessionTabs,sourcePickerTabs;
     private int sourcePickerMode=0;
     private int currentTab=0,currentSessionStep=0;
@@ -238,8 +245,9 @@ public final class MainActivity extends Activity {
         b.setMinHeight(dp(52));
         b.setPadding(dp(14),dp(10),dp(14),dp(10));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x338B9FB0),
-            rounded(accent?CZ_ACCENT:CZ_RAISED,accent?CZ_ACCENT:CZ_BORDER_SOFT,12),
+            android.content.res.ColorStateList.valueOf(0x4483CAFF),
+            accent?gradient(new int[]{CZ_ACCENT,0xffA7DFFF},12,CZ_ACCENT):
+                rounded(CZ_RAISED,CZ_BORDER_SOFT,12),
             null));
         b.setElevation(0);
         b.setStateListAnimator(null);
@@ -250,6 +258,75 @@ public final class MainActivity extends Activity {
         params.topMargin=dp(8);
         card.addView(b,params);
     }
+    private int mixColor(int base,int accent,float weight){
+        float a=Math.max(0,Math.min(1,weight)),b=1-a;
+        return Color.rgb(Math.round(Color.red(base)*b+Color.red(accent)*a),
+            Math.round(Color.green(base)*b+Color.green(accent)*a),
+            Math.round(Color.blue(base)*b+Color.blue(accent)*a));
+    }
+    /** Local vector illustration with color-coded background; no online images. */
+    private FrameLayout iconArt(int vector,int accent,int size){
+        FrameLayout badge=new FrameLayout(this);
+        badge.setBackground(rounded(mixColor(CZ_RAISED,accent,.16f),
+            mixColor(CZ_BORDER,accent,.42f),15));
+        ImageView image=new ImageView(this);
+        image.setImageResource(vector);
+        image.setImageTintList(android.content.res.ColorStateList.valueOf(accent));
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams picture=new FrameLayout.LayoutParams(dp(size-21),dp(size-21),Gravity.CENTER);
+        badge.addView(image,picture);
+        badge.setContentDescription(null);
+        return badge;
+    }
+    /** One recognizable pictogram, one clear purpose, one touch target. */
+    private LinearLayout actionTile(int vector,String title,String description,
+                                    int accent,Runnable action){
+        LinearLayout tile=new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.TOP);
+        tile.setPadding(dp(15),dp(14),dp(13),dp(15));
+        tile.setMinHeight(dp(158));
+        tile.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(mixColor(CZ_RAISED,accent,.48f)),
+            gradient(new int[]{mixColor(CZ_SURFACE,accent,.17f),
+                mixColor(CZ_SURFACE,accent,.045f)},18,mixColor(CZ_BORDER_SOFT,accent,.42f)),null));
+        tile.addView(iconArt(vector,accent,49),new LinearLayout.LayoutParams(dp(49),dp(49)));
+        gap(tile,9);
+        TextView name=headline(title,15);
+        name.setPadding(0,0,0,dp(2));
+        tile.addView(name);
+        TextView sub=text(description,12,CZ_MUTED);
+        sub.setMaxLines(3);
+        sub.setLineSpacing(0,1.03f);
+        tile.addView(sub);
+        tile.setClickable(true);tile.setFocusable(true);
+        tile.setContentDescription(title+". "+description);
+        tile.setOnClickListener(v->action.run());
+        return tile;
+    }
+    private void tilePair(LinearLayout parent,LinearLayout first,LinearLayout second){
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1);
+        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-2,1);
+        left.setMargins(0,0,dp(6),0);
+        right.setMargins(dp(6),0,0,0);
+        row.addView(first,left);
+        row.addView(second,right);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.bottomMargin=dp(12);
+        parent.addView(row,p);
+    }
+    private void showOptionsCategory(int category){
+        if(optionsPanels==null||optionsHub==null||optionsDetailHost==null)return;
+        currentOptionsCategory=category;
+        optionsHub.setVisibility(category<0?View.VISIBLE:View.GONE);
+        optionsDetailHost.setVisibility(category>=0?View.VISIBLE:View.GONE);
+        for(int i=0;i<optionsPanels.length;i++)
+            optionsPanels[i].setVisibility(i==category?View.VISIBLE:View.GONE);
+        if(navigationScroll!=null)navigationScroll.scrollTo(0,0);
+    }
+
 
     /** One tab at a time: no more full-app scrolling or destruction of form state. */
     private void showTab(int selected){
@@ -312,6 +389,7 @@ public final class MainActivity extends Activity {
         target.addView(control,lp);
     }
     @Override public void onBackPressed(){
+        if(currentTab==3&&currentOptionsCategory>=0){showOptionsCategory(-1);return;}
         if(currentTab==1&&currentSessionStep>0){showSessionStep(currentSessionStep-1);return;}
         if(currentTab!=0){showTab(0);return;}
         super.onBackPressed();

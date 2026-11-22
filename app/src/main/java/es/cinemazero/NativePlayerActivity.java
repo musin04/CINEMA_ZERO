@@ -99,9 +99,9 @@ public final class NativePlayerActivity extends Activity {
         return v;
     }
     private Button button(String value) {
-        Button b=new Button(this);b.setText(value);b.setTextColor(0xffF5F8FF);
+        Button b=new Button(this);b.setText(value);b.setTextColor(0xffF8F1FF);
         b.setTextSize(12);b.setAllCaps(false);b.setPadding(dp(10),0,dp(10),0);
-        b.setBackground(panel(0xe8202A35,12));b.setMinHeight(dp(45));
+        b.setBackground(panel(0xe824163C,12));b.setMinHeight(dp(45));
         return b;
     }
     private void addControl(LinearLayout group,Button b) {
@@ -200,23 +200,23 @@ public final class NativePlayerActivity extends Activity {
         header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(18),dp(18),dp(18),dp(12));
         header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xe80C1117,0x000C1117}));
-        TextView brand=text("CINEMA ZERO  ·  MEDIA3",11,0xffC0D8EA,true);
+            new int[]{0xe80C0718,0x000C0718}));
+        TextView brand=text("CINEMA ZERO  ·  AURA PLAYER",11,0xffDDC1F4,true);
         header.addView(brand);
         title=text(selected==null||selected.isEmpty()?"Vista previa":selected,20,Color.WHITE,true);
         title.setMaxLines(2);header.addView(title);
-        status=text("Preparando motor nativo…",12,0xffB1C3D6,false);header.addView(status);
+        status=text("Preparando motor nativo…",12,0xffBAACCD,false);header.addView(status);
         FrameLayout.LayoutParams headerLayout=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);
         root.addView(header,headerLayout);
 
         controls=new LinearLayout(this);controls.setOrientation(LinearLayout.VERTICAL);
         controls.setPadding(dp(12),dp(14),dp(12),dp(16));
         controls.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{0xf20C1117,0xe0171F29,0x00171F29}));
+            new int[]{0xf20C0718,0xe01B112E,0x001B112E}));
         LinearLayout progress=new LinearLayout(this);
         progress.setGravity(Gravity.CENTER_VERTICAL);
-        clock=text("00:00 / --:--",12,0xff83CAFF,true);
-        seekBar=new SeekBar(this);seekBar.setMax(1000);seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff83CAFF));
+        clock=text("00:00 / --:--",12,0xffB95BFA,true);
+        seekBar=new SeekBar(this);seekBar.setMax(1000);seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffB95BFA));
         progress.addView(clock);
         progress.addView(seekBar,new LinearLayout.LayoutParams(0,dp(42),1));
         controls.addView(progress);
@@ -232,7 +232,7 @@ public final class NativePlayerActivity extends Activity {
             }
         });
         skipBack=button("−10s");
-        play=button("▶ Play");play.setTextColor(0xff83CAFF);
+        play=button("▶ Play");play.setTextColor(0xffB95BFA);
         skipAhead=button("+10s");
         Button jump=button("Saltos 10s");
         Button speed=button("1×");
@@ -271,7 +271,7 @@ public final class NativePlayerActivity extends Activity {
 
         LinearLayout auxiliary=new LinearLayout(this);auxiliary.setGravity(Gravity.CENTER_VERTICAL);
         auxiliary.setPadding(dp(5),dp(9),dp(5),0);
-        qualityInfo=text(FormatSupport.label(kind)+" · códecs según dispositivo",11,0xffB1C3D6,false);
+        qualityInfo=text(FormatSupport.label(kind)+" · códecs según dispositivo",11,0xffBAACCD,false);
         auxiliary.addView(qualityInfo,new LinearLayout.LayoutParams(0,-2,1));
         Button exit=button("✕ Salir");
         auxiliary.addView(exit,new LinearLayout.LayoutParams(dp(85),dp(38)));

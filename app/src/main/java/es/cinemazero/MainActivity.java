@@ -659,7 +659,8 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams codeParams=new LinearLayout.LayoutParams(-1,-2);
         codeParams.topMargin=dp(9);
         live.addView(joinCodeText,codeParams);
-        live.addView(text("El QR incluye el código de entrada. Los invitados no reciben el permiso del anfitrión.",12,CZ_MUTED));
+        TextView qrNotice=text("El QR incluye el código privado. Los invitados no podrán controlar la sala sin autorización.",12,CZ_MUTED);
+        live.addView(qrNotice);
         qrView=new ImageView(this);
         qrView.setVisibility(View.GONE);
         qrView.setPadding(dp(14),dp(14),dp(14),dp(14));
@@ -905,7 +906,7 @@ public final class MainActivity extends Activity {
         invite.addView(headline("Comparte tu sala",23));
         invite.addView(text("Envía el enlace o enseña el código QR. Todos deben estar conectados a la misma Wi-Fi.",13,CZ_MUTED));
         gap(invite,10);
-        for(View control:new View[]{linkText,joinCodeText,qrDisclosure,qrDrawer,
+        for(View control:new View[]{linkText,joinCodeText,qrNotice,qrDisclosure,qrDrawer,
             copyButton,share,open})moveControl(invite,control);
         Button editRoom=button("←  Volver a gestionar sala");
         addButton(invite,editRoom,false);

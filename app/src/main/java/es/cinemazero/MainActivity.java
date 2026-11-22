@@ -387,6 +387,28 @@ public final class MainActivity extends Activity {
         getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("sessionStep",step).apply();
     }
     private void showSession(int step){showTab(1);showSessionStep(step);}
+    /** Phone owns controls only; never copies the owner's secret into guest links. */
+    private void openEcosystem(){
+        if(ownerRoomUrl==null){
+            Toast.makeText(this,"Inicia una sala para activar el mando multidispositivo",Toast.LENGTH_LONG).show();
+            showSession(0);return;
+        }
+        startActivity(new Intent(this,RemoteControlActivity.class)
+            .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
+    }
+    private void shareTabletLink(){
+        if(currentRoomUrl==null){
+            Toast.makeText(this,"Inicia la sala antes de invitar una tablet",Toast.LENGTH_LONG).show();
+            showSession(0);return;
+        }
+        // Guest PIN only. Never include the owner's remote-control secret.
+        String tablet=currentRoomUrl+"&view=companion";
+        Intent send=new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT,
+            "CINEMA ZERO · Segunda pantalla\nConecta la tablet a la misma Wi-Fi y abre:\n"+tablet);
+        startActivity(Intent.createChooser(send,"Enviar enlace para tablet"));
+    }
     private void openSalaViva(){
         if(ownerRoomUrl==null){
             Toast.makeText(this,"Crea una sala privada para activar Sala Viva",Toast.LENGTH_SHORT).show();
@@ -526,7 +548,7 @@ public final class MainActivity extends Activity {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(11),0,0,0);
         meta.addView(headline("CINEMA ZERO",17));
-        meta.addView(kicker("NEXUS 2.3 · LUMEN"));
+        meta.addView(kicker("NEXUS 2.4 · ECOSISTEMA"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         header.setPadding(dp(16),dp(9),dp(12),dp(9));
         header.setBackground(gradient(new int[]{CZ_HEADER,mixColor(CZ_HEADER,CZ_ACCENT,.10f)},
@@ -984,8 +1006,8 @@ public final class MainActivity extends Activity {
         tilePair(body,
             actionTile(R.drawable.cz_art_live,"LIVE Share",
                 "Enseña tu pantalla en directo.",CZ_CORAL,()->showTab(2)),
-            actionTile(R.drawable.cz_art_tv,"Dispositivos",
-                "Wi-Fi, tablet y Android TV.",CZ_MINT,()->{showTab(3);showOptionsCategory(1);}));
+            actionTile(R.drawable.cz_art_tv,"Ecosistema",
+                "Móvil mando · TV cine · tablet apoyo.",CZ_MINT,()->openEcosystem()));
         Button tipsToggle=button("ⓘ  ¿Cómo empiezo?");
         addButton(body,tipsToggle,false);
         LinearLayout guide=panel(body);
@@ -1083,6 +1105,12 @@ public final class MainActivity extends Activity {
             "Android TV y tablets","Abre el receptor o descubre una sala de confianza.",CZ_MINT);
         for(View control:new View[]{tvMode,tvDiscoveryButton,tvPrivacy})
             moveControl(tvPanel,control);
+        Button ecosystemEntry=button("🎛  Abrir mando y continuidad");
+        addButton(tvPanel,ecosystemEntry,true);
+        ecosystemEntry.setOnClickListener(v->openEcosystem());
+        Button tabletInvite=button("▤  Compartir segunda pantalla con tablet");
+        addButton(tvPanel,tabletInvite,false);
+        tabletInvite.setOnClickListener(v->shareTabletLink());
         optionsPanels=new LinearLayout[]{net,tvPanel,compatibilityPanel,privacyPanel};
         optionsHub=new LinearLayout(this);
         optionsHub.setOrientation(LinearLayout.VERTICAL);

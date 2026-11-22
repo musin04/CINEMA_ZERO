@@ -2170,9 +2170,17 @@ function leaveLive(send=true){
  if(send&&id)liveLeavePending=livePost({action:'leave',id},true).catch(()=>{});
  return liveLeavePending;
 }
+liveVideo.ontimeupdate=()=>{
+ // Fallback for browsers that have no requestVideoFrameCallback API.
+ if(livePc&&liveVideo.videoWidth>0&&
+    typeof liveVideo.requestVideoFrameCallback!=='function'){
+  liveLastFrameAt=Date.now();liveReceivedFirstFrame=true;
+ }
+};
 liveVideo.onloadeddata=()=>{
  if(livePc&&liveVideo.videoWidth>0){
   liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
+  liveLastFrameAt=Date.now();
   liveState(liveVideo.muted?'● Imagen recibida. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
   updateLiveLayout();
  }

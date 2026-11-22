@@ -27,6 +27,9 @@ assert.match(webrtc,/connection\.setLocalDescription\(/);
 assert.match(webrtc,/safeNativeRelease\("screen capture"/);
 assert.match(webrtc,/safeNativeRelease\("capture surface"/);
 assert.match(webrtc,/safeNativeRelease\("EGL"/);
+assert.match(webrtc,/Unable to release/);
+assert.match(webrtc,/No se pudo negociar la sesión WebRTC/);
+assert.match(webrtc,/if\(viewers\.get\(id\)==viewer\)leave\(id\)/);
 assert.match(webrtc,/No se pudo negociar la sesión WebRTC/);
 
 // Late user taps or Cast callbacks cannot enqueue tasks into a shutdown
@@ -35,6 +38,8 @@ assert.match(remote,/private boolean submitNetwork\(Runnable work\)/);
 assert.match(remote,/catch\(java\.util\.concurrent\.RejectedExecutionException closed\)/);
 assert.match(remote,/private volatile TvRoomLink\.Endpoint endpoint/);
 assert.match(remote,/private volatile String cookie=/);
+assert.match(remote,/if\(isFinishing\(\)\|\|isDestroyed\(\)\|\|!active\)return;/);
+assert.match(remote,/active=false;[\s\S]*?ui\.removeCallbacks\(updater\);[\s\S]*?stopCastDiscovery\(\);/);
 assert.match(remote,/private void action\([\s\S]*?submitNetwork\(\(\)->\{/);
 assert.match(remote,/private void handoff\([\s\S]*?submitNetwork\(\(\)->\{/);
 
@@ -42,6 +47,8 @@ assert.match(remote,/private void handoff\([\s\S]*?submitNetwork\(\(\)->\{/);
 // a destroyed Activity. The worker obeys cancellation.
 assert.match(main,/private boolean submitFileCopy\(Runnable worker\)/);
 assert.match(main,/Thread\.currentThread\(\)\.isInterrupted\(\)/);
+assert.match(main,/if\(!submitFileCopy\(\(\) -> \{/);
+assert.match(main,/if\(!submitFileCopy\(\(\)->\{/);
 assert.match(main,/if\(isFinishing\(\)\|\|isDestroyed\(\)\)\{target\.delete\(\);return;\}/);
 
 // Host credentials must stay on local loopback, not an old LAN address.

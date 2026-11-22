@@ -201,6 +201,14 @@ public final class RemoteLiveBridge implements AutoCloseable {
             }else if("leave".equals(action))endViewer(id);
         }catch(RuntimeException failure){
             state("Error negociando espectador remoto: "+String.valueOf(failure.getMessage()));
+            if("offer".equals(action)){
+                try{
+                    JSONObject payload=new JSONObject();
+                    payload.put("id",id);
+                    payload.put("error","El anfitrión no admite más espectadores o la sesión LIVE terminó");
+                    request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
+                }catch(Exception ignored){}
+            }
         }
     }
     private void sendStatus(String peer){

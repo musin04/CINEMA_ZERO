@@ -11,7 +11,7 @@ const ci=read('.github/workflows/apk.yml');
 assert.match(web,/refreshLiveStatus\(\); \/\/ Do not make a newly joined guest hunt for the LIVE tab/);
 assert.match(web,/cinemaScreen\('live'\); \/\/ The host is sharing/);
 assert.match(web,/joinLive\(true\)/);
-assert.match(web,/liveVideo\.muted=automatic/);
+assert.match(web,/liveVideo\.muted=true/);
 assert.match(web,/liveVideo\.muted=false/);
 assert.match(web,/liveAutoAttempts<3/);
 assert.match(web,/liveLeavePending=livePost/);

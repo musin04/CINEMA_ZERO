@@ -68,7 +68,8 @@ public final class RemoteControlActivity extends FragmentActivity {
     private int pollCount=0;
     private JSONObject lastState;
     private TextView headline,stateText,positionText,deviceCount,primaryText,feedback;
-    private Button playButton,pauseButton,nextButton;
+    private Button playButton,pauseButton,nextButton,guestPermissionButton;
+    private TextView guestPermissionInfo;
     private LinearLayout tvChoices,castPanel,roomPanel,screensPanel,secondaryPanel,recoveryPanel;
     private TextView recoverySubtitle,recoverySteps;
     private TextView discoveryHint;
@@ -197,6 +198,13 @@ public final class RemoteControlActivity extends FragmentActivity {
         pair(room,playButton,pauseButton);
         playButton.setOnClickListener(v->action("control","play",0,""));
         pauseButton.setOnClickListener(v->action("control","pause",0,""));
+        guestPermissionInfo=text("La reproducción está controlada por el anfitrión.",12,MUTED,false);
+        add(room,guestPermissionInfo,6);
+        guestPermissionButton=button("Permitir Play/Pausa a invitados",false);
+        guestPermissionButton.setEnabled(false);
+        guestPermissionButton.setContentDescription("Permitir o restringir que otros dispositivos controlen la reproducción");
+        add(room,guestPermissionButton,9);
+        guestPermissionButton.setOnClickListener(v->toggleGuestPermission());
         Button minus=button("↶ −15 segundos",false),plus=button("+15 segundos ↷",false);
         pair(room,minus,plus);
         minus.setOnClickListener(v->seek(-15));plus.setOnClickListener(v->seek(15));
@@ -393,6 +401,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                         roomPanel.setVisibility(View.VISIBLE);
                         secondaryPanel.setVisibility(View.VISIBLE);
                         playButton.setEnabled(true);pauseButton.setEnabled(true);
+                        guestPermissionButton.setEnabled(true);
                     }
                 });
             }catch(Exception failure){
@@ -430,6 +439,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                         secondaryPanel.setVisibility(View.GONE);
                         retryButton.setVisibility(View.VISIBLE);
                         playButton.setEnabled(false);pauseButton.setEnabled(false);
+                        guestPermissionButton.setEnabled(false);
                     }
                 });
             }finally{polling.set(false);}
@@ -447,6 +457,15 @@ public final class RemoteControlActivity extends FragmentActivity {
         stateText.setText(ended?"■ Película finalizada":playing?"● Reproduciendo en sala":"Ⅱ Sala en pausa");
         positionText.setText(clock(state.optDouble("position",0)));
         playButton.setText(ended?"↺ Repetir":"▶ Reproducir");
+        boolean guestsAllowed=state.optBoolean("guestControls",false);
+        if(guestPermissionInfo!=null)guestPermissionInfo.setText(guestsAllowed?
+            "✓ Los invitados pueden reproducir, pausar y mover la posición.":
+            "Solo el anfitrión controla la sala. La TV puede activar su vídeo cuando ya se está reproduciendo.");
+        if(guestPermissionButton!=null){
+            guestPermissionButton.setText(guestsAllowed?
+                "Restringir control al anfitrión":"Permitir Play/Pausa a invitados");
+            guestPermissionButton.setEnabled(true);
+        }
         deviceCount.setText("Conectados: "+state.optInt("connected",0)+
             " · preparados: "+state.optInt("ready",0));
         JSONArray queue=state.optJSONArray("queue");
@@ -753,6 +772,44 @@ public final class RemoteControlActivity extends FragmentActivity {
                 default:break; // source change is loaded separately by syncCast().
             }
         }catch(RuntimeException e){castState.setText("Control Cast no disponible: "+e.getMessage());}
+    }
+    /** The mobile owner uses the existing server permission endpoint; no
+     * guest is given owner credentials and the server remains the authority. */
+    private void toggleGuestPermission(){
+        if(lastState==null||cookie.isEmpty()){
+            Toast.makeText(this,"Conecta primero el mando a tu sala.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        boolean currentlyAllowed=lastState.optBoolean("guestControls",false);
+        if(currentlyAllowed){setGuestPermission(false);return;}
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("¿Permitir controles a los invitados?")
+            .setMessage("Todos los invitados conectados con el PIN podrán reproducir, pausar y adelantar la película, incluida la TV. Puedes retirar este permiso cuando quieras.")
+            .setNegativeButton("Cancelar",null)
+            .setPositiveButton("Permitir",(dialog,which)->setGuestPermission(true)).show();
+    }
+    private void setGuestPermission(boolean allow){
+        if(guestPermissionButton!=null)guestPermissionButton.setEnabled(false);
+        network.execute(()->{
+            try{
+                Map<String,String> form=new LinkedHashMap<>();
+                form.put("allow",allow?"true":"false");
+                JSONObject result=post("/api/permissions",form);
+                ui.post(()->{
+                    if(active){
+                        render(result);
+                        feedback.setText(allow?"✓ Controles invitados activados.":
+                            "✓ Control reservado al anfitrión.");
+                    }
+                });
+            }catch(Exception failure){
+                ui.post(()->{
+                    if(!active)return;
+                    if(guestPermissionButton!=null)guestPermissionButton.setEnabled(true);
+                    feedback.setText("No se pudieron cambiar los permisos: "+failure.getMessage());
+                });
+            }
+        });
     }
     private void seek(int delta){
         if(lastState==null){Toast.makeText(this,"Esperando conexión",Toast.LENGTH_SHORT).show();return;}

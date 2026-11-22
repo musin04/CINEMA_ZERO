@@ -572,9 +572,9 @@ public final class TvRoomActivity extends Activity {
             WebSettings settings=webReceiver.getSettings();
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
-            // The receiver only consumes a PIN-authenticated room and starts muted.
-            // Forcing a gesture here prevented LIVE from showing on Android TV.
-            settings.setMediaPlaybackRequiresUserGesture(false);
+            // Movies and YouTube must still require a user action to play.
+            // Only receive-only, initially muted LIVE will opt into autoplay.
+            settings.setMediaPlaybackRequiresUserGesture(true);
             settings.setAllowFileAccess(false);
             settings.setAllowContentAccess(false);
             settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -615,6 +615,9 @@ public final class TvRoomActivity extends Activity {
         webReceiver.setVisibility(View.VISIBLE);
         webReceiverActive=true;
         webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":"◉ LIVE SHARE / YouTube");
+        // Permit muted screen-share frames to appear without a TV remote click;
+        // do not allow automatic playback for ordinary films or YouTube.
+        webReceiver.getSettings().setMediaPlaybackRequiresUserGesture(!liveReceiverChosen);
         webReceiver.loadUrl(endpoint.roomUrl()+"#pin="+pin+
             (liveReceiverChosen?"&view=live":""));
         webReceiver.requestFocus();

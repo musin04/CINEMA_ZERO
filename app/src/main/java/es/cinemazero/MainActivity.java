@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
                     urlInput.setText(candidate);
                     chosenText.setText("✓ Enlace recibido desde Compartir · "+
                         FormatSupport.label(FormatSupport.detect(candidate)));
-                    return;
+                    showTab(1);return;
                 }
             }
             if(Build.VERSION.SDK_INT>=33)
@@ -130,12 +130,14 @@ public final class MainActivity extends Activity {
                 if(FormatSupport.detect(raw)!=FormatSupport.Kind.UNKNOWN){
                     urlInput.setText(raw);
                     chosenText.setText("✓ Enlace multimedia abierto · "+
-                        FormatSupport.label(FormatSupport.detect(raw)));return;
+                        FormatSupport.label(FormatSupport.detect(raw)));
+                    showTab(1);return;
                 }
             }catch(IllegalArgumentException invalid){
                 chosenText.setText("Enlace externo rechazado: "+invalid.getMessage());return;
             }
         }else if("content".equalsIgnoreCase(scheme)||"file".equalsIgnoreCase(scheme)){
+            showTab(1);
             importMediaUri(incoming);
             return;
         }

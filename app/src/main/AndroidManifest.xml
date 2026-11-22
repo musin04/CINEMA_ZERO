@@ -17,7 +17,7 @@
         android:icon="@drawable/cinema_zero_icon"
         android:banner="@drawable/cinema_tv_banner"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/CinemaZeroTheme">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

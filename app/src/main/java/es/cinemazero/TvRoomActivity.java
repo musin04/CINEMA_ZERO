@@ -69,10 +69,10 @@ public final class TvRoomActivity extends Activity {
     private GradientDrawable bg(int color,int border,int radius){
         GradientDrawable shape=new GradientDrawable();
         shape.setColor(color);shape.setCornerRadius(dp(radius));
-        shape.setStroke(dp(2),border);return shape;
+        shape.setStroke(dp(1),border);return shape;
     }
     private TextView txt(String s,int sp,boolean bold){
-        TextView v=new TextView(this);v.setText(s);v.setTextSize(sp);v.setTextColor(0xffe9efff);
+        TextView v=new TextView(this);v.setText(s);v.setTextSize(sp);v.setTextColor(0xffEEF3F7);
         if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         v.setPadding(dp(4),dp(7),dp(4),dp(7));return v;
     }
@@ -81,9 +81,9 @@ public final class TvRoomActivity extends Activity {
         v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setTextColor(Color.WHITE);
         v.setFocusable(true);v.setMinHeight(dp(56));v.setPadding(dp(15),dp(9),dp(15),dp(9));
         StateListDrawable states=new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_focused},bg(0xff6662cc,0xffd0c5ff,12));
-        states.addState(new int[]{android.R.attr.state_pressed},bg(0xff484c8d,0xffaaa9fa,12));
-        states.addState(new int[]{},bg(0xff21314b,0xff3c5174,12));
+        states.addState(new int[]{android.R.attr.state_focused},bg(0xff344653,0xffD8E3EB,12));
+        states.addState(new int[]{android.R.attr.state_pressed},bg(0xff283746,0xffC8D8E3,12));
+        states.addState(new int[]{},bg(0xff202A35,0xff3E4D5A,12));
         v.setBackground(states);
         v.setOnFocusChangeListener((view,focused)->{
             view.animate().scaleX(focused?1.025f:1f).scaleY(focused?1.025f:1f).setDuration(95).start();
@@ -101,7 +101,7 @@ public final class TvRoomActivity extends Activity {
     private void message(String s){if(connection!=null)connection.setText(s);}
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
-        getWindow().setStatusBarColor(0xff090e1d);getWindow().setNavigationBarColor(0xff090e1d);
+        getWindow().setStatusBarColor(0xff0C1117);getWindow().setNavigationBarColor(0xff0C1117);
         wide=getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)||
             getResources().getConfiguration().screenWidthDp>=900;
         if(getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
@@ -122,7 +122,7 @@ public final class TvRoomActivity extends Activity {
     }
     private void buildLayout(){
         LinearLayout outer=new LinearLayout(this);
-        outer.setBackgroundColor(0xff070d1b);
+        outer.setBackgroundColor(0xff0C1117);
         outer.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         outer.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
         setContentView(outer);
@@ -132,11 +132,11 @@ public final class TvRoomActivity extends Activity {
         menu.setClipToPadding(false);
         sidebar=new LinearLayout(this);sidebar.setOrientation(LinearLayout.VERTICAL);
         sidebar.setPadding(dp(16),dp(17),dp(16),dp(17));
-        sidebar.setBackground(bg(0xff111e35,0xff314360,20));
+        sidebar.setBackground(bg(0xff171F29,0xff303C49,20));
         menu.addView(sidebar);
 
         add(sidebar,txt("CINEMA ZERO  /  TV",22,true),3);
-        add(sidebar,txt("10 · MULTIDISPOSITIVO",12,true),10);
+        add(sidebar,txt("NEXUS 2.0 · MULTIDISPOSITIVO",12,true),10);
         add(sidebar,txt("Salas cercanas · solo la misma Wi-Fi",14,false),5);
         Button refresh=button("↻  Buscar salas");
         add(sidebar,refresh,10);refresh.setOnClickListener(v->restartDiscovery());
@@ -146,21 +146,21 @@ public final class TvRoomActivity extends Activity {
         add(sidebar,txt("O pega el enlace privado de la invitación",14,true),4);
         inviteInput=new EditText(this);
         inviteInput.setTextSize(14);inviteInput.setTextColor(Color.WHITE);
-        inviteInput.setHintTextColor(0xffa3b3ce);inviteInput.setHint("http://192.168.1.2:8765/room/...");
+        inviteInput.setHintTextColor(0xffA5B5C3);inviteInput.setHint("http://192.168.1.2:8765/room/...");
         inviteInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         inviteInput.setSingleLine(false);inviteInput.setMinLines(2);inviteInput.setMaxLines(4);
         inviteInput.setPadding(dp(13),dp(12),dp(13),dp(12));
-        inviteInput.setBackground(bg(0xff091426,0xff435b79,12));
+        inviteInput.setBackground(bg(0xff101720,0xff41515E,12));
         add(sidebar,inviteInput,8);
 
         add(sidebar,txt("PIN de seis números (solo lo facilita el anfitrión)",13,false),4);
         pinInput=new EditText(this);pinInput.setTextSize(22);pinInput.setTextColor(Color.WHITE);
-        pinInput.setHint("000000");pinInput.setHintTextColor(0xff788cae);
+        pinInput.setHint("000000");pinInput.setHintTextColor(0xff94A8B8);
         pinInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         pinInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});
         pinInput.setSingleLine(true);
         pinInput.setPadding(dp(14),dp(10),dp(14),dp(10));
-        pinInput.setBackground(bg(0xff091426,0xff435b79,12));
+        pinInput.setBackground(bg(0xff101720,0xff41515E,12));
         add(sidebar,pinInput,12);
 
         connectButton=button("▶  Entrar en la sala");
@@ -190,7 +190,7 @@ public final class TvRoomActivity extends Activity {
         playButton.setEnabled(false);pauseButton.setEnabled(false);
 
         screen=new FrameLayout(this);
-        screen.setBackground(bg(0xff01040c,0xff34435e,19));
+        screen.setBackground(bg(0xff000000,0xff303C49,19));
         screen.setClipToOutline(true);
         playerView=new PlayerView(this);
         screen.addView(playerView,new FrameLayout.LayoutParams(-1,-1));
@@ -198,7 +198,7 @@ public final class TvRoomActivity extends Activity {
         LinearLayout overlay=new LinearLayout(this);videoOverlay=overlay;
         overlay.setOrientation(LinearLayout.VERTICAL);
         overlay.setPadding(dp(15),dp(8),dp(15),dp(10));
-        overlay.setBackgroundColor(0xdd0b1426);
+        overlay.setBackgroundColor(0xdd101720);
         headline=txt("Pantalla lista para conectarse",18,true);
         source=txt("Elige una sala cercana y entra con su PIN.",13,false);
         connection=txt("Conexión sin iniciar",13,false);

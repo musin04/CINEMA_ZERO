@@ -33,6 +33,23 @@ import androidx.media3.transformer.ProgressHolder;
 import androidx.media3.transformer.Transformer;
 
 public final class MainActivity extends Activity {
+    // NEXUS 2.0: a single neutral design system for the entire Android shell.
+    // Semantic colors prevent each screen from drifting into a different palette.
+    private static final int CZ_BG=0xff0C1117;
+    private static final int CZ_HEADER=0xff121922;
+    private static final int CZ_SURFACE=0xff171F29;
+    private static final int CZ_RAISED=0xff202A35;
+    private static final int CZ_INPUT=0xff101720;
+    private static final int CZ_BORDER=0xff33414E;
+    private static final int CZ_BORDER_SOFT=0xff293642;
+    private static final int CZ_TEXT=0xffEEF3F7;
+    private static final int CZ_MUTED=0xffA5B4C2;
+    private static final int CZ_ACCENT=0xffD8E3EB;
+    private static final int CZ_SUCCESS=0xffB3CEBE;
+    private static final int CZ_ERROR=0xffE6A9AD;
+    private static final int CZ_PRIMARY_INK=0xff111922;
+    private static final int CZ_PRIMARY_TEXT=0xffF2F7FA;
+    private static final int CZ_QR_BORDER=0xffD9E1E7;
     private static final int REQUEST_VIDEO = 1001;
     private static final int REQUEST_PROJECTION=1002, REQUEST_MICROPHONE=1003;
     private int selectedLiveQuality=1;
@@ -181,13 +198,13 @@ public final class MainActivity extends Activity {
         return d;
     }
     private TextView kicker(String label) {
-        TextView t=text(label,11,0xff77dfda);
+        TextView t=text(label,11,CZ_MUTED);
         t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         t.setLetterSpacing(.14f);
         return t;
     }
     private TextView headline(String label,int size) {
-        TextView t=text(label,size,0xfff4f6ff);
+        TextView t=text(label,size,CZ_TEXT);
         t.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
         t.setLineSpacing(dp(2),1.04f);
         return t;
@@ -199,8 +216,8 @@ public final class MainActivity extends Activity {
     private LinearLayout panel(LinearLayout parent) {
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(17),dp(19),dp(17),dp(19));
-        card.setBackground(rounded(0xff122434,0xff2c4656,18));
+        card.setPadding(dp(20),dp(19),dp(20),dp(20));
+        card.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,16));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin=dp(14);
         parent.addView(card,params);
@@ -210,10 +227,13 @@ public final class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
         b.setTextSize(14);
-        b.setTextColor(accent?0xff052b31:0xffeaf5ff);
+        b.setTextColor(accent?CZ_PRIMARY_INK:CZ_TEXT);
         b.setMinHeight(dp(52));
-        b.setPadding(dp(12),dp(10),dp(12),dp(10));
-        b.setBackground(rounded(accent?0xff7ae0d8:0xff1f3849,accent?0xffa4f1e9:0xff35566a,14));
+        b.setPadding(dp(14),dp(10),dp(14),dp(10));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x338B9FB0),
+            rounded(accent?CZ_ACCENT:CZ_RAISED,accent?CZ_ACCENT:CZ_BORDER_SOFT,12),
+            null));
         b.setElevation(0);
         b.setStateListAnimator(null);
     }
@@ -232,9 +252,9 @@ public final class MainActivity extends Activity {
             if(navigationTabs!=null){
                 TextView tab=navigationTabs[i];
                 boolean active=i==selected;
-                tab.setTextColor(active?0xffccfaff:0xff94a9c3);
-                tab.setBackground(rounded(active?0xff25465a:Color.TRANSPARENT,
-                    active?0xff3a7887:0,13));
+                tab.setTextColor(active?CZ_TEXT:CZ_MUTED);
+                tab.setBackground(rounded(active?CZ_RAISED:Color.TRANSPARENT,
+                    active?CZ_BORDER_SOFT:0,11));
                 tab.setSelected(active);
             }
         }
@@ -292,14 +312,14 @@ public final class MainActivity extends Activity {
             }
         }
         sourceMode.setText(label);
-        sourceMode.setTextColor(label.startsWith("⚠") ? 0xffffc4c8 : 0xffa0f3d8);
+        sourceMode.setTextColor(label.startsWith("⚠") ? CZ_ERROR : CZ_SUCCESS);
     }
     private void createUi() {
-        getWindow().setStatusBarColor(0xff080d1b);
-        getWindow().setNavigationBarColor(0xff080d1b);
+        getWindow().setStatusBarColor(CZ_BG);
+        getWindow().setNavigationBarColor(CZ_BG);
         LinearLayout shell=new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setBackground(gradient(new int[]{0xff09131f,0xff0d1b2c,0xff07101a},0,0));
+        shell.setBackgroundColor(CZ_BG);
         setContentView(shell);
         navigationScroll=new ScrollView(this);
         navigationScroll.setFillViewport(true);
@@ -309,7 +329,7 @@ public final class MainActivity extends Activity {
         for(int i=0;i<5;i++){
             LinearLayout page=new LinearLayout(this);
             page.setOrientation(LinearLayout.VERTICAL);
-            page.setPadding(dp(16),dp(14),dp(16),dp(25));
+            page.setPadding(dp(16),dp(15),dp(16),dp(26));
             page.setVisibility(View.GONE);
             deck.addView(page,new FrameLayout.LayoutParams(-1,-2));
             navigationPages[i]=page;
@@ -324,24 +344,27 @@ public final class MainActivity extends Activity {
         navigationScroll.addView(centered);
         shell.addView(navigationScroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        // Branded header with original typography and calm, low-glare color contrast.
+        // Compact app bar: contrast, hierarchy, and safe targets without decoration.
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo=headline("▶",27);
+        TextView logo=headline("▶",20);
         logo.setGravity(Gravity.CENTER);
-        logo.setTextColor(0xff0d1330);
-        logo.setBackground(gradient(new int[]{0xffa0f2e5,0xff54b4cc},17,0));
-        header.addView(logo,new LinearLayout.LayoutParams(dp(56),dp(56)));
+        logo.setTextColor(CZ_PRIMARY_INK);
+        logo.setBackground(rounded(CZ_ACCENT,0,12));
+        header.addView(logo,new LinearLayout.LayoutParams(dp(43),dp(43)));
         LinearLayout meta=new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
-        meta.setPadding(dp(13),0,0,0);
-        meta.addView(headline("CINEMA ZERO NEXUS",18));
-        meta.addView(kicker("NEXUS 1.9 · STUDIO"));
+        meta.setPadding(dp(11),0,0,0);
+        meta.addView(headline("CINEMA ZERO",17));
+        meta.addView(kicker("NEXUS 2.0 · STUDIO"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-        header.setPadding(dp(14),dp(10),dp(14),dp(10));
-        header.setBackground(rounded(0xff102339,0xff264357,0));
-        headerStatus=text("○ SIN SALA",10,0xffbbccda);
+        header.setPadding(dp(16),dp(9),dp(12),dp(9));
+        header.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));
+        headerStatus=text("○ SIN SALA",10,CZ_MUTED);
         headerStatus.setGravity(Gravity.CENTER);
+        // The state is also visible on the first card; avoid crushing the title on small phones.
+        if(getResources().getConfiguration().screenWidthDp<380)
+            headerStatus.setVisibility(View.GONE);
         header.addView(headerStatus);
         TextView menuButton=headline("⋮",26);
         menuButton.setMinWidth(dp(48));menuButton.setMinHeight(dp(48));
@@ -354,32 +377,25 @@ public final class MainActivity extends Activity {
 
         LinearLayout feature=new LinearLayout(this);
         feature.setOrientation(LinearLayout.VERTICAL);
-        feature.setPadding(dp(23),dp(25),dp(23),dp(23));
-        feature.setBackground(gradient(
-            new int[]{0xff123d45,0xff162d45,0xff101e32},22,0xff2a6770));
-        feature.addView(kicker("CINEMA ZERO · TU ESTUDIO PRIVADO"));
-        gap(feature,8);
-        feature.addView(headline("Tu cine.\nSin complicaciones.",31));
-        TextView intro=text("Cinco espacios claros: prepara tu contenido, abre una sala, comparte LIVE o configura tus dispositivos. Sin pantallas interminables.",14,0xffc0c9e5);
-        intro.setLineSpacing(dp(4),1.08f);
+        feature.setPadding(dp(21),dp(21),dp(21),dp(20));
+        feature.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,16));
+        feature.addView(kicker("ESTUDIO PRIVADO"));
+        gap(feature,5);
+        feature.addView(headline("Tu cine, bajo control.",26));
+        TextView intro=text("Prepara contenido, abre una sala e invita a otros dispositivos. Todo desde un mismo lugar.",13,CZ_MUTED);
+        intro.setLineSpacing(dp(3),1.06f);
         feature.addView(intro);
-        gap(feature,15);
-        TextView banner=text("●  SIN TARIFA PROPIA PARA INVITADOS  ·  SALA PRIVADA",10,0xffa4f5de);
-        banner.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        banner.setPadding(dp(11),dp(12),dp(11),dp(12));
-        banner.setBackground(rounded(0xff183d40,0xff367f78,12));
-        feature.addView(banner);
         body.addView(feature);
         gap(body,20);
 
         LinearLayout content=panel(libraryPage);
         content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
         content.addView(headline("¿Qué vemos hoy?",22));
-        content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube · NEXUS",13,0xffa9b8d2));
+        content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube · NEXUS",13,CZ_MUTED));
         gap(content,8);
-        chosenText=text("Todavía no has seleccionado ningún archivo",13,0xffd6e2f8);
+        chosenText=text("Todavía no has seleccionado ningún archivo",13,CZ_TEXT);
         chosenText.setPadding(dp(12),dp(12),dp(12),dp(12));
-        chosenText.setBackground(rounded(0xff0d1628,0xff2a3753,12));
+        chosenText.setBackground(rounded(CZ_INPUT,CZ_BORDER_SOFT,12));
         content.addView(chosenText);
         browseButton=button("▣  Importar vídeo de mi móvil");
         addButton(content,browseButton,false);
@@ -401,7 +417,7 @@ public final class MainActivity extends Activity {
         convertButton=button("⇄  Crear MP4 compatible (H.264 + AAC)");
         addButton(content,convertButton,false);
         convertButton.setOnClickListener(v->convertLocalVideo(false));
-        content.addView(text("Los archivos MKV/TS locales se adaptarán al iniciar la sala: Media3 copiará pistas compatibles (remux) o las recodificará si hace falta y el dispositivo lo permite. Se requiere espacio extra; puedes cancelar. La fuente original nunca se modifica.",12,0xffa9b8d2));
+        content.addView(text("Los archivos MKV/TS locales se adaptarán al iniciar la sala: Media3 copiará pistas compatibles (remux) o las recodificará si hace falta y el dispositivo lo permite. Se requiere espacio extra; puedes cancelar. La fuente original nunca se modifica.",12,CZ_MUTED));
         Button demo=button("▶  Probar vídeo de demostración");
         addButton(content,demo,false);
         demo.setOnClickListener(v->loadDemo());
@@ -409,13 +425,13 @@ public final class MainActivity extends Activity {
         content.addView(kicker("O PEGA UN ENLACE ONLINE"));
         urlInput=new EditText(this);
         urlInput.setTextSize(14);
-        urlInput.setTextColor(0xfff7f8ff);
-        urlInput.setHintTextColor(0xff7f94b5);
+        urlInput.setTextColor(CZ_TEXT);
+        urlInput.setHintTextColor(CZ_MUTED);
         urlInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         urlInput.setSingleLine(false);
         urlInput.setMinLines(2);urlInput.setMaxLines(4);
         urlInput.setPadding(dp(15),dp(14),dp(15),dp(14));
-        urlInput.setBackground(rounded(0xff0d1628,0xff33435e,13));
+        urlInput.setBackground(rounded(CZ_INPUT,CZ_BORDER,13));
         urlInput.setHint("https://youtube.com/watch?v=...\nhttps://ejemplo.com/master.m3u8");
         urlInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("url",""));
         LinearLayout.LayoutParams input=new LinearLayout.LayoutParams(-1,-2);
@@ -425,7 +441,7 @@ public final class MainActivity extends Activity {
         sourceMode.setTextSize(11);
         sourceMode.setLetterSpacing(.05f);
         sourceMode.setPadding(dp(11),dp(12),dp(11),dp(12));
-        sourceMode.setBackground(rounded(0xff12342f,0xff28655b,11));
+        sourceMode.setBackground(rounded(CZ_SURFACE,CZ_BORDER,11));
         LinearLayout.LayoutParams detection=new LinearLayout.LayoutParams(-1,-2);
         detection.topMargin=dp(11);
         content.addView(sourceMode,detection);
@@ -449,7 +465,7 @@ public final class MainActivity extends Activity {
         toolsDrawer.setOrientation(LinearLayout.VERTICAL);
         toolsDrawer.setVisibility(View.GONE);
         toolsDrawer.setPadding(dp(9),dp(5),dp(9),dp(10));
-        toolsDrawer.setBackground(rounded(0xff101d30,0xff304759,13));
+        toolsDrawer.setBackground(rounded(CZ_RAISED,CZ_BORDER,13));
         for(Button action:new Button[]{preview,convertButton,demo,ytExample}){
             ((android.view.ViewGroup)action.getParent()).removeView(action);
             addButton(toolsDrawer,action,false);
@@ -460,19 +476,19 @@ public final class MainActivity extends Activity {
             toolsDrawer.setVisibility(open?View.VISIBLE:View.GONE);
             toolsToggle.setText(open?"⌃  Ocultar herramientas":"⚙  Más herramientas de contenido");
         });
-        content.addView(text("YouTube usa el reproductor oficial, con anuncios cuando correspondan. El archivo original siempre se conserva.",12,0xff9caec9));
+        content.addView(text("YouTube usa el reproductor oficial, con anuncios cuando correspondan. El archivo original siempre se conserva.",12,CZ_MUTED));
 
         LinearLayout net=panel(optionsPage);
         net.addView(kicker("02  /  CONEXIÓN LOCAL"));
         net.addView(headline("Cerca es mejor",22));
-        net.addView(text("Activa tu punto de acceso o conecta todos los dispositivos a la misma Wi-Fi.",14,0xffb8c5df));
+        net.addView(text("Activa tu punto de acceso o conecta todos los dispositivos a la misma Wi-Fi.",14,CZ_MUTED));
         Button hotspot=button("⌁  Abrir ajustes de punto de acceso");
         addButton(net,hotspot,false);
         hotspot.setOnClickListener(v->{
             try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}
             catch(Exception e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}
         });
-        net.addView(text("MP4/HLS: solo el anfitrión necesita Internet. YouTube: el invitado debe poder acceder a YouTube mediante el hotspot del anfitrión. No sirve una Wi-Fi sin salida exterior.",12,0xff93a8c9));
+        net.addView(text("MP4/HLS: solo el anfitrión necesita Internet. YouTube: el invitado debe poder acceder a YouTube mediante el hotspot del anfitrión. No sirve una Wi-Fi sin salida exterior.",12,CZ_MUTED));
         Button tvMode=button("▣  Abrir receptor para tablet o TV");
         addButton(net,tvMode,false);
         tvMode.setOnClickListener(v->{
@@ -497,22 +513,22 @@ public final class MainActivity extends Activity {
                 "Tu sala será visible en esta Wi-Fi durante cinco minutos. El PIN sigue siendo necesario.":
                 "Anuncio de TV desactivado.",Toast.LENGTH_LONG).show();
         });
-        net.addView(text("Por privacidad la sala no se anuncia automáticamente: actívalo solo en tu Wi-Fi de confianza. La búsqueda comparte el identificador de ruta, nunca el PIN. La sala sigue funcionando por QR cuando el anuncio está desactivado.",12,0xff93a8c9));
+        net.addView(text("Por privacidad la sala no se anuncia automáticamente: actívalo solo en tu Wi-Fi de confianza. La búsqueda comparte el identificador de ruta, nunca el PIN. La sala sigue funcionando por QR cuando el anuncio está desactivado.",12,CZ_MUTED));
 
         LinearLayout live=panel(roomPage);
         live.addView(kicker("03  /  TU SALA"));
         live.addView(headline("Enciende el cine",22));
-        live.addView(text("Inicia la emisión y comparte el QR con quienes quieras invitar.",13,0xffb8c5df));
+        live.addView(text("Inicia la emisión y comparte el QR con quienes quieras invitar.",13,CZ_MUTED));
         live.addView(kicker("NOMBRE DE TU SALA"));
         roomNameInput=new EditText(this);
         roomNameInput.setSingleLine(true);
         roomNameInput.setTextSize(15);
-        roomNameInput.setTextColor(0xfff8f9ff);
-        roomNameInput.setHintTextColor(0xff91a3bc);
+        roomNameInput.setTextColor(CZ_TEXT);
+        roomNameInput.setHintTextColor(CZ_MUTED);
         roomNameInput.setHint("Ejemplo: Cine de casa");
         roomNameInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
         roomNameInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("roomName","Mi cine"));
-        roomNameInput.setBackground(rounded(0xff101a29,0xff394a65,14));
+        roomNameInput.setBackground(rounded(CZ_RAISED,CZ_BORDER,14));
         roomNameInput.setPadding(dp(14),dp(13),dp(14),dp(13));
         LinearLayout.LayoutParams roomNameLayout=new LinearLayout.LayoutParams(-1,-2);
         roomNameLayout.topMargin=dp(8);
@@ -528,30 +544,30 @@ public final class MainActivity extends Activity {
             startService(command);
         });
         gap(live,15);
-        statusText=text("● SALA DETENIDA",14,0xffa9f7d8);
+        statusText=text("● SALA DETENIDA",14,CZ_SUCCESS);
         statusText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         statusText.setPadding(dp(14),dp(14),dp(14),dp(14));
-        statusText.setBackground(rounded(0xff123a34,0xff2d6d60,12));
+        statusText.setBackground(rounded(CZ_SURFACE,CZ_BORDER,12));
         live.addView(statusText);
         gap(live,8);
-        linkText=text("Cuando inicies la sala, aquí aparecerá tu enlace privado.",13,0xffd3ddf3);
+        linkText=text("Cuando inicies la sala, aquí aparecerá tu enlace privado.",13,CZ_TEXT);
         linkText.setTextIsSelectable(true);
         linkText.setPadding(dp(14),dp(11),dp(14),dp(11));
-        linkText.setBackground(rounded(0xff0d1628,0xff2a3753,12));
+        linkText.setBackground(rounded(CZ_INPUT,CZ_BORDER_SOFT,12));
         live.addView(linkText);
-        joinCodeText=text("CÓDIGO PRIVADO: —",14,0xffd0e4fc);
+        joinCodeText=text("CÓDIGO PRIVADO: —",14,CZ_TEXT);
         joinCodeText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         joinCodeText.setLetterSpacing(.09f);
         joinCodeText.setPadding(dp(14),dp(12),dp(14),dp(12));
-        joinCodeText.setBackground(rounded(0xff1b2c42,0xff415c7a,12));
+        joinCodeText.setBackground(rounded(CZ_RAISED,CZ_BORDER,12));
         LinearLayout.LayoutParams codeParams=new LinearLayout.LayoutParams(-1,-2);
         codeParams.topMargin=dp(9);
         live.addView(joinCodeText,codeParams);
-        live.addView(text("El QR incluye el código de entrada. Los invitados no reciben el permiso del anfitrión.",12,0xff91a4c0));
+        live.addView(text("El QR incluye el código de entrada. Los invitados no reciben el permiso del anfitrión.",12,CZ_MUTED));
         qrView=new ImageView(this);
         qrView.setVisibility(View.GONE);
         qrView.setPadding(dp(14),dp(14),dp(14),dp(14));
-        qrView.setBackground(rounded(Color.WHITE,0xffe9e9ff,16));
+        qrView.setBackground(rounded(Color.WHITE,CZ_QR_BORDER,16));
         LinearLayout.LayoutParams qrLayout=new LinearLayout.LayoutParams(dp(235),dp(235));
         qrLayout.gravity=Gravity.CENTER_HORIZONTAL;
         qrLayout.topMargin=dp(18);
@@ -613,7 +629,7 @@ public final class MainActivity extends Activity {
         LinearLayout cast=panel(livePage);
         cast.addView(kicker("08 / LIVE SHARE · CONSENTIMIENTO ANDROID"));
         cast.addView(headline("Tu pantalla, en la sala",22));
-        cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; gira el móvil para adaptar la captura y usa Pantalla completa/Horizontal en los receptores. El bitrate es un máximo solicitado, no una velocidad garantizada.",13,0xffc4cfe7));
+        cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; gira el móvil para adaptar la captura y usa Pantalla completa/Horizontal en los receptores. El bitrate es un máximo solicitado, no una velocidad garantizada.",13,CZ_MUTED));
         Button beginLive=button("◎  Compartir mi pantalla · LIVE");
         addButton(cast,beginLive,true);
         beginLive.setOnClickListener(v->startLiveShare());
@@ -621,19 +637,19 @@ public final class MainActivity extends Activity {
         addButton(cast,stopLive,false);
         stopLive.setOnClickListener(v->startService(new Intent(this,ShareService.class)
             .setAction(ShareService.ACTION_LIVE_STOP)));
-        cast.addView(text("Android solicitará autorización para cada sesión. Puedes elegir micrófono o audio interno permitido (Android 10+). El canal PCM/WebRTC es experimental, no captura apps protegidas y puede presentar retraso. El QR privado permanece igual.",12,0xff9eacc6));
+        cast.addView(text("Android solicitará autorización para cada sesión. Puedes elegir micrófono o audio interno permitido (Android 10+). El canal PCM/WebRTC es experimental, no captura apps protegidas y puede presentar retraso. El QR privado permanece igual.",12,CZ_MUTED));
         gap(livePage,10);
 
         LinearLayout remote=panel(livePage);
         remote.addView(kicker("11 / LIVE SHARE ENTRE REDES · HTTPS"));
         remote.addView(headline("Comparte desde otra ciudad",22));
-        remote.addView(text("Primero inicia LIVE SHARE. Para conectarte desde redes diferentes se necesita un servidor independiente con HTTPS y TURN configurado. No se publica directamente tu móvil en Internet.",13,0xffb6c6e4));
+        remote.addView(text("Primero inicia LIVE SHARE. Para conectarte desde redes diferentes se necesita un servidor independiente con HTTPS y TURN configurado. No se publica directamente tu móvil en Internet.",13,CZ_MUTED));
         Button remoteOptions=button("⚙  Configurar acceso HTTPS");
         addButton(remote,remoteOptions,false);
         LinearLayout remoteSettings=new LinearLayout(this);
         remoteSettings.setOrientation(LinearLayout.VERTICAL);
         remoteSettings.setPadding(dp(10),dp(12),dp(10),dp(12));
-        remoteSettings.setBackground(rounded(0xff0b192a,0xff30516a,13));
+        remoteSettings.setBackground(rounded(CZ_RAISED,CZ_BORDER,13));
         remoteSettings.setVisibility(View.GONE);
         remote.addView(remoteSettings);
         remoteOptions.setOnClickListener(v->{
@@ -642,24 +658,24 @@ public final class MainActivity extends Activity {
             remoteOptions.setText(expandedRemote?"⌃  Ocultar configuración":"⚙  Configurar acceso HTTPS");
         });
         remoteOriginInput=new EditText(this);
-        remoteOriginInput.setTextColor(0xfff2f5ff);
-        remoteOriginInput.setHintTextColor(0xff889dbf);
+        remoteOriginInput.setTextColor(CZ_TEXT);
+        remoteOriginInput.setHintTextColor(CZ_MUTED);
         remoteOriginInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         remoteOriginInput.setSingleLine(true);
         remoteOriginInput.setHint("https://cine.tudominio.com");
         remoteOriginInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("remoteOrigin","https://cinema-zero-https-production.up.railway.app"));
         remoteOriginInput.setPadding(dp(13),dp(12),dp(13),dp(12));
-        remoteOriginInput.setBackground(rounded(0xff0c182a,0xff3b4f70,11));
+        remoteOriginInput.setBackground(rounded(CZ_INPUT,CZ_BORDER,11));
         remoteSettings.addView(kicker("URL HTTPS DEL SERVIDOR REMOTO"));
         remoteSettings.addView(remoteOriginInput);
         remoteKeyInput=new EditText(this);
-        remoteKeyInput.setTextColor(0xfff2f5ff);
-        remoteKeyInput.setHintTextColor(0xff889dbf);
+        remoteKeyInput.setTextColor(CZ_TEXT);
+        remoteKeyInput.setHintTextColor(CZ_MUTED);
         remoteKeyInput.setSingleLine(true);
         remoteKeyInput.setHint("Clave de acceso al servidor (32+ caracteres)");
         remoteKeyInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         remoteKeyInput.setPadding(dp(13),dp(12),dp(13),dp(12));
-        remoteKeyInput.setBackground(rounded(0xff0c182a,0xff3b4f70,11));
+        remoteKeyInput.setBackground(rounded(CZ_INPUT,CZ_BORDER,11));
         gap(remoteSettings,10);
         remoteSettings.addView(remoteKeyInput);
         Button remoteStart=button("◎ Habilitar acceso remoto LIVE");
@@ -684,9 +700,9 @@ public final class MainActivity extends Activity {
         addButton(remote,remoteStop,false);
         remoteStop.setOnClickListener(v->startService(
             new Intent(this,ShareService.class).setAction(ShareService.ACTION_REMOTE_STOP)));
-        remoteStatusText=text("Acceso remoto no configurado",13,0xffbce9df);
+        remoteStatusText=text("Acceso remoto no configurado",13,CZ_SUCCESS);
         remote.addView(remoteStatusText);
-        remoteInviteText=text("El enlace HTTPS privado aparecerá aquí.",12,0xffdce4ff);
+        remoteInviteText=text("El enlace HTTPS privado aparecerá aquí.",12,CZ_TEXT);
         remoteInviteText.setTextIsSelectable(true);
         remote.addView(remoteInviteText);
         remoteCopyButton=button("▢ Copiar invitación remota");
@@ -699,17 +715,17 @@ public final class MainActivity extends Activity {
                 .setPrimaryClip(ClipData.newPlainText("CINEMA ZERO remoto",url));
             Toast.makeText(this,"Enlace remoto privado copiado (incluye PIN)",Toast.LENGTH_SHORT).show();
         });
-        remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,0xff9eacc6));
+        remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,CZ_MUTED));
         gap(body,10);
-        optionsPage.addView(kicker("CINEMA ZERO NEXUS · 1.9 ESTUDIO"));
-        optionsPage.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
+        optionsPage.addView(kicker("CINEMA ZERO NEXUS · 2.0 ESTUDIO"));
+        optionsPage.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,CZ_MUTED));
         // Dashboard gives an actual overview and the three most useful flows.
         LinearLayout overview=panel(body);
-        overview.addView(kicker("MI ESTUDIO · ESTADO EN TIEMPO REAL"));
-        homeStatus=text("Sala detenida · abre Sala para comenzar",15,0xffbaf8e4);
+        overview.addView(kicker("ESTADO DE TU SALA"));
+        homeStatus=text("Sala detenida · abre Sala para comenzar",15,CZ_SUCCESS);
         homeStatus.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         homeStatus.setPadding(dp(14),dp(15),dp(14),dp(15));
-        homeStatus.setBackground(rounded(0xff11392f,0xff285c51,13));
+        homeStatus.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,13));
         overview.addView(homeStatus);
         gap(overview,9);
         Button openRoom=button("▶  Iniciar / gestionar una sala");
@@ -722,28 +738,31 @@ public final class MainActivity extends Activity {
         addButton(overview,openLive,false);
         openLive.setOnClickListener(v->showTab(3));
         LinearLayout guide=panel(body);
-        guide.addView(kicker("TODO EN SU SITIO"));
-        guide.addView(headline("Tres pasos y a disfrutar.",21));
-        guide.addView(text("1. Contenido: importa o selecciona tu fuente.\n2. Sala: inicia la sesión y comparte el QR.\n3. LIVE: si quieres, comparte la pantalla.",14,0xffbbcadf));
-        guide.addView(text("En Opciones están Wi-Fi, búsqueda de Android TV y herramientas avanzadas. Ninguna función anterior se ha eliminado.",12,0xff8fa5c1));
+        guide.addView(kicker("GUÍA RÁPIDA"));
+        guide.addView(headline("Tres pasos para empezar.",20));
+        guide.addView(text("01  Elige un vídeo o enlace.\n02  Inicia la sala y comparte el acceso.\n03  Opcional: transmite tu pantalla con LIVE.",13,CZ_MUTED));
+        guide.addView(text("Wi-Fi, Android TV y herramientas adicionales están en Opciones.",12,CZ_MUTED));
+        // Prioritize operational status instead of a large promotional hero.
+        body.removeView(overview);
+        body.addView(overview,0);
 
         // Always-visible bottom destinations. Content is never created twice.
         LinearLayout bottom=new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
-        bottom.setPadding(dp(7),dp(5),dp(7),dp(5));
-        bottom.setBackground(rounded(0xff102438,0xff29475d,0));
+        bottom.setPadding(dp(7),dp(6),dp(7),dp(8));
+        bottom.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,0));
         String[] tabs={"⌂\nInicio","▣\nContenido","▶\nSala","◎\nLIVE","⚙\nOpciones"};
         navigationTabs=new TextView[tabs.length];
         for(int i=0;i<tabs.length;i++){
             final int page=i;
             TextView nav=new TextView(this);
-            nav.setText(tabs[i]);nav.setTextSize(11);
+            nav.setText(tabs[i]);nav.setTextSize(10);
             nav.setGravity(Gravity.CENTER);
             nav.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-            nav.setMinHeight(dp(60));
+            nav.setMinHeight(dp(58));
             nav.setContentDescription(tabs[i].replace("\n"," "));
             nav.setClickable(true);nav.setFocusable(true);
-            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(62),1);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(60),1);
             params.setMargins(dp(2),0,dp(2),0);
             bottom.addView(nav,params);
             navigationTabs[i]=nav;
@@ -1227,7 +1246,7 @@ public final class MainActivity extends Activity {
         boolean roomActive="EMITIENDO".equals(status);
         if(headerStatus!=null){
             headerStatus.setText(roomActive?(live?"● LIVE":"● SALA"):"○ OFF");
-            headerStatus.setTextColor(roomActive?0xff86f3d7:0xffbbcbdc);
+            headerStatus.setTextColor(roomActive?CZ_SUCCESS:CZ_MUTED);
         }
         if(homeStatus!=null)homeStatus.setText(roomActive?
             "● Sala activa"+(live?" · compartiendo pantalla":"")+" · abre Sala para gestionar":

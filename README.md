@@ -1,3 +1,13 @@
+# CINEMA ZERO NEXUS 2.0.0 — STUDIO · DISEÑO GRAFITO
+
+**Versión 2.0.0 (versionCode 21).** Rediseño integral del aspecto visual: una paleta grafito y gris azulado, superficies limpias, tipografía y espaciados consistentes, botones jerarquizados, feedback táctil y menos distracciones. Inicio prioriza el estado real y las acciones principales; la navegación inferior de cinco pantallas, los controles y los formularios se preservan. Se actualizan también la sala LAN web, el visor HTTPS versionado, Media3, Android TV, el icono y el banner. Las pruebas automatizadas validan contratos de navegación y contraste de texto.
+
+**No se cambia:** sincronización, permisos, PIN, MediaProjection/WebRTC, capacidades de códecs ni configuración TURN. La versión del visor remoto en el repositorio no se publica automáticamente en el servidor Railway activo, cuya fuente todavía está desacoplada del repositorio (véase issue #21). La validación visual en dispositivos físicos sigue siendo necesaria.
+
+[Documento del sistema visual 2.0](docs/NEXUS_2_0_VISUAL_SYSTEM.md) · [Seguimiento del servidor Railway](https://github.com/musin0402/CINEMA_ZERO/issues/21).
+
+---
+
 # CINEMA ZERO NEXUS 1.9.0 — STUDIO · NAVEGACIÓN REDISEÑADA
 
 **Versión 1.9.0 (versionCode 19).** Rediseño de la experiencia: la APK ya no muestra todas las funciones en un mismo desplazamiento. Presenta cinco pantallas (Inicio, Contenido, Sala, LIVE y Opciones), barra inferior fija, menú desplegable y herramientas avanzadas ocultables. La web LAN usa pestañas Reproductor, LIVE, Lista, Invitados y Opciones, con la sesión WebRTC y los controles montados durante los cambios de vista. El visor HTTPS prioriza el vídeo con configuración plegable. Se preservan las funciones existentes.

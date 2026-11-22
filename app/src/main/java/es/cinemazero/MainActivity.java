@@ -716,7 +716,8 @@ public final class MainActivity extends Activity {
                 "Tu sala será visible en esta Wi-Fi durante cinco minutos. El PIN sigue siendo necesario.":
                 "Anuncio de TV desactivado.",Toast.LENGTH_LONG).show();
         });
-        net.addView(text("Por privacidad la sala no se anuncia automáticamente: actívalo solo en tu Wi-Fi de confianza. La búsqueda comparte el identificador de ruta, nunca el PIN. La sala sigue funcionando por QR cuando el anuncio está desactivado.",12,CZ_MUTED));
+        TextView tvPrivacy=text("La detección por TV solo se activa durante cinco minutos y nunca publica el PIN. El QR funciona aunque no actives la búsqueda.",12,CZ_MUTED);
+        net.addView(tvPrivacy);
 
         LinearLayout live=panel(roomPage);
         sectionLead(live,R.drawable.cz_art_room,"PASO 2 · CREAR SALA",
@@ -920,57 +921,81 @@ public final class MainActivity extends Activity {
         });
         remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,CZ_MUTED));
         gap(body,10);
-        optionsPage.addView(kicker("MÁS · DISPOSITIVOS Y RED"));
-        optionsPage.addView(headline("Tu configuración",23));
-        optionsPage.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,CZ_MUTED));
-        // Dashboard gives an actual overview and the three most useful flows.
+        LinearLayout compatibilityPanel=panel(optionsPage);
+        sectionLead(compatibilityPanel,R.drawable.cz_art_diagnostics,"FORMATOS Y RENDIMIENTO",
+            "Compatibilidad y diagnóstico","Comprueba qué puede reproducir cada dispositivo.",CZ_GOLD);
+        compatibilityPanel.addView(text("Vídeos MP4, WebM y archivos compatibles por LAN. HLS/DASH VOD se comparten con segmentos controlados; YouTube utiliza su reproductor oficial. Los DRM y anuncios obligatorios se respetan.",13,CZ_MUTED));
+        Button diagnostic=button("↗  Abrir diagnóstico de mi sala");
+        addButton(compatibilityPanel,diagnostic,true);
+        diagnostic.setOnClickListener(v->{
+            if(ownerRoomUrl==null){
+                Toast.makeText(this,"Inicia una sala para consultar su calidad",Toast.LENGTH_SHORT).show();
+                showSession(0);return;
+            }
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=info")));
+        });
+        compatibilityPanel.addView(text("El panel del navegador permite consultar búfer, resolución, sincronización y estado WebSocket cuando estén disponibles.",12,CZ_MUTED));
+        LinearLayout privacyPanel=panel(optionsPage);
+        sectionLead(privacyPanel,R.drawable.cz_art_privacy,"SEGURIDAD DE SALA",
+            "Privacidad y permisos","El control de la experiencia está en tus manos.",CZ_MINT);
+        privacyPanel.addView(text("Cada sala utiliza una dirección privada y un PIN de seis dígitos. El anfitrión decide quién controla la reproducción, puede expulsar invitados y moderar Sala Viva.",13,CZ_MUTED));
+        privacyPanel.addView(text("Los accesos por Wi-Fi son HTTP local: utiliza redes de confianza y evita compartir secretos. La conexión remota requiere HTTPS y un servidor configurado.",12,CZ_MUTED));
+        Button privateRoom=button("▶  Revisar PIN e invitaciones");
+        addButton(privacyPanel,privateRoom,false);
+        privateRoom.setOnClickListener(v->showSession(2));
+        // LUMEN HOME: one prominent current state, one primary CTA, four illustrated journeys.
         LinearLayout overview=panel(body);
-        overview.addView(kicker("ESTADO DE TU SALA"));
+        overview.setBackground(gradient(new int[]{mixColor(CZ_SURFACE,CZ_ACCENT,.10f),
+            mixColor(CZ_SURFACE,CZ_LILAC,.07f)},20,mixColor(CZ_BORDER,CZ_ACCENT,.30f)));
+        TextView dashboardEyebrow=kicker("TU SALA · AHORA MISMO");
+        dashboardEyebrow.setTextColor(CZ_ACCENT);
+        overview.addView(dashboardEyebrow);
         homeStatus=text("Aún no hay ninguna sesión activa",15,CZ_SUCCESS);
         homeStatus.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        homeStatus.setPadding(dp(14),dp(15),dp(14),dp(15));
-        homeStatus.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,13));
+        homeStatus.setPadding(dp(14),dp(12),dp(14),dp(12));
+        homeStatus.setBackground(rounded(CZ_INPUT,mixColor(CZ_BORDER,CZ_ACCENT,.25f),12));
         overview.addView(homeStatus);
-        gap(overview,9);
-        Button openRoom=button("＋  Preparar mi sesión");
+        gap(overview,8);
+        Button openRoom=button("＋  Preparar una sesión");
         homePrimaryButton=openRoom;
         addButton(overview,openRoom,true);
         openRoom.setOnClickListener(v->showSession(
             "EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
                 .getString("status",""))?2:0));
-        Button findContent=button("▶  Gestionar sala e invitaciones");
-        addButton(overview,findContent,false);
-        findContent.setOnClickListener(v->showSession(1));
-        Button openLive=button("◎  Compartir pantalla en directo");
-        addButton(overview,openLive,false);
-        openLive.setOnClickListener(v->showTab(2));
-        socialEntryButton=button("💬  Abrir Sala Viva");
-        addButton(overview,socialEntryButton,false);
-        socialEntryButton.setVisibility(View.GONE);
-        socialEntryButton.setOnClickListener(v->{
-            if(ownerRoomUrl==null){
-                Toast.makeText(this,"Primero crea una sala privada",Toast.LENGTH_SHORT).show();
-                showSession(0);return;
-            }
-            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
-        });
-        Button tipsToggle=button("ⓘ  Cómo funciona");
+        gap(body,8);
+        TextView explore=kicker("¿QUÉ TE APETECE HACER?");
+        explore.setTextColor(CZ_ACCENT);
+        body.addView(explore);
+        gap(body,5);
+        tilePair(body,
+            actionTile(R.drawable.cz_art_room,"Ver juntos",
+                "Crea una sesión para tu gente.",CZ_ACCENT,()->showSession(0)),
+            actionTile(R.drawable.cz_art_chat,"Sala Viva",
+                "Chat y reacciones durante la película.",CZ_LILAC,()->openSalaViva()));
+        tilePair(body,
+            actionTile(R.drawable.cz_art_live,"LIVE Share",
+                "Enseña tu pantalla en directo.",CZ_CORAL,()->showTab(2)),
+            actionTile(R.drawable.cz_art_tv,"Dispositivos",
+                "Wi-Fi, tablet y Android TV.",CZ_MINT,()->{showTab(3);showOptionsCategory(1);}));
+        Button tipsToggle=button("ⓘ  ¿Cómo empiezo?");
         addButton(body,tipsToggle,false);
         LinearLayout guide=panel(body);
         guide.setVisibility(View.GONE);
-        guide.addView(kicker("EN TRES PASOS"));
-        guide.addView(headline("De la idea a la sala.",20));
-        guide.addView(text("01  Selecciona un vídeo o enlace.\n02  Inicia tu sala privada.\n03  Comparte el código o QR.",13,CZ_MUTED));
-        guide.addView(text("Para mostrar tu pantalla en lugar de un vídeo, abre Directo. Las opciones de red y televisión están en Más.",12,CZ_MUTED));
+        sectionLead(guide,R.drawable.cz_art_queue,"GUÍA RÁPIDA",
+            "De la idea a la sala","Tres pasos, sin configuraciones complicadas.",CZ_GOLD);
+        guide.addView(text("01  Elige un archivo o pega un enlace.\n02  Crea tu sala privada.\n03  Comparte el QR o el código con quien quieras.",13,CZ_MUTED));
+        guide.addView(text("Para mostrar tu pantalla, abre LIVE Share. Tus conexiones y herramientas están en Más.",12,CZ_MUTED));
         tipsToggle.setOnClickListener(v->{
             boolean expanded=guide.getVisibility()!=View.VISIBLE;
             guide.setVisibility(expanded?View.VISIBLE:View.GONE);
-            tipsToggle.setText(expanded?"⌃  Ocultar ayuda":"ⓘ  Cómo funciona");
+            tipsToggle.setText(expanded?"⌃  Ocultar guía":"ⓘ  ¿Cómo empiezo?");
         });
-        // Prioritize operational status instead of a large promotional hero.
+        // State stays at the very top; illustrations are below the operational action.
         body.removeView(overview);
         body.addView(overview,0);
 
+        // The old buttons and listener references are replaced by direct, task-specific tiles.
+        // The web room keeps the exact same media, PIN and session implementation.
         // ONE user task: choose a source, start the room, and invite guests.
         // The original functional views are attached once to these stages.
         sessionPage.addView(kicker("CREAR Y COMPARTIR"));

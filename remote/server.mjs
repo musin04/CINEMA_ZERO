@@ -8,6 +8,10 @@ const ENROLLMENT_KEY = process.env.CZ_ENROLLMENT_KEY || '';
 const TURN_SECRET = process.env.TURN_AUTH_SECRET || '';
 const TURN_URLS = (process.env.TURN_URLS || '').split(',').map(x => x.trim()).filter(Boolean);
 const STUN_URL = process.env.STUN_URL || 'stun:stun.cloudflare.com:3478';
+const CF_TURN_KEY_ID=process.env.CF_TURN_KEY_ID||'';
+const CF_TURN_API_TOKEN=process.env.CF_TURN_API_TOKEN||'';
+const CF_TURN=!!CF_TURN_KEY_ID&&!!CF_TURN_API_TOKEN;
+const TURN_ENABLED=!!TURN_SECRET||CF_TURN;
 const MAX_ROOMS = 10;
 const MAX_PEERS = 4;
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
@@ -25,6 +29,11 @@ if (!!TURN_SECRET !== !!TURN_URLS.length) {
   throw Error('TURN_AUTH_SECRET and TURN_URLS must be configured together');
 }
 if (TURN_URLS.some(x => !/^turns?:[^/\s]+$/i.test(x))) throw Error('Invalid TURN_URLS');
+if (!!CF_TURN_KEY_ID !== !!CF_TURN_API_TOKEN || (CF_TURN && TURN_SECRET)) {
+  throw Error('Configure exactly one complete TURN provider: coturn OR Cloudflare');
+}
+if(CF_TURN && (!/^[a-zA-Z0-9_-]{8,128}$/.test(CF_TURN_KEY_ID)||
+  CF_TURN_API_TOKEN.length<24))throw Error('Cloudflare TURN key malformed');
 
 const same = (a,b) => {
   const left = crypto.createHash('sha256').update(String(a||'')).digest();
@@ -54,8 +63,10 @@ function checkOrigin(req){
   if (origin && origin!==ORIGIN) fail(403,'Origen no permitido');
 }
 function ip(req){
-  // Only Caddy can reach this HTTP container; Caddy overwrites this header.
-  return String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0,64);
+  // TRUST_PROXY_CLIENT_IP=1 only behind an edge that OVERWRITES X-Real-IP
+  // and denies direct access. Otherwise ignore attacker-controlled headers.
+  const real=process.env.TRUST_PROXY_CLIENT_IP==='1'?req.headers['x-real-ip']:'';
+  return String(real||req.socket.remoteAddress||'unknown').trim().slice(0,64);
 }
 function rateLimit(req,scope,max=8,period=60_000){
   const key=scope+':'+ip(req);
@@ -97,12 +108,51 @@ function addEvent(r,event){
   r.events.push({seq:r.sequence,...event});
   if(r.events.length>256)r.events.splice(0,r.events.length-256);
 }
-function iceServers(identity){
-  const servers=STUN_URL ? [{urls:[STUN_URL]}] : [];
+async function iceServers(identity){
+  const servers=STUN_URL?[{urls:[STUN_URL]}]:[];
   if(TURN_SECRET){
-    const username=Math.floor(Date.now()/1000+3600)+':'+identity;
+    // Longer than three-hour room lifetime, including negotiation and cleanup.
+    const username=Math.floor(Date.now()/1000+14400)+':'+identity;
     const credential=crypto.createHmac('sha1',TURN_SECRET).update(username).digest('base64');
     servers.push({urls:TURN_URLS,username,credential});
+  }
+  if(CF_TURN){
+    // The Cloudflare TURN key is NEVER sent to an Android or web client.
+    let response,data;
+    try{
+      response=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+
+        encodeURIComponent(CF_TURN_KEY_ID)+'/credentials/generate-ice-servers',{
+          method:'POST',cache:'no-store',redirect:'error',
+          headers:{Authorization:'Bearer '+CF_TURN_API_TOKEN,'Content-Type':'application/json'},
+          body:JSON.stringify({ttl:14400}),signal:AbortSignal.timeout(6000)
+        });
+      if(!response.ok)fail(503,'Proveedor TURN no disponible');
+      data=await response.json();
+    }catch(e){
+      if(e.status)throw e;
+      fail(503,'Proveedor TURN temporalmente inaccesible');
+    }
+    const list=data&&data.iceServers;
+    if(!Array.isArray(list)||list.length>6)fail(502,'Respuesta TURN inválida');
+    const allowed=/^(?:stun:stun\.cloudflare\.com:3478|turn:turn\.cloudflare\.com:(?:3478\?transport=(?:udp|tcp)|80\?transport=tcp)|turns:turn\.cloudflare\.com:(?:443|5349)\?transport=tcp)$/;
+    const out=[];
+    for(const entry of list){
+      if(!entry||!Array.isArray(entry.urls))continue;
+      const urls=entry.urls.filter(url=>typeof url==='string'&&allowed.test(url));
+      if(!urls.length)continue;
+      const next={urls};
+      if(entry.username!==undefined||entry.credential!==undefined){
+        if(typeof entry.username!=='string'||entry.username.length<8||
+           entry.username.length>150||typeof entry.credential!=='string'||
+           entry.credential.length<16||entry.credential.length>256)
+          fail(502,'Credenciales TURN inválidas');
+        next.username=entry.username;next.credential=entry.credential;
+      }
+      out.push(next);
+    }
+    if(!out.some(entry=>entry.username&&entry.urls.some(u=>u.startsWith('turn'))))
+      fail(502,'No se emitieron servidores TURN');
+    return servers.concat(out);
   }
   return servers;
 }
@@ -129,7 +179,7 @@ const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const p=url.pathname;
     if(req.method==='GET'&&p==='/health'){
-      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:!!TURN_SECRET});return;
+      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:TURN_ENABLED});return;
     }
     if(req.method==='GET'&& /^\/watch\/[a-f0-9]{40}$/.test(p)){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8',
@@ -153,7 +203,7 @@ const server=http.createServer(async(req,res)=>{
         expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map()};
       rooms.set(id,r);
       reply(res,201,{room:id,ownerToken,pin,watchUrl:ORIGIN+'/watch/'+id+'#pin='+pin,
-        expiresAt:new Date(r.expires).toISOString(),turnConfigured:!!TURN_SECRET});return;
+        expiresAt:new Date(r.expires).toISOString(),turnConfigured:TURN_ENABLED});return;
     }
     const m=/^\/api\/rooms\/([a-f0-9]{40})(?:\/(.*))?$/.exec(p);
     if(!m)fail(404,'Ruta no encontrada');
@@ -168,8 +218,9 @@ const server=http.createServer(async(req,res)=>{
       }
       if(r.peers.size>=MAX_PEERS)fail(409,'Sala completa');
       const peerId='r'+random(12),token=random(32);
+      const availableIce=await iceServers(peerId);
       r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,error:''});
-      reply(res,200,{peerId,token,iceServers:iceServers(peerId),turnConfigured:!!TURN_SECRET});return;
+      reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
     const r=roomById(id);
     if(action==='host/events'&&req.method==='GET'){
@@ -201,7 +252,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='host/turn'&&req.method==='GET'){
       owner(req,r);r.hostSeen=now();
-      reply(res,200,{iceServers:iceServers('host'+id.slice(0,12)),turnConfigured:!!TURN_SECRET});return;
+      reply(res,200,{iceServers:await iceServers('host'+id.slice(0,12)),turnConfigured:TURN_ENABLED});return;
     }
     if(action==='host'&&req.method==='DELETE'){
       owner(req,r);rooms.delete(id);reply(res,200,{closed:true});return;

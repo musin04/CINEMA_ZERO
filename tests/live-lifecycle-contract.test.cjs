@@ -1,0 +1,40 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const read=p=>fs.readFileSync(p,'utf8');
+const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const service=read('app/src/main/java/es/cinemazero/ShareService.java');
+const http=read('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');
+const access=read('app/src/main/java/es/cinemazero/core/RoomAccess.java');
+const web=read('app/src/main/assets/watch.html');
+
+// Android 14+ full-display consent, never an app-window-only default.
+assert.match(main,/Build\.VERSION\.SDK_INT>=34[\s\S]*?MediaProjectionConfig\.createConfigForDefaultDisplay\(\)/);
+assert.match(main,/manager\.createScreenCaptureIntent\(consent\)|startActivityForResult\(consent,REQUEST_PROJECTION\)/);
+// Separately and explicitly stop only LIVE or close the whole room.
+assert.match(main,/Detener LIVE · conservar mi sala/);
+assert.match(main,/Cerrar sala definitivamente/);
+assert.match(main,/setPositiveButton\("Cerrar sala"/);
+assert.match(main,/liveStateCard\.setText\(live\?/);
+assert.match(service,/live\?ACTION_LIVE_STOP:ACTION_STOP/);
+assert.match(service,/live\?"Detener LIVE":"Cerrar sala"/);
+// Critical: native WebRTC cleanup is not performed on the Android UI thread.
+assert.match(service,/tasks\.execute\(cleanup\)/);
+assert.match(service,/tasks\.execute\(\(\)->\{\s*stopSharing\(\)/);
+assert.match(service,/roomServer\.setLiveSession\(null\)/);
+// The LAN server cannot mint a new PIN session on every page refresh.
+assert.match(access,/return join\(candidate,address,null\)/);
+assert.match(access,/sessions\.put\(existing,now\+TTL\)/);
+assert.match(http,/room\.access\.join\(joinForm\.get\("code"\),s\.getInetAddress\(\)\.getHostAddress\(\),headers\.get\("cookie"\)\)/);
+// Actual screen picture must preserve portrait aspect; cover is opt-in only.
+assert.match(web,/width:min\(100%,calc\(72dvh \* var\(--live-aspect/);
+assert.match(web,/liveFrame\.style\.setProperty\('--live-aspect'/);
+assert.match(web,/Rellenar \(recorta\)/);
+// Continually monitor fresh decoded frames, not just the initial onloadeddata.
+assert.match(web,/const watchFrames=\(\)=>/);
+assert.match(web,/liveLastFrameAt=Date\.now\(\)/);
+assert.match(web,/livePc\.connectionState==='disconnected'/);
+assert.match(web,/if\(send&&id\)liveLeavePending=livePost\(\{action:'leave',id\},true\)/);
+assert.match(web,/window\.addEventListener\('pageshow'/);
+assert.match(web,/liveOptedOut=true;remember\('cz_live_optout_'/);
+console.log('PASS live-lifecycle-contract: full display, fast stop, room continuity, refresh, portrait and stall safeguards');

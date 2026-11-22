@@ -985,6 +985,24 @@ public final class RemoteControlActivity extends FragmentActivity {
             }
         });
     }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        String oldInvite=getIntent()==null?null:getIntent().getStringExtra(EXTRA_OWNER_INVITE);
+        String newInvite=intent==null?null:intent.getStringExtra(EXTRA_OWNER_INVITE);
+        setIntent(intent);
+        if(!java.util.Objects.equals(oldInvite,newInvite)){
+            // A new room has a different token/PIN/owner secret. Recreate the
+            // screen instead of keeping an authenticated cookie for the old one.
+            if(newInvite==null){finish();return;}
+            recreate();
+            return;
+        }
+        if(uiReady){
+            retryAt=0;
+            ui.removeCallbacks(updater);
+            if(active)ui.post(updater);
+        }
+    }
     @Override protected void onResume(){
         super.onResume();active=true;
         retryAt=0;

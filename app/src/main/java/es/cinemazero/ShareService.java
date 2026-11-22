@@ -81,6 +81,7 @@ public final class ShareService extends Service {
             }
             intent=new Intent(this,ShareService.class).setAction(ACTION_RECOVER);
         }
+        final Intent command=intent;
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
             getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
@@ -122,7 +123,7 @@ public final class ShareService extends Service {
             try{
                 startVisibleNotification(true);
                 tasks.execute(()->{
-                    try{startLive(intent,requestEpoch);}
+                    try{startLive(command,requestEpoch);}
                     catch(RuntimeException|LinkageError failure){
                         android.util.Log.e("CinemaLive","LIVE initialization failed",failure);
                         getSharedPreferences("session",MODE_PRIVATE).edit()

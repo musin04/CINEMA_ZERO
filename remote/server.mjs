@@ -106,7 +106,7 @@ function peer(req,r){
 function addEvent(r,event){
   r.sequence++;
   r.events.push({seq:r.sequence,...event});
-  if(r.events.length>256)r.events.splice(0,r.events.length-256);
+  if(r.events.length>1024)r.events.splice(0,r.events.length-1024);
 }
 async function iceServers(identity){
   const servers=STUN_URL?[{urls:[STUN_URL]}]:[];
@@ -248,7 +248,7 @@ const server=http.createServer(async(req,res)=>{
       const peerId='r'+random(12),token=random(32);
       const availableIce=await iceServers(peerId);
       const turnUsername=trackTurn(r,availableIce);
-      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,error:'',turnUsername});
+      r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,iceCount:0,error:'',turnUsername});
       reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
     // An authenticated host may resume after 45s offline (before room expiry).
@@ -259,7 +259,7 @@ const server=http.createServer(async(req,res)=>{
       const since=Math.max(0,Number(url.searchParams.get('since'))||0);
       const first=r.events.length?r.events[0].seq:r.sequence+1;
       reply(res,200,{seq:r.sequence,reset:since<first-1,
-        events:r.events.filter(e=>e.seq>since).slice(0,256),
+        events:r.events.filter(e=>e.seq>since).slice(0,16),
         peers:[...r.peers.keys()]});return;
     }
     if(action==='host/peer'&&req.method==='POST'){
@@ -291,17 +291,20 @@ const server=http.createServer(async(req,res)=>{
       owner(req,r);releaseRoom(id,r);reply(res,200,{closed:true});return;
     }
     if(action==='guest/offer'&&req.method==='POST'){
-      const v=peer(req,r);const b=await body(req,16_000);
-      if(v.offer||typeof b.sdp!=='string'||b.sdp.length>10_000||
+      const v=peer(req,r);const b=await body(req,40_000);
+      if(v.offer||typeof b.sdp!=='string'||b.sdp.length>32_000||
          !b.sdp.startsWith('v=0')||!b.sdp.includes('m=video'))fail(400,'SDP inválido o repetido');
       v.offer=true;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
       reply(res,200,{ok:true});return;
     }
     if(action==='guest/candidate'&&req.method==='POST'){
-      const v=peer(req,r);const b=await body(req,4_000);
+      const v=peer(req,r);if(!v.offer)fail(409,'ICE antes de oferta');
+      if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
+      const b=await body(req,4_000);
       if(typeof b.candidate!=='string'||!b.candidate.startsWith('candidate:')||
          b.candidate.length>2048||!Number.isInteger(b.line)||b.line<0||b.line>32||
          typeof b.mid!=='string'||b.mid.length>16)fail(400,'ICE inválido');
+      v.iceCount++;
       addEvent(r,{type:'ice',id:v.id,mid:b.mid,line:b.line,candidate:b.candidate});
       reply(res,200,{ok:true});return;
     }

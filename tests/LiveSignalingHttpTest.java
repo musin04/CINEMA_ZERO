@@ -171,6 +171,17 @@ public final class LiveSignalingHttpTest {
                 catch(SecurityException expected){}
                 check(!oldestStillAuthorized,"recycled old peer cannot signal again");
                 server.setLiveSession(null);
+                // Stopping screen capture MUST NOT destroy the original room,
+                // public URL or authenticated PC guest session.
+                HttpURLConnection roomAfterLiveStop=get(
+                    "http://127.0.0.1:"+server.port()+"/room/"+room.token,cookie);
+                check(roomAfterLiveStop.getResponseCode()==200,
+                    "stop LIVE preserves room URL and leaves PC refresh possible");
+                roomAfterLiveStop.disconnect();
+                HttpURLConnection guestAfterStop=get(url,cookie);
+                check(guestAfterStop.getResponseCode()==200,
+                    "same PIN cookie survives without an active MediaProjection");
+                guestAfterStop.disconnect();
                 HttpURLConnection after=get(url,cookie);
                 check(new String(after.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"active\":false"),
                       "projection revocation hides LIVE");

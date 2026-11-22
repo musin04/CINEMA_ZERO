@@ -91,7 +91,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
                 byte[] buf=new byte[4096];int n;
                 while((n=stream.read(buf))!=-1){
-                    if(bytes.size()+n>120_000)throw new IOException("Respuesta remota excesiva");
+                    if(bytes.size()+n>256_000)throw new IOException("Respuesta remota excesiva");
                     bytes.write(buf,0,n);
                 }
                 return new JSONObject(bytes.toString("UTF-8"));
@@ -225,9 +225,9 @@ public final class RemoteLiveBridge implements AutoCloseable {
         pendingIce.put(peer,backlog);
         if((answer.isEmpty()||answer.equals(answers.get(peer)))&&backlog.length()==0)return;
         try{
-            // The backend accepts at most 32 candidates per POST. Sending the
+            // Limit to 16 so even 4KB candidate blobs stay below our JSON cap. Sending the
             // entire 128-entry retry queue returned 413 forever in 1.6.0.
-            final int batchSize=Math.min(32,backlog.length());
+            final int batchSize=Math.min(16,backlog.length());
             JSONArray batch=new JSONArray();
             for(int i=0;i<batchSize;i++)batch.put(backlog.get(i));
             JSONObject payload=new JSONObject();

@@ -545,6 +545,36 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
 @media(max-width:480px){.app{padding-inline:12px}.topbar{gap:9px}.top-right{gap:7px}
  .btn{min-height:46px}.queue-section,.room-people,.live-section,.diag-panel{border-radius:16px!important}}
 @media(prefers-reduced-motion:reduce){.btn{transition:none}}
+
+/* NEXUS 1.9 navigation system: one purposeful screen, not a continuous feed. */
+.cz-nav{position:sticky;top:0;z-index:80;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+ gap:5px;padding:8px;margin:0 0 16px;background:#111d2bea;border:1px solid #2b4256;
+ border-radius:18px;box-shadow:0 8px 28px #03081288;backdrop-filter:blur(16px)}
+.cz-tab{border:0;border-radius:12px;min-height:54px;background:transparent;color:#92a9c5;
+ font:700 12px system-ui,sans-serif;display:flex;flex-direction:column;gap:3px;
+ align-items:center;justify-content:center;cursor:pointer;transition:background .2s,color .2s}
+.cz-tab span:first-child{font-size:19px}.cz-tab.is-active{color:#dcffff;background:#1f4955;
+ box-shadow:inset 0 0 0 1px #367481}
+.cz-tab:focus-visible{outline:3px solid #91e9f2;outline-offset:2px}
+.cz-not-current{display:none!important}
+.cz-live-standby{margin:0 0 18px;background:linear-gradient(145deg,#152739,#101c2c);
+ border:1px solid #335169;border-radius:20px;text-align:center;padding:clamp(32px,8vw,80px) 24px}
+.cz-live-standby h2{font-size:25px;margin:10px 0}.cz-live-standby p{max-width:540px;margin:12px auto;color:#b8cbe1}
+.cz-empty-icon{font-size:44px;color:#80e9e4}.cz-muted{color:#93a9c5!important;font-size:13px}
+#roomMain{min-height:min(55dvh,580px)}
+@media(max-width:730px){
+ .app{padding-bottom:calc(106px + env(safe-area-inset-bottom))!important}
+ .cz-nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:1100;
+   margin:0;border:0;border-top:1px solid #34546b;border-radius:18px 18px 0 0;
+   padding:7px 6px max(8px,env(safe-area-inset-bottom));gap:1px;
+   background:#0e1d2bf2;box-shadow:0 -9px 35px #03070ecc}
+ .cz-tab{font-size:10px;min-height:58px;padding:7px 0}.cz-tab span:first-child{font-size:21px}
+ .hero{margin-bottom:12px!important}.hero p,.hero .kicker{display:none}
+ .hero h1{font-size:clamp(18px,5vw,27px);margin:0}
+ #roomMain{min-height:60dvh}
+}
+@media(min-width:731px){.hero{margin-bottom:16px!important}.hero p{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.cz-tab{transition:none}}
 </style>
 </head>
 <body>
@@ -562,14 +592,21 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">NEXUS 1.4</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">NEXUS 1.9</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">NEXUS · CINE COMPARTIDO MULTIDISPOSITIVO</div>
  <h1>__ROOM_TITLE__</h1>
- <p>Una experiencia audiovisual para compartir. Imagen protagonista, controles precisos y sincronización local.</p>
+ <p>Reproductor, directo, lista e invitados. Todo organizado en un solo menú.</p>
 </div>
-<main>
+<nav class="cz-nav" id="czNav" role="tablist" aria-label="Navegación de sala">
+ <button id="czTabPlayer" class="cz-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="stage"><span aria-hidden="true">▶</span><span>Reproductor</span></button>
+ <button id="czTabLive" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="liveSection"><span aria-hidden="true">◎</span><span>LIVE</span></button>
+ <button id="czTabQueue" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="queueSection"><span aria-hidden="true">▤</span><span>Lista</span></button>
+ <button id="czTabPeople" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="roomPeople"><span aria-hidden="true">♙</span><span>Invitados</span></button>
+ <button id="czTabInfo" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="statsSection"><span aria-hidden="true">⚙</span><span>Opciones</span></button>
+</nav>
+<main id="roomMain">
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
  <div class="stage-head">
   <div class="stage-title"><span class="stage-dot" aria-hidden="true"></span><div><div class="stage-name">CINEMA ZERO · Sala privada</div><div class="stage-sub">El anfitrión dirige. Todos ven juntos.</div></div></div>
@@ -623,6 +660,7 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
  </button>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
+<section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p>El anfitrión todavía no ha activado la retransmisión. Cuando comience, aparecerán aquí los controles de pantalla y audio.</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
 <section id="liveSection" class="live-section" hidden aria-label="Retransmisión de pantalla LIVE">
  <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
@@ -641,7 +679,7 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
  <p id="livePictureInfo" class="live-caption" aria-live="polite">Resolución y orientación del directo pendientes…</p>
   <p class="live-caption">Gira la pantalla del anfitrión: los receptores adaptarán el vídeo. Horizontal intenta bloquear la orientación del receptor; Girar 90° funciona incluso si el navegador no permite hacerlo. WebRTC solo por Wi-Fi; Android oculta contenidos protegidos.</p>
 </section>
-<section class="queue-section" aria-label="Lista de reproducción compartida">
+<section id="queueSection" class="queue-section" aria-label="Lista de reproducción compartida">
  <div class="queue-heading"><div>
   <span class="people-kicker">PLAYLIST · WATCH PARTY</span>
   <h2>Próximos vídeos</h2>
@@ -661,7 +699,7 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
   </div>
  </div>
 </section>
-<section class="room-people" aria-label="Participantes y permisos de sala">
+<section id="roomPeople" class="room-people" aria-label="Participantes y permisos de sala">
  <div class="people-heading"><div>
   <span class="people-kicker">NEXUS · CAPACIDADES DE RECEPTORES</span>
   <h2>Participantes</h2>
@@ -674,7 +712,7 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
   <button id="toggleGuestControls" class="btn btn-quiet" type="button">Permitir controles invitados</button>
  </div>
 </section>
-<section class="stats" aria-label="Datos de reproducción">
+<section id="statsSection" class="stats" aria-label="Datos de reproducción">
  <div class="stat"><div class="stat-label">Reproducción</div><div class="stat-value" id="partyState">Esperando vídeo</div></div>
  <div class="stat"><div class="stat-label">Conexión local</div><div class="stat-value" id="latency">Sin medir</div></div>
  <div class="stat"><div class="stat-label">Calidad real</div><div class="stat-value" id="resolution">Según la fuente</div></div>
@@ -686,13 +724,13 @@ body{background:radial-gradient(ellipse 74% 32% at 53% -13%,#4037649e,transparen
  <p id="diagIssues" class="diag-issues" role="status">Analizando compatibilidad y conexión…</p>
  <p class="queue-connection">FPS y frames perdidos: solo si el navegador proporciona estadísticas. Bitrate HLS: valor anunciado del nivel, no medición de red.</p>
 </section>
-<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button id="diagToggle" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="diagPanel">⚙ Diagnóstico técnico</button></div>
-<section class="details">
+<div id="diagLauncher" style="display:flex;justify-content:flex-end;margin:0 0 10px"><button id="diagToggle" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="diagPanel">⚙ Diagnóstico técnico</button></div>
+<section id="infoDetails" class="details">
  <div class="info"><h2>Diseñado para compartir momentos</h2><p id="sourceHelp">Para usar la sala, conecta los dispositivos a la misma Wi-Fi. Los botones de CINEMA ZERO sincronizan la reproducción entre participantes. El modo cine amplía la experiencia sin ocultar los controles.</p></div>
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · NEXUS 1.4 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · NEXUS 1.9 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';

@@ -1073,7 +1073,7 @@ function renderSocial(shared){
  el('socialText').disabled=!enabled;
  el('socialSend').disabled=!enabled;
  for(const id of Object.keys(socialReactions))el(id).disabled=!enabled;
- if(socialRevisionSeen===revision)return;
+ if(socialRevisionSeen>=revision)return;
  const events=state.events.filter(item=>item&&Number.isSafeInteger(item.id));
  const chats=events.filter(item=>item.kind==='chat').slice(-32);
  const feed=el('socialFeed');
@@ -2264,7 +2264,7 @@ async function apply(shared,force=false){
  }
 }
 try{
- const stored=window.sessionStorage?.getItem('cz_view_'+token)||'player';
+ const stored=fragments.get('view')||window.sessionStorage?.getItem('cz_view_'+token)||'player';
  cinemaScreen(stored);
 }catch(e){cinemaScreen('player');}
 let lastHttpPollAt=0;

@@ -18,6 +18,10 @@ public final class ShareService extends Service {
     public static final String ACTION_LIVE_START = "es.cinemazero.LIVE_START";
     public static final String ACTION_LIVE_STOP = "es.cinemazero.LIVE_STOP";
     public static final String ACTION_TV_DISCOVERY="es.cinemazero.TV_DISCOVERY";
+    public static final String ACTION_REMOTE_START="es.cinemazero.REMOTE_START";
+    public static final String ACTION_REMOTE_STOP="es.cinemazero.REMOTE_STOP";
+    public static final String EXTRA_REMOTE_ORIGIN="remoteOrigin";
+    public static final String EXTRA_REMOTE_KEY="remoteEnrollmentKey";
     public static final String EXTRA_TV_VISIBLE="visible";
     public static final String EXTRA_PROJECTION = "capture";
     public static final String EXTRA_QUALITY = "quality";
@@ -36,6 +40,7 @@ public final class ShareService extends Service {
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private final Runnable hideTvRunnable=()->hideTvRoom();
     private LiveRtcHost liveHost;
+    private RemoteLiveBridge remoteBridge;
     private final AtomicInteger generation = new AtomicInteger();
 
     @Override public void onCreate() {
@@ -64,6 +69,12 @@ public final class ShareService extends Service {
         if(ACTION_LIVE_STOP.equals(action)){
             stopLive(true);
             return START_NOT_STICKY;
+        }
+        if(ACTION_REMOTE_STOP.equals(action)){
+            stopRemote();return START_NOT_STICKY;
+        }
+        if(ACTION_REMOTE_START.equals(action)){
+            startRemote(intent);return START_NOT_STICKY;
         }
         if(ACTION_LIVE_START.equals(action)){
             startLive(intent);
@@ -215,7 +226,29 @@ public final class ShareService extends Service {
                     error.getMessage()==null?"No se pudo iniciar WebRTC":error.getMessage()).apply();
         }
     }
+    private synchronized void startRemote(Intent intent){
+        if(roomServer==null||liveHost==null){
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putString("remoteState","Inicia primero la sala y LIVE SHARE").apply();
+            return;
+        }
+        stopRemote();
+        try{
+            remoteBridge=new RemoteLiveBridge(this,liveHost,
+                intent.getStringExtra(EXTRA_REMOTE_ORIGIN),
+                intent.getStringExtra(EXTRA_REMOTE_KEY));
+            remoteBridge.start();
+        }catch(Exception error){
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putString("remoteState","Error de configuración remota: "+error.getMessage()).apply();
+        }
+    }
+    private synchronized void stopRemote(){
+        RemoteLiveBridge old=remoteBridge;remoteBridge=null;
+        if(old!=null)old.close();
+    }
     private synchronized void stopLive(boolean restoreNotification){
+        stopRemote();
         if(roomServer!=null)roomServer.setLiveSession(null);
         LiveRtcHost old=liveHost;liveHost=null;
         if(old!=null)old.close();

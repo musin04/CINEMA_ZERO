@@ -140,10 +140,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        selectedLiveQuality=Math.max(0,Math.min(2,
+            getSharedPreferences("live_preferences",MODE_PRIVATE).getInt("quality",1)));
         if(savedInstanceState!=null){
             guidedLivePending=savedInstanceState.getBoolean("guidedLivePending",false);
             guidedLiveDeadline=savedInstanceState.getLong("guidedLiveDeadline",0L);
             projectionRequestPending=savedInstanceState.getBoolean("projectionRequestPending",false);
+            selectedLiveQuality=Math.max(0,Math.min(2,
+                savedInstanceState.getInt("selectedLiveQuality",selectedLiveQuality)));
         }
         // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
@@ -158,6 +162,7 @@ public final class MainActivity extends Activity {
         outState.putBoolean("guidedLivePending",guidedLivePending);
         outState.putLong("guidedLiveDeadline",guidedLiveDeadline);
         outState.putBoolean("projectionRequestPending",projectionRequestPending);
+        outState.putInt("selectedLiveQuality",selectedLiveQuality);
         super.onSaveInstanceState(outState);
     }
 
@@ -534,7 +539,8 @@ public final class MainActivity extends Activity {
     private void beginGuidedLiveConsent(){
         guidedLivePending=false;
         guidedLiveDeadline=0L;
-        selectedLiveQuality=1; // 720p balanced, without microphone or app audio.
+        // Preserve the selected resolution when restarting LIVE: never silently
+        // downgrade a previous 1080p choice to 720p after leaving/reentering.
         selectedLiveMic=false;
         selectedLiveInternal=false;
         showTab(2);
@@ -1883,6 +1889,8 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Cancelar",null)
             .setPositiveButton("Solicitar captura",(dialog,which)->{
                 selectedLiveQuality=modes.getSelectedItemPosition();
+                getSharedPreferences("live_preferences",MODE_PRIVATE).edit()
+                    .putInt("quality",selectedLiveQuality).apply();
                 selectedLiveMic=mic.isChecked();
                 selectedLiveInternal=internal.isChecked()&&Build.VERSION.SDK_INT>=29;
                 if((selectedLiveMic||selectedLiveInternal)&&android.os.Build.VERSION.SDK_INT>=23&&

@@ -14,7 +14,8 @@ for(const name of ['navigationPages','navigationTabs','navigationScroll','showTa
 check(native.includes('setContentView(shell)')&&!native.includes('setContentView(scroll)'),
  'Android still uses the original one-page scrolling root');
 check(native.includes('new LinearLayout[4]'),'Android must expose four task-first main destinations');
-check(native.includes('String[] tabs={"⌂\\nInicio","▶\\nMi sesión","◎\\nDirecto","☷\\nMás"}'),
+check(native.includes('String[] tabs={"Inicio","Mi sesión","Directo","Más"}')&&
+ native.includes('nav.setCompoundDrawables(null,tabIcon,null,null)'),
  'main navigation must reflect the four user goals');
 check(native.includes('sessionSteps=new LinearLayout[stepLabels.length]')&&
  native.includes('String[] stepLabels={"01 · Elegir","02 · Crear","03 · Invitar"}'),
@@ -75,30 +76,30 @@ check(native.includes('body.addView(overview,0)'),
  'operational status must be prioritized above the decorative hero');
 check(native.includes('headline("CINEMA ZERO",17)'),
  'app bar should remain compact on phones');
-check(local.includes('NEXUS 2.2')&&local.includes('--void:#0c1117')&&
- local.includes('background:#d8e3eb')&&
+check(local.includes('NEXUS 2.3 · LUMEN')&&local.includes('--void:#0b1220')&&
+ local.includes('background:linear-gradient(122deg,#83caff,#b2e1ff)')&&
  local.includes('body.theater-open .cz-nav{display:none!important}'),
  'room palette or immersive navigation rule missing');
-check(remote.includes('--bg:#0c1117')&&remote.includes('--accent:#d8e3eb')&&
- remote.includes('CINEMA ZERO NEXUS · 2.1'),
+check(remote.includes('--bg:#0b1220')&&remote.includes('--accent:#83caff')&&
+ remote.includes('CINEMA ZERO · LUMEN 2.3'),
  'remote theater palette not aligned');
 const manifest=read('app/src/main/AndroidManifest.xml');
 const theme=read('app/src/main/res/values/styles.xml');
 check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
  theme.includes('android:windowLightStatusBar">false'),
  'Android system bars / platform theme out of sync');
-check(/versionCode\s+23/.test(read('app/build.gradle'))&&
- /versionName '2\.2\.0'/.test(read('app/build.gradle')),
- 'social release version must match 2.2.0');
+check(/versionCode\s+24/.test(read('app/build.gradle'))&&
+ /versionName '2\.3\.0'/.test(read('app/build.gradle')),
+ 'LUMEN visual release version must match 2.3.0');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const media3=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
 const banner=read('app/src/main/res/drawable/cinema_tv_banner.xml');
 check(!tv.includes('0xff6662cc')&&!tv.includes('0xff7269C8')&&
  !media3.includes('0xffb1a7ff'),'old saturated TV/Media3 colors remain');
-check(icon.includes('#D8E3EB')&&!icon.includes('#8C86FF')&&
- banner.includes('#AABBC8')&&!banner.includes('#7269C8'),
- 'launcher icon / TV banner must use the same neutral palette');
+check(icon.includes('#83CAFF')&&!icon.includes('#8C86FF')&&
+ banner.includes('#83CAFF')&&!banner.includes('#7269C8'),
+ 'launcher icon / TV banner must use the LUMEN accent');
 check(native.includes('if(getResources().getConfiguration().screenWidthDp<380)'),
  'small Android phones need a compact header fallback');
 // Concrete WCAG contrast checks for the visible neutral backgrounds and labels.
@@ -149,6 +150,50 @@ check(local.includes('body.textContent=String(item.text')&&
 check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
-check(native.includes('NEXUS 2.2 · STUDIO'),
- 'native header must reflect 2.2.0');
-console.log('PASS navigation-ui: '+count+' assertions (task-first navigation + Sala Viva integration)');
+check(native.includes('NEXUS 2.3 · LUMEN'),
+ 'native header must reflect LUMEN 2.3.0');
+// LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
+const artNames=['movie','room','live','chat','wifi','tv','diagnostics','privacy','queue','invite'];
+for(const name of artNames){
+ const art=read('app/src/main/res/drawable/cz_art_'+name+'.xml');
+ check(art.includes('<vector')&&art.includes('android:pathData=')&&
+  art.includes('android:strokeColor='),
+  'illustrated function tile has no genuine vector art: '+name);
+}
+check(native.includes('private LinearLayout actionTile(')&&
+ native.includes('private FrameLayout iconArt(')&&
+ native.includes('private void tilePair('),
+ 'native feature cards need real vector illustrations and responsive layout');
+for(const title of ['Ver juntos','Sala Viva','LIVE Share','Dispositivos','Wi-Fi y red','Android TV','Diagnóstico','Privacidad']){
+ check(native.includes('"'+title+'"'),'missing illustrated native destination '+title);
+}
+check(native.includes('showOptionsCategory(int category)')&&
+ native.includes('optionsHub.setVisibility(category<0?View.VISIBLE:View.GONE)')&&
+ native.includes('optionsPanels[i].setVisibility(i==category?View.VISIBLE:View.GONE)'),
+ 'options must open a single functional category instead of stacking settings');
+check(native.includes('showOptionsCategory(-1);return;'),
+ 'Android Back must return from an options detail to the illustrated gallery');
+check(native.includes('remote.setVisibility(View.GONE)')&&
+ native.includes('remoteTeaser=actionTile('),
+ 'advanced remote LIVE setup must be initially collapsed but accessible');
+check(local.includes('id="infoDashboard"')&&
+ local.includes('id="infoQuality"')&&local.includes('id="infoDiagnostics"')&&
+ local.includes('id="infoHelp"')&&local.includes('id="infoTV"')&&
+ local.includes('id="infoBackButton"'),
+ 'web control gallery must expose illustrated, actionable destinations');
+check(local.includes("el('infoQuality').onclick=()=>showInfoCategory('quality')")&&
+ local.includes("el('infoDiagnostics').onclick=()=>")&&
+ local.includes("el('infoBackButton').onclick=()=>showInfoCategory(null)"),
+ 'web options cannot be decorative-only cards');
+check(local.includes('.cz-tab-art svg')&&local.includes('.option-thumb svg')&&
+ local.includes('.cz-detail-hidden{display:none!important}'),
+ 'web illustrated menu system missing functional styles');
+for(const id of ['landscape','rotate','fit','pip','reconnect']){
+ check(remote.includes('id="'+id+'" class="secondary"')&&
+  remote.includes('class="remote-option-icon"'),
+  'remote option visuals must preserve their original button id '+id);
+}
+check(theme.includes('android:colorAccent">#83CAFF')&&
+ theme.includes('android:windowBackground">#0B1220'),
+ 'platform theme not aligned to LUMEN');
+console.log('PASS navigation-ui: '+count+' assertions (LUMEN native / web / remote visual UX + retained functionality)');

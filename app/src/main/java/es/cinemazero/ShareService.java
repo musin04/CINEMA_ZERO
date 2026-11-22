@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo;
 import android.os.*;
 import es.cinemazero.core.RoomHttpServer;
 import es.cinemazero.core.SharedRoom;
+import es.cinemazero.core.RoomRecoveryPolicy;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
@@ -152,6 +153,24 @@ public final class ShareService extends Service {
             }
             if(isRoomServing(previous.getString("resumeToken",""))||preparingRoom)
                 return START_STICKY;
+            final long now=android.os.SystemClock.elapsedRealtime();
+            final long started=previous.getLong("recoveryWindowStarted",0L);
+            final int attempts=previous.getInt("recoveryAttempts",0);
+            if(!RoomRecoveryPolicy.canTry(now,started,attempts)){
+                // Never keep resurrecting a broken foreground process in a
+                // tight loop. Users can still create a fresh room explicitly.
+                previous.edit().putBoolean("resumeRoom",false)
+                    .putBoolean("live",false)
+                    .putString("status","ERROR: Recuperación automática detenida tras tres intentos. Crea una nueva sala.")
+                    .apply();
+                android.util.Log.w("CinemaLive","Room recovery throttled after repeated failures");
+                stopSelf(startId);return START_NOT_STICKY;
+            }
+            previous.edit()
+                .putInt("recoveryAttempts",RoomRecoveryPolicy.nextAttempt(now,started,attempts))
+                .putLong("recoveryWindowStarted",
+                    RoomRecoveryPolicy.resetWindow(now,started)?now:started)
+                .apply();
         }
         preparingRoom=true;
         try{startVisibleNotification();}
@@ -253,6 +272,8 @@ public final class ShareService extends Service {
                 // Rejoining clients reauthenticate with their existing private invitation PIN.
                 getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putBoolean("resumeRoom",true)
+                    .putInt("recoveryAttempts",0)
+                    .putLong("recoveryWindowStarted",0L)
                     .putString("resumeKind",kind)
                     .putString("resumePath",path==null?"":path)
                     .putString("resumeTitle",title==null?"":title)

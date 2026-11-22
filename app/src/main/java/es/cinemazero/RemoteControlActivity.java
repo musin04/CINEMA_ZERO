@@ -195,7 +195,10 @@ public final class RemoteControlActivity extends FragmentActivity {
         positionText.setGravity(Gravity.CENTER);add(room,positionText,12);
         playButton=button("▶ Reproducir",true);
         pauseButton=button("Ⅱ Pausar",false);
+        playButton.setEnabled(false);
+        pauseButton.setEnabled(false);
         pair(room,playButton,pauseButton);
+        add(room,text("Estos botones se activarán cuando la sala esté conectada. Pulsa Reproducir para que los invitados vean la película.",12,MUTED,false),7);
         playButton.setOnClickListener(v->action("control","play",0,""));
         pauseButton.setOnClickListener(v->action("control","pause",0,""));
         guestPermissionInfo=text("Solo tú controlas la película. Si quieres, permite que tus invitados también puedan pulsar Play y Pausa.",12,MUTED,false);

@@ -88,7 +88,8 @@ function makeMock(format, options={}) {
  const saved=new Map();
  const window={
   location:{origin:'http://192.168.43.1:8765',host:'192.168.43.1:8765',pathname:'/room/testroom',
-   hash:options.noPin?'':(options.owner===false?'#pin=123456':'#pin=123456&owner=secretowner')},
+   hash:options.noPin?'':(options.owner===false?'#pin=123456':'#pin=123456&owner=secretowner')+
+     (options.companion?'&view=companion':'')},
   sessionStorage:{getItem(k){return saved.get(k)||null},setItem(k,v){saved.set(k,v)}},
   history:{replaceState(){}},prompt(){return 'Invitado de prueba'},
   isSecureContext:false,addEventListener(){},document,YT:mockYT
@@ -567,6 +568,39 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  remote.element('tvModeToggle').onclick();
  assert(!remote.element('body').classList.contains('tv-mode'),'TV mode can be turned off');
  assert.equal(remote.element('tvModeToggle')['aria-pressed'],'false','TV mode restores accessible state');
+ // PIN-only tablet link starts a silent second-screen role.
+ const sidecar=makeMock('mp4',{queue:true,companion:true,social:true,owner:false});
+ await tick();await tick();
+ assert(!sidecar.element('companionIntro').classList.contains('cz-not-current'),
+  'tablet invitation opens the companion instead of the player');
+ assert(sidecar.element('stage').classList.contains('cz-not-current'),
+  'companion keeps video stage hidden');
+ assert(!sidecar.element('socialSection').classList.contains('cz-not-current')&&
+  !sidecar.element('queueSection').classList.contains('cz-not-current')&&
+  !sidecar.element('roomPeople').classList.contains('cz-not-current'),
+  'tablet shows chat, queue and people simultaneously');
+ assert(!String(sidecar.element('movie').src||'').includes('/media/'),
+  'tablet must not download the movie while used as a sidecar');
+ assert(sidecar.presence.some(p=>p.caps.includes('device=tablet')&&p.status==='ready'),
+  'tablet reports correct sidecar role, not active video');
+ const nowPlaying=sidecar.getShared();
+ nowPlaying.participants=[{id:'tvAndroidDevice12345',name:'Salón',
+  state:'playing',capabilities:'engine=media3,device=tv',owner:false}];
+ nowPlaying.primaryDisplayId='tvAndroidDevice12345';
+ nowPlaying.revision++;
+ sidecar.setShared(nowPlaying);
+ sidecar.runIntervals();await tick();await tick();
+ assert.equal(sidecar.element('companionDisplay').textContent,'Salón',
+  'tablet sees owner-selected primary TV');
+ assert.equal(sidecar.element('companionTitle').textContent,'Primer vídeo',
+  'tablet mirrors current playback metadata');
+ assert(!String(sidecar.element('movie').src||'').includes('/media/'),
+  'tablet receiving playback events must not start a hidden player');
+ sidecar.element('companionWatchHere').onclick();
+ assert(!sidecar.element('stage').classList.contains('cz-not-current'),
+  'tablet can explicitly open the video player');
+ assert(String(sidecar.element('movie').src||'').includes('/media/'),
+  'video playback only initializes on explicit local request');
  const organized=makeMock('mp4',{live:true,websocket:true});
  await tick();await tick();
  assert(!organized.element('stage').classList.contains('cz-not-current'),

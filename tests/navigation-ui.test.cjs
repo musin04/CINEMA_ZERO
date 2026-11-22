@@ -72,8 +72,9 @@ check(remote.indexOf('id="gate"')<remote.indexOf('id="stage" hidden')&&
 check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  native.includes('new android.graphics.drawable.RippleDrawable('),
  'native quiet theme or press feedback missing');
-check(native.includes('body.addView(overview,0)'),
- 'operational status must be prioritized above the decorative hero');
+check(native.includes('homePrimaryButton=watchTogether')&&
+ native.includes('body.addView(overview,1)')&&native.includes('headerStatus=text('),
+ 'ONE TAP primary action must lead, with session status immediately below and in app bar');
 check(native.includes('headline("CINEMA ZERO",17)'),
  'app bar should remain compact on phones');
 check(local.includes('NEXUS 2.5 · CAST')&&local.includes('--void:#0b1220')&&
@@ -88,9 +89,9 @@ const theme=read('app/src/main/res/values/styles.xml');
 check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
  theme.includes('android:windowLightStatusBar">false'),
  'Android system bars / platform theme out of sync');
-check(/versionCode\s+29/.test(read('app/build.gradle'))&&
- /versionName '2\.6\.1'/.test(read('app/build.gradle')),
- 'Cast release version must match 2.6.1');
+check(/versionCode\s+30/.test(read('app/build.gradle'))&&
+ /versionName '3\.0\.0'/.test(read('app/build.gradle')),
+ 'Cast release version must match 3.0.0');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const media3=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
@@ -150,8 +151,8 @@ check(local.includes('body.textContent=String(item.text')&&
 check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
-check(native.includes('NEXUS 2.5 · CAST'),
- 'native header must reflect Cast 2.5.0');
+check(native.includes('3.0 · ONE TAP')&&native.includes('homePrimaryButton=watchTogether'),
+ 'native app bar and primary action must reflect ONE TAP 3.0');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
 const artNames=['movie','room','live','chat','wifi','tv','diagnostics','privacy','queue','invite'];
 for(const name of artNames){

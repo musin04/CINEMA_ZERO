@@ -1,3 +1,13 @@
+# CINEMA ZERO 3.0.0 — ONE TAP
+
+**Ver juntos con un toque:** botón principal para importar un vídeo, pegar un enlace compatible o usar la demostración; crea la sala en cuanto el contenido queda preparado. Comprueba la conexión local y explica los pasos necesarios sin bloquear el acceso a las opciones avanzadas. Las pantallas compatibles se descubren mediante el SDK Google Cast y presencia de receptores Android TV autenticados; no se muestra una TV como preparada sin su confirmación. El mando recupera conexiones LAN con reintentos limitados y se adapta a una nueva IP privada solo para la misma sala. El QR se genera fuera del hilo de interfaz.
+
+**Se mantienen** Cast HLS/DASH compatible sin DRM, WebRTC LIVE Share, PIN, cola, chat, tablet Companion, Android TV y la distribución de APKs ligeras ARM64/ARM32. La conexión remota TURN sigue requiriendo una infraestructura real; no se eluden los permisos Android ni las restricciones de reproducción.
+
+Versión Android `3.0.0` · versionCode `30`. [Detalles técnicos y límites de ONE TAP](docs/ONE_TAP_3_0.md).
+
+---
+
 # CINEMA ZERO 2.6.1 — APK OPTIMIZADA
 
 **Tres instaladores sin eliminar funcionalidades:** ARM64 ligera, ARM32 ligera y universal para máxima compatibilidad. La CI verifica las firmas, versión, bibliotecas nativas y tamaño real; el compilado Release también tiene R8 y reducción de recursos. Mantiene WebRTC, Cast, HLS/DASH, Android TV, Tablet Companion, PIN, chat, cola y LIVE Share.

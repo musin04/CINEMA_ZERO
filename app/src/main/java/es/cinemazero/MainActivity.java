@@ -62,6 +62,24 @@ public final class MainActivity extends Activity {
     private boolean selectedLiveInternal=false;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
+    private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
+    private boolean oneTapPending;
+    private boolean oneTapAutoDiscovery;
+    private boolean localMp4NeedsAdaptation;
+    private String cachedLanIp;
+    private long nextLanScanAt;
+    private TextView homeNetworkInfo;
+    private boolean monitoringNetwork;
+    private final android.net.ConnectivityManager.NetworkCallback lanChanges =
+        new android.net.ConnectivityManager.NetworkCallback(){
+            @Override public void onAvailable(android.net.Network network){refreshLanSoon();}
+            @Override public void onLost(android.net.Network network){refreshLanSoon();}
+            @Override public void onLinkPropertiesChanged(android.net.Network network,
+                    android.net.LinkProperties properties){refreshLanSoon();}
+        };
+    private void refreshLanSoon(){
+        ui.post(()->{nextLanScanAt=0; if(!isFinishing()&&!isDestroyed())updateStatus();});
+    }
     private EditText urlInput;
     private TextView statusText, linkText, chosenText, joinCodeText;
     private EditText roomNameInput,remoteOriginInput,remoteKeyInput;
@@ -427,6 +445,76 @@ public final class MainActivity extends Activity {
         startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
     }
     /** The picker makes only one source visible and marks the selected mode. */
+    /** Main path: select a source, validate it and open the room automatically. */
+    private void startOneTap(){
+        if(importing||converting){
+            Toast.makeText(this,"Termina la preparación actual antes de empezar otra.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean running="EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
+            .getString("status",""));
+        if(running){
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Tu sala sigue activa")
+                .setMessage("Puedes continuar con los invitados actuales. Si creas otra sala se cerrará la anterior.")
+                .setPositiveButton("Continuar en mi sala",(d,w)->showSession(2))
+                .setNeutralButton("Elegir otro vídeo",(d,w)->showOneTapSources())
+                .setNegativeButton("Cancelar",null).show();
+        }else showOneTapSources();
+    }
+    private void showOneTapSources(){
+        oneTapAutoDiscovery=false;
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("¿Qué quieres ver juntos?")
+            .setItems(new String[]{"Vídeo guardado en este móvil",
+                "Pegar enlace de vídeo o YouTube","Probar con vídeo de ejemplo"},(dialog,which)->{
+                if(which==0){
+                    oneTapPending=true;
+                    try{chooseVideo();}
+                    catch(RuntimeException unavailable){
+                        oneTapPending=false;
+                        oneTapAutoDiscovery=false;
+                        Toast.makeText(this,"No se pudo abrir el selector de vídeos",Toast.LENGTH_LONG).show();
+                    }
+                }else if(which==1)showOneTapLink();
+                else{
+                    oneTapPending=true;
+                    loadDemo();
+                }
+            }).show();
+    }
+    private void showOneTapLink(){
+        EditText link=new EditText(this);
+        link.setSingleLine(false);link.setMinLines(2);
+        link.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        link.setText(urlInput.getText().toString().trim());
+        link.setHint("https://...mp4, ...m3u8, ...mpd o YouTube");
+        int pad=dp(18);link.setPadding(pad,pad,pad,pad);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Pega el enlace")
+            .setMessage("La sala comprueba el formato y respeta las restricciones de la plataforma.")
+            .setView(link)
+            .setNegativeButton("Cancelar",null)
+            .setPositiveButton("Crear sala",(dialog,which)->{
+                String raw=link.getText().toString().trim();
+                boolean valid=false;
+                try{
+                    valid=raw.startsWith("https://") &&
+                        FormatSupport.detect(raw)!=FormatSupport.Kind.UNKNOWN;
+                }catch(IllegalArgumentException invalid){}
+                if(!valid){
+                    Toast.makeText(this,"Se necesita un enlace HTTPS compatible",Toast.LENGTH_LONG).show();
+                    showSession(0);showSourcePicker(1);
+                    urlInput.setText(raw);
+                    return;
+                }
+                urlInput.setText(raw);
+                showSourcePicker(1);
+                oneTapAutoDiscovery=true;
+                startRoom();
+            }).show();
+    }
+
     private void showSourcePicker(int mode){
         if(sourcePickerPanels==null||mode<0||mode>1)return;
         sourcePickerMode=mode;
@@ -558,7 +646,7 @@ public final class MainActivity extends Activity {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(11),0,0,0);
         meta.addView(headline("CINEMA ZERO",17));
-        meta.addView(kicker("NEXUS 2.5 · CAST"));
+        meta.addView(kicker("3.0 · ONE TAP"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
         header.setPadding(dp(16),dp(9),dp(12),dp(9));
         header.setBackground(gradient(new int[]{CZ_HEADER,mixColor(CZ_HEADER,CZ_ACCENT,.10f)},
@@ -578,27 +666,37 @@ public final class MainActivity extends Activity {
         shell.addView(header,0,new LinearLayout.LayoutParams(-1,-2));
         gap(body,13);
 
+        // ONE TAP: a single action first; advanced features never block this flow.
         LinearLayout feature=new LinearLayout(this);
-        feature.setOrientation(LinearLayout.HORIZONTAL);
-        feature.setGravity(Gravity.CENTER_VERTICAL);
-        feature.setPadding(dp(19),dp(17),dp(16),dp(17));
-        feature.setBackground(gradient(new int[]{mixColor(CZ_SURFACE,CZ_LILAC,.19f),
-            mixColor(CZ_SURFACE,CZ_ACCENT,.09f)},22,mixColor(CZ_BORDER,CZ_LILAC,.45f)));
-        LinearLayout story=new LinearLayout(this);
-        story.setOrientation(LinearLayout.VERTICAL);
-        TextView storyKicker=kicker("TU PROPIO CINE");
-        storyKicker.setTextColor(CZ_GOLD);
-        story.addView(storyKicker);
-        story.addView(headline("Una sesión para recordar.",21));
-        TextView intro=text("Elige, invita, mira y reacciona. Todo fluye en un mismo lugar.",13,CZ_MUTED);
-        intro.setLineSpacing(dp(2),1.05f);
-        story.addView(intro);
-        feature.addView(story,new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout.LayoutParams promoArt=new LinearLayout.LayoutParams(dp(56),dp(56));
-        promoArt.setMargins(dp(9),0,0,0);
-        feature.addView(iconArt(R.drawable.cz_art_movie,CZ_GOLD,56),promoArt);
+        feature.setOrientation(LinearLayout.VERTICAL);
+        feature.setPadding(dp(19),dp(18),dp(19),dp(17));
+        feature.setBackground(gradient(new int[]{mixColor(CZ_SURFACE,CZ_ACCENT,.20f),
+            mixColor(CZ_SURFACE,CZ_LILAC,.10f)},22,mixColor(CZ_BORDER,CZ_ACCENT,.44f)));
+        TextView storyKicker=kicker("CINEMA ZERO 3.0 · ONE TAP");
+        storyKicker.setTextColor(CZ_GOLD);feature.addView(storyKicker);
+        gap(feature,8);
+        feature.addView(headline("Tu cine, en un toque.",26));
+        feature.addView(text("Elige tu vídeo. La app prepara la sala y te ayuda a invitar.",14,CZ_MUTED));
+        gap(feature,15);
+        Button watchTogether=button("▶  VER JUNTOS");
+        homePrimaryButton=watchTogether;
+        watchTogether.setContentDescription("Ver juntos. Elegir vídeo y crear sala automáticamente.");
+        addButton(feature,watchTogether,true);
+        watchTogether.setOnClickListener(v->startOneTap());
+        LinearLayout quickActions=new LinearLayout(this);
+        quickActions.setOrientation(LinearLayout.HORIZONTAL);
+        Button receive=button("Unirme");
+        Button devices=button("Mis dispositivos");
+        LinearLayout.LayoutParams leftQuick=new LinearLayout.LayoutParams(0,dp(54),1);
+        LinearLayout.LayoutParams rightQuick=new LinearLayout.LayoutParams(0,dp(54),1);
+        leftQuick.rightMargin=dp(5);rightQuick.leftMargin=dp(5);
+        styleButton(receive,false);styleButton(devices,false);
+        quickActions.addView(receive,leftQuick);quickActions.addView(devices,rightQuick);
+        feature.addView(quickActions);
+        receive.setOnClickListener(v->startActivity(new Intent(this,TvRoomActivity.class)));
+        devices.setOnClickListener(v->openEcosystem());
         body.addView(feature);
-        gap(body,15);
+        gap(body,13);
 
         LinearLayout content=panel(libraryPage);
         sectionLead(content,R.drawable.cz_art_movie,"PASO 1 · CONTENIDO",
@@ -997,27 +1095,34 @@ public final class MainActivity extends Activity {
         homeStatus.setBackground(rounded(CZ_INPUT,mixColor(CZ_BORDER,CZ_ACCENT,.25f),12));
         overview.addView(homeStatus);
         gap(overview,8);
-        Button openRoom=button("＋  Preparar una sesión");
-        homePrimaryButton=openRoom;
-        addButton(overview,openRoom,true);
-        openRoom.setOnClickListener(v->showSession(
-            "EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
-                .getString("status",""))?2:0));
+        homeNetworkInfo=text("Comprobando conexión local…",12,CZ_MUTED);
+        overview.addView(homeNetworkInfo);
         gap(body,8);
-        TextView explore=kicker("¿QUÉ TE APETECE HACER?");
+        Button extraActions=button("⌄  Más funciones");
+        addButton(body,extraActions,false);
+        LinearLayout extraPanel=new LinearLayout(this);
+        extraPanel.setOrientation(LinearLayout.VERTICAL);
+        extraPanel.setVisibility(View.GONE);
+        body.addView(extraPanel);
+        TextView explore=kicker("HERRAMIENTAS OPCIONALES");
         explore.setTextColor(CZ_ACCENT);
-        body.addView(explore);
-        gap(body,5);
-        tilePair(body,
+        extraPanel.addView(explore);
+        gap(extraPanel,5);
+        tilePair(extraPanel,
             actionTile(R.drawable.cz_art_room,"Ver juntos",
                 "Crea una sesión para tu gente.",CZ_ACCENT,()->showSession(0)),
             actionTile(R.drawable.cz_art_chat,"Sala Viva",
                 "Chat y reacciones durante la película.",CZ_LILAC,()->openSalaViva()));
-        tilePair(body,
+        tilePair(extraPanel,
             actionTile(R.drawable.cz_art_live,"LIVE Share",
                 "Enseña tu pantalla en directo.",CZ_CORAL,()->showTab(2)),
             actionTile(R.drawable.cz_art_tv,"Ecosistema",
                 "Móvil mando · TV cine · tablet apoyo.",CZ_MINT,()->openEcosystem()));
+        extraActions.setOnClickListener(v->{
+            boolean show=extraPanel.getVisibility()!=View.VISIBLE;
+            extraPanel.setVisibility(show?View.VISIBLE:View.GONE);
+            extraActions.setText(show?"⌃  Ocultar funciones":"⌄  Más funciones");
+        });
         Button tipsToggle=button("ⓘ  ¿Cómo empiezo?");
         addButton(body,tipsToggle,false);
         LinearLayout guide=panel(body);
@@ -1033,7 +1138,7 @@ public final class MainActivity extends Activity {
         });
         // State stays at the very top; illustrations are below the operational action.
         body.removeView(overview);
-        body.addView(overview,0);
+        body.addView(overview,1);
 
         // The old buttons and listener references are replaced by direct, task-specific tiles.
         // The web room keeps the exact same media, PIN and session implementation.
@@ -1192,7 +1297,10 @@ public final class MainActivity extends Activity {
     }
 
     private void loadDemo() {
+        final boolean autoStart=oneTapPending;
+        oneTapPending=false;
         if (importing) return;
+        oneTapAutoDiscovery=autoStart;
         importing = true;
         browseButton.setEnabled(false);
         chosenText.setText("Preparando vídeo de prueba...");
@@ -1207,17 +1315,20 @@ public final class MainActivity extends Activity {
                 localPath = target.getAbsolutePath();
                 localTitle = "Demostración CINEMA ZERO";
                 ui.post(() -> {
+                    localMp4NeedsAdaptation=false;
                     urlInput.setText("");
                     showSourcePicker(0);
                     chosenText.setText("✓ Vídeo de prueba listo. Pulsa Crear sala.");
                     updateSourceMode();
                     importing = false;
                     browseButton.setEnabled(true);
+                    if(autoStart&&!isFinishing()&&!isDestroyed())startRoom();
                 });
             } catch (Exception e) {
                 target.delete();
                 ui.post(() -> {
                     chosenText.setText("No se pudo cargar la demostración: " + e.getMessage());
+                    oneTapAutoDiscovery=false;
                     importing = false;
                     browseButton.setEnabled(true);
                 });
@@ -1284,7 +1395,10 @@ public final class MainActivity extends Activity {
             }else statusText.setText("LIVE cancelado: Android no concedió la captura.");
             return;
         }
-        if (requestCode != REQUEST_VIDEO || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if(requestCode==REQUEST_VIDEO && (resultCode!=RESULT_OK||data==null||data.getData()==null)){
+            oneTapPending=false;oneTapAutoDiscovery=false;return;
+        }
+        if (requestCode != REQUEST_VIDEO) return;
         showSourcePicker(0);
         importMediaUri(data.getData());
     }
@@ -1318,6 +1432,8 @@ public final class MainActivity extends Activity {
         return "Vídeo "+video+" · audio "+audio+" · "+size+" · "+fps;
     }
     private void importMediaUri(Uri uri){
+        final boolean autoStart=oneTapPending;
+        oneTapPending=false;
         if(importing){chosenText.setText("Ya hay una importación en curso; puedes cancelarla.");return;}
         if(uri==null||(!"content".equalsIgnoreCase(uri.getScheme())&&
             !"file".equalsIgnoreCase(uri.getScheme()))){
@@ -1349,6 +1465,7 @@ public final class MainActivity extends Activity {
             kind==FormatSupport.Kind.MATROSKA?".mkv":
             kind==FormatSupport.Kind.MPEG_TS?".ts":".mp4";
         final String title=name;final long expected=hint;
+        final FormatSupport.Kind importedKind=kind;
         if(expected>MAX_IMPORTED_BYTES){
             chosenText.setText("El archivo supera el límite local de 1,5 GB.");return;
         }
@@ -1356,6 +1473,7 @@ public final class MainActivity extends Activity {
             chosenText.setText("Espacio insuficiente para importar sin agotar el almacenamiento.");return;
         }
         importing=true;cancelImport=false;
+        oneTapAutoDiscovery=autoStart;
         if(browseButton!=null)browseButton.setEnabled(false);
         if(cancelImportButton!=null)cancelImportButton.setEnabled(true);
         chosenText.setText("Importando "+title+" · cancelar si necesitas…");
@@ -1378,23 +1496,36 @@ public final class MainActivity extends Activity {
                 }
                 if(cancelImport)throw new IOException("Importación cancelada");
                 String properties=inspectLocalMedia(target);
+                boolean adaptMp4=false;
+                if(importedKind==FormatSupport.Kind.MP4){
+                    try{adaptMp4=!compatibleMp4(target);}
+                    catch(IOException|RuntimeException inspectionUnavailable){
+                        // Unknown codec metadata is not proof that conversion is required.
+                        properties+=" · comprueba la reproducción con tus invitados";
+                    }
+                }
+                final boolean requiresAdaptation=adaptMp4;
+                final String mediaProperties=properties;
                 // Old cache copies are not automatically removed while an active
                 // room may still be serving them; clean up only if not in use.
                 ui.post(()->{
                     localPath=target.getAbsolutePath();localTitle=title;
+                    localMp4NeedsAdaptation=requiresAdaptation;
                     urlInput.setText("");
                     showSourcePicker(0);
-                    chosenText.setText("✓ "+title+" · "+properties+
+                    chosenText.setText("✓ "+title+" · "+mediaProperties+
                         " · compatibilidad final depende del receptor");
                     updateSourceMode();
                     importing=false;
                     if(browseButton!=null)browseButton.setEnabled(true);
                     if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+                    if(autoStart&&!isFinishing()&&!isDestroyed())startRoom();
                 });
             }catch(Exception failure){
                 target.delete();
                 ui.post(()->{
                     chosenText.setText("Importación detenida: "+failure.getMessage());
+                    oneTapAutoDiscovery=false;
                     importing=false;
                     if(browseButton!=null)browseButton.setEnabled(true);
                     if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
@@ -1561,6 +1692,7 @@ public final class MainActivity extends Activity {
                             mediaTransformer=null;conversionOutput=null;
                             ui.removeCallbacks(conversionProgress);
                             localPath=output.getAbsolutePath();
+                            localMp4NeedsAdaptation=false;
                             failedConversionSource=null;
                             browseButton.setEnabled(true);
                             convertButton.setEnabled(true);
@@ -1583,10 +1715,21 @@ public final class MainActivity extends Activity {
     }
 
     private void startRoom() {
+        if(NetAddresses.localAddress()==null){
+            statusText.setText("No hay Wi-Fi o punto de acceso con dirección local.");
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Conecta los dispositivos")
+                .setMessage("Activa Wi-Fi o tu punto de acceso e intenta de nuevo. No necesitas Internet para compartir un vídeo local.")
+                .setPositiveButton("Abrir ajustes de Wi-Fi",(d,w)->startActivity(
+                    new Intent(Settings.ACTION_WIFI_SETTINGS)))
+                .setNegativeButton("Más tarde",null).show();
+            return;
+        }
         if(importing||converting) { Toast.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
         if(sourcePickerMode==0&&localPath!=null&&!shareOriginalOnce){
             FormatSupport.Kind kind=FormatSupport.detect(localPath);
-            if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS)
+            if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS||
+                kind==FormatSupport.Kind.MP4&&localMp4NeedsAdaptation)
                &&!localPath.equals(failedConversionSource)){
                 convertLocalVideo(true);
                 return;
@@ -1636,7 +1779,10 @@ public final class MainActivity extends Activity {
         if(!customName.isEmpty())title=customName;
         getSharedPreferences("form",MODE_PRIVATE).edit()
             .putString("url",raw).putString("roomName",customName).apply();
+        boolean advertiseTv=oneTapAutoDiscovery;
+        oneTapAutoDiscovery=false;
         Intent command = new Intent(this, ShareService.class).setAction(ShareService.ACTION_START)
+            .putExtra(ShareService.EXTRA_AUTO_TV_DISCOVERY,advertiseTv)
             .putExtra(ShareService.EXTRA_KIND, kind)
             .putExtra(ShareService.EXTRA_PATH, path)
             .putExtra(ShareService.EXTRA_TITLE, title);
@@ -1672,15 +1818,24 @@ public final class MainActivity extends Activity {
             headerStatus.setTextColor(roomActive?CZ_SUCCESS:CZ_MUTED);
         }
         if(homePrimaryButton!=null)homePrimaryButton.setText(
-            roomActive?"↗  Invitar a mi sala":"＋  Preparar mi sesión");
+            roomActive?"▶  CONTINUAR MI SALA":"▶  VER JUNTOS");
         if(homeStatus!=null)homeStatus.setText(roomActive?
             "● Sala activa"+(live?" · pantalla compartida":"")+" · lista para invitar":
-            "○ Aún no hay ninguna sesión activa");
+            status.startsWith("ERROR")?"⚠ No se pudo crear la sala · vuelve a intentarlo":
+            "○ Elige un vídeo y empezamos");
         if(sessionSummary!=null)sessionSummary.setText(roomActive?
             "Tu sala está en marcha · Invitar comparte el acceso":
             currentSessionStep==0?"Elige el contenido y continúa para crear la sala.":
                 "Aún no hay sala activa · completa los pasos para empezar.");
-        String localIp = NetAddresses.localAddress();
+        long now=SystemClock.elapsedRealtime();
+        if(now>=nextLanScanAt){
+            cachedLanIp=NetAddresses.localAddress();
+            nextLanScanAt=now+4000L;
+        }
+        String localIp=cachedLanIp;
+        if(homeNetworkInfo!=null)homeNetworkInfo.setText(localIp==null?
+            "⚠ No hay red local. Activa Wi-Fi o punto de acceso.":
+            "✓ Red local lista · los invitados deben conectarse a la misma Wi-Fi");
         String roomPath=token.isEmpty()||localIp==null||pin.isEmpty()?null:
             "http://"+localIp+":8765/room/"+token;
         currentRoomUrl=roomPath==null?null:roomPath+"#pin="+pin;
@@ -1703,29 +1858,70 @@ public final class MainActivity extends Activity {
             remoteCopyButton.setEnabled(!invite.isEmpty());
         }
         if (!java.util.Objects.equals(currentRoomUrl, qrUrl)) {
-            qrUrl = currentRoomUrl;
-            if (currentRoomUrl == null) qrView.setVisibility(View.GONE);
-            else {
-                try {
-                    BitMatrix matrix = new MultiFormatWriter().encode(currentRoomUrl,
-                        BarcodeFormat.QR_CODE, 440, 440);
-                    Bitmap bitmap = Bitmap.createBitmap(440, 440, Bitmap.Config.ARGB_8888);
-                    for (int y = 0; y < 440; y++) for (int x = 0; x < 440; x++) {
-                        bitmap.setPixel(x, y, matrix.get(x, y) ? Color.BLACK : Color.WHITE);
+            final String invite=currentRoomUrl;
+            final boolean changedBefore=qrUrl!=null;
+            qrUrl=invite;
+            if(invite==null){
+                qrView.setImageDrawable(null);
+                qrView.setVisibility(View.GONE);
+            }else{
+                // Encoding 440x440 bitmap off the main thread avoids a visible UI hitch.
+                qrEncoder.execute(()->{
+                    try{
+                        BitMatrix matrix=new MultiFormatWriter().encode(invite,
+                            BarcodeFormat.QR_CODE,440,440);
+                        int[] pixels=new int[440*440];
+                        for(int y=0;y<440;y++)for(int x=0;x<440;x++)
+                            pixels[y*440+x]=matrix.get(x,y)?Color.BLACK:Color.WHITE;
+                        Bitmap bitmap=Bitmap.createBitmap(pixels,440,440,Bitmap.Config.ARGB_8888);
+                        ui.post(()->{
+                            if(!isFinishing()&&!isDestroyed()&&invite.equals(qrUrl)){
+                                qrView.setImageBitmap(bitmap);
+                                qrView.setBackgroundColor(Color.WHITE);
+                                qrView.setVisibility(View.VISIBLE);
+                            }else bitmap.recycle();
+                        });
+                    }catch(Exception bad){
+                        ui.post(()->{
+                            if(invite.equals(qrUrl)&&!isFinishing())qrView.setVisibility(View.GONE);
+                        });
                     }
-                    qrView.setImageBitmap(bitmap);
-                    qrView.setBackgroundColor(Color.WHITE);
-                    qrView.setVisibility(View.VISIBLE);
-                } catch (Exception e) { qrView.setVisibility(View.GONE); }
+                });
             }
+            if(changedBefore&&invite!=null&&homeNetworkInfo!=null)
+                homeNetworkInfo.setText("La dirección de la sala cambió. Vuelve a compartir el QR.");
         }
     }
-    @Override protected void onResume() { super.onResume(); ui.post(ticker); }
-    @Override protected void onPause() { ui.removeCallbacks(ticker); super.onPause(); }
+    @Override protected void onResume() {
+        super.onResume();
+        ui.removeCallbacks(ticker);
+        nextLanScanAt=0;
+        try{
+            android.net.ConnectivityManager manager=(android.net.ConnectivityManager)
+                getSystemService(CONNECTIVITY_SERVICE);
+            if(manager!=null&&!monitoringNetwork){
+                manager.registerDefaultNetworkCallback(lanChanges);
+                monitoringNetwork=true;
+            }
+        }catch(RuntimeException ignored){}
+        ui.post(ticker);
+    }
+    @Override protected void onPause() {
+        ui.removeCallbacks(ticker);
+        if(monitoringNetwork){
+            try{
+                android.net.ConnectivityManager manager=(android.net.ConnectivityManager)
+                    getSystemService(CONNECTIVITY_SERVICE);
+                if(manager!=null)manager.unregisterNetworkCallback(lanChanges);
+            }catch(RuntimeException ignored){}
+            monitoringNetwork=false;
+        }
+        super.onPause();
+    }
     @Override protected void onDestroy() {
         cancelVideoConversion();
         ui.removeCallbacks(conversionProgress);
-        fileCopy.shutdownNow();
+        fileCopy.shutdownNow();qrEncoder.shutdownNow();
         super.onDestroy();
     }
 }

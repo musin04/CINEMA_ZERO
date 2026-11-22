@@ -88,3 +88,18 @@ Comprobar y redactar cualquier dato privado antes de compartir el log. La firma 
 8. APK ARM64 firmada, actualización compatible, comprobación hash SHA256 y ninguna excepción `FATAL EXCEPTION` ni `Fatal signal` en pruebas físicas.
 
 **Conclusión:** correcciones concretas completadas en rama, pero cierre final de incidencia y publicación condicionados a compilación Android y pruebas de ejecución.
+
+## Ampliación forense: arranque temprano, mando roto y comandos fuera de orden
+
+Se comprobó una ruta adicional especialmente importante para «Gestionar sala»: `RemoteControlActivity.super.onCreate()` podía fallar antes de la instalación del diagnóstico. Ahora `CinemaApplication` se declara en AndroidManifest y llama a `CrashDiagnostics.install(this)` durante el inicio del proceso, antes de cualquier Activity o Service. El registro conserva solo las clases/métodos/líneas y el tipo de excepción, sin copiar argumentos, PIN ni secretos.
+
+Se corrigió además el caso en que la construcción del mando produce una pantalla de error recuperable (`uiReady=false`) y luego `onResume()` volvía a marcar la Activity activa. Ahora `active` requiere `uiReady`, y la actualización del estado, el sistema Cast y los comandos del usuario no se reactivan sobre vistas potencialmente no inicializadas. Se incorporó cobertura a `tests/startup-guard-contract.test.cjs` y se registró en GitHub Actions.
+
+La creación o recuperación de salas también se protegió frente a `RejectedExecutionException` durante el apagado del ejecutor del servicio. MediaProjection puede enviar su callback de detención después de `onDestroy()`; en tal caso se ejecuta la limpieza de LIVE fuera del hilo principal aunque el ejecutor serial esté apagado.
+
+Se eliminó una dependencia de arranque no imprescindible: un APK construido directamente sin `hls.min.js` no debe abortar la creación de salas MP4 o LIVE. En ese caso el soporte HLS específico del navegador queda limitado, pero la sala sigue operativa. El callback `onIceConnectionChange` de un espectador ya eliminado también se descarta.
+
+### Validación de esta ampliación
+- `tests/startup-guard-contract.test.cjs`: PASS, ejecutado sobre el contenido de la rama.
+- `tests/forensic-lifecycle-contract.test.cjs`: PASS tras actualizar su contrato a la condición reforzada `!uiReady`.
+- GitHub Actions: sigue pendiente un runner que ejecute el pipeline. **Estas comprobaciones no prueban la compilación Android ni sustituyen el logcat de un dispositivo real**.

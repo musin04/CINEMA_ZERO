@@ -727,6 +727,61 @@ body.tv-mode{background:#0c1117!important}
  .cz-nav{max-width:none}
 }
 
+
+/* NEXUS 2.2 · SALA VIVA: session-only social space with controls below the video. */
+.social-section{margin:0 0 15px;padding:clamp(14px,2vw,22px);border:1px solid #344353;
+ border-radius:16px;background:#171f29}
+.social-title{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.social-title h2{font-size:21px;letter-spacing:-.02em;margin:5px 0 3px;color:#eef3f7}
+.social-title p{font-size:12px;color:#aab9c7;margin:0}
+.social-chip{flex:none;font-size:11px;background:#20342e;border:1px solid #405e50;
+ color:#bfdfcc;padding:7px 10px;border-radius:8px}
+.social-feed{min-height:120px;max-height:290px;overflow-y:auto;overscroll-behavior:contain;
+ border-radius:12px;background:#101720;border:1px solid #303e4b;margin:15px 0 13px;
+ padding:11px;display:flex;flex-direction:column;gap:9px}
+.social-empty{font-size:13px;color:#9eafbd;margin:auto;text-align:center}
+.social-message{max-width:94%;padding:9px 11px;background:#202d38;
+ border:1px solid #364958;border-radius:11px;overflow-wrap:anywhere}
+.social-message-meta{font-size:11px;color:#a9c0d0;font-weight:750;margin:0 0 2px}
+.social-message-body{font-size:13px;color:#eef3f7;white-space:pre-wrap}
+.social-compose{display:flex;flex-direction:column;gap:7px}
+.social-compose label{font-size:12px;color:#a9b9c5;font-weight:700}
+.social-compose>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.social-compose input{width:100%;min-width:0;background:#0f171f;border:1px solid #485968;
+ border-radius:10px;padding:12px;color:#f1f5f8;min-height:47px;font:inherit}
+.social-compose input:focus-visible,.social-react:focus-visible{
+ outline:3px solid #dae5ed;outline-offset:2px}
+.social-compose button{min-width:85px}
+.social-quick{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.social-react{font:inherit;font-size:21px;min-width:48px;min-height:48px;
+ display:inline-flex;align-items:center;justify-content:center;
+ border-radius:13px;border:1px solid #3e4e5c;background:#222e39;
+ cursor:pointer;transition:transform .15s,background-color .15s}
+.social-react:hover{transform:translateY(-2px);background:#334654}
+.social-react:active{transform:scale(.94)}
+.social-react:disabled{opacity:.4;cursor:not-allowed}
+#socialStatus{font-size:11px;color:#aab9c7;margin:8px 0 0}
+.social-moderation{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+ padding-top:12px;margin-top:13px;border-top:1px solid #354453}
+.social-moderation[hidden]{display:none!important}
+.social-moderation strong{color:#cad5de;font-size:12px;margin-right:auto}
+.social-moderation .btn{font-size:11px;min-height:40px}
+.social-watch-bar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;flex-basis:100%;
+ padding-top:11px;border-top:1px solid #303d49;margin-top:3px}
+.social-watch-bar .social-react{min-width:39px;min-height:39px;font-size:18px;border-radius:9px}
+#socialPulse{color:#d5e3ed;font-size:12px;font-weight:700;min-height:19px;flex:1;
+ text-align:right}
+@media(max-width:730px){
+ .social-title{gap:9px}.social-title h2{font-size:18px}
+ .social-chip{font-size:10px;padding:5px 7px}
+ .social-section{border-radius:12px;padding:13px}
+ .social-compose button{min-width:74px}
+ .social-watch-bar{padding-top:9px;gap:4px}
+ .social-watch-bar .social-react{min-width:37px;min-height:37px;font-size:16px}
+ #socialPulse{flex-basis:100%;text-align:left}
+}
+@media(prefers-reduced-motion:reduce){.social-react{transition:none}.social-react:hover{transform:none}}
+
 </style>
 </head>
 <body>
@@ -744,7 +799,7 @@ body.tv-mode{background:#0c1117!important}
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">NEXUS 2.1</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">NEXUS 2.2</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
  <div class="kicker">SALA PRIVADA · VER JUNTOS</div>
@@ -814,8 +869,16 @@ body.tv-mode{background:#0c1117!important}
 <section class="room-shortcuts" id="watchShortcuts" aria-label="Acciones rápidas">
   <div><strong>Ver juntos</strong><p id="watchTip">El vídeo sigue sincronizado aunque consultes la lista o los invitados.</p></div>
   <div class="room-shortcut-actions">
-   <button class="btn btn-quiet" type="button" id="openParty">▤ Lista e invitados</button>
+   <button class="btn btn-quiet" type="button" id="openParty">▤ Mi sala</button>
    <button class="btn btn-quiet" type="button" id="openDirect">◎ Ver directo</button>
+  </div>
+  <div class="social-watch-bar" role="group" aria-label="Reaccionar juntos">
+   <button id="reactWatchHeart" type="button" class="social-react" aria-label="Enviar corazón">❤️</button>
+   <button id="reactWatchLaugh" type="button" class="social-react" aria-label="Enviar risa">😂</button>
+   <button id="reactWatchClap" type="button" class="social-react" aria-label="Enviar aplauso">👏</button>
+   <button id="reactWatchWow" type="button" class="social-react" aria-label="Enviar sorpresa">😮</button>
+   <button id="reactWatchFire" type="button" class="social-react" aria-label="Enviar fuego">🔥</button>
+   <span id="socialPulse" role="status" aria-live="polite"></span>
   </div>
  </section>
  <section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p>El anfitrión todavía no ha activado la retransmisión. Cuando comience, aparecerán aquí los controles de pantalla y audio.</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
@@ -836,6 +899,35 @@ body.tv-mode{background:#0c1117!important}
  </div>
  <p id="livePictureInfo" class="live-caption" aria-live="polite">Resolución y orientación del directo pendientes…</p>
   <p class="live-caption">Gira la pantalla del anfitrión: los receptores adaptarán el vídeo. Horizontal intenta bloquear la orientación del receptor; Girar 90° funciona incluso si el navegador no permite hacerlo. WebRTC solo por Wi-Fi; Android oculta contenidos protegidos.</p>
+</section>
+<section class="social-section" id="socialSection" aria-label="Sala Viva, mensajes y reacciones">
+  <div class="social-title">
+   <div><span class="people-kicker">NUEVO · SALA VIVA</span>
+    <h2>La película se vive juntos</h2>
+    <p>Mensajes privados de esta sesión. Sin cuentas ni guardado permanente.</p></div>
+   <span id="socialLiveChip" class="social-chip">● Disponible</span>
+  </div>
+  <div id="socialFeed" class="social-feed" role="log" aria-label="Mensajes del grupo" aria-live="off" aria-relevant="additions text">
+    <p class="social-empty">Los mensajes aparecerán aquí cuando alguien escriba.</p>
+  </div>
+  <form id="socialForm" class="social-compose" autocomplete="off">
+    <label for="socialText">Mensaje para la sala</label>
+    <div><input id="socialText" type="text" maxlength="160" placeholder="¿Qué os está pareciendo?" autocomplete="off">
+      <button id="socialSend" class="btn btn-primary" type="submit">Enviar</button></div>
+  </form>
+  <div class="social-quick" role="group" aria-label="Reacciones para compartir">
+    <button id="reactPartyHeart" type="button" class="social-react" aria-label="Me encanta">❤️</button>
+    <button id="reactPartyLaugh" type="button" class="social-react" aria-label="Me hace reír">😂</button>
+    <button id="reactPartyClap" type="button" class="social-react" aria-label="Aplausos">👏</button>
+    <button id="reactPartyWow" type="button" class="social-react" aria-label="Sorpresa">😮</button>
+    <button id="reactPartyFire" type="button" class="social-react" aria-label="Tremendo">🔥</button>
+  </div>
+  <p id="socialStatus" role="status" aria-live="polite">Solo las personas conectadas a la sala pueden escribir.</p>
+  <div class="social-moderation" id="socialModeration" hidden>
+    <strong>Moderación del anfitrión</strong>
+    <button id="socialToggle" class="btn btn-quiet" type="button">Pausar chat y reacciones</button>
+    <button id="socialClear" class="btn btn-quiet" type="button">Vaciar mensajes</button>
+  </div>
 </section>
 <section id="queueSection" class="queue-section" aria-label="Lista de reproducción compartida">
  <div class="queue-heading"><div>
@@ -888,7 +980,7 @@ body.tv-mode{background:#0c1117!important}
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · NEXUS 2.1 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · NEXUS 2.2 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -900,7 +992,7 @@ let activeSourceId=Number('__SOURCE_ID__'),sourceGeneration=0,lastQueueFingerpri
 const el=id=>document.getElementById(id);
  // Tabs only change visibility. All media/signaling remains mounted.
  const czScreens={
-  player:['stage','watchShortcuts'],party:['queueSection','roomPeople'],
+  player:['stage','watchShortcuts'],party:['socialSection','queueSection','roomPeople'],
   live:['liveStandby','liveSection'],
   info:['statsSection','diagPanel','diagLauncher','infoDetails']
  };

@@ -25,6 +25,7 @@ jobs:
         run: |
           mkdir -p .test-classes
           javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/*.java
+          java -ea -cp .test-classes PlaybackControlPolicyTest
           java -ea -cp .test-classes ConnectionRecoveryTest
           java -ea -cp .test-classes RoomHttpServerSmokeTest
           java -ea -cp .test-classes HlsRelayTest
@@ -75,6 +76,8 @@ jobs:
           Path('/tmp/cinema-player.js').write_text(embedded[0],encoding='utf8')
           PY
           node --check /tmp/cinema-player.js
+      - name: Check TV and guest playback permission regressions
+        run: node tests/playback-controls-contract.test.cjs
       - name: Check ONE TAP UI and automatic recovery safeguards
         run: node tests/one-tap-contract.test.cjs
       - name: Audit AURA premium design and retained functional controls
@@ -137,8 +140,8 @@ jobs:
           APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
           for apk in "$UNIVERSAL" "$ARM64" "$ARM32"; do
             "$APKSIGNER" verify "$apk"
-            "$AAPT" dump badging "$apk" | grep -q "versionCode='31'"
-            "$AAPT" dump badging "$apk" | grep -q "versionName='3.1.0'"
+            "$AAPT" dump badging "$apk" | grep -q "versionCode='32'"
+            "$AAPT" dump badging "$apk" | grep -q "versionName='3.1.1'"
           done
           arm64_archs="$(unzip -Z -1 "$ARM64" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
           arm32_archs="$(unzip -Z -1 "$ARM32" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"

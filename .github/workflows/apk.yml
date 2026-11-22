@@ -71,6 +71,18 @@ jobs:
         run: node tests/multidevice-contract.test.cjs
       - name: Exercise encrypted LIVE PCM browser decoder
         run: node tests/internal-audio.test.cjs
+      - name: Verify inter-network signaling and TURN time-limited credentials
+        shell: bash
+        run: |
+          node --check remote/server.mjs
+          node --check remote/watch/viewer.js
+          node remote/test/integration.test.mjs
+      - name: Validate optional VPS Docker deployment syntax
+        shell: bash
+        run: |
+          cp remote/.env.example remote/.env
+          docker compose -f remote/compose.yaml config -q
+          rm remote/.env
       - name: Bundle HLS.js for offline guests
         shell: bash
         run: |

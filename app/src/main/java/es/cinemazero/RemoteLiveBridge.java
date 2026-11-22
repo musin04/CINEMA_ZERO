@@ -1,0 +1,261 @@
+package es.cinemazero;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.webrtc.PeerConnection;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+
+/**
+ * Outbound-only HTTPS long-poll client. No public port or router port-forward
+ * on the host phone is needed. A single dedicated signaling backend maintains
+ * ephemeral rooms; media remains WebRTC end-to-end encrypted. The remote server
+ * must operate at a genuine HTTPS origin and supply a configured TURN relay for
+ * NATs which cannot establish a direct ICE path.
+ */
+public final class RemoteLiveBridge implements AutoCloseable {
+    private final Context context;
+    private final LiveRtcHost live;
+    private final String origin, enrollmentKey;
+    private final ScheduledExecutorService executor=Executors.newSingleThreadScheduledExecutor(r->{
+        Thread thread=new Thread(r,"CinemaRemoteSignal");thread.setDaemon(true);return thread;
+    });
+    private final Set<String> remoteIds=new HashSet<>();
+    private final Map<String,String> answers=new HashMap<>();
+    private final Map<String,JSONArray> pendingIce=new HashMap<>();
+    private volatile boolean closed;
+    private volatile String roomId="",ownerToken="";
+    private long lastSequence=0;
+    private List<PeerConnection.IceServer> iceServers=Collections.emptyList();
+
+    public RemoteLiveBridge(Context context,LiveRtcHost live,String origin,String enrollmentKey)
+            throws IOException {
+        this.context=context.getApplicationContext();
+        this.live=Objects.requireNonNull(live);
+        if(enrollmentKey==null||enrollmentKey.length()<32||enrollmentKey.length()>256||
+            !enrollmentKey.matches("[a-zA-Z0-9_-]+"))
+            throw new IOException("La clave remota debe tener 32-256 caracteres alfanuméricos");
+        try{
+            URI parsed=new URI(origin);
+            String host=parsed.getHost();
+            if(!"https".equals(parsed.getScheme())||host==null||
+               parsed.getRawUserInfo()!=null||parsed.getRawQuery()!=null||
+               parsed.getRawFragment()!=null||parsed.getRawPath()!=null&&!parsed.getRawPath().isEmpty()&&
+                   !"/".equals(parsed.getRawPath())||
+               parsed.getPort()!=-1&&parsed.getPort()!=443||
+               host.equalsIgnoreCase("localhost")||host.endsWith(".local")||
+               host.matches("(?:(?:10|127|192|172)\\.)[0-9.]+"))
+                throw new IOException("Se necesita un servidor público con HTTPS y puerto 443");
+            this.origin=parsed.getScheme()+"://"+host+
+                (parsed.getPort()==443?":443":"");
+        }catch(URISyntaxException|NullPointerException error){
+            throw new IOException("Dirección remota HTTPS inválida",error);
+        }
+        this.enrollmentKey=enrollmentKey;
+    }
+
+    private SharedPreferences session(){
+        return context.getSharedPreferences("session",Context.MODE_PRIVATE);
+    }
+    private void state(String message){
+        if(!closed)session().edit().putString("remoteState",message).apply();
+    }
+    private JSONObject request(String method,String path,String token,JSONObject body)
+            throws IOException {
+        HttpURLConnection conn=(HttpURLConnection)new URL(origin+path).openConnection();
+        if(!(conn instanceof javax.net.ssl.HttpsURLConnection))
+            throw new IOException("HTTPS obligatorio");
+        conn.setConnectTimeout(4000);conn.setReadTimeout(5500);
+        conn.setUseCaches(false);conn.setInstanceFollowRedirects(false);
+        conn.setRequestMethod(method);
+        conn.setRequestProperty("Accept","application/json");
+        if(token!=null&&!token.isEmpty())
+            conn.setRequestProperty("Authorization","Bearer "+token);
+        try{
+            if(body!=null){
+                byte[] payload=body.toString().getBytes(StandardCharsets.UTF_8);
+                if(payload.length>80_000)throw new IOException("Señalización excesiva");
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type","application/json");
+                conn.setFixedLengthStreamingMode(payload.length);
+                try(OutputStream out=conn.getOutputStream()){out.write(payload);}
+            }
+            int status=conn.getResponseCode();
+            if(status<200||status>=300)throw new IOException("Señalización remota HTTP "+status);
+            try(InputStream stream=conn.getInputStream();
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+                byte[] buf=new byte[4096];int n;
+                while((n=stream.read(buf))!=-1){
+                    if(bytes.size()+n>120_000)throw new IOException("Respuesta remota excesiva");
+                    bytes.write(buf,0,n);
+                }
+                return new JSONObject(bytes.toString("UTF-8"));
+            }catch(org.json.JSONException malformed){
+                throw new IOException("JSON de señalización inválido",malformed);
+            }
+        }finally{conn.disconnect();}
+    }
+    private static List<PeerConnection.IceServer> parseIce(JSONArray list)
+            throws IOException {
+        if(list==null||list.length()>6)throw new IOException("Lista ICE inválida");
+        List<PeerConnection.IceServer> result=new ArrayList<>();
+        for(int i=0;i<list.length();i++){
+            JSONObject entry=list.optJSONObject(i);
+            if(entry==null)throw new IOException("ICE no válido");
+            JSONArray urls=entry.optJSONArray("urls");
+            if(urls==null||urls.length()==0||urls.length()>6)throw new IOException("ICE urls inválidas");
+            List<String> safe=new ArrayList<>();
+            for(int j=0;j<urls.length();j++){
+                String url=urls.optString(j,"");
+                if(url.length()>200||!url.matches("(?i)^(stun|turn|turns):[a-z0-9.-]+(?::[0-9]{2,5})?(?:\\?transport=(udp|tcp))?$"))
+                    throw new IOException("ICE URL rechazada");
+                safe.add(url);
+            }
+            PeerConnection.IceServer.Builder builder=PeerConnection.IceServer.builder(safe);
+            String username=entry.optString("username","");
+            String password=entry.optString("credential","");
+            if(username.length()>150||password.length()>256)throw new IOException("Credenciales ICE excesivas");
+            if(!username.isEmpty())builder.setUsername(username);
+            if(!password.isEmpty())builder.setPassword(password);
+            result.add(builder.createIceServer());
+        }
+        return result;
+    }
+    public void start(){
+        state("Conectando con servidor HTTPS…");
+        executor.execute(()->{
+            try{
+                JSONObject response=request("POST","/api/rooms",enrollmentKey,new JSONObject());
+                if(closed)return;
+                String room=response.optString("room","");
+                String owner=response.optString("ownerToken","");
+                String pin=response.optString("pin","");
+                String url=response.optString("watchUrl","");
+                if(!room.matches("[0-9a-f]{40}")||!owner.matches("[0-9a-f]{64}")||
+                   !pin.matches("\\d{6}")||!url.startsWith(origin+"/watch/"+room+"#pin="+pin))
+                    throw new IOException("Respuesta de sala remota inválida");
+                roomId=room;ownerToken=owner;
+                iceServers=parseIce(request("GET","/api/rooms/"+room+"/host/turn",owner,null)
+                    .optJSONArray("iceServers"));
+                if(closed)return;
+                session().edit().putString("remoteWatchUrl",url)
+                    .putString("remotePin",pin)
+                    .putString("remoteState",response.optBoolean("turnConfigured",false)?
+                        "Sala remota lista · TURN habilitado":"Sala remota lista · solo STUN (NAT restringido puede fallar)")
+                    .apply();
+                executor.scheduleWithFixedDelay(this::tick,0,800,TimeUnit.MILLISECONDS);
+            }catch(Exception error){
+                if(!closed)state("Error remoto: "+String.valueOf(error.getMessage()));
+            }
+        });
+    }
+    private void tick(){
+        if(closed||roomId.isEmpty())return;
+        try{
+            JSONObject events=request("GET","/api/rooms/"+roomId+
+                "/host/events?since="+lastSequence,ownerToken,null);
+            if(events.optBoolean("reset",false)){
+                // A disconnected host cannot safely recover missing offers
+                // without renegotiation; make room explicitly unavailable.
+                state("Se perdió señalización; detén y reinicia acceso remoto.");
+                return;
+            }
+            JSONArray newEvents=events.optJSONArray("events");
+            if(newEvents!=null){
+                for(int i=0;i<newEvents.length();i++){
+                    JSONObject event=newEvents.optJSONObject(i);
+                    if(event==null)continue;
+                    long seq=event.optLong("seq",0);
+                    if(seq<=lastSequence)continue;
+                    handle(event);
+                    lastSequence=seq;
+                }
+            }
+            JSONArray peers=events.optJSONArray("peers");
+            Set<String> existing=new HashSet<>();
+            if(peers!=null)for(int i=0;i<peers.length();i++)existing.add(peers.optString(i));
+            for(String peer:new ArrayList<>(remoteIds)){
+                if(!existing.contains(peer))endViewer(peer);
+                else sendStatus(peer);
+            }
+        }catch(Exception problem){
+            state("Reconectando señalización HTTPS: "+String.valueOf(problem.getMessage()));
+        }
+    }
+    private void handle(JSONObject event){
+        String action=event.optString("type",""),id=event.optString("id","");
+        if(!id.matches("r[0-9a-f]{24}"))return;
+        try{
+            if("offer".equals(action)){
+                String sdp=event.optString("sdp","");
+                live.offerWithIce(id,sdp,iceServers);
+                remoteIds.add(id);
+            }else if("ice".equals(action)&&remoteIds.contains(id)){
+                live.candidate(id,event.optString("mid",""),event.optInt("line",-1),
+                    event.optString("candidate",""));
+            }else if("leave".equals(action))endViewer(id);
+        }catch(RuntimeException failure){
+            state("Error negociando espectador remoto: "+String.valueOf(failure.getMessage()));
+            if("offer".equals(action)){
+                try{
+                    JSONObject payload=new JSONObject();
+                    payload.put("id",id);
+                    payload.put("error","El anfitrión no admite más espectadores o la sesión LIVE terminó");
+                    request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
+                }catch(Exception ignored){}
+            }
+        }
+    }
+    private void sendStatus(String peer){
+        JSONObject data;
+        try{data=new JSONObject(live.poll(peer));}
+        catch(org.json.JSONException|RuntimeException ignored){return;}
+        String answer=data.optString("answer","");
+        JSONArray candidates=data.optJSONArray("candidates");
+        if(candidates==null)candidates=new JSONArray();
+        JSONArray backlog=pendingIce.get(peer);
+        if(backlog==null)backlog=new JSONArray();
+        for(int i=0;i<candidates.length();i++)if(backlog.length()<128)
+            backlog.put(candidates.optJSONObject(i));
+        pendingIce.put(peer,backlog);
+        if((answer.isEmpty()||answer.equals(answers.get(peer)))&&backlog.length()==0)return;
+        try{
+            JSONObject payload=new JSONObject();
+            payload.put("id",peer);
+            if(!answer.isEmpty()){
+                byte[] decoded=java.util.Base64.getDecoder().decode(answer);
+                payload.put("answer",new String(decoded,StandardCharsets.UTF_8));
+            }
+            payload.put("candidates",backlog);
+            request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
+            pendingIce.remove(peer);
+            answers.put(peer,answer);
+        }catch(Exception issue){
+            state("Reintentando ICE/SDP remoto…");
+        }
+    }
+    private void endViewer(String id){
+        if(remoteIds.remove(id)){
+            live.leave(id);pendingIce.remove(id);answers.remove(id);
+        }
+    }
+    @Override public void close(){
+        if(closed)return;
+        closed=true;
+        executor.shutdownNow();
+        for(String id:new ArrayList<>(remoteIds))endViewer(id);
+        session().edit().remove("remoteWatchUrl").remove("remotePin")
+            .putString("remoteState","Acceso remoto detenido").apply();
+        String id=roomId,owner=ownerToken;
+        if(!id.isEmpty()&&!owner.isEmpty()){
+            // Best effort room cleanup in a separate daemon thread.
+            new Thread(()->{try{request("DELETE","/api/rooms/"+id+"/host",owner,null);}
+                catch(IOException ignored){}},"CinemaRemoteDelete").start();
+        }
+    }
+}

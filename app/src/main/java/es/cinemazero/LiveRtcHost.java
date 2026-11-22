@@ -171,13 +171,23 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             ",\"audioError\":"+RoomQueue.quote(internalAudioError)+"}";
     }
     @Override public synchronized void offer(String id,String sdp){
+        offerWithIce(id,sdp,Collections.emptyList());
+    }
+    /**
+     * Remote viewers may require STUN/TURN. Each offer obtains its own
+     * credentials from the authenticated HTTPS broker; never bake provider
+     * credentials into APK assets or Android strings.
+     */
+    public synchronized void offerWithIce(String id,String sdp,
+                    List<PeerConnection.IceServer> iceServers){
         if(!active||closed)throw new IllegalStateException("Live detenido");
         if(sdp==null||sdp.length()>10000)throw new IllegalArgumentException("SDP excesivo");
         evictStale();
         if(viewers.containsKey(id))leave(id);
         if(viewers.size()>=MAX_VIEWERS)throw new IllegalStateException("Límite de espectadores");
         PeerConnection.RTCConfiguration cfg=
-            new PeerConnection.RTCConfiguration(Collections.emptyList());
+            new PeerConnection.RTCConfiguration(
+                iceServers==null?Collections.emptyList():new ArrayList<>(iceServers));
         cfg.sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN;
         cfg.iceTransportsType=PeerConnection.IceTransportsType.ALL;
         final Viewer[] slot=new Viewer[1];

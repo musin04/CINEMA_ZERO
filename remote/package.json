@@ -1,0 +1,14 @@
+{
+  "name": "cinema-zero-signal",
+  "private": true,
+  "version": "1.6.0",
+  "description": "CINEMA ZERO isolated HTTPS SDP/ICE broker",
+  "type": "module",
+  "engines": {
+    "node": ">=22 <27"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/integration.test.mjs"
+  }
+}

@@ -6,3 +6,12 @@ local.properties
 *.iml
 .test-classes/
 .DS_Store
+
+# Private remote signaling and TURN credentials (never commit)
+remote/.env
+remote/.env.*
+!remote/.env.example
+remote/caddy_data/
+remote/caddy_config/
+*.pem
+*.key

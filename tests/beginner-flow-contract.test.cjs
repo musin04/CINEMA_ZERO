@@ -23,7 +23,13 @@ assert.ok(host.includes('"Compartir mi pantalla (directo)"'));
 assert.ok(host.includes('if(which==3){startGuidedScreenShare();return;}'));
 assert.ok(host.includes('NetAddresses.localAddress()==null'),'network check before onboarding');
 assert.ok(host.includes('android.provider.Settings.ACTION_WIFI_SETTINGS'));
-assert.ok(host.includes('oneTapPending=true;\n                loadDemo();'),'start a usable room without choosing a file');
+assert.ok(host.includes('.putExtra(ShareService.EXTRA_KIND,"demo")'),'start a usable room without choosing a file');
+assert.ok(host.includes('if(Build.VERSION.SDK_INT>=26)startForegroundService(start);'),'room preparation in foreground service');
+assert.ok(engine.includes('} else if ("demo".equals(kind)) {'),'service handles source independently of Activity');
+assert.ok(engine.includes('getAssets().open("prueba-cinema-zero.mp4")'),'service uses bundled demo');
+assert.ok(engine.includes('cinema-video-live-'),'temporary demo managed by service');
+assert.ok(engine.includes('oldDemo.delete()'),'clean temporary demo on room stop');
+assert.ok(host.includes('onSaveInstanceState(Bundle outState)'),'guided permission survives Activity rotation');
 assert.ok(host.includes('if(guidedLivePending){'),'auto-launch consent after the room becomes ready');
 assert.ok(host.includes('if(roomActive&&!isFinishing()&&!isDestroyed())'));
 assert.ok(host.includes('selectedLiveMic=false;')&&host.includes('selectedLiveInternal=false;'),

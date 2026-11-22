@@ -215,7 +215,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
         for(int i=0;i<candidates.length();i++)if(backlog.length()<128)
             backlog.put(candidates.optJSONObject(i));
         pendingIce.put(peer,backlog);
-        if(answer.isEmpty()&&backlog.length()==0)return;
+        if((answer.isEmpty()||answer.equals(answers.get(peer)))&&backlog.length()==0)return;
         try{
             JSONObject payload=new JSONObject();
             payload.put("id",peer);

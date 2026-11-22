@@ -225,16 +225,25 @@ public final class RemoteLiveBridge implements AutoCloseable {
         pendingIce.put(peer,backlog);
         if((answer.isEmpty()||answer.equals(answers.get(peer)))&&backlog.length()==0)return;
         try{
+            // The backend accepts at most 32 candidates per POST. Sending the
+            // entire 128-entry retry queue returned 413 forever in 1.6.0.
+            final int batchSize=Math.min(32,backlog.length());
+            JSONArray batch=new JSONArray();
+            for(int i=0;i<batchSize;i++)batch.put(backlog.get(i));
             JSONObject payload=new JSONObject();
             payload.put("id",peer);
-            if(!answer.isEmpty()){
+            if(!answer.isEmpty()&&!answer.equals(answers.get(peer))){
                 byte[] decoded=java.util.Base64.getDecoder().decode(answer);
                 payload.put("answer",new String(decoded,StandardCharsets.UTF_8));
             }
-            payload.put("candidates",backlog);
+            payload.put("candidates",batch);
             request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
-            pendingIce.remove(peer);
-            answers.put(peer,answer);
+            // Advance the queue ONLY on HTTP 2xx; preserve it after timeouts.
+            JSONArray remaining=new JSONArray();
+            for(int i=batchSize;i<backlog.length();i++)remaining.put(backlog.get(i));
+            if(remaining.length()==0)pendingIce.remove(peer);
+            else pendingIce.put(peer,remaining);
+            if(!answer.isEmpty())answers.put(peer,answer);
         }catch(Exception issue){
             state("Reintentando ICE/SDP remoto…");
         }

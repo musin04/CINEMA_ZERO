@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
     private static final int CZ_ACCENT=0xffB95BFA;
     private static final int CZ_SUCCESS=0xff59E09F;
     private static final int CZ_ERROR=0xffFF9EAF;
-    private static final int CZ_PRIMARY_INK=0xffFFFFFF;
+    private static final int CZ_PRIMARY_INK=0xff14051F;
     private static final int CZ_PRIMARY_TEXT=0xffF8F1FF;
     private static final int CZ_QR_BORDER=0xffE4D7F6;
     private static final int CZ_GOLD=0xffFFCC82;
@@ -259,12 +259,12 @@ public final class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
         b.setTextSize(accent?15:14);
-        b.setTextColor(accent?CZ_PRIMARY_INK:CZ_TEXT);
+        b.setTextColor(accent?CZ_PRIMARY_TEXT:CZ_TEXT);
         b.setMinHeight(dp(accent?56:52));
         b.setPadding(dp(14),dp(10),dp(14),dp(10));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x55D28BFF),
-            accent?gradient(new int[]{0xffCA73FF,0xff8A2AE4,0xff6F20BE},28,0xffBD66FF):
+            accent?gradient(new int[]{0xff973BD9,0xff7624BC,0xff55148C},28,0xffB85BF5):
                 gradient(new int[]{CZ_RAISED,CZ_INPUT},15,CZ_BORDER_SOFT),
             null));
         b.setElevation(0);

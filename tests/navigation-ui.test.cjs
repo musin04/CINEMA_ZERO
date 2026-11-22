@@ -77,7 +77,7 @@ check(local.includes('NEXUS 2.1')&&local.includes('--void:#0c1117')&&
  local.includes('body.theater-open .cz-nav{display:none!important}'),
  'room palette or immersive navigation rule missing');
 check(remote.includes('--bg:#0c1117')&&remote.includes('--accent:#d8e3eb')&&
- remote.includes('CINEMA ZERO NEXUS · 2.0'),
+ remote.includes('CINEMA ZERO NEXUS · 2.1'),
  'remote theater palette not aligned');
 const manifest=read('app/src/main/AndroidManifest.xml');
 const theme=read('app/src/main/res/values/styles.xml');

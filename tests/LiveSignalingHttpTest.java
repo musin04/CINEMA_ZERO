@@ -85,7 +85,22 @@ public final class LiveSignalingHttpTest {
                 check(poll.getResponseCode()==200,"authenticated answer polling");
                 check(new String(poll.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"candidates\""),
                       "poll returns bounded ICE queue");poll.disconnect();
+                String otherCookie="cz_session="+room.access.join(room.access.pin,"127.0.0.2");
+                HttpURLConnection snoop=get(url+"?op=poll&id="+id,otherCookie);
+                check(snoop.getResponseCode()==403,"another PIN session cannot read WebRTC answers");
+                snoop.disconnect();
+                HttpURLConnection takeover=post(url,otherCookie,send,true);
+                check(takeover.getResponseCode()==403,"a foreign guest cannot seize an existing peer ID");
+                takeover.disconnect();
                 String ice=Base64.getEncoder().encodeToString("candidate:1 1 UDP 123 192.168.1.2 9999 typ host".getBytes(StandardCharsets.UTF_8));
+                HttpURLConnection foreignIce=post(url,otherCookie,"action=ice&id="+id+"&line=0&mid=0&data="+
+                    URLEncoder.encode(ice,"UTF-8"),true);
+                check(foreignIce.getResponseCode()==403,"a foreign guest cannot inject ICE candidates");
+                foreignIce.disconnect();
+                HttpURLConnection foreignLeave=post(url,otherCookie,"action=leave&id="+id,true);
+                check(foreignLeave.getResponseCode()==403&&fake.closed==0,
+                    "a foreign guest cannot disconnect another viewer");
+                foreignLeave.disconnect();
                 HttpURLConnection trickle=post(url,cookie,"action=ice&id="+id+"&line=0&mid=0&data="+
                     URLEncoder.encode(ice,"UTF-8"),true);
                 check(trickle.getResponseCode()==200,"ICE candidate accepted");trickle.disconnect();

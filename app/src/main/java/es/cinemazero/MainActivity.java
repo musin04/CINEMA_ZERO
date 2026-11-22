@@ -65,6 +65,11 @@ public final class MainActivity extends Activity {
     private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
     private boolean oneTapPending;
     private boolean oneTapAutoDiscovery;
+    // A first-time user can launch LIVE with one action; the demo is only a
+    // temporary room source required by the existing room engine.
+    private boolean guidedLivePending;
+    private long guidedLiveDeadline;
+    private TextView beginnerHelp,inviteNextStep;
     private boolean localMp4NeedsAdaptation;
     private String cachedLanIp;
     private long nextLanScanAt;
@@ -99,7 +104,7 @@ public final class MainActivity extends Activity {
     private TextView[] sessionTabs,sourcePickerTabs;
     private int sourcePickerMode=0;
     private int currentTab=0,currentSessionStep=0;
-    private static final String[] MAIN_AREAS={"Inicio","Salas","Actividad","Perfil"};
+    private static final String[] MAIN_AREAS={"Inicio","Salas","Compartir","Ajustes"};
 
     private ImageView qrView;
     private String qrUrl;
@@ -134,6 +139,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if(savedInstanceState!=null){
+            guidedLivePending=savedInstanceState.getBoolean("guidedLivePending",false);
+            guidedLiveDeadline=savedInstanceState.getLong("guidedLiveDeadline",0L);
+        }
         // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
         acceptSharedYouTube(getIntent());
@@ -141,6 +150,12 @@ public final class MainActivity extends Activity {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 110);
         }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle outState){
+        outState.putBoolean("guidedLivePending",guidedLivePending);
+        outState.putLong("guidedLiveDeadline",guidedLiveDeadline);
+        super.onSaveInstanceState(outState);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -444,6 +459,86 @@ public final class MainActivity extends Activity {
         }
         startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
     }
+    /**
+     * Screen-first onboarding. When no room exists, prepare a private demo room
+     * and then request Android's mandatory MediaProjection consent.
+     * The permission token is NEVER cached or reused.
+     */
+    private void startGuidedScreenShare(){
+        if(importing||converting){
+            Toast.makeText(this,"Se está preparando un vídeo. Termina o cancela la importación primero.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        String status=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
+        boolean alreadyLive=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
+        if("EMITIENDO".equals(status)){
+            if(alreadyLive){
+                showTab(2);
+                Toast.makeText(this,"Ya compartes tu pantalla. Envía la invitación desde Salas.",
+                    Toast.LENGTH_LONG).show();
+                return;
+            }
+            beginGuidedLiveConsent();
+            return;
+        }
+        if(status.startsWith("Preparando")){
+            guidedLivePending=true;
+            guidedLiveDeadline=SystemClock.elapsedRealtime()+60000L;
+            showSession(2);
+            Toast.makeText(this,"Terminando de preparar tu sala antes de pedir permiso de pantalla…",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        if(NetAddresses.localAddress()==null){
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Conecta los dispositivos")
+                .setMessage("Para enseñar tu pantalla, enciende el Wi-Fi o tu punto de acceso. Los otros móviles deben conectarse a la misma red.")
+                .setNegativeButton("Ahora no",null)
+                .setPositiveButton("Abrir ajustes de Wi-Fi",(d,w)->{
+                    try{startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));}
+                    catch(Exception unavailable){
+                        Toast.makeText(this,"Abre Wi-Fi desde los ajustes de Android.",Toast.LENGTH_LONG).show();
+                    }
+                }).show();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Compartir mi pantalla")
+            .setMessage("CINEMA ZERO creará una sala privada automáticamente. Después Android te pedirá permiso para enseñar la pantalla. Comparte el enlace solo con quienes quieras invitar. El sonido de otras apps no se incluye por defecto.")
+            .setNegativeButton("Cancelar",null)
+            .setPositiveButton("Crear sala y continuar",(dialog,which)->{
+                guidedLivePending=true;
+                guidedLiveDeadline=SystemClock.elapsedRealtime()+60000L;
+                // The foreground service prepares the small internal demo.
+                // This avoids losing the room if Android recreates this Activity.
+                Intent start=new Intent(this,ShareService.class)
+                    .setAction(ShareService.ACTION_START)
+                    .putExtra(ShareService.EXTRA_KIND,"demo")
+                    .putExtra(ShareService.EXTRA_TITLE,"Pantalla compartida")
+                    .putExtra(ShareService.EXTRA_AUTO_TV_DISCOVERY,true);
+                try{
+                    if(Build.VERSION.SDK_INT>=26)startForegroundService(start);
+                    else startService(start);
+                    showSession(2);
+                }catch(RuntimeException failed){
+                    guidedLivePending=false;guidedLiveDeadline=0L;
+                    Toast.makeText(this,"No se pudo preparar la sala: "+failed.getMessage(),
+                        Toast.LENGTH_LONG).show();
+                }
+            }).show();
+    }
+    private void beginGuidedLiveConsent(){
+        guidedLivePending=false;
+        guidedLiveDeadline=0L;
+        selectedLiveQuality=1; // 720p balanced, without microphone or app audio.
+        selectedLiveMic=false;
+        selectedLiveInternal=false;
+        showTab(2);
+        Toast.makeText(this,"Acepta Compartir pantalla en el aviso de Android. Después abre lo que quieres mostrar.",
+            Toast.LENGTH_LONG).show();
+        requestProjection();
+    }
     /** The picker makes only one source visible and marks the selected mode. */
     /** Main path: select a source, validate it and open the room automatically. */
     private void startOneTap(){
@@ -467,7 +562,9 @@ public final class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this)
             .setTitle("¿Qué quieres ver juntos?")
             .setItems(new String[]{"Vídeo guardado en este móvil",
-                "Pegar enlace de vídeo o YouTube","Probar con vídeo de ejemplo"},(dialog,which)->{
+                "Pegar enlace de vídeo o YouTube","Probar con vídeo de ejemplo",
+                "Compartir mi pantalla (directo)"},(dialog,which)->{
+                if(which==3){startGuidedScreenShare();return;}
                 if(which==0){
                     oneTapPending=true;
                     try{chooseVideo();}
@@ -749,6 +846,14 @@ public final class MainActivity extends Activity {
         watchTogether.setContentDescription("Ver juntos. Elegir vídeo y crear sala automáticamente.");
         addButton(feature,watchTogether,true);
         watchTogether.setOnClickListener(v->startOneTap());
+        Button shareMyScreen=button("◎  Compartir mi pantalla");
+        addButton(feature,shareMyScreen,false);
+        shareMyScreen.setContentDescription("Compartir pantalla. Crea la sala automáticamente y solicita permiso de Android.");
+        shareMyScreen.setOnClickListener(v->startGuidedScreenShare());
+        gap(feature,10);
+        beginnerHelp=text("PARA EMPEZAR: toca Ver juntos si tienes un vídeo, o Compartir mi pantalla si quieres enseñar lo que ves. Te guiaremos paso a paso.",12,CZ_MUTED);
+        beginnerHelp.setGravity(Gravity.CENTER);
+        feature.addView(beginnerHelp);
         gap(feature,14);
         LinearLayout sources=new LinearLayout(this);
         sources.setOrientation(LinearLayout.HORIZONTAL);
@@ -1043,8 +1148,14 @@ public final class MainActivity extends Activity {
         cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; gira el móvil para adaptar la captura y usa Pantalla completa/Horizontal en los receptores. El bitrate es un máximo solicitado, no una velocidad garantizada.",13,CZ_MUTED));
         Button beginLive=button("◎  Compartir mi pantalla · LIVE");
         addButton(cast,beginLive,true);
-        beginLive.setOnClickListener(v->startLiveShare());
-        cast.addView(text("1. Inicia tu sala y comparte el enlace o QR. 2. Pulsa Compartir mi pantalla y acepta el aviso de Android. 3. Los invitados verán la pestaña LIVE y podrán activar el sonido en su dispositivo. Si no aparece, pulsa Reconectar en el receptor.",12,CZ_MUTED));
+        beginLive.setOnClickListener(v->startGuidedScreenShare());
+        Button advancedLive=button("⚙  Elegir calidad y opciones de audio");
+        addButton(cast,advancedLive,false);
+        advancedLive.setOnClickListener(v->startLiveShare());
+        Button inviteLive=button("↗  Enviar enlace a los invitados");
+        addButton(cast,inviteLive,false);
+        inviteLive.setOnClickListener(v->showSession(2));
+        cast.addView(text("1. Pulsa Compartir mi pantalla: la sala se crea sola si hace falta. 2. Acepta Compartir pantalla en Android. 3. Pulsa Enviar enlace a los invitados. 4. El otro móvil abre Directo y, si quiere, activa el sonido. Si no llega imagen, pulsa Reconectar.",12,CZ_MUTED));
         Button guestControl=button("👥  Dar o quitar control a invitados");
         addButton(cast,guestControl,false);
         guestControl.setOnClickListener(v->{
@@ -1209,8 +1320,8 @@ public final class MainActivity extends Activity {
         guide.setVisibility(View.GONE);
         sectionLead(guide,R.drawable.cz_art_queue,"GUÍA RÁPIDA",
             "De la idea a la sala","Tres pasos, sin configuraciones complicadas.",CZ_GOLD);
-        guide.addView(text("01  Elige un archivo o pega un enlace.\n02  Crea tu sala privada.\n03  Comparte el QR o el código con quien quieras.",13,CZ_MUTED));
-        guide.addView(text("Para mostrar tu pantalla, abre LIVE Share. Tus conexiones y herramientas están en Más.",12,CZ_MUTED));
+        guide.addView(text("PARA VER UNA PELÍCULA\n1. Toca Ver juntos y elige tu vídeo.\n2. Envía el enlace con el botón Compartir invitación.\n3. Pulsa Abrir mando y después Reproducir.\n\nPARA ENSEÑAR TU PANTALLA\n1. Toca Compartir mi pantalla.\n2. Acepta el permiso de Android y abre la aplicación que quieras mostrar.\n3. Invita a otra persona: la pantalla aparecerá en Directo y podrá activar su sonido.",13,CZ_MUTED));
+        guide.addView(text("Los otros dispositivos deben estar en tu misma Wi-Fi o punto de acceso. Algunas aplicaciones protegidas no permiten capturar imagen o sonido.",12,CZ_MUTED));
         tipsToggle.setOnClickListener(v->{
             boolean expanded=guide.getVisibility()!=View.VISIBLE;
             guide.setVisibility(expanded?View.VISIBLE:View.GONE);
@@ -1286,6 +1397,9 @@ public final class MainActivity extends Activity {
         inviteSubtitle=text("Comparte el acceso e invita a tus personas.\nTodos podréis ver el vídeo sincronizados.",13,CZ_MUTED);
         inviteSubtitle.setGravity(Gravity.CENTER);
         invite.addView(inviteSubtitle);
+        inviteNextStep=text("1. Espera a que aparezca el código. 2. Pulsa Compartir invitación. 3. Abre el mando para reproducir, o comparte pantalla.",13,CZ_TEXT);
+        inviteNextStep.setGravity(Gravity.CENTER);
+        invite.addView(inviteNextStep);
         gap(invite,12);
         for(View control:new View[]{linkText,joinCodeText,qrNotice,qrDisclosure,qrDrawer,
             copyButton,share,open})moveControl(invite,control);
@@ -1303,6 +1417,9 @@ public final class MainActivity extends Activity {
         invite.removeView(joinCodeText);
         invite.addView(qrDrawer,new LinearLayout.LayoutParams(-1,-2));
         invite.addView(joinCodeText,new LinearLayout.LayoutParams(-1,-2));
+        Button shareFromRoom=button("◎  Compartir pantalla ahora");
+        addButton(invite,shareFromRoom,false);
+        shareFromRoom.setOnClickListener(v->startGuidedScreenShare());
         Button openOwnerPlayback=button("▶  Abrir mando para reproducir");
         addButton(invite,openOwnerPlayback,true);
         openOwnerPlayback.setContentDescription("Abrir el mando del anfitrión para reproducir o pausar la sala");
@@ -1414,7 +1531,7 @@ public final class MainActivity extends Activity {
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(dp(7),dp(5),dp(7),dp(8));
         bottom.setBackground(gradient(new int[]{0xff171026,0xff110B20},0,0));
-        String[] tabs={"Inicio","Salas","Actividad","Perfil"};
+        String[] tabs={"Inicio","Salas","Compartir","Ajustes"};
         int[] tabIcons={R.drawable.cz_art_home,R.drawable.cz_art_room,
             R.drawable.cz_art_activity,R.drawable.cz_art_profile};
         navigationTabs=new TextView[tabs.length];
@@ -1483,6 +1600,7 @@ public final class MainActivity extends Activity {
                 target.delete();
                 ui.post(() -> {
                     chosenText.setText("No se pudo cargar la demostración: " + e.getMessage());
+                    guidedLivePending=false;guidedLiveDeadline=0L;
                     oneTapAutoDiscovery=false;
                     importing = false;
                     browseButton.setEnabled(true);
@@ -1547,7 +1665,10 @@ public final class MainActivity extends Activity {
                     .putExtra(ShareService.EXTRA_INTERNAL_AUDIO,selectedLiveInternal);
                 try{startService(start);statusText.setText("LIVE: iniciando captura WebRTC…");}
                 catch(Exception error){statusText.setText("Error al iniciar LIVE: "+error.getMessage());}
-            }else statusText.setText("LIVE cancelado: Android no concedió la captura.");
+            }else {
+                statusText.setText("Pantalla no compartida. Si quieres volver a intentarlo, pulsa Compartir mi pantalla.");
+                Toast.makeText(this,"Puedes seguir usando la sala. No se activó la captura.",Toast.LENGTH_LONG).show();
+            }
             return;
         }
         if(requestCode==REQUEST_VIDEO && (resultCode!=RESULT_OK||data==null||data.getData()==null)){
@@ -1944,9 +2065,12 @@ public final class MainActivity extends Activity {
         try {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(command);
             else startService(command);
-            statusText.setText("Estado: iniciando…");
-            showSession(2); // Offer the invitation immediately after starting.
-        } catch (Exception e) { statusText.setText("No se pudo iniciar: " + e.getMessage()); }
+            statusText.setText("Preparando la sala privada…");
+            showSession(2); // The code/QR become available as soon as the server is ready.
+        } catch (Exception e) {
+            guidedLivePending=false;guidedLiveDeadline=0L;
+            statusText.setText("No se pudo iniciar: " + e.getMessage());
+        }
     }
     private final Runnable ticker = new Runnable() {
         @Override public void run() { updateStatus(); ui.postDelayed(this, 1000); }
@@ -1968,6 +2092,26 @@ public final class MainActivity extends Activity {
             liveError.isEmpty()?"":" · LIVE: "+liveError));
         joinCodeText.setText(pin.isEmpty()?"CÓDIGO DE SALA: —":"CÓDIGO DE SALA   ·   "+pin);
         boolean roomActive="EMITIENDO".equals(status);
+        if(guidedLivePending){
+            if(roomActive&&!isFinishing()&&!isDestroyed()){
+                beginGuidedLiveConsent();
+            }else if(status.startsWith("ERROR")||
+                     (guidedLiveDeadline>0&&SystemClock.elapsedRealtime()>guidedLiveDeadline)){
+                guidedLivePending=false;
+                guidedLiveDeadline=0L;
+                Toast.makeText(this,"No se pudo preparar el directo. Revisa Wi-Fi y vuelve a pulsar Compartir mi pantalla.",
+                    Toast.LENGTH_LONG).show();
+            }
+        }
+        if(beginnerHelp!=null)beginnerHelp.setText(live?
+            "✓ PANTALLA COMPARTIDA: abre otra aplicación si quieres enseñarla. Para invitar a alguien, ve a Salas → Compartir invitación.":
+            roomActive?"✓ SALA PREPARADA: ve a Salas para enviar la invitación. Abre el mando para iniciar la película o toca Compartir mi pantalla.":
+            "PASO 1: toca Ver juntos para una película, o Compartir mi pantalla para un directo. Te guiaremos sin ajustes técnicos.");
+        if(inviteNextStep!=null)inviteNextStep.setText(live?
+            "✓ Ya compartes pantalla. Envía el enlace con Compartir invitación. Los invitados verán Directo; pueden activar sonido en su móvil.":
+            roomActive?"✓ Sala lista. Pulsa Compartir invitación; después Abrir mando para reproducir o Compartir pantalla ahora.":
+            status.startsWith("ERROR")?"No se pudo crear la sala. Vuelve a Inicio y reinténtalo.":
+            "Preparando la sala… El QR y el código aparecerán cuando esté lista.");
         if(inviteHeadline!=null)inviteHeadline.setText(roomActive?"¡Sala creada!":
             status.startsWith("ERROR")?"No se pudo crear la sala":"Preparando tu sala");
         if(inviteSubtitle!=null)inviteSubtitle.setText(roomActive?
@@ -1978,7 +2122,7 @@ public final class MainActivity extends Activity {
             headerStatus.setTextColor(roomActive?CZ_SUCCESS:CZ_MUTED);
         }
         if(homePrimaryButton!=null)homePrimaryButton.setText(
-            roomActive?"▶  Continuar sala":"▶  Ver juntos");
+            roomActive?"▶  Continuar mi sala":"▶  Ver juntos");
         if(homeStatus!=null)homeStatus.setText(roomActive?
             "● Sala activa"+(live?" · pantalla compartida":"")+" · lista para invitar":
             status.startsWith("ERROR")?"⚠ No se pudo crear la sala · vuelve a intentarlo":

@@ -14,8 +14,8 @@ const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
 const banner=read('app/src/main/res/drawable/cinema_tv_banner.xml');
 const gradle=read('app/build.gradle');
 
-assert.match(gradle,/versionCode\s+33/);
-assert.match(gradle,/versionName '3\.1\.2'/);
+assert.match(gradle,/versionCode\s+34/);
+assert.match(gradle,/versionName '3\.2\.0'/);
 for(const token of [
  'CZ_BG=0xff0C0718','CZ_SURFACE=0xff19112B','CZ_ACCENT=0xffB95BFA',
  'CZ_TEXT=0xffF8F1FF','CZ_SUCCESS=0xff59E09F'
@@ -35,7 +35,7 @@ assert.match(main,/quickSource\(mode\)/);
 assert.match(main,/oneTapPending=true/);
 assert.match(main,/showOneTapLink\(\)/);
 assert.match(main,/loadDemo\(\)/);
-assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Actividad","Perfil"\}/);
+assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Compartir","Ajustes"\}/);
 assert.match(main,/body\.addView\(overview,body\.indexOfChild\(feature\)\+1\)/);
 assert.match(main,/auraDesignSeen/);
 assert.match(main,/if\(Build\.VERSION\.SDK_INT>=35\)/);

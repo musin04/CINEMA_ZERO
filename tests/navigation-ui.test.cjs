@@ -64,7 +64,7 @@ for(const id of ['gate','actions','stage','video','advancedMenu','join','activat
 }
 check(remote.includes('<details class="options-menu"'),'remote options must be collapsible');
 check(remote.includes('class="controls primary-controls"'),'remote primary controls not separated');
-check(remote.includes('CINEMA ZERO · LUMEN 2.3'),'remote UI version wrong');
+check(remote.includes('CINEMA ZERO · AURA 3.1'),'remote UI version wrong');
 check(remote.indexOf('id="gate"')<remote.indexOf('id="stage" hidden')&&
  remote.includes('id="actions"'),
  'remote login must be PIN-first instead of an empty video-first screen');
@@ -85,7 +85,7 @@ check(local.includes('--void:#0c0718')&&
  local.includes('body.theater-open .cz-nav{display:none!important}'),
  'premium violet room palette or immersive navigation rule missing');
 check(remote.includes('--bg:#0c0718')&&remote.includes('--accent:#b95bfa')&&
- remote.includes('CINEMA ZERO · LUMEN 2.3'),
+ remote.includes('CINEMA ZERO · AURA 3.1'),
  'remote theater palette not aligned with violet theme');
 const manifest=read('app/src/main/AndroidManifest.xml');
 const theme=read('app/src/main/res/values/styles.xml');

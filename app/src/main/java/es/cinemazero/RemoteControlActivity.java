@@ -2,6 +2,9 @@ package es.cinemazero;
 
 import androidx.fragment.app.FragmentActivity;
 import es.cinemazero.core.CastReceiverEvents;
+import es.cinemazero.core.ConnectionRecovery;
+import androidx.mediarouter.media.MediaRouter;
+import androidx.mediarouter.media.MediaRouteSelector;
 import androidx.mediarouter.app.MediaRouteButton;
 import com.google.android.gms.cast.MediaInfo;
 import com.google.android.gms.cast.MediaMetadata;
@@ -66,7 +69,21 @@ public final class RemoteControlActivity extends FragmentActivity {
     private JSONObject lastState;
     private TextView headline,stateText,positionText,deviceCount,primaryText,feedback;
     private Button playButton,pauseButton,nextButton;
-    private LinearLayout tvChoices;
+    private LinearLayout tvChoices,castPanel;
+    private TextView discoveryHint;
+    private MediaRouter mediaRouter;
+    private MediaRouteSelector castSelector;
+    private boolean routesRegistered,castAvailable;
+    private int readyTvs;
+    private String lastTvLayout="";
+    private final MediaRouter.Callback routeCallback=new MediaRouter.Callback(){
+        @Override public void onRouteAdded(MediaRouter r,MediaRouter.RouteInfo route){refreshCastRoutes();}
+        @Override public void onRouteRemoved(MediaRouter r,MediaRouter.RouteInfo route){refreshCastRoutes();}
+        @Override public void onRouteChanged(MediaRouter r,MediaRouter.RouteInfo route){refreshCastRoutes();}
+    };
+    private int reconnectFailures;
+    private volatile long retryAt;
+    private Button retryButton;
     private CastContext castContext;
     private MediaRouteButton castButton;
     private TextView castState;
@@ -175,6 +192,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         add(screens,primaryText,9);
         tvChoices=new LinearLayout(this);tvChoices.setOrientation(LinearLayout.VERTICAL);
         add(screens,tvChoices,6);
+        discoveryHint=text("Buscando receptores compatibles en tu red…",13,MUTED,false);
+        add(screens,discoveryHint,7);
         Button discover=button("📺  Hacer visible la sala para TV (5 min)",false);
         add(screens,discover,7);discover.setOnClickListener(v->{
             startService(new Intent(this,ShareService.class)
@@ -184,6 +203,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         });
         add(screens,text("La TV debe entrar con el PIN y aparecer como conectada. Seleccionarla no modifica la posición ni vuelve a enviar el vídeo.",12,MUTED,false),0);
         LinearLayout cast=group(page);
+        castPanel=cast;
+        castPanel.setVisibility(View.GONE);
         add(cast,text("GOOGLE CAST · RECEPTORES",11,ACCENT,true),3);
         add(cast,text("Enviar a Chromecast",20,TEXT,true),5);
         add(cast,text("Dispositivos Chromecast o Google Cast compatibles. No requiere instalar CINEMA ZERO en la TV, pero el receptor sí necesita conexión de red y debe poder alcanzar este móvil.",13,MUTED,false),10);
@@ -212,7 +233,16 @@ public final class RemoteControlActivity extends FragmentActivity {
         add(secondary,deviceCount,0);
         feedback=text("Conecta la TV a la misma Wi-Fi. Solo el anfitrión puede elegir la pantalla principal.",12,MUTED,false);
         feedback.setContentDescription("Estado de conexión del mando");
-        add(page,feedback,0);
+        add(page,feedback,8);
+        retryButton=button("↻  Reconectar ahora",false);
+        retryButton.setVisibility(View.GONE);
+        add(page,retryButton,0);
+        retryButton.setOnClickListener(v->{
+            reconnectFailures=0;retryAt=0;cookie="";
+            feedback.setText("Intentando recuperar la conexión con la sala…");
+            retryButton.setVisibility(View.GONE);
+            refresh();
+        });
     }
     private HttpURLConnection connection(String path,boolean post)throws IOException{
         HttpURLConnection c=(HttpURLConnection)new URL(endpoint.baseUrl()+path+"/"+endpoint.token).openConnection();
@@ -296,15 +326,49 @@ public final class RemoteControlActivity extends FragmentActivity {
         post("/api/presence",data);
     }
     private void refresh(){
-        if(!polling.compareAndSet(false,true))return;
+        if(System.currentTimeMillis()<retryAt||!polling.compareAndSet(false,true))return;
         network.execute(()->{
             try{
                 if(cookie.isEmpty())join();
                 if(++pollCount%3==0)announce();
                 JSONObject snapshot=state();
-                ui.post(()->{if(active)render(snapshot);});
-            }catch(Exception e){
-                ui.post(()->{if(active)feedback.setText("Mando sin conexión: "+e.getMessage());});
+                reconnectFailures=0;retryAt=0;
+                ui.post(()->{
+                    if(active){
+                        render(snapshot);
+                        retryButton.setVisibility(View.GONE);
+                        playButton.setEnabled(true);pauseButton.setEnabled(true);
+                    }
+                });
+            }catch(Exception failure){
+                // Rebind ONLY to the local IP of this very same active room;
+                // never follow untrusted network discovery or weaken PIN/owner.
+                String nextIp=NetAddresses.localAddress();
+                String activeToken=getSharedPreferences("session",MODE_PRIVATE)
+                    .getString("token","");
+                boolean sameRoom="EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
+                    .getString("status","")) &&
+                    ConnectionRecovery.canSwitchHost(endpoint.host,nextIp,
+                        activeToken,endpoint.token);
+                if(sameRoom){
+                    endpoint=TvRoomLink.create(nextIp,endpoint.port,endpoint.token,endpoint.pin);
+                    cookie="";
+                }
+                reconnectFailures=Math.min(32,reconnectFailures+1);
+                long pause=ConnectionRecovery.delayMs(reconnectFailures);
+                retryAt=System.currentTimeMillis()+pause;
+                String message=sameRoom?
+                    "Tu Wi-Fi cambió. Recuperando la sala con una dirección nueva…":
+                    nextIp==null?
+                    "Sin red local. Activa Wi-Fi o punto de acceso y pulsa Reconectar.":
+                    "Se perdió la sala. Reintentando de forma segura en "+(pause/1000)+" s.";
+                ui.post(()->{
+                    if(active){
+                        feedback.setText(message);
+                        retryButton.setVisibility(View.VISIBLE);
+                        playButton.setEnabled(false);pauseButton.setEnabled(false);
+                    }
+                });
             }finally{polling.set(false);}
         });
     }
@@ -324,9 +388,11 @@ public final class RemoteControlActivity extends FragmentActivity {
             " · preparados: "+state.optInt("ready",0));
         JSONArray queue=state.optJSONArray("queue");
         nextButton.setEnabled(queue!=null&&state.optInt("queueIndex",0)<queue.length()-1);
-        tvChoices.removeAllViews();
         JSONArray participants=state.optJSONArray("participants");
         final String selected=state.optString("primaryDisplayId","");
+        String screensKey=String.valueOf(participants)+"|"+selected;
+        boolean layoutChanged=!screensKey.equals(lastTvLayout);
+        if(layoutChanged){lastTvLayout=screensKey;tvChoices.removeAllViews();}
         int tvCount=0;
         String selectedTvState="";
         if(participants!=null)for(int i=0;i<participants.length();i++){
@@ -340,6 +406,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             boolean decoderReady="ready".equals(playback)||"playing".equals(playback);
             if(primary)selectedTvState=playback;
             String name=p.optString("name","Android TV");
+            if(!layoutChanged)continue;
             Button screen=button(primary?"★ "+name+" · Principal":
                 decoderReady?"▶ Continuar en "+name:
                 "◷ "+name+" · "+("error".equals(playback)?"Error":"Preparando vídeo"),decoderReady&&!primary);
@@ -353,9 +420,11 @@ public final class RemoteControlActivity extends FragmentActivity {
             "Ninguna TV seleccionada · "+tvCount+" detectada(s)":
             tvConfirmed?"✓ Pantalla principal reproduciendo · confirmado por TV":
             "◷ TV elegida · esperando confirmación de reproducción");
-        if(tvCount==0){
-            add(tvChoices,text("Todavía no hay televisores unidos a la sala. Abre el receptor en Android TV, busca la sala e introduce su PIN.",13,MUTED,false),3);
+        if(tvCount==0&&layoutChanged){
+            add(tvChoices,text("No hay Android TV conectada todavía. Abre CINEMA ZERO en la TV, busca la sala e introduce el PIN.",13,MUTED,false),3);
         }
+        readyTvs=tvCount;
+        updateDeviceHint();
         feedback.setText(tvConfirmed?
             "✓ Traspaso confirmado por el receptor Android TV":
             selected.isEmpty()?"● Mando conectado · elige una TV preparada":
@@ -363,6 +432,42 @@ public final class RemoteControlActivity extends FragmentActivity {
         syncCast(state);
     }
 
+    private void updateDeviceHint(){
+        if(discoveryHint==null)return;
+        discoveryHint.setText(readyTvs>0?
+            "✓ "+readyTvs+" Android TV detectada(s) · comprueba qué receptor está preparado":
+            castAvailable?"✓ Chromecast compatible detectado · elige el receptor Cast":
+            "Sin receptores detectados. Asegura la misma Wi-Fi, abre CINEMA ZERO en Android TV o comprueba que tu Chromecast esté encendido.");
+    }
+    /** Passive Cast discovery only while the owner remote is foregrounded. */
+    private void startCastDiscovery(){
+        if(!active||mediaRouter==null||castSelector==null||routesRegistered)return;
+        try{
+            mediaRouter.addCallback(castSelector,routeCallback,MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
+            routesRegistered=true;
+            refreshCastRoutes();
+        }catch(RuntimeException invalid){routesRegistered=false;}
+    }
+    private void stopCastDiscovery(){
+        if(mediaRouter!=null&&routesRegistered){
+            try{mediaRouter.removeCallback(routeCallback);}catch(RuntimeException ignored){}
+            routesRegistered=false;
+        }
+    }
+    private void refreshCastRoutes(){
+        if(mediaRouter==null||castSelector==null)return;
+        try{
+            castAvailable=mediaRouter.isRouteAvailable(castSelector,
+                MediaRouter.AVAILABILITY_FLAG_IGNORE_DEFAULT_ROUTE |
+                MediaRouter.AVAILABILITY_FLAG_REQUIRE_MATCH);
+            CastSession session=castSession();
+            if(session!=null&&session.isConnected())castAvailable=true;
+            if(castPanel!=null)castPanel.setVisibility(castAvailable?View.VISIBLE:View.GONE);
+            if(castAvailable&&castState!=null&&(session==null||!session.isConnected()))
+                castState.setText("✓ Receptor Cast detectado · elige dónde reproducir");
+            updateDeviceHint();
+        }catch(RuntimeException ignored){}
+    }
     /** Cast discovery is provided by the official Google Play Services sender SDK. */
     private void initCastFramework(){
         try{
@@ -371,7 +476,10 @@ public final class RemoteControlActivity extends FragmentActivity {
                     castContext=context;
                     try{
                         CastButtonFactory.setUpMediaRouteButton(getApplicationContext(),castButton);
-                        castState.setText("Selecciona un receptor mediante el icono Cast.");
+                        castSelector=context.getMergedSelector();
+                        mediaRouter=MediaRouter.getInstance(this);
+                        startCastDiscovery();
+                        refreshCastRoutes();
                     }catch(RuntimeException error){
                         castState.setText("No se pudo abrir el selector Cast: "+error.getMessage());
                     }
@@ -638,13 +746,15 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     @Override protected void onResume(){
         super.onResume();active=true;
+        retryAt=0;
+        startCastDiscovery();
         if(endpoint!=null){ui.removeCallbacks(updater);ui.post(updater);}
     }
     @Override protected void onPause(){
-        active=false;ui.removeCallbacks(updater);super.onPause();
+        active=false;ui.removeCallbacks(updater);stopCastDiscovery();super.onPause();
     }
     @Override protected void onDestroy(){
-        active=false;ui.removeCallbacks(updater);network.shutdownNow();
+        active=false;ui.removeCallbacks(updater);stopCastDiscovery();network.shutdownNow();
         super.onDestroy();
     }
 }

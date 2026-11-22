@@ -306,6 +306,9 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         if(connection==null)throw new IllegalStateException("PeerConnection no disponible");
         Viewer viewer=new Viewer(id,connection);slot[0]=viewer;
         viewers.put(id,viewer);
+        // A native initialization failure must release its reserved viewer
+        // immediately; otherwise repeated joins exhaust the four peer slots.
+        try{
         RtpSender videoSender=connection.addTrack(videoTrack,Collections.singletonList("cinema-live"));
         if(videoSender==null){leave(id);throw new IllegalStateException("Sin emisor de vídeo");}
         RtpParameters parameters=videoSender.getParameters();
@@ -368,6 +371,13 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             // A failed offer must never leave a native peer occupying a slot.
             if(viewers.get(id)==viewer)leave(id);
             throw new IllegalStateException("No se pudo negociar la sesión WebRTC",failed);
+        }
+        }catch(LinkageError nativeInitFailed){
+            if(viewers.get(id)==viewer)leave(id);
+            throw new IllegalStateException("WebRTC nativo no disponible",nativeInitFailed);
+        }catch(RuntimeException failed){
+            if(viewers.get(id)==viewer)leave(id);
+            throw failed;
         }
     }
     private static String encode(String s){

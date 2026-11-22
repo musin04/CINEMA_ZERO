@@ -64,6 +64,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
     private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
     private boolean oneTapPending;
+    private boolean oneTapAutoDiscovery;
     private String cachedLanIp;
     private long nextLanScanAt;
     private TextView homeNetworkInfo;
@@ -470,6 +471,7 @@ public final class MainActivity extends Activity {
                     try{chooseVideo();}
                     catch(RuntimeException unavailable){
                         oneTapPending=false;
+                        oneTapAutoDiscovery=false;
                         Toast.makeText(this,"No se pudo abrir el selector de vídeos",Toast.LENGTH_LONG).show();
                     }
                 }else if(which==1)showOneTapLink();
@@ -502,6 +504,7 @@ public final class MainActivity extends Activity {
                 }
                 urlInput.setText(raw);
                 showSourcePicker(1);
+                oneTapAutoDiscovery=true;
                 startRoom();
             }).show();
     }
@@ -1291,6 +1294,7 @@ public final class MainActivity extends Activity {
         final boolean autoStart=oneTapPending;
         oneTapPending=false;
         if (importing) return;
+        oneTapAutoDiscovery=autoStart;
         importing = true;
         browseButton.setEnabled(false);
         chosenText.setText("Preparando vídeo de prueba...");
@@ -1317,6 +1321,7 @@ public final class MainActivity extends Activity {
                 target.delete();
                 ui.post(() -> {
                     chosenText.setText("No se pudo cargar la demostración: " + e.getMessage());
+                    oneTapAutoDiscovery=false;
                     importing = false;
                     browseButton.setEnabled(true);
                 });
@@ -1384,7 +1389,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if(requestCode==REQUEST_VIDEO && (resultCode!=RESULT_OK||data==null||data.getData()==null)){
-            oneTapPending=false;return;
+            oneTapPending=false;oneTapAutoDiscovery=false;return;
         }
         if (requestCode != REQUEST_VIDEO) return;
         showSourcePicker(0);
@@ -1460,6 +1465,7 @@ public final class MainActivity extends Activity {
             chosenText.setText("Espacio insuficiente para importar sin agotar el almacenamiento.");return;
         }
         importing=true;cancelImport=false;
+        oneTapAutoDiscovery=autoStart;
         if(browseButton!=null)browseButton.setEnabled(false);
         if(cancelImportButton!=null)cancelImportButton.setEnabled(true);
         chosenText.setText("Importando "+title+" · cancelar si necesitas…");
@@ -1500,6 +1506,7 @@ public final class MainActivity extends Activity {
                 target.delete();
                 ui.post(()->{
                     chosenText.setText("Importación detenida: "+failure.getMessage());
+                    oneTapAutoDiscovery=false;
                     importing=false;
                     if(browseButton!=null)browseButton.setEnabled(true);
                     if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
@@ -1751,7 +1758,10 @@ public final class MainActivity extends Activity {
         if(!customName.isEmpty())title=customName;
         getSharedPreferences("form",MODE_PRIVATE).edit()
             .putString("url",raw).putString("roomName",customName).apply();
+        boolean advertiseTv=oneTapAutoDiscovery;
+        oneTapAutoDiscovery=false;
         Intent command = new Intent(this, ShareService.class).setAction(ShareService.ACTION_START)
+            .putExtra(ShareService.EXTRA_AUTO_TV_DISCOVERY,advertiseTv)
             .putExtra(ShareService.EXTRA_KIND, kind)
             .putExtra(ShareService.EXTRA_PATH, path)
             .putExtra(ShareService.EXTRA_TITLE, title);

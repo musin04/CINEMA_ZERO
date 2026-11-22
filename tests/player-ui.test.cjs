@@ -438,6 +438,16 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  guest.element('pause').onclick();
  await tick();
  assert.equal(guest.posts.length,0,'guest cannot issue pause when host-only');
+ // Guest paused rooms must offer a useful Play control without bypassing permissions.
+ guest.setShared({...guest.getShared(),playing:false,revision:2});
+ guest.element('sync').onclick();await tick();await tick();
+ assert.equal(guest.element('play').disabled,false,
+  'guest Play must not be permanently disabled in a paused room');
+ assert.match(guest.element('play').textContent,/Cómo reproducir/,
+  'guest should see the reason playback cannot start');
+ guest.element('play').onclick();await tick();
+ assert.equal(guest.posts.length,0,
+  'guest cannot send unauthorized shared play while host has paused the room');
  const guestNoCode=makeMock('mp4',{owner:false,noPin:true});
  await tick();await tick();
  assert(!guestNoCode.element('accessGate').hidden,'no-PIN URL opens entry gate');

@@ -21,7 +21,7 @@ globalThis.fetch=async(url,options={})=>{
     if(providerDown)return new Response('down',{status:503});
     return new Response(JSON.stringify({iceServers:[
       {urls:['stun:stun.cloudflare.com:3478','stun:stun.cloudflare.com:53']},
-      {urls:turnUrls,username:'abcdef0123456789',credential:'fedcba9876543210'}
+      {urls:turnUrls,username:'abcdef0123456789'+String(issued).padStart(2,'0'),credential:'fedcba9876543210'}
     ]}),{status:201,headers:{'Content-Type':'application/json'}});
   }
   return realFetch(url,options);
@@ -60,7 +60,7 @@ try{
   assert(!JSON.stringify(host.data).includes(process.env.CF_TURN_API_TOKEN),'provider key leaked');
   const joined=await call('POST',prefix+'/join',null,{pin:made.data.pin});
   assert.equal(joined.status,200);
-  assert(joined.data.iceServers.some(s=>s.username==='abcdef0123456789'));
+  assert(joined.data.iceServers.some(s=>s.username.startsWith('abcdef0123456789')));
   assert(issued===2,'one unique TURN credential generation per host and viewer');
   const poll=await call('GET',prefix+'/guest/poll',joined.data.token);
   assert.equal(poll.status,200);

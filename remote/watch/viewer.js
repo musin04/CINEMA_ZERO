@@ -219,6 +219,7 @@ async function connect(){
     remoteReady=true;
     for(const candidate of pendingLocal)sendIce(candidate);
     element('gate').hidden=true;
+    stage.hidden=false;
     element('actions').hidden=false;
     element('quality').textContent=registration.turnConfigured?
       'TURN configurado: se usará si la conexión directa falla.':
@@ -243,7 +244,7 @@ function disconnect(send=true){
     Promise.resolve();
   viewerToken='';peerId='';remoteReady=false;pending=[];seenAnswer=false;
   iceQueue=[];iceSending=false;pollBusy=false;
-  element('join').disabled=false;element('gate').hidden=false;element('actions').hidden=true;
+  element('join').disabled=false;element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;
   return leaving;
 }
 const fragment=new URLSearchParams(location.hash.slice(1));

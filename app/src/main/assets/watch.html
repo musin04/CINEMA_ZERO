@@ -708,6 +708,25 @@ body.tv-mode{background:#0c1117!important}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* NEXUS 2.1 IA: four destinations, combined party hub, film-first shortcuts. */
+.cz-nav{grid-template-columns:repeat(4,minmax(0,1fr));max-width:760px;margin-inline:auto}
+.room-shortcuts{display:flex;justify-content:space-between;align-items:center;gap:16px;
+ margin:13px 0 20px;padding:15px 17px;border-radius:13px;
+ background:#171f29;border:1px solid #303c49}
+.room-shortcuts strong{font-size:15px;color:#f1f5f8}
+.room-shortcuts p{font-size:12px;margin:4px 0 0;color:#aab9c7;max-width:450px}
+.room-shortcut-actions{display:flex;flex-wrap:wrap;gap:8px}
+.room-shortcut-actions .btn{min-height:43px;white-space:nowrap}
+.queue-section,.room-people{margin:0 0 13px!important}
+@media(min-width:900px){.room-shortcuts{padding:17px 20px}}
+@media(max-width:730px){
+ .room-shortcuts{align-items:stretch;flex-direction:column;gap:9px;margin:10px 0 14px;padding:13px}
+ .room-shortcut-actions{display:grid;grid-template-columns:1fr 1fr}
+ .room-shortcut-actions .btn{min-width:0;font-size:11px;padding:9px 6px}
+ .cz-nav{max-width:none}
+}
+
 </style>
 </head>
 <body>
@@ -725,19 +744,18 @@ body.tv-mode{background:#0c1117!important}
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">NEXUS 2.0</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><span class="ver">NEXUS 2.1</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
- <div class="kicker">NEXUS · CINE COMPARTIDO MULTIDISPOSITIVO</div>
+ <div class="kicker">SALA PRIVADA · VER JUNTOS</div>
  <h1>__ROOM_TITLE__</h1>
- <p>Reproductor, directo, lista e invitados. Todo organizado en un solo menú.</p>
+ <p>Disfruta de la película y gestiona la sala sin perderte entre menús.</p>
 </div>
 <nav class="cz-nav" id="czNav" role="tablist" aria-label="Navegación de sala">
- <button id="czTabPlayer" class="cz-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="stage"><span aria-hidden="true">▶</span><span>Reproductor</span></button>
- <button id="czTabLive" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="liveSection"><span aria-hidden="true">◎</span><span>LIVE</span></button>
- <button id="czTabQueue" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="queueSection"><span aria-hidden="true">▤</span><span>Lista</span></button>
- <button id="czTabPeople" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="roomPeople"><span aria-hidden="true">♙</span><span>Invitados</span></button>
- <button id="czTabInfo" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="statsSection"><span aria-hidden="true">⚙</span><span>Opciones</span></button>
+ <button id="czTabPlayer" class="cz-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="stage"><span aria-hidden="true">▶</span><span>Ver</span></button>
+ <button id="czTabParty" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="queueSection"><span aria-hidden="true">▤</span><span>Mi sala</span></button>
+ <button id="czTabLive" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="liveSection"><span aria-hidden="true">◎</span><span>Directo</span></button>
+ <button id="czTabInfo" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="statsSection"><span aria-hidden="true">⚙</span><span>Más</span></button>
 </nav>
 <main id="roomMain">
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
@@ -793,7 +811,14 @@ body.tv-mode{background:#0c1117!important}
  </button>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
-<section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p>El anfitrión todavía no ha activado la retransmisión. Cuando comience, aparecerán aquí los controles de pantalla y audio.</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
+<section class="room-shortcuts" id="watchShortcuts" aria-label="Acciones rápidas">
+  <div><strong>Ver juntos</strong><p id="watchTip">El vídeo sigue sincronizado aunque consultes la lista o los invitados.</p></div>
+  <div class="room-shortcut-actions">
+   <button class="btn btn-quiet" type="button" id="openParty">▤ Lista e invitados</button>
+   <button class="btn btn-quiet" type="button" id="openDirect">◎ Ver directo</button>
+  </div>
+ </section>
+ <section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p>El anfitrión todavía no ha activado la retransmisión. Cuando comience, aparecerán aquí los controles de pantalla y audio.</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
 <section id="liveSection" class="live-section" hidden aria-label="Retransmisión de pantalla LIVE">
  <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
@@ -814,7 +839,7 @@ body.tv-mode{background:#0c1117!important}
 </section>
 <section id="queueSection" class="queue-section" aria-label="Lista de reproducción compartida">
  <div class="queue-heading"><div>
-  <span class="people-kicker">PLAYLIST · WATCH PARTY</span>
+  <span class="people-kicker">TU SALA · EN COLA</span>
   <h2>Próximos vídeos</h2>
   <p id="queueMeta">Preparando la lista…</p>
  </div><span id="queueConnection" class="queue-connection">HTTP de respaldo</span></div>
@@ -834,7 +859,7 @@ body.tv-mode{background:#0c1117!important}
 </section>
 <section id="roomPeople" class="room-people" aria-label="Participantes y permisos de sala">
  <div class="people-heading"><div>
-  <span class="people-kicker">NEXUS · CAPACIDADES DE RECEPTORES</span>
+  <span class="people-kicker">TU SALA · PERSONAS</span>
   <h2>Participantes</h2>
   <p id="roomRole">Comprobando permisos de sala…</p>
  </div><button class="btn btn-quiet" id="renameGuest" type="button">✎ Mi nombre</button></div>
@@ -863,7 +888,7 @@ body.tv-mode{background:#0c1117!important}
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · NEXUS 1.9 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA ZERO · NEXUS 2.1 · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -875,13 +900,16 @@ let activeSourceId=Number('__SOURCE_ID__'),sourceGeneration=0,lastQueueFingerpri
 const el=id=>document.getElementById(id);
  // Tabs only change visibility. All media/signaling remains mounted.
  const czScreens={
-  player:['stage'],live:['liveStandby','liveSection'],queue:['queueSection'],
-  people:['roomPeople'],info:['statsSection','diagPanel','diagLauncher','infoDetails']
+  player:['stage','watchShortcuts'],party:['queueSection','roomPeople'],
+  live:['liveStandby','liveSection'],
+  info:['statsSection','diagPanel','diagLauncher','infoDetails']
  };
- const czTabButtons={player:'czTabPlayer',live:'czTabLive',
-  queue:'czTabQueue',people:'czTabPeople',info:'czTabInfo'};
+ const czTabButtons={player:'czTabPlayer',party:'czTabParty',
+  live:'czTabLive',info:'czTabInfo'};
  let currentScreen='player';
  function cinemaScreen(screen){
+  // Saved tabs from earlier builds are mapped into the new combined area.
+  if(screen==='queue'||screen==='people')screen='party';
   if(!Object.prototype.hasOwnProperty.call(czScreens,screen))screen='player';
   if(screen!=='player'&&focusActive)exitCinema();
   for(const [destination,ids] of Object.entries(czScreens)){
@@ -897,6 +925,8 @@ const el=id=>document.getElementById(id);
  }
  for(const name of Object.keys(czScreens))
   el(czTabButtons[name]).onclick=()=>cinemaScreen(name);
+ el('openParty').onclick=()=>cinemaScreen('party');
+ el('openDirect').onclick=()=>cinemaScreen('live');
 
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');

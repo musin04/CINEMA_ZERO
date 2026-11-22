@@ -39,6 +39,19 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private volatile int width,height;
     private final int fps,bitrate,maxShortEdge;
     private final Handler resizeHandler=new Handler(Looper.getMainLooper());
+    // Reconfiguring a WebRTC Surface/VirtualDisplay can block for GL work.
+    // Never perform it synchronously from the Android UI/display callback.
+    private final java.util.concurrent.ExecutorService resizeWorker=
+        java.util.concurrent.Executors.newSingleThreadExecutor(task->{
+            Thread thread=new Thread(task,"CinemaLiveResize");
+            thread.setDaemon(true);
+            return thread;
+        });
+    private void queueResize(int requestedWidth,int requestedHeight){
+        if(closed||requestedWidth<=0||requestedHeight<=0)return;
+        try{resizeWorker.execute(()->resizeCapture(requestedWidth,requestedHeight));}
+        catch(java.util.concurrent.RejectedExecutionException stopped){}
+    }
     private DisplayManager displayManager;
     private boolean projectionSizeReported=false;
     private final DisplayManager.DisplayListener displayListener=new DisplayManager.DisplayListener(){
@@ -120,7 +133,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         if(wm==null)return;
         Point size=new Point();
         wm.getDefaultDisplay().getRealSize(size);
-        resizeCapture(size.x,size.y);
+        queueResize(size.x,size.y);
     }
 
     public synchronized void start()throws Exception{
@@ -145,7 +158,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                     resizeHandler.post(()->{
                         if(closed)return;
                         projectionSizeReported=true;
-                        resizeCapture(newWidth,newHeight);
+                        queueResize(newWidth,newHeight);
                     });
                 }
             });
@@ -361,6 +374,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     @Override public synchronized void close(){
         if(closed)return;
         closed=true;active=false;
+        resizeWorker.shutdownNow();
         if(displayManager!=null){
             displayManager.unregisterDisplayListener(displayListener);
             displayManager=null;

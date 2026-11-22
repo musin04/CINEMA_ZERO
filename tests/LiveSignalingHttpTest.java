@@ -108,6 +108,35 @@ public final class LiveSignalingHttpTest {
                 HttpURLConnection leave=post(url,cookie,"action=leave&id="+id,true);
                 check(leave.getResponseCode()==200&&fake.closed==1,"viewer may leave without host stopping");
                 leave.disconnect();
+                // Invalid SDP cannot consume a permanent receiver slot.
+                String malformed="viewerMalformed123456";
+                HttpURLConnection broken=post(url,cookie,
+                    "action=offer&id="+malformed+"&data=Zm9v",true);
+                check(broken.getResponseCode()==400,"invalid offer rejected");broken.disconnect();
+                boolean malformedRetained=false;
+                try{room.access.requireLivePeer(cookie,malformed);malformedRetained=true;}
+                catch(SecurityException expected){}
+                check(!malformedRetained,"rejected offer frees its authorization binding");
+                // A host can disappear while an offer exists. Restart must not
+                // retain its old LIVE receiver identity or exhaust peer slots.
+                String stale="viewerRestart12345678";
+                HttpURLConnection pending=post(url,cookie,
+                    "action=offer&id="+stale+"&data="+URLEncoder.encode(offer,"UTF-8"),true);
+                check(pending.getResponseCode()==200,"pre-stop viewer admitted");pending.disconnect();
+                server.setLiveSession(null);
+                boolean stoppedPeerStillBound=false;
+                try{room.access.requireLivePeer(cookie,stale);stoppedPeerStillBound=true;}
+                catch(SecurityException expected){}
+                check(!stoppedPeerStillBound,"host projection stop clears stale LIVE peer bindings");
+                Fake restarted=new Fake();server.setLiveSession(restarted);
+                HttpURLConnection resumed=post(url,cookie,
+                    "action=offer&id="+stale+"&data="+URLEncoder.encode(offer,"UTF-8"),true);
+                check(resumed.getResponseCode()==200,"same guest can reenter after host restart");
+                resumed.disconnect();
+                HttpURLConnection freshLeave=post(url,cookie,"action=leave&id="+stale,true);
+                check(freshLeave.getResponseCode()==200&&restarted.closed==1,
+                    "rejoined viewer cleans up immediately");
+                freshLeave.disconnect();
                 server.setLiveSession(null);
                 HttpURLConnection after=get(url,cookie);
                 check(new String(after.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"active\":false"),

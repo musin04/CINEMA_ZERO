@@ -189,6 +189,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashDiagnostics.install(getApplicationContext());
         selectedLiveQuality=Math.max(0,Math.min(2,
             getSharedPreferences("live_preferences",MODE_PRIVATE).getInt("quality",1)));
         if(savedInstanceState!=null){

@@ -47,6 +47,11 @@ public final class MainActivity extends Activity {
     private Button remoteCopyButton;
     private Button copyButton, browseButton,tvDiscoveryButton,convertButton;
     private TextView sourceMode;
+    private LinearLayout[] navigationPages;
+    private TextView[] navigationTabs;
+    private ScrollView navigationScroll;
+    private TextView headerStatus,homeStatus;
+
     private ImageView qrView;
     private String qrUrl;
     private volatile boolean importing;
@@ -216,6 +221,47 @@ public final class MainActivity extends Activity {
         params.topMargin=dp(8);
         card.addView(b,params);
     }
+
+    /** One tab at a time: no more full-app scrolling or destruction of form state. */
+    private void showTab(int selected){
+        if(navigationPages==null||selected<0||selected>=navigationPages.length)return;
+        for(int i=0;i<navigationPages.length;i++){
+            navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE);
+            if(navigationTabs!=null){
+                TextView tab=navigationTabs[i];
+                boolean active=i==selected;
+                tab.setTextColor(active?0xffccfaff:0xff94a9c3);
+                tab.setBackground(rounded(active?0xff25465a:Color.TRANSPARENT,
+                    active?0xff3a7887:0,13));
+                tab.setSelected(active);
+            }
+        }
+        if(navigationScroll!=null)navigationScroll.scrollTo(0,0);
+        getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("tab",selected).apply();
+    }
+    private void openNavigationMenu(View anchor){
+        PopupMenu menu=new PopupMenu(this,anchor);
+        String[] names={"Inicio","Contenido","Sala e invitaciones","LIVE y remoto","Opciones y TV"};
+        for(int i=0;i<names.length;i++)menu.getMenu().add(0,i,i,names[i]);
+        menu.getMenu().add(0,10,7,"Abrir receptor Android TV");
+        menu.getMenu().add(0,11,8,"Ajustes Wi-Fi / punto de acceso");
+        menu.setOnMenuItemClickListener(item->{
+            int id=item.getItemId();
+            if(id>=0&&id<5){showTab(id);return true;}
+            if(id==10){
+                Intent guest=new Intent(this,TvRoomActivity.class);
+                if(currentRoomUrl!=null)guest.setData(Uri.parse(currentRoomUrl));
+                startActivity(guest);return true;
+            }
+            if(id==11){
+                try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}
+                catch(Exception e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}
+                return true;
+            }
+            return false;
+        });
+        menu.show();
+    }
     private android.graphics.drawable.GradientDrawable gradient(int[] colors, int radius, int border) {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors);
@@ -249,20 +295,32 @@ public final class MainActivity extends Activity {
     private void createUi() {
         getWindow().setStatusBarColor(0xff080d1b);
         getWindow().setNavigationBarColor(0xff080d1b);
-        ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        scroll.setBackground(new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[]{0xff151433,0xff0c1326,0xff080d1a}));
-        LinearLayout body=new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(16),dp(23),dp(16),dp(34));
-        FrameLayout centered=new FrameLayout(this);
+        LinearLayout shell=new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackground(gradient(new int[]{0xff09131f,0xff0d1b2c,0xff07101a},0,0));
+        setContentView(shell);
+        navigationScroll=new ScrollView(this);
+        navigationScroll.setFillViewport(true);
+        navigationScroll.setVerticalScrollBarEnabled(false);
+        FrameLayout centered=new FrameLayout(this),deck=new FrameLayout(this);
+        navigationPages=new LinearLayout[5];
+        for(int i=0;i<5;i++){
+            LinearLayout page=new LinearLayout(this);
+            page.setOrientation(LinearLayout.VERTICAL);
+            page.setPadding(dp(16),dp(14),dp(16),dp(25));
+            page.setVisibility(View.GONE);
+            deck.addView(page,new FrameLayout.LayoutParams(-1,-2));
+            navigationPages[i]=page;
+        }
+        LinearLayout body=navigationPages[0],libraryPage=navigationPages[1],
+            roomPage=navigationPages[2],livePage=navigationPages[3],
+            optionsPage=navigationPages[4];
         FrameLayout.LayoutParams contentWidth=new FrameLayout.LayoutParams(
-            getResources().getConfiguration().screenWidthDp>=900?dp(860):-1,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-        centered.addView(body,contentWidth);
-        scroll.addView(centered);setContentView(scroll);
+            getResources().getConfiguration().screenWidthDp>=900?dp(860):-1,-2,
+            Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        centered.addView(deck,contentWidth);
+        navigationScroll.addView(centered);
+        shell.addView(navigationScroll,new LinearLayout.LayoutParams(-1,0,1));
 
         // Branded header with original typography and calm, low-glare color contrast.
         LinearLayout header=new LinearLayout(this);
@@ -276,10 +334,21 @@ public final class MainActivity extends Activity {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setPadding(dp(13),0,0,0);
         meta.addView(headline("CINEMA ZERO NEXUS",18));
-        meta.addView(kicker("NEXUS  1.6.0   /   REMOTE LIVE + SOURCE ENGINE"));
+        meta.addView(kicker("NEXUS 1.9 · TODO ORGANIZADO"));
         header.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
-        body.addView(header);
-        gap(body,20);
+        header.setPadding(dp(14),dp(10),dp(14),dp(10));
+        header.setBackground(rounded(0xff102339,0xff264357,0));
+        headerStatus=text("○ SIN SALA",10,0xffbbccda);
+        headerStatus.setGravity(Gravity.CENTER);
+        header.addView(headerStatus);
+        TextView menuButton=headline("⋮",26);
+        menuButton.setMinWidth(dp(48));menuButton.setMinHeight(dp(48));
+        menuButton.setGravity(Gravity.CENTER);
+        menuButton.setContentDescription("Abrir menú de CINEMA ZERO");
+        menuButton.setOnClickListener(v->openNavigationMenu(menuButton));
+        header.addView(menuButton);
+        shell.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        gap(body,13);
 
         LinearLayout feature=new LinearLayout(this);
         feature.setOrientation(LinearLayout.VERTICAL);
@@ -288,8 +357,8 @@ public final class MainActivity extends Activity {
             new int[]{0xff2b2860,0xff191f42,0xff121c33},24,0xff45446f));
         feature.addView(kicker("SISTEMA NEXUS · CINE PRIVADO"));
         gap(feature,8);
-        feature.addView(headline("Toda una experiencia.\nUna sola sala.",32));
-        TextView intro=text("Comparte MP4, WebM, MKV, TS, HLS, DASH VOD y YouTube oficial. NEXUS detecta capacidades, sincroniza sesiones y mantiene los controles a tu alcance.",14,0xffc0c9e5);
+        feature.addView(headline("Tu cine.\nSin complicaciones.",31));
+        TextView intro=text("Cinco espacios claros: prepara tu contenido, abre una sala, comparte LIVE o configura tus dispositivos. Sin pantallas interminables.",14,0xffc0c9e5);
         intro.setLineSpacing(dp(4),1.08f);
         feature.addView(intro);
         gap(feature,15);
@@ -301,7 +370,7 @@ public final class MainActivity extends Activity {
         body.addView(feature);
         gap(body,20);
 
-        LinearLayout content=panel(body);
+        LinearLayout content=panel(libraryPage);
         content.addView(kicker("01  /  ELIGE TU CONTENIDO"));
         content.addView(headline("¿Qué vemos hoy?",22));
         content.addView(text("MP4 · WebM · MKV · MPEG-TS · HLS · DASH · YouTube · NEXUS",13,0xffa9b8d2));
@@ -373,7 +442,7 @@ public final class MainActivity extends Activity {
         });
         content.addView(text("El modo YouTube carga el reproductor oficial; su marca y anuncios permanecen cuando correspondan. MP4/HLS no requieren Internet exterior en los invitados.",12,0xff9caec9));
 
-        LinearLayout net=panel(body);
+        LinearLayout net=panel(optionsPage);
         net.addView(kicker("02  /  CONEXIÓN LOCAL"));
         net.addView(headline("Cerca es mejor",22));
         net.addView(text("Activa tu punto de acceso o conecta todos los dispositivos a la misma Wi-Fi.",14,0xffb8c5df));
@@ -410,7 +479,7 @@ public final class MainActivity extends Activity {
         });
         net.addView(text("Por privacidad la sala no se anuncia automáticamente: actívalo solo en tu Wi-Fi de confianza. La búsqueda comparte el identificador de ruta, nunca el PIN. La sala sigue funcionando por QR cuando el anuncio está desactivado.",12,0xff93a8c9));
 
-        LinearLayout live=panel(body);
+        LinearLayout live=panel(roomPage);
         live.addView(kicker("03  /  TU SALA"));
         live.addView(headline("Enciende el cine",22));
         live.addView(text("Inicia la emisión y comparte el QR con quienes quieras invitar.",13,0xffb8c5df));
@@ -494,8 +563,8 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(
                 ownerRoomUrl==null?currentRoomUrl:ownerRoomUrl)));
         });
-        gap(body,10);
-        LinearLayout cast=panel(body);
+        gap(livePage,10);
+        LinearLayout cast=panel(livePage);
         cast.addView(kicker("08 / LIVE SHARE · CONSENTIMIENTO ANDROID"));
         cast.addView(headline("Tu pantalla, en la sala",22));
         cast.addView(text("Transmite la pantalla por WebRTC a un máximo de 4 móviles de la misma Wi-Fi. Podrás elegir 480p, 720p o 1080p; gira el móvil para adaptar la captura y usa Pantalla completa/Horizontal en los receptores. El bitrate es un máximo solicitado, no una velocidad garantizada.",13,0xffc4cfe7));
@@ -507,9 +576,9 @@ public final class MainActivity extends Activity {
         stopLive.setOnClickListener(v->startService(new Intent(this,ShareService.class)
             .setAction(ShareService.ACTION_LIVE_STOP)));
         cast.addView(text("Android solicitará autorización para cada sesión. Puedes elegir micrófono o audio interno permitido (Android 10+). El canal PCM/WebRTC es experimental, no captura apps protegidas y puede presentar retraso. El QR privado permanece igual.",12,0xff9eacc6));
-        gap(body,10);
+        gap(livePage,10);
 
-        LinearLayout remote=panel(body);
+        LinearLayout remote=panel(livePage);
         remote.addView(kicker("11 / LIVE SHARE ENTRE REDES · HTTPS"));
         remote.addView(headline("Comparte desde otra ciudad",22));
         remote.addView(text("Primero inicia LIVE SHARE. Para conectarte desde redes diferentes se necesita un servidor independiente con HTTPS y TURN configurado. No se publica directamente tu móvil en Internet.",13,0xffb6c6e4));
@@ -573,8 +642,8 @@ public final class MainActivity extends Activity {
         });
         remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,0xff9eacc6));
         gap(body,10);
-        body.addView(kicker("CINEMA ZERO NEXUS  ·  1.8 LIVE HORIZONTAL"));
-        body.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
+        optionsPage.addView(kicker("CINEMA ZERO NEXUS · 1.9 ESTUDIO"));
+        optionsPage.addView(text("Los archivos directos se comparten por LAN; HLS y DASH VOD usan segmentos controlados. YouTube siempre emplea el reproductor oficial. No se ofrece conversión universal ni extracción de plataformas.",12,0xff8e9fbe));
     }
 
     private void loadDemo() {

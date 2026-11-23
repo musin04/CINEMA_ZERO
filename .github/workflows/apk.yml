@@ -1,6 +1,8 @@
 name: CINEMA ZERO | Android CI
-# Run Android CI once per pull request; private-repo runner minutes
-# must not be wasted by duplicate push and PR jobs on fix/** branches.
+# For a working PR branch, GitHub previously ran this expensive Android CI
+# TWICE on each commit: once as push(fix/**) and once as pull_request(main).
+# The branch push has no useful extra coverage and burns runner quota.
+# Run CI exactly once on PR changes; build on main merges; allow explicit runs.
 on:
   push:
     branches: [main]

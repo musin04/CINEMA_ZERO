@@ -9,8 +9,8 @@ const manifest=read('app/src/main/AndroidManifest.xml');
 const engine=read('app/src/main/java/es/cinemazero/ShareService.java');
 const gradle=read('app/build.gradle');
 
-assert.match(gradle,/versionCode\s+40/);
-assert.match(gradle,/versionName '3\.2\.6'/);
+assert.match(gradle,/versionCode\s+41/);
+assert.match(gradle,/versionName '3\.2\.7'/);
 assert.ok(host.includes('String[] tabs={"Inicio","Salas","Compartir","Ajustes"}'));
 assert.ok(host.includes('private void startGuidedScreenShare()'));
 assert.ok(host.includes('private void beginGuidedLiveConsent()'));
@@ -57,4 +57,4 @@ assert.ok(watch.includes('No llegan fotogramas nuevos. Reconectando vídeo'));
 assert.ok(watch.includes('el anfitrión puede detener solo LIVE y volver a compartir'));
 assert.ok(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'));
 assert.ok(engine.includes('EXTRA_PROJECTION'));
-console.log('PASS BEGINNER FLOW 3.2.6: simple LIVE launch, explicit projection, safe audio, help, permissions, TV optional, capped recovery');
+console.log('PASS BEGINNER FLOW 3.2.7: simple LIVE launch, explicit projection, safe audio, help, permissions, TV optional, capped recovery');

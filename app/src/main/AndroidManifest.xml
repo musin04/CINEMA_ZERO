@@ -13,6 +13,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
+        android:name=".CinemaApplication"
         android:label="CINEMA ZERO NEXUS"
         android:icon="@drawable/cinema_zero_icon"
         android:banner="@drawable/cinema_tv_banner"

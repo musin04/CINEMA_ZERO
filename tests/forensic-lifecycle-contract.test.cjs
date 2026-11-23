@@ -1,0 +1,80 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const read=p=>fs.readFileSync(p,'utf8');
+const service=read('app/src/main/java/es/cinemazero/ShareService.java');
+const webrtc=read('app/src/main/java/es/cinemazero/LiveRtcHost.java');
+const remote=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
+const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
+const player=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
+const bridge=read('app/src/main/java/es/cinemazero/RemoteLiveBridge.java');
+const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const http=read('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');
+const ownerRoute=read('app/src/main/java/es/cinemazero/core/OwnerControlRoute.java');
+const ci=read('.github/workflows/apk.yml');
+
+// Android onDestroy must not synchronously destroy GL/WebRTC on UI thread,
+// and must not drop a queued release by calling shutdownNow().
+const destroyed=service.slice(service.indexOf('@Override public void onDestroy()'));
+assert.match(destroyed,/tasks\.execute\(\(\)->\{[\s\S]*?stopEngineOnly\(\)/);
+assert.match(destroyed,/tasks\.shutdown\(\)/);
+assert.doesNotMatch(destroyed,/tasks\.shutdownNow\(\)/);
+assert.match(destroyed,/CinemaRoomFinalCleanup/);
+assert.match(service,/private void stopLive\(boolean restoreNotification\)/);
+
+// An asynchronous SDP callback must verify the still-owned peer BEFORE
+// touching native createAnswer / setLocalDescription again.
+assert.match(webrtc,/if\(closed\|\|!active\|\|viewers\.get\(id\)!=viewer\)return;/);
+assert.match(webrtc,/connection\.createAnswer\(/);
+assert.match(webrtc,/connection\.setLocalDescription\(/);
+assert.match(webrtc,/safeNativeRelease\("screen capture"/);
+assert.match(webrtc,/safeNativeRelease\("capture surface"/);
+assert.match(webrtc,/safeNativeRelease\("EGL"/);
+assert.match(webrtc,/Unable to release/);
+assert.match(webrtc,/No se pudo negociar la sesión WebRTC/);
+assert.match(webrtc,/if\(viewers\.get\(id\)==viewer\)leave\(id\)/);
+assert.match(webrtc,/No se pudo negociar la sesión WebRTC/);
+
+// Late user taps or Cast callbacks cannot enqueue tasks into a shutdown
+// executor and kill Android's process with RejectedExecutionException.
+assert.match(remote,/private boolean submitNetwork\(Runnable work\)/);
+assert.match(remote,/catch\(java\.util\.concurrent\.RejectedExecutionException closed\)/);
+assert.match(remote,/private volatile TvRoomLink\.Endpoint endpoint/);
+assert.match(remote,/private volatile String cookie=/);
+assert.match(tv,/private boolean enqueueNetwork\(Runnable command\)/);
+assert.match(tv,/catch\(RejectedExecutionException closed\)/);
+assert.match(tv,/if\(!enqueueNetwork\(\(\)->\{/);
+assert.match(tv,/synchronizing=false;/);
+assert.match(bridge,/ConcurrentHashMap\.newKeySet\(\)/);
+assert.match(bridge,/new ConcurrentHashMap<>\(\)/);
+assert.match(bridge,/public synchronized void close\(\)/);
+assert.match(bridge,/CinemaRemotePeerCleanup/);
+assert.match(bridge,/if\(closed\)\{live\.leave\(id\);return;\}/);
+assert.match(player,/try\{subtitleTasks\.execute\(\(\)->\{/);
+assert.match(player,/catch\(java\.util\.concurrent\.RejectedExecutionException stopped\)/);
+assert.match(player,/!isFinishing\(\)\&\&!isDestroyed\(\)/);
+assert.match(remote,/if\(isFinishing\(\)\|\|isDestroyed\(\)\|\|!active\|\|!uiReady\)return;/);
+assert.match(remote,/active=false;[\s\S]*?ui\.removeCallbacks\(updater\);[\s\S]*?stopCastDiscovery\(\);/);
+assert.match(remote,/private void action\([\s\S]*?submitNetwork\(\(\)->\{/);
+assert.match(remote,/private void handoff\([\s\S]*?submitNetwork\(\(\)->\{/);
+
+// MainActivity must not publish a partially copied file or update views of
+// a destroyed Activity. The worker obeys cancellation.
+assert.match(main,/private boolean submitFileCopy\(Runnable worker\)/);
+assert.match(main,/Thread\.currentThread\(\)\.isInterrupted\(\)/);
+assert.match(main,/if\(!submitFileCopy\(\(\) -> \{/);
+assert.match(main,/if\(!submitFileCopy\(\(\)->\{/);
+assert.match(main,/if\(isFinishing\(\)\|\|isDestroyed\(\)\)\{target\.delete\(\);return;\}/);
+
+// Host credentials must stay on local loopback, not an old LAN address.
+assert.match(ownerRoute,/if\(!ownedServerIsRunning\)/);
+assert.doesNotMatch(ownerRoute,/:advertisedIp\)/);
+
+// A permanently closed HTTP listener must not loop at 100% CPU.
+assert.match(http,/A failed\/closed listening socket cannot recover/);
+assert.match(http,/running=false;[\s\S]*?listening\.close\(\)/);
+
+// Ensure this test is executed by CI whenever GitHub provisions a runner.
+assert.match(ci,/node tests\/forensic-lifecycle-contract\.test\.cjs/);
+assert.match(read('app\/build.gradle'),/versionName '3\.2\.7'/);
+console.log('PASS forensic lifecycle: native teardown, stale WebRTC callbacks, worker races, verified owner loopback, HTTP listener');

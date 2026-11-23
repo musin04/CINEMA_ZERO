@@ -63,8 +63,10 @@ public final class RemoteControlActivity extends FragmentActivity {
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final AtomicBoolean polling=new AtomicBoolean(false);
     private final String presenceId="remote"+UUID.randomUUID().toString().replace("-","").substring(0,20);
-    private TvRoomLink.Endpoint endpoint;
-    private String ownerSecret="",cookie="";
+    private volatile TvRoomLink.Endpoint endpoint;
+    private String ownerSecret="";
+    // Written from HTTP worker and the UI retry button, read from both.
+    private volatile String cookie="";
     private volatile boolean active=false;
     private int pollCount=0;
     private JSONObject lastState;
@@ -92,14 +94,14 @@ public final class RemoteControlActivity extends FragmentActivity {
     private MediaRouteButton castButton;
     private LinearLayout castButtonSlot;
     private boolean castSetupRequested;
-    private boolean uiReady;
+    private volatile boolean uiReady;
     private TextView castState;
     private String castLoadedKey="",castSourceUrl="";
     private final CastReceiverEvents castEvents=new CastReceiverEvents();
     private boolean castPending=false,wasCasting=false;
     private long castRetryAfter=0,castCorrectionAt=0;
     private final Runnable updater=new Runnable(){
-        @Override public void run(){if(active){refresh();ui.postDelayed(this,1100);}}
+        @Override public void run(){if(active&&uiReady){refresh();ui.postDelayed(this,1100);}}
     };
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private GradientDrawable bg(int color,int stroke,int radius){
@@ -478,6 +480,15 @@ public final class RemoteControlActivity extends FragmentActivity {
         data.put("status","ready");data.put("caps","device=remote,engine=android");
         post("/api/presence",data);
     }
+    /** Reject late UI/Cast operations after the owner controller has gone. */
+    private boolean submitNetwork(Runnable work){
+        if(!active||!uiReady||isFinishing()||isDestroyed())return false;
+        try{network.execute(work);return true;}
+        catch(java.util.concurrent.RejectedExecutionException closed){
+            android.util.Log.d("CinemaOwner","Ignored network command after remote shutdown");
+            return false;
+        }
+    }
     private void refresh(){
         if(!active||!uiReady||isFinishing()||isDestroyed()||
             System.currentTimeMillis()<retryAt||!polling.compareAndSet(false,true))return;
@@ -528,7 +539,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                     "Sin red local. Activa Wi-Fi o punto de acceso y pulsa Reconectar.":
                     "Se perdió la sala. Reintentando de forma segura en "+(pause/1000)+" s.";
                 ui.post(()->{
-                    if(active){
+                    if(active&&uiReady){
                         feedback.setText(message);
                         recoverySubtitle.setText(message);
                         recoverySteps.setText(sameRoom?
@@ -632,7 +643,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     /** Passive Cast discovery only while the owner remote is foregrounded. */
     private void startCastDiscovery(){
-        if(!active||mediaRouter==null||castSelector==null||routesRegistered)return;
+        if(!active||!uiReady||isFinishing()||isDestroyed()||mediaRouter==null||castSelector==null||routesRegistered)return;
         try{
             mediaRouter.addCallback(castSelector,routeCallback,MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
             routesRegistered=true;
@@ -646,7 +657,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         }
     }
     private void refreshCastRoutes(){
-        if(mediaRouter==null||castSelector==null)return;
+        if(!active||!uiReady||isFinishing()||isDestroyed()||mediaRouter==null||castSelector==null)return;
         try{
             castAvailable=mediaRouter.isRouteAvailable(castSelector,
                 MediaRouter.AVAILABILITY_FLAG_IGNORE_DEFAULT_ROUTE |
@@ -664,6 +675,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         try{
             CastContext.getSharedInstance(this,command->ui.post(command))
                 .addOnSuccessListener(context->{
+                    if(isFinishing()||isDestroyed()||!active||!uiReady)return;
                     castContext=context;
                     try{
                         CastButtonFactory.setUpMediaRouteButton(getApplicationContext(),castButton);
@@ -675,7 +687,8 @@ public final class RemoteControlActivity extends FragmentActivity {
                         castState.setText("No se pudo abrir el selector Cast: "+error.getClass().getSimpleName());
                     }
                 }).addOnFailureListener(error->{
-                    castState.setText("Google Cast no disponible: comprueba Google Play Services");
+                    if(!isFinishing()&&!isDestroyed()&&active&&uiReady&&castState!=null)
+                        castState.setText("Google Cast no disponible: comprueba Google Play Services");
                 });
         }catch(RuntimeException|LinkageError absent){
             castState.setText("Este móvil no dispone de Google Cast.");
@@ -690,7 +703,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     /** Connect or follow a new source without altering the master room clock. */
     private void syncCast(JSONObject state){
-        if(castState==null||!active)return;
+        if(castState==null||!active||!uiReady)return;
         CastSession session=castSession();
         if(session==null||!session.isConnected()){
             if(wasCasting){
@@ -698,7 +711,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 castEvents.reset();
                 castPending=false;castRetryAfter=0;
                 // No PIN is ever sent to a receiver; revoke its previous bearer.
-                network.execute(()->{
+                submitNetwork(()->{
                     try{if(!cookie.isEmpty())post("/api/cast",
                         java.util.Collections.singletonMap("action","revoke"));}
                     catch(Exception ignored){}
@@ -726,7 +739,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             castState.setText("Autorizando vídeo y preparando recepción Cast…");
             final String expected=key;
             final long target=id,sourceEpoch=epoch;
-            network.execute(()->{
+            if(!submitNetwork(()->{
                 try{
                     if(cookie.isEmpty())join();
                     JSONObject grant=post("/api/cast",
@@ -742,10 +755,13 @@ public final class RemoteControlActivity extends FragmentActivity {
                 }catch(Exception fail){
                     ui.post(()->{
                         castPending=false;castRetryAfter=System.currentTimeMillis()+9000;
-                        if(active)castState.setText("No se pudo enviar a Cast: "+fail.getMessage());
+                        if(active&&uiReady)castState.setText("No se pudo enviar a Cast: "+fail.getMessage());
                     });
                 }
-            });
+            })){
+                castPending=false;
+                castRetryAfter=System.currentTimeMillis()+9000;
+            }
             return;
         }
         RemoteMediaClient remote=session.getRemoteMediaClient();
@@ -788,7 +804,7 @@ public final class RemoteControlActivity extends FragmentActivity {
      */
     private void physicalCastCommand(CastReceiverEvents.Event event,long sourceId,long epoch){
         castState.setText("◷ Sincronizando mando físico con la sala…");
-        network.execute(()->{
+        submitNetwork(()->{
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action",event.action);
@@ -801,7 +817,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 ui.post(()->{
                     castEvents.reset();
                     castCorrectionAt=System.currentTimeMillis();
-                    if(active){
+                    if(active&&uiReady){
                         render(changed);
                         castState.setText("✓ Mando físico sincronizado con la sala");
                     }
@@ -810,7 +826,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 ui.post(()->{
                     castEvents.reset();
                     castCorrectionAt=System.currentTimeMillis();
-                    if(active)castState.setText(
+                    if(active&&uiReady)castState.setText(
                         "La sala prevalece sobre Cast: "+error.getMessage());
                 });
             }
@@ -843,7 +859,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 .setCurrentTime(milliseconds(state.optDouble("position",0))).build())
                 .setResultCallback(result->{
                     castPending=false;
-                    if(!active)return;
+                    if(!active||!uiReady)return;
                     if(result.getStatus().isSuccess()){
                         castLoadedKey=expected;castSourceUrl=url;
                         castEvents.reset();
@@ -885,7 +901,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     /** The mobile owner uses the existing server permission endpoint; no
      * guest is given owner credentials and the server remains the authority. */
     private void toggleGuestPermission(){
-        if(!active||isFinishing()||isDestroyed()||guestPermissionInFlight)return;
+        if(!active||!uiReady||isFinishing()||isDestroyed()||guestPermissionInFlight)return;
         if(lastState==null||cookie.isEmpty()){
             Toast.makeText(this,"Conecta primero el mando a tu sala.",Toast.LENGTH_LONG).show();
             return;
@@ -902,7 +918,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         }
     }
     private void setGuestPermission(boolean allow){
-        if(guestPermissionInFlight||!active)return;
+        if(guestPermissionInFlight||!active||!uiReady)return;
         guestPermissionInFlight=true;
         if(guestPermissionButton!=null)guestPermissionButton.setEnabled(false);
         try{network.execute(()->{
@@ -912,7 +928,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 JSONObject result=post("/api/permissions",form);
                 ui.post(()->{
                     guestPermissionInFlight=false;
-                    if(active){
+                    if(active&&uiReady){
                         render(result);
                         feedback.setText(allow?"✓ Controles invitados activados.":
                             "✓ Control reservado al anfitrión.");
@@ -921,7 +937,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             }catch(Exception failure){
                 ui.post(()->{
                     guestPermissionInFlight=false;
-                    if(!active)return;
+                    if(!active||!uiReady)return;
                     if(guestPermissionButton!=null)guestPermissionButton.setEnabled(true);
                     feedback.setText("No se pudieron cambiar los permisos: "+failure.getMessage());
                 });
@@ -929,7 +945,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         });}catch(java.util.concurrent.RejectedExecutionException stopped){
             guestPermissionInFlight=false;
             if(guestPermissionButton!=null)guestPermissionButton.setEnabled(true);
-            if(active)feedback.setText("El mando ya no está activo. Ábrelo de nuevo.");
+            if(active&&uiReady)feedback.setText("El mando ya no está activo. Ábrelo de nuevo.");
         }
     }
     private void seek(int delta){
@@ -942,7 +958,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         }
         if("play".equals(verb)&&lastState.optBoolean("ended",false))verb="replay";
         final String operation=verb;
-        network.execute(()->{
+        submitNetwork(()->{
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action",operation);
@@ -951,9 +967,9 @@ public final class RemoteControlActivity extends FragmentActivity {
                     data.put("commandId",UUID.randomUUID().toString().replace("-",""));
                 }else if("display".equals(route))data.put("id",id);
                 JSONObject result=post("/api/"+route,data);
-                ui.post(()->{if(active){render(result);applyCastControl(operation,result);}});
+                ui.post(()->{if(active&&uiReady){render(result);applyCastControl(operation,result);}});
             }catch(Exception e){
-                ui.post(()->{if(active)feedback.setText("Acción no completada: "+e.getMessage());});
+                ui.post(()->{if(active&&uiReady)feedback.setText("Acción no completada: "+e.getMessage());});
             }
         });
     }
@@ -963,7 +979,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             return;
         }
         final boolean wasPaused=!lastState.optBoolean("playing",false);
-        network.execute(()->{
+        submitNetwork(()->{
             try{
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action","select");data.put("id",id);
@@ -977,11 +993,11 @@ public final class RemoteControlActivity extends FragmentActivity {
                     result=post("/api/control",play);
                 }
                 final JSONObject view=result;
-                ui.post(()->{if(active){render(view);
+                ui.post(()->{if(active&&uiReady){render(view);
                     feedback.setText("◷ Continuidad solicitada. Comprobando el reproductor de TV…");
                 }});
             }catch(Exception e){
-                ui.post(()->{if(active)feedback.setText("No se pudo continuar en TV: "+e.getMessage());});
+                ui.post(()->{if(active&&uiReady)feedback.setText("No se pudo continuar en TV: "+e.getMessage());});
             }
         });
     }
@@ -991,6 +1007,9 @@ public final class RemoteControlActivity extends FragmentActivity {
         String newInvite=intent==null?null:intent.getStringExtra(EXTRA_OWNER_INVITE);
         setIntent(intent);
         if(!java.util.Objects.equals(oldInvite,newInvite)){
+            active=false;
+            ui.removeCallbacks(updater);
+            stopCastDiscovery();
             // A new room has a different token/PIN/owner secret. Recreate the
             // screen instead of keeping an authenticated cookie for the old one.
             if(newInvite==null){finish();return;}
@@ -1000,11 +1019,13 @@ public final class RemoteControlActivity extends FragmentActivity {
         if(uiReady){
             retryAt=0;
             ui.removeCallbacks(updater);
-            if(active)ui.post(updater);
+            if(active&&uiReady)ui.post(updater);
         }
     }
     @Override protected void onResume(){
-        super.onResume();active=true;
+        super.onResume();
+        // A failed owner controller must stay inert even when Android resumes it.
+        active=uiReady&&!isFinishing()&&!isDestroyed();
         retryAt=0;
         if(uiReady){
             startCastDiscovery();

@@ -25,9 +25,11 @@ public final class RemoteLiveBridge implements AutoCloseable {
     private final ScheduledExecutorService executor=Executors.newSingleThreadScheduledExecutor(r->{
         Thread thread=new Thread(r,"CinemaRemoteSignal");thread.setDaemon(true);return thread;
     });
-    private final Set<String> remoteIds=new HashSet<>();
-    private final Map<String,String> answers=new HashMap<>();
-    private final Map<String,JSONArray> pendingIce=new HashMap<>();
+    // tick() and Android's explicit stop can run on different threads.
+    // Snapshots and removal must never throw ConcurrentModificationException.
+    private final Set<String> remoteIds=ConcurrentHashMap.newKeySet();
+    private final Map<String,String> answers=new ConcurrentHashMap<>();
+    private final Map<String,JSONArray> pendingIce=new ConcurrentHashMap<>();
     private volatile boolean closed;
     private volatile String roomId="",ownerToken="";
     private long lastSequence=0;
@@ -159,6 +161,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
         try{
             JSONObject events=request("GET","/api/rooms/"+roomId+
                 "/host/events?since="+lastSequence,ownerToken,null);
+            if(closed)return;
             if(events.optBoolean("reset",false)){
                 // A disconnected host cannot safely recover missing offers
                 // without renegotiation; make room explicitly unavailable.
@@ -168,6 +171,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
             JSONArray newEvents=events.optJSONArray("events");
             if(newEvents!=null){
                 for(int i=0;i<newEvents.length();i++){
+                    if(closed)return;
                     JSONObject event=newEvents.optJSONObject(i);
                     if(event==null)continue;
                     long seq=event.optLong("seq",0);
@@ -188,12 +192,16 @@ public final class RemoteLiveBridge implements AutoCloseable {
         }
     }
     private void handle(JSONObject event){
+        if(closed)return;
         String action=event.optString("type",""),id=event.optString("id","");
         if(!id.matches("r[0-9a-f]{24}"))return;
         try{
             if("offer".equals(action)){
                 String sdp=event.optString("sdp","");
                 live.offerWithIce(id,sdp,iceServers);
+                // A stop while native offer negotiation was underway must
+                // not resurrect this peer in the now-closed signaling bridge.
+                if(closed){live.leave(id);return;}
                 remoteIds.add(id);
             }else if("ice".equals(action)&&remoteIds.contains(id)){
                 live.candidate(id,event.optString("mid",""),event.optInt("line",-1),
@@ -253,18 +261,36 @@ public final class RemoteLiveBridge implements AutoCloseable {
             live.leave(id);pendingIce.remove(id);answers.remove(id);
         }
     }
-    @Override public void close(){
+    @Override public synchronized void close(){
         if(closed)return;
         closed=true;
         executor.shutdownNow();
-        for(String id:new ArrayList<>(remoteIds))endViewer(id);
+        final List<String> peers=new ArrayList<>(remoteIds);
+        remoteIds.clear();pendingIce.clear();answers.clear();
+        // Closing native peers can block on WebRTC signaling/EGL threads.
+        // The stop button must not freeze the Android UI or lose its state.
+        if(!peers.isEmpty()){
+            Thread cleanup=new Thread(()->{
+                for(String id:peers){
+                    try{live.leave(id);}
+                    catch(RuntimeException|LinkageError failed){
+                        android.util.Log.w("CinemaRemote","Could not release remote peer",failed);
+                    }
+                }
+            },"CinemaRemotePeerCleanup");
+            cleanup.setDaemon(true);
+            cleanup.start();
+        }
         session().edit().remove("remoteWatchUrl").remove("remotePin")
             .putString("remoteState","Acceso remoto detenido").apply();
         String id=roomId,owner=ownerToken;
         if(!id.isEmpty()&&!owner.isEmpty()){
-            // Best effort room cleanup in a separate daemon thread.
-            new Thread(()->{try{request("DELETE","/api/rooms/"+id+"/host",owner,null);}
-                catch(IOException ignored){}},"CinemaRemoteDelete").start();
+            Thread cleanup=new Thread(()->{
+                try{request("DELETE","/api/rooms/"+id+"/host",owner,null);}
+                catch(IOException ignored){}
+            },"CinemaRemoteDelete");
+            cleanup.setDaemon(true);
+            cleanup.start();
         }
     }
 }

@@ -1,4 +1,4 @@
-# CINEMA ZERO 3.2.6 - reproducible local Windows build when Actions has no runner.
+# CINEMA ZERO 3.2.7 - reproducible local Windows build when Actions has no runner.
 # Run inside a fresh checkout: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-apk-windows.ps1
 # Requires Java 17, Node/npm, Android SDK API 36 + Build Tools 36.0.0. Gradle is bootstrapped with SHA-256 verification.
 [CmdletBinding()]
@@ -8,10 +8,10 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Push-Location $repo
 try {
-    Write-Host 'CINEMA ZERO 3.2.6 - compilacion local Android' -ForegroundColor Cyan
+    Write-Host 'CINEMA ZERO 3.2.7 - compilacion local Android' -ForegroundColor Cyan
     $gradleConfig = Get-Content (Join-Path $repo 'app\build.gradle') -Raw
-    if ($gradleConfig -notmatch "versionName '3\.2\.6'") {
-        throw 'El repositorio no contiene el codigo esperado 3.2.6: ejecuta git pull.'
+    if ($gradleConfig -notmatch "versionName '3\.2\.7'") {
+        throw 'El repositorio no contiene el codigo esperado 3.2.7: ejecuta git pull.'
     }
 
     foreach ($program in @('java', 'npm')) {
@@ -43,7 +43,7 @@ try {
     $env:ANDROID_SDK_ROOT = $sdk
 
     # No CDN dependency in the final offline browser receiver.
-    $vendor = Join-Path $env:TEMP 'cinema-zero-offline-vendor-3.2.6'
+    $vendor = Join-Path $env:TEMP 'cinema-zero-offline-vendor-3.2.7'
     New-Item -ItemType Directory -Force -Path $vendor | Out-Null
     & npm install --prefix $vendor --no-audit --no-fund --no-save --ignore-scripts 'hls.js@1.7.3' 'dashjs@5.3.0'
     if ($LASTEXITCODE -ne 0) { throw 'No se pudieron obtener los decodificadores JS.' }
@@ -78,9 +78,9 @@ try {
     $output = Join-Path $repo 'app\build\outputs\apk\debug'
     $downloads = Join-Path $env:USERPROFILE 'Downloads'
     $apks = @{
-        'app-arm64-v8a-debug.apk' = 'CINEMA-ZERO-v3.2.6-arm64.apk'
-        'app-armeabi-v7a-debug.apk' = 'CINEMA-ZERO-v3.2.6-arm32.apk'
-        'app-universal-debug.apk' = 'CINEMA-ZERO-v3.2.6-universal.apk'
+        'app-arm64-v8a-debug.apk' = 'CINEMA-ZERO-v3.2.7-arm64.apk'
+        'app-armeabi-v7a-debug.apk' = 'CINEMA-ZERO-v3.2.7-arm32.apk'
+        'app-universal-debug.apk' = 'CINEMA-ZERO-v3.2.7-universal.apk'
     }
     $apks.GetEnumerator() | ForEach-Object {
         $source = Join-Path $output $_.Key

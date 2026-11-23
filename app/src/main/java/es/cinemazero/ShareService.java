@@ -192,7 +192,7 @@ public final class ShareService extends Service {
         final boolean discoverTv=!recovering&&intent.getBooleanExtra(EXTRA_AUTO_TV_DISCOVERY,false);
         final int epoch = generation.incrementAndGet();
         state("Preparando sala…", "");
-        tasks.execute(() -> {
+        try{tasks.execute(() -> {
             File createdDemo=null;
             boolean demoAttachedToActiveRoom=false;
             try {
@@ -249,6 +249,11 @@ public final class ShareService extends Service {
                             library.write(block, 0, count);
                         }
                         hlsPlayer = library.toByteArray();
+                    }catch(java.io.FileNotFoundException decoderMissing){
+                        // The optional browser HLS decoder is injected by CI or
+                        // the local build script. A direct Android Studio build
+                        // must not prevent MP4, demo rooms or LIVE sharing.
+                        android.util.Log.w("CinemaLive","HLS.js bundle unavailable; continuing with other formats");
                     }
                 }
                 RoomHttpServer server = new RoomHttpServer(newRoom, PORT, template, hlsPlayer);
@@ -309,7 +314,19 @@ public final class ShareService extends Service {
                 // into the cache, even if a newer request replaces this room.
                 if(!demoAttachedToActiveRoom&&createdDemo!=null)createdDemo.delete();
             }
-        });
+        });}catch(java.util.concurrent.RejectedExecutionException stopping){
+            // A delayed ACTION_START/ACTION_RECOVER can race with onDestroy()
+            // after its executor has shut down. Never crash Android's main
+            // thread or leave a permanent "Preparando sala…" indicator.
+            android.util.Log.w("CinemaLive","Room creation ignored during service shutdown");
+            preparingRoom=false;
+            getSharedPreferences("session",MODE_PRIVATE).edit()
+                .putBoolean("resumeRoom",false)
+                .putBoolean("live",false).apply();
+            state("DETENIDO", "");
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         return START_STICKY;
     }
 
@@ -459,7 +476,13 @@ public final class ShareService extends Service {
         if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()){
             try{tasks.execute(cleanup);}
             catch(java.util.concurrent.RejectedExecutionException stopped){
-                android.util.Log.w("CinemaLive","Service closed before LIVE teardown");
+                // Android may deliver MediaProjection.onStop after service
+                // destruction. Do not abandon an old native stream merely
+                // because the serialized executor was already shut down.
+                android.util.Log.w("CinemaLive","Service closed; releasing LIVE in emergency worker");
+                Thread emergency=new Thread(cleanup,"CinemaLiveFinalCleanup");
+                emergency.setDaemon(true);
+                emergency.start();
             }
         }else cleanup.run();
     }
@@ -517,15 +540,41 @@ public final class ShareService extends Service {
     @Override public void onDestroy() {
         if(activeService==this)activeService=null;
         preparingRoom=false;
+        // Invalidate any outstanding room/MediaProjection initialization before
+        // the serialized teardown. No permission token may be reused on restart.
         generation.incrementAndGet();
         liveGeneration.incrementAndGet();
-        stopEngineOnly();
         // Preserve the diagnostic error message if server startup failed.
         String status = getSharedPreferences("session", MODE_PRIVATE).getString("status", "");
         if ("EMITIENDO".equals(status) || status.startsWith("Preparando")) {
             state("DETENIDO", "");
         }
-        tasks.shutdownNow();
+        // Closing WebRTC/EGL, MediaProjection, mDNS and open sockets on Android's
+        // main thread can cause an ANR or a native teardown race. The previous
+        // shutdownNow() also discarded the pending stopLive() cleanup Runnable.
+        // The same serial executor that starts LIVE must always finish closing it.
+        try{
+            tasks.execute(()->{
+                try{stopEngineOnly();}
+                catch(RuntimeException|LinkageError cleanup){
+                    android.util.Log.e("CinemaLive","Service shutdown cleanup failed",cleanup);
+                }
+            });
+        }catch(java.util.concurrent.RejectedExecutionException alreadyStopped){
+            // If the normal executor was unexpectedly stopped, still release
+            // the native resources off Android's main thread, rather than
+            // leaking the MediaProjection/WebRTC session.
+            android.util.Log.w("CinemaLive","Room teardown worker stopped; emergency cleanup");
+            Thread cleanup=new Thread(()->{
+                try{stopEngineOnly();}
+                catch(RuntimeException|LinkageError failure){
+                    android.util.Log.e("CinemaLive","Emergency cleanup failed",failure);
+                }
+            },"CinemaRoomFinalCleanup");
+            cleanup.setDaemon(true);
+            cleanup.start();
+        }
+        tasks.shutdown();
         super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent) { return null; }

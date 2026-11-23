@@ -68,7 +68,15 @@ public final class RoomHttpServer implements AutoCloseable {
                     try { pool.execute(() -> handle(socket)); }
                     catch (RejectedExecutionException busy) { closeQuietly(socket); }
                 } catch (IOException e) {
-                    if (running) { /* Transient network error: retry accept. */ }
+                    if (running) {
+                        // A failed/closed listening socket cannot recover by
+                        // spinning on accept() indefinitely at 100% CPU.
+                        // Report the room unavailable so Android can recover it.
+                        running=false;
+                        try{listening.close();}catch(IOException ignored){}
+                        System.err.println("CinemaZero HTTP listener stopped: "+e.getClass().getSimpleName());
+                    }
+                    break;
                 }
             }
         }, "cinema-zero-http-accept");

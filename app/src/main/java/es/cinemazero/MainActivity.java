@@ -800,7 +800,9 @@ public final class MainActivity extends Activity {
         if(currentTab==3&&currentOptionsCategory>=0){showOptionsCategory(-1);return;}
         if(currentTab==1&&currentSessionStep>0){showSessionStep(currentSessionStep-1);return;}
         if(currentTab!=0){showTab(0);return;}
-        super.onBackPressed();
+        // Back on Inicio backgrounds the existing task rather than finishing.
+        // Opening CINEMA ZERO again must retain its Activity, UI and LIVE service.
+        if(!moveTaskToBack(true))super.onBackPressed();
     }
     private void openNavigationMenu(View anchor){
         PopupMenu menu=new PopupMenu(this,anchor);

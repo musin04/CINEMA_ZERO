@@ -8,15 +8,26 @@ let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
+let peerCreatedAt=0;
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
-const resumeKey='cz_remote_pin_'+room;
+const resumeKey='cz_remote_pin_'+room,peerKey='cz_remote_session_'+room;
 function tabPin(){
   try{const pin=window.sessionStorage?.getItem(resumeKey)||'';
     return /^\d{6}$/.test(pin)?pin:'';}catch{return '';}
 }
 function keepTabPin(pin){try{window.sessionStorage?.setItem(resumeKey,pin);}catch{}}
-function clearTabPin(){try{window.sessionStorage?.removeItem(resumeKey);}catch{}}
+function storedPeerToken(){
+  try{const token=window.sessionStorage?.getItem(peerKey)||'';
+    return /^[a-f0-9]{64}$/.test(token)?token:'';}catch{return '';}
+}
+function rememberPeerToken(token){
+  try{if(/^[a-f0-9]{64}$/.test(token))window.sessionStorage?.setItem(peerKey,token);}catch{}
+}
+function clearTabPin(){
+  try{window.sessionStorage?.removeItem(resumeKey);
+    window.sessionStorage?.removeItem(peerKey);}catch{}
+}
 async function revokeSessionToken(token){
   if(!token)return;
   try{await fetch(base+'/guest/leave',{method:'POST',headers:{Authorization:'Bearer '+token},
@@ -24,14 +35,16 @@ async function revokeSessionToken(token){
 }
 function maybeRecover(){
   if(document.hidden===true||connecting||recovering)return;
+  const now=Date.now();
   if(peer&&peer.connectionState==='connected'){
-    video.play().catch(()=>{});return; // Never replace a healthy stream on app switch.
+    // A live peer must never renegotiate just because the browser was hidden.
+    video.play().catch(()=>{});return;
   }
-  if(peer&&!['failed','disconnected','closed'].includes(peer.connectionState))return;
+  if(peer&&!['failed','disconnected','closed'].includes(peer.connectionState)&&
+     now-peerCreatedAt<18000)return;
   const pin=tabPin();
   if(!pin)return;
-  const now=Date.now();
-  if(peer&&now-lastRecoveryAt<12000){
+  if(now-lastRecoveryAt<12000){
     // Retry once the budget allows instead of getting stuck on a failed peer.
     if(recoveryTimer===null)recoveryTimer=setTimeout(()=>{
       recoveryTimer=null;maybeRecover();
@@ -132,20 +145,27 @@ function decodePcm(bytes) {
   try{source.start(audioAt);audioAt+=buf.duration;}catch{}
 }
 async function api(path,options={}) {
+  // Pin the credentials at request creation. Old asynchronous responses must
+  // never acquire the token of a newer PeerConnection.
+  const auth=options.authToken===undefined?viewerToken:options.authToken;
   const response=await fetch(base+'/'+path,{
     method:options.method||'GET',
     headers:{...(options.body?{'Content-Type':'application/json'}:{}),
-      ...(viewerToken?{'Authorization':'Bearer '+viewerToken}:{})},
+      ...(auth?{'Authorization':'Bearer '+auth}:{})},
     body:options.body?JSON.stringify(options.body):undefined,
     cache:'no-store',credentials:'omit',keepalive:!!options.keepalive,
     signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(8500):undefined
   });
   const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw Error(data.error||'Error HTTP '+response.status);
+  if(!response.ok){
+    const problem=Error(data.error||'Error HTTP '+response.status);
+    problem.status=response.status;
+    throw problem;
+  }
   return data;
 }
-async function sendIce(candidate){
-  if(closed||!candidate||!candidate.candidate)return;
+async function sendIce(candidate,epoch=connectionEpoch){
+  if(closed||epoch!==connectionEpoch||!candidate||!candidate.candidate)return;
   if(iceQueue.length>=128){
     message('ICE saturado: sal y vuelve a entrar para renegociar.');return;
   }
@@ -153,18 +173,24 @@ async function sendIce(candidate){
     candidate:candidate.candidate,mid:candidate.sdpMid||'',
     line:candidate.sdpMLineIndex
   });
-  await flushIce();
+  await flushIce(epoch);
 }
-async function flushIce(){
-  if(iceSending||!remoteReady||closed||!viewerToken)return;
+async function flushIce(epoch=connectionEpoch){
+  if(iceSending||!remoteReady||closed||!viewerToken||epoch!==connectionEpoch)return;
+  const token=viewerToken,queue=iceQueue;
   iceSending=true;
   try{
-    while(iceQueue.length&&!closed&&remoteReady){
-      try{await api('guest/candidate',{method:'POST',body:iceQueue[0]});}
-      catch(e){message('Reintentando candidatos ICE: '+e.message);break;}
-      iceQueue.shift();
+    while(queue.length&&!closed&&remoteReady&&epoch===connectionEpoch){
+      const candidate=queue[0];
+      try{await api('guest/candidate',{method:'POST',body:candidate,authToken:token});}
+      catch(e){
+        if(epoch===connectionEpoch)message('Reintentando candidatos ICE: '+e.message);
+        break;
+      }
+      if(epoch!==connectionEpoch)return;
+      queue.shift();
     }
-  }finally{iceSending=false;}
+  }finally{if(epoch===connectionEpoch)iceSending=false;}
 }
 async function describeRoute(connection){
   try{

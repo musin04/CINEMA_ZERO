@@ -57,4 +57,4 @@ assert.ok(watch.includes('No llegan fotogramas nuevos. Reconectando vídeo'));
 assert.ok(watch.includes('el anfitrión puede detener solo LIVE y volver a compartir'));
 assert.ok(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'));
 assert.ok(engine.includes('EXTRA_PROJECTION'));
-console.log('PASS BEGINNER FLOW 3.2.8: simple LIVE launch, explicit projection, safe audio, help, permissions, TV optional, bounded-delay recovery');
+console.log('PASS BEGINNER FLOW 3.2.9: simple LIVE launch, explicit projection, safe audio, help, permissions, TV optional, bounded-delay recovery');

@@ -26,8 +26,14 @@ for(const id of ['pin','join','disconnect','reconnect','activate','status','vide
 }
 elements.get('pin').value='123456';
 const callbacks={};
-let candidatePosts=0,successfulCandidates=0,leavePosts=0,interval=null;
+let candidatePosts=0,successfulCandidates=0,leavePosts=0,joinPosts=0,interval=null;
 let instance;
+const tabMemory=new Map();
+const sessionStorage={
+  getItem:key=>tabMemory.get(key)||null,
+  setItem:(key,value)=>tabMemory.set(key,String(value)),
+  removeItem:key=>tabMemory.delete(key)
+};
 class FakePeer{
   constructor(){instance=this;this.connectionState='connecting';}
   addTransceiver(){}
@@ -54,10 +60,10 @@ async function fetchMock(url,opts={}){
   const endpoint=String(url).split('/api/rooms/').pop();
   const method=opts.method||'GET';
   const ok=data=>({ok:true,status:200,json:async()=>data});
-  if(endpoint.endsWith('/join'))return ok({
+  if(endpoint.endsWith('/join')){joinPosts++;return ok({
     token:'a'.repeat(64),peerId:'r'+('b'.repeat(24)),iceServers:[],
     turnConfigured:true
-  });
+  });}
   if(endpoint.endsWith('/guest/offer'))return ok({ok:true});
   if(endpoint.endsWith('/guest/candidate')){
     candidatePosts++;
@@ -83,7 +89,7 @@ const ctx=vm.createContext({
   document:doc,
   location:{pathname:'/watch/'+'a'.repeat(40),hash:'#pin=123456'},
   history:{replaceState(){}},
-  window:{screen:{orientation:{async lock(mode){landscapeRequested=mode;}}},addEventListener(){}},
+  window:{screen:{orientation:{async lock(mode){landscapeRequested=mode;}}},addEventListener(){},sessionStorage},
   URLSearchParams,
   RTCPeerConnection:FakePeer,
   fetch:fetchMock,
@@ -104,6 +110,9 @@ assert.equal(elements.get('stage').hidden,false,
   'the video must become visible after a successful private join');
 assert.equal(elements.get('gate').hidden,true,
   'the PIN form must disappear once authenticated');
+const tabKey='cz_remote_pin_'+'a'.repeat(40);
+assert.equal(tabMemory.get(tabKey),'123456',
+  'an authenticated viewer must remember the PIN only in sessionStorage');
 await new Promise(resolve=>setImmediate(resolve));
 assert(candidatePosts>=2,'ICE candidate was not retried after the first 503');
 assert.equal(successfulCandidates,1,'ICE retry must eventually succeed exactly once');
@@ -138,9 +147,32 @@ await elements.get('pip').listeners.get('click')();
 assert(pipRequested,'picture-in-picture action did not call browser API');
 await elements.get('exitScreen').listeners.get('click')();
 assert.equal(doc.fullscreenElement,null,'fullscreen exit did not release browser mode');
+// Android app switching only changes visibility; it must NOT close a healthy peer.
+doc.hidden=true;
+callbacks.visibilitychange();
+assert.equal(leavePosts,0,'backgrounding must not disconnect LIVE');
+doc.hidden=false;
+callbacks.visibilitychange();
+assert.equal(leavePosts,0,'foregrounding must reuse the healthy connection');
+// Browser refresh / BFCache releases ONLY this receiver, not host LIVE.
+callbacks.pagehide();
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(leavePosts,1,'pagehide must release the old peer slot');
+assert.equal(tabMemory.get(tabKey),'123456','tab access must survive pagehide');
+callbacks.pageshow({persisted:true});
+await new Promise(resolve=>setImmediate(resolve));
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(elements.get('stage').hidden,false,'BFCache return must restore LIVE');
+assert.equal(elements.get('gate').hidden,true,'return must not flash the login form');
+assert.equal(joinPosts,2,'one new authorized WebRTC join expected after BFCache');
+assert.equal(elements.get('video').muted,true,'automatic recovery must start muted');
+await elements.get('activate').listeners.get('click')();
+assert.equal(elements.get('video').muted,false,'sound requires a deliberate gesture');
 elements.get('disconnect').listeners.get('click')();
 await new Promise(resolve=>setImmediate(resolve));
-assert.equal(leavePosts,1,'guest leave not delivered');
+assert.equal(leavePosts,2,'guest leave not delivered after explicit exit');
+assert.equal(tabMemory.has(tabKey),false,
+  'explicit exit must forget tab access so another visit asks for the PIN');
 assert.equal(elements.get('stage').hidden,true,
   'the video should hide again after disconnect');
 assert.equal(elements.get('gate').hidden,false,

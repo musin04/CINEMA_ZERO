@@ -7,6 +7,45 @@ let rotation=0;
 let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
+let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
+// A tab can restore its private PIN after refresh. This is intentionally
+// sessionStorage: a newly opened tab has no remembered access.
+const resumeKey='cz_remote_pin_'+room;
+function tabPin(){
+  try{const pin=window.sessionStorage?.getItem(resumeKey)||'';
+    return /^\d{6}$/.test(pin)?pin:'';}catch{return '';}
+}
+function keepTabPin(pin){try{window.sessionStorage?.setItem(resumeKey,pin);}catch{}}
+function clearTabPin(){try{window.sessionStorage?.removeItem(resumeKey);}catch{}}
+async function revokeSessionToken(token){
+  if(!token)return;
+  try{await fetch(base+'/guest/leave',{method:'POST',headers:{Authorization:'Bearer '+token},
+    cache:'no-store',credentials:'omit',keepalive:true});}catch{}
+}
+function maybeRecover(){
+  if(document.hidden===true||connecting||recovering)return;
+  if(peer&&peer.connectionState==='connected'){
+    video.play().catch(()=>{});return; // Never replace a healthy stream on app switch.
+  }
+  if(peer&&!['failed','disconnected','closed'].includes(peer.connectionState))return;
+  const pin=tabPin();
+  if(!pin)return;
+  const now=Date.now();
+  if(peer&&now-lastRecoveryAt<12000){
+    // Retry once the budget allows instead of getting stuck on a failed peer.
+    if(recoveryTimer===null)recoveryTimer=setTimeout(()=>{
+      recoveryTimer=null;maybeRecover();
+    },12000-(now-lastRecoveryAt));
+    return;
+  }
+  lastRecoveryAt=now;recovering=true;
+  Promise.resolve().then(async()=>{
+    if(peer)await disconnect(true,false,true);
+    element('pin').value=pin;
+    message('Recuperando el directo sin salir de la sala…');
+    await connect(true);
+  }).finally(()=>{recovering=false;});
+}
 
 function message(s){info.textContent=s;}
 /** Display rotation is local to this viewer: it never rotates the host's device. */
@@ -166,19 +205,28 @@ async function poll(){
     message('Señalización interrumpida; reintentando: '+e.message);
   }finally{pollBusy=false;}
 }
-async function connect(){
+async function connect(auto=false){
+  if(connecting||(peer&&!closed))return;
+  const epoch=++connectionEpoch;
+  connecting=true;
   const pin=element('pin').value.trim();
-  if(!/^\d{6}$/.test(pin)){message('PIN incorrecto: deben ser seis cifras');return;}
+  if(!/^\d{6}$/.test(pin)){
+    message('PIN incorrecto: deben ser seis cifras');connecting=false;return;
+  }
   element('join').disabled=true;
   closed=false;
+  video.muted=!!auto; // Resume silently; sound always needs a user gesture.
   try{
     message('Validando PIN y negociando WebRTC…');
     const registration=await api('join',{method:'POST',body:{pin}});
+    if(epoch!==connectionEpoch){
+      await revokeSessionToken(registration.token);return;
+    }
     viewerToken=registration.token;
     peerId=registration.peerId;
     // AudioContext is enabled by the deliberate click, and closed at disconnect.
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-    if(AudioContextClass){
+    if(AudioContextClass&&!auto){
       try{audioCtx=new AudioContextClass({sampleRate:48000});await audioCtx.resume();}
       catch{audioCtx=null;}
     }
@@ -206,16 +254,25 @@ async function connect(){
     };
     connection.onconnectionstatechange=()=>{
       if(peer!==connection)return;
-      if(connection.connectionState==='connected')describeRoute(connection);
-      if(connection.connectionState==='failed')
-        message('No se encontró ruta WebRTC: verifica TURN/TLS 443 y vuelve a entrar.');
-      else if(connection.connectionState==='disconnected')
-        message('Se perdió la red; WebRTC intenta recuperarse…');
+      if(connection.connectionState==='connected'){
+        if(recoveryTimer!==null){clearTimeout(recoveryTimer);recoveryTimer=null;}
+        describeRoute(connection);
+      }
+      if(connection.connectionState==='failed'||connection.connectionState==='disconnected'){
+        message(connection.connectionState==='failed'?
+          'La conexión WebRTC falló. Intentando recuperarla…':
+          'La red se ha interrumpido. Esperando reconexión…');
+        if(recoveryTimer===null)recoveryTimer=setTimeout(()=>{
+          recoveryTimer=null;maybeRecover();
+        },4200);
+      }
     };
     const pendingLocal=[];
     const offer=await connection.createOffer();
     await connection.setLocalDescription(offer);
+    if(epoch!==connectionEpoch)return;
     await api('guest/offer',{method:'POST',body:{sdp:offer.sdp}});
+    if(epoch!==connectionEpoch)return;
     remoteReady=true;
     for(const candidate of pendingLocal)sendIce(candidate);
     element('gate').hidden=true;
@@ -225,15 +282,22 @@ async function connect(){
       'TURN configurado: se usará si la conexión directa falla.':
       'Solo STUN: algunos tipos de NAT impedirán la conexión; pide TURN al anfitrión.';
     timer=setInterval(poll,750);
+    keepTabPin(pin);
     await poll();
   }catch(e){
-    message('No se pudo conectar: '+e.message);
-    disconnect(true); // Revoke the allocated guest slot when offer fails.
-    element('join').disabled=false;
-  }
+    if(epoch===connectionEpoch){
+      clearTabPin(); // A revoked/expired PIN must not endlessly auto-rejoin.
+      message('No se pudo conectar: '+e.message);
+      disconnect(true); // Revoke the allocated guest slot when offer fails.
+      element('join').disabled=false;
+    }
+  }finally{connecting=false;}
 }
-function disconnect(send=true){
+function disconnect(send=true,forget=false,preserveScreen=false){
+  connectionEpoch++;
   closed=true;
+  if(forget)clearTabPin();
+  if(recoveryTimer!==null){clearTimeout(recoveryTimer);recoveryTimer=null;}
   if(timer!==null){clearInterval(timer);timer=null;}
   if(peer){try{peer.close()}catch{}peer=null;}
   if(audioCtx){try{audioCtx.close()}catch{}audioCtx=null;audioAt=0;}
@@ -244,13 +308,25 @@ function disconnect(send=true){
     Promise.resolve();
   viewerToken='';peerId='';remoteReady=false;pending=[];seenAnswer=false;
   iceQueue=[];iceSending=false;pollBusy=false;
-  element('join').disabled=false;element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;
+  element('join').disabled=false;
+  if(!preserveScreen){
+    element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;
+  }
   return leaving;
 }
 const fragment=new URLSearchParams(location.hash.slice(1));
-if(/^\d{6}$/.test(fragment.get('pin')||''))element('pin').value=fragment.get('pin');
+const restoredPin=tabPin(),incomingPin=fragment.get('pin')||'';
+if(/^\d{6}$/.test(incomingPin))element('pin').value=incomingPin;
+else if(restoredPin)element('pin').value=restoredPin;
 history.replaceState(null,'',location.pathname);
-element('join').addEventListener('click',connect);
+element('join').addEventListener('click',()=>connect(false));
+if(restoredPin&&element('pin').value===restoredPin){
+  // Display the receiver immediately instead of flashing the PIN / logo UI
+  // on refresh; a failed authentication will return to the form.
+  element('gate').hidden=true;stage.hidden=false;element('actions').hidden=false;
+  message('Recuperando esta pestaña…');
+  connect(true);
+}
 element('fullscreen').addEventListener('click',async()=>{
   if(document.fullscreenElement===stage||stage.classList.contains('theater'))
     await exitFullscreen();
@@ -280,14 +356,24 @@ if(typeof document.addEventListener==='function')
     updateVideoLayout();
   });
 updateVideoLayout();
-element('disconnect').addEventListener('click',()=>{disconnect();message('Has salido del directo.')});
+element('disconnect').addEventListener('click',()=>{
+  disconnect(true,true);message('Has salido del directo.');
+});
 element('reconnect').addEventListener('click',async()=>{
-  await disconnect(true);
+  await disconnect(true,false,true);
   if(!closed)return;
-  await connect();
+  await connect(false);
 });
 element('activate').addEventListener('click',async()=>{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!audioCtx&&AudioContextClass){
+    try{audioCtx=new AudioContextClass({sampleRate:48000});}catch{}
+  }
   if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});
+  video.muted=false;
   await video.play().catch(()=>message('Tu navegador no ha autorizado la reproducción.'));
 });
-addEventListener('pagehide',()=>disconnect());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeRecover();});
+addEventListener('focus',()=>maybeRecover());
+addEventListener('pageshow',event=>{if(event&&event.persisted)maybeRecover();});
+addEventListener('pagehide',()=>disconnect(true,false,true));

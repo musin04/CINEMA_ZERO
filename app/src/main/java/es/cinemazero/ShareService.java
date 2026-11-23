@@ -332,9 +332,12 @@ public final class ShareService extends Service {
 
     private void startVisibleNotification() { startVisibleNotification(false); }
     private void startVisibleNotification(boolean live) {
-        // Return to the existing task instead of creating a duplicate activity.
-        Intent open = new Intent(this, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        // Return to the running task without destroying a visible controller.
+        // CLEAR_TOP previously removed child screens when tapping this notification.
+        Intent open=getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if(open==null)open=new Intent(this,MainActivity.class)
+            .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stopPending = PendingIntent.getService(this, 1,

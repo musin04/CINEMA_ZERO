@@ -7,8 +7,8 @@ const gradle=read('app/build.gradle');
 const ci=read('.github/workflows/apk.yml');
 const publisher=read('.github/workflows/release-apk.yml');
 const sign=read('.github/workflows/sign-release.yml');
-assert.match(gradle,/versionCode\s+42/);
-assert.match(gradle,/versionName '3\.2\.8'/);
+assert.match(gradle,/versionCode\s+43/);
+assert.match(gradle,/versionName '3\.2\.9'/);
 assert.match(gradle,/providers\.gradleProperty\('cinemaAbiSplits'\)/);
 assert.match(gradle,/universalApk true/);
 for(const arch of ['arm64-v8a','armeabi-v7a','x86','x86_64']) {

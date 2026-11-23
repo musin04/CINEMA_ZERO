@@ -92,8 +92,8 @@ const theme=read('app/src/main/res/values/styles.xml');
 check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
  theme.includes('android:windowLightStatusBar">false'),
  'Android system bars / platform theme out of sync');
-check(/versionCode\s+41/.test(read('app/build.gradle'))&&
- /versionName '3\.2\.7'/.test(read('app/build.gradle')),
+check(/versionCode\s+42/.test(read('app/build.gradle'))&&
+ /versionName '3\.2\.8'/.test(read('app/build.gradle')),
  'AURA release version must match 3.1.0');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const media3=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');

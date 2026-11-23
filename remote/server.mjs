@@ -238,13 +238,25 @@ const server=http.createServer(async(req,res)=>{
     if(!m)fail(404,'Ruta no encontrada');
     const id=m[1],action=m[2]||'';
     if(action==='join'&&req.method==='POST'){
-      rateLimit(req,'join:'+id,6,60_000);
       const r=roomById(id);
-      const b=await body(req,128);
+      // Four valid viewers can share one public IP. Do not interpret normal
+      // Wi-Fi recovery as six wrong PIN attempts and block every guest.
+      rateLimit(req,'join-all:'+id,48,60_000);
+      const badKey='join-invalid:'+id+':'+ip(req);
+      const failures=attempts.get(badKey);
+      if(failures&&failures.until>=now()&&failures.count>=6)
+        fail(429,'Demasiados PIN incorrectos; inténtalo después');
+      const b=await body(req,256);
       if(!/^\d{6}$/.test(b.pin||'')||
          !crypto.timingSafeEqual(crypto.scryptSync(b.pin,id,32),r.pinDigest)){
+        rateLimit(req,'join-invalid:'+id,6,60_000);
         fail(403,'PIN incorrecto');
       }
+      // If a refresh could not deliver guest/leave, replace only this tab's
+      // authenticated peer; do not consume a second of the four viewer slots.
+      const previous=typeof b.resumeToken==='string'&&/^[a-f0-9]{64}$/.test(b.resumeToken)?
+        [...r.peers.values()].find(p=>same(b.resumeToken,p.token)):null;
+      if(previous)releasePeer(r,previous);
       // Reserve before the awaited TURN provider call. Otherwise simultaneous
       // joins can all observe a free slot and overflow the room capacity.
       if(r.peers.size+r.pendingJoins>=MAX_PEERS)fail(409,'Sala completa');

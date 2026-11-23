@@ -219,6 +219,8 @@ public final class MainActivity extends Activity {
             getSharedPreferences("live_preferences",MODE_PRIVATE).getInt("quality",1)));
         if(savedInstanceState!=null){
             guidedLivePending=savedInstanceState.getBoolean("guidedLivePending",false);
+            selectedLiveMic=savedInstanceState.getBoolean("selectedLiveMic",false);
+            selectedLiveInternal=savedInstanceState.getBoolean("selectedLiveInternal",false);
             guidedLiveDeadline=savedInstanceState.getLong("guidedLiveDeadline",0L);
             projectionRequestPending=savedInstanceState.getBoolean("projectionRequestPending",false);
             selectedLiveQuality=Math.max(0,Math.min(2,
@@ -226,12 +228,15 @@ public final class MainActivity extends Activity {
         }
         // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
+        if(savedInstanceState!=null)restoreDraftState(savedInstanceState);
         if(Build.VERSION.SDK_INT>=33){
             platformBackCallback=this::handleCinemaBack;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,platformBackCallback);
         }
-        acceptSharedYouTube(getIntent());
+        // Do not process ACTION_SEND again on rotation/process restoration:
+        // an old video URI may otherwise start a duplicate import.
+        if(savedInstanceState==null)acceptSharedYouTube(getIntent());
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 110);
@@ -240,12 +245,48 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle outState){
         outState.putBoolean("guidedLivePending",guidedLivePending);
+        outState.putBoolean("selectedLiveMic",selectedLiveMic);
+        outState.putBoolean("selectedLiveInternal",selectedLiveInternal);
+        if(urlInput!=null)outState.putString("draftUrl",urlInput.getText().toString());
+        if(roomNameInput!=null)outState.putString("draftRoomName",roomNameInput.getText().toString());
+        if(localPath!=null){
+            outState.putString("draftLocalPath",localPath);
+            outState.putString("draftLocalTitle",localTitle);
+            outState.putBoolean("draftLocalNeedsAdaptation",localMp4NeedsAdaptation);
+        }
+        outState.putInt("draftSourceMode",sourcePickerMode);
         outState.putLong("guidedLiveDeadline",guidedLiveDeadline);
         outState.putBoolean("projectionRequestPending",projectionRequestPending);
         outState.putInt("selectedLiveQuality",selectedLiveQuality);
         super.onSaveInstanceState(outState);
     }
 
+    /** Keep a selected local film and draft form after rotation without
+     * persisting a transient content:// grant or reimporting the same video.
+     * Never restore a file outside this application's private cache.
+     */
+    private void restoreDraftState(Bundle saved){
+        String media=saved.getString("draftLocalPath","");
+        if(!media.isEmpty()){
+            try{
+                File candidate=new File(media).getCanonicalFile();
+                if(candidate.isFile()&&candidate.getParentFile().equals(
+                        getCacheDir().getCanonicalFile())&&
+                        candidate.getName().startsWith("cinema-video-")){
+                    localPath=candidate.getAbsolutePath();
+                    localTitle=saved.getString("draftLocalTitle",candidate.getName());
+                    localMp4NeedsAdaptation=saved.getBoolean("draftLocalNeedsAdaptation",false);
+                    if(chosenText!=null)chosenText.setText("✓ "+localTitle+" · vídeo preparado");
+                }
+            }catch(IOException invalid){
+                android.util.Log.w("CinemaOwner","Previous local draft unavailable",invalid);
+            }
+        }
+        if(urlInput!=null)urlInput.setText(saved.getString("draftUrl",""));
+        if(roomNameInput!=null)roomNameInput.setText(saved.getString("draftRoomName",""));
+        showSourcePicker(Math.max(0,Math.min(1,saved.getInt("draftSourceMode",sourcePickerMode))));
+        updateSourceMode();
+    }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);

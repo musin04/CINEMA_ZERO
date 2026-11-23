@@ -8,30 +8,52 @@ let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
+let peerCreatedAt=0,suppressAutoResume=false;
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
-const resumeKey='cz_remote_pin_'+room;
+const resumeKey='cz_remote_pin_'+room,peerKey='cz_remote_session_'+room;
 function tabPin(){
   try{const pin=window.sessionStorage?.getItem(resumeKey)||'';
     return /^\d{6}$/.test(pin)?pin:'';}catch{return '';}
 }
 function keepTabPin(pin){try{window.sessionStorage?.setItem(resumeKey,pin);}catch{}}
-function clearTabPin(){try{window.sessionStorage?.removeItem(resumeKey);}catch{}}
+function storedPeerToken(){
+  try{const token=window.sessionStorage?.getItem(peerKey)||'';
+    return /^[a-f0-9]{64}$/.test(token)?token:'';}catch{return '';}
+}
+function rememberPeerToken(token){
+  try{if(/^[a-f0-9]{64}$/.test(token))window.sessionStorage?.setItem(peerKey,token);}catch{}
+}
+function clearTabPin(){
+  try{window.sessionStorage?.removeItem(resumeKey);
+    window.sessionStorage?.removeItem(peerKey);}catch{}
+}
 async function revokeSessionToken(token){
   if(!token)return;
   try{await fetch(base+'/guest/leave',{method:'POST',headers:{Authorization:'Bearer '+token},
     cache:'no-store',credentials:'omit',keepalive:true});}catch{}
 }
+function queueRecovery(delay=4200){
+  if(recoveryTimer!==null)clearTimeout(recoveryTimer);
+  recoveryTimer=setTimeout(()=>{recoveryTimer=null;maybeRecover();},delay);
+}
+function missingVideoTooLong(){
+  const bad=!video.srcObject||
+    (typeof video.readyState==='number'&&video.readyState<2&&video.paused!==true);
+  return bad&&Date.now()-peerCreatedAt>25000;
+}
 function maybeRecover(){
-  if(document.hidden===true||connecting||recovering)return;
-  if(peer&&peer.connectionState==='connected'){
-    video.play().catch(()=>{});return; // Never replace a healthy stream on app switch.
+  if(document.hidden===true||connecting||recovering||suppressAutoResume)return;
+  const now=Date.now();
+  if(peer&&peer.connectionState==='connected'&&!missingVideoTooLong()){
+    // A live peer must never renegotiate just because the browser was hidden.
+    video.play().catch(()=>{});return;
   }
-  if(peer&&!['failed','disconnected','closed'].includes(peer.connectionState))return;
+  if(peer&&!['failed','disconnected','closed'].includes(peer.connectionState)&&
+     now-peerCreatedAt<18000)return;
   const pin=tabPin();
   if(!pin)return;
-  const now=Date.now();
-  if(peer&&now-lastRecoveryAt<12000){
+  if(now-lastRecoveryAt<12000){
     // Retry once the budget allows instead of getting stuck on a failed peer.
     if(recoveryTimer===null)recoveryTimer=setTimeout(()=>{
       recoveryTimer=null;maybeRecover();
@@ -40,10 +62,16 @@ function maybeRecover(){
   }
   lastRecoveryAt=now;recovering=true;
   Promise.resolve().then(async()=>{
+    if(suppressAutoResume||tabPin()!==pin)return;
     if(peer)await disconnect(true,false,true);
+    // Exit may have been tapped while the old peer was closing.
+    if(suppressAutoResume||tabPin()!==pin)return;
     element('pin').value=pin;
     message('Recuperando el directo sin salir de la sala…');
     await connect(true);
+  }).catch(error=>{
+    message('No se pudo recuperar LIVE: '+String(error.message||error));
+    if(!suppressAutoResume&&tabPin())queueRecovery(8000);
   }).finally(()=>{recovering=false;});
 }
 
@@ -132,20 +160,27 @@ function decodePcm(bytes) {
   try{source.start(audioAt);audioAt+=buf.duration;}catch{}
 }
 async function api(path,options={}) {
+  // Pin the credentials at request creation. Old asynchronous responses must
+  // never acquire the token of a newer PeerConnection.
+  const auth=options.authToken===undefined?viewerToken:options.authToken;
   const response=await fetch(base+'/'+path,{
     method:options.method||'GET',
     headers:{...(options.body?{'Content-Type':'application/json'}:{}),
-      ...(viewerToken?{'Authorization':'Bearer '+viewerToken}:{})},
+      ...(auth?{'Authorization':'Bearer '+auth}:{})},
     body:options.body?JSON.stringify(options.body):undefined,
     cache:'no-store',credentials:'omit',keepalive:!!options.keepalive,
     signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(8500):undefined
   });
   const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw Error(data.error||'Error HTTP '+response.status);
+  if(!response.ok){
+    const problem=Error(data.error||'Error HTTP '+response.status);
+    problem.status=response.status;
+    throw problem;
+  }
   return data;
 }
-async function sendIce(candidate){
-  if(closed||!candidate||!candidate.candidate)return;
+async function sendIce(candidate,epoch=connectionEpoch){
+  if(closed||epoch!==connectionEpoch||!candidate||!candidate.candidate)return;
   if(iceQueue.length>=128){
     message('ICE saturado: sal y vuelve a entrar para renegociar.');return;
   }
@@ -153,18 +188,24 @@ async function sendIce(candidate){
     candidate:candidate.candidate,mid:candidate.sdpMid||'',
     line:candidate.sdpMLineIndex
   });
-  await flushIce();
+  await flushIce(epoch);
 }
-async function flushIce(){
-  if(iceSending||!remoteReady||closed||!viewerToken)return;
+async function flushIce(epoch=connectionEpoch){
+  if(iceSending||!remoteReady||closed||!viewerToken||epoch!==connectionEpoch)return;
+  const token=viewerToken,queue=iceQueue;
   iceSending=true;
   try{
-    while(iceQueue.length&&!closed&&remoteReady){
-      try{await api('guest/candidate',{method:'POST',body:iceQueue[0]});}
-      catch(e){message('Reintentando candidatos ICE: '+e.message);break;}
-      iceQueue.shift();
+    while(queue.length&&!closed&&remoteReady&&epoch===connectionEpoch){
+      const candidate=queue[0];
+      try{await api('guest/candidate',{method:'POST',body:candidate,authToken:token});}
+      catch(e){
+        if(epoch===connectionEpoch)message('Reintentando candidatos ICE: '+e.message);
+        break;
+      }
+      if(epoch!==connectionEpoch)return;
+      queue.shift();
     }
-  }finally{iceSending=false;}
+  }finally{if(epoch===connectionEpoch)iceSending=false;}
 }
 async function describeRoute(connection){
   try{
@@ -181,34 +222,70 @@ async function describeRoute(connection){
     const viaRelay=!!local&&local.candidateType==='relay';
     message('● DIRECTO CONECTADO · '+(viaRelay?'TURN RELÉ':'WebRTC cifrado'+
       (local?' · '+local.candidateType:' · ruta por confirmar')));
-  }catch{message('● DIRECTO CONECTADO · WebRTC cifrado');}
+  }catch{
+    if(peer===connection&&!closed)message('● DIRECTO CONECTADO · WebRTC cifrado');
+  }
 }
 async function poll(){
-  if(!peer || closed || !viewerToken || pollBusy)return;
+  if(!peer||closed||!viewerToken||pollBusy)return;
+  const epoch=connectionEpoch,connection=peer,token=viewerToken;
+  const current=()=>epoch===connectionEpoch&&peer===connection&&!closed;
   pollBusy=true;
   try{
-    const data=await api('guest/poll');
-    if(data.error){message('El anfitrión rechazó el directo: '+String(data.error));disconnect(false);return;}
+    const data=await api('guest/poll',{authToken:token});
+    if(!current())return;
+    if(data.error){
+      message('Error de negociación del anfitrión: '+String(data.error));
+      disconnect(false,false,true);
+      queueRecovery(3000);
+      return;
+    }
     if(data.answer&&!seenAnswer){
-      await peer.setRemoteDescription({type:'answer',sdp:data.answer});
+      await connection.setRemoteDescription({type:'answer',sdp:data.answer});
+      if(!current())return;
       seenAnswer=true;
-      for(const entry of pending)await peer.addIceCandidate(entry).catch(()=>{});
+      for(const entry of pending){
+        await connection.addIceCandidate(entry).catch(()=>{});
+        if(!current())return;
+      }
       pending=[];
     }
     for(const c of data.candidates||[]){
+      if(!current())return;
       const entry={candidate:atob(c.data),sdpMid:c.mid||null,sdpMLineIndex:c.line};
-      if(seenAnswer)await peer.addIceCandidate(entry).catch(()=>{});
+      if(seenAnswer)await connection.addIceCandidate(entry).catch(()=>{});
       else if(pending.length<128)pending.push(entry);
     }
-    await flushIce();
+    if(current())await flushIce(epoch);
+    // ICE can say connected while no remote video track or decoder ever
+    // arrives. Retry after a long grace; static but visible frames stay intact.
+    if(current()&&connection.connectionState==='connected'&&
+        document.hidden!==true&&missingVideoTooLong()){
+      message('WebRTC conectado sin imagen. Recuperando el receptor…');
+      disconnect(true,false,true);
+      queueRecovery(2500);
+    }
   }catch(e){
-    message('Señalización interrumpida; reintentando: '+e.message);
-  }finally{pollBusy=false;}
+    if(!current())return;
+    message('Señalización interrumpida: '+e.message);
+    if(e.status===403){
+      // Server discarded the peer while Android throttled this background tab.
+      disconnect(false,false,true);
+      queueRecovery(2000);
+    }else if(e.status===404||e.status===410){
+      clearTabPin();
+      disconnect(false,false,false);
+      message('La sala ya no existe. Solicita un enlace nuevo.');
+    }
+  }finally{if(epoch===connectionEpoch)pollBusy=false;}
 }
 async function connect(auto=false){
   if(connecting||(peer&&!closed))return;
+  if(!auto)suppressAutoResume=false;
+  if(auto&&suppressAutoResume)return;
   const epoch=++connectionEpoch;
   connecting=true;
+  let credentialsAccepted=false;
   const pin=element('pin').value.trim();
   if(!/^\d{6}$/.test(pin)){
     message('PIN incorrecto: deben ser seis cifras');connecting=false;return;
@@ -218,12 +295,16 @@ async function connect(auto=false){
   video.muted=!!auto; // Resume silently; sound always needs a user gesture.
   try{
     message('Validando PIN y negociando WebRTC…');
-    const registration=await api('join',{method:'POST',body:{pin}});
+    const registration=await api('join',{method:'POST',
+      body:{pin,resumeToken:storedPeerToken()},authToken:''});
     if(epoch!==connectionEpoch){
       await revokeSessionToken(registration.token);return;
     }
+    credentialsAccepted=true;
     viewerToken=registration.token;
     peerId=registration.peerId;
+    keepTabPin(pin);
+    rememberPeerToken(registration.token);
     // AudioContext is enabled by the deliberate click, and closed at disconnect.
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
     if(AudioContextClass&&!auto){
@@ -232,6 +313,7 @@ async function connect(auto=false){
     }
     const connection=new RTCPeerConnection({iceServers:registration.iceServers||[]});
     peer=connection;
+    peerCreatedAt=Date.now();
     connection.addTransceiver('video',{direction:'recvonly'});
     connection.addTransceiver('audio',{direction:'recvonly'});
     const audio=connection.createDataChannel('cz-internal-pcm',{ordered:false,maxRetransmits:0});
@@ -244,13 +326,15 @@ async function connect(auto=false){
         if(!video.srcObject)video.srcObject=new MediaStream();
         video.srcObject.addTrack(e.track);
       }
-      video.play().catch(()=>message('Pulsa Activar imagen y sonido.'));
+      video.play().catch(()=>{
+        if(peer===connection&&!closed)message('Pulsa Activar imagen y sonido.');
+      });
       updateVideoLayout();
     };
     connection.onicecandidate=e=>{
       if(!e.candidate||peer!==connection)return;
       if(!remoteReady){if(pendingLocal.length<128)pendingLocal.push(e.candidate);}
-      else sendIce(e.candidate);
+      else sendIce(e.candidate,epoch);
     };
     connection.onconnectionstatechange=()=>{
       if(peer!==connection)return;
@@ -262,9 +346,7 @@ async function connect(auto=false){
         message(connection.connectionState==='failed'?
           'La conexión WebRTC falló. Intentando recuperarla…':
           'La red se ha interrumpido. Esperando reconexión…');
-        if(recoveryTimer===null)recoveryTimer=setTimeout(()=>{
-          recoveryTimer=null;maybeRecover();
-        },4200);
+        if(recoveryTimer===null)queueRecovery(4200);
       }
     };
     const pendingLocal=[];
@@ -274,7 +356,7 @@ async function connect(auto=false){
     await api('guest/offer',{method:'POST',body:{sdp:offer.sdp}});
     if(epoch!==connectionEpoch)return;
     remoteReady=true;
-    for(const candidate of pendingLocal)sendIce(candidate);
+    for(const candidate of pendingLocal)sendIce(candidate,epoch);
     element('gate').hidden=true;
     stage.hidden=false;
     element('actions').hidden=false;
@@ -282,31 +364,38 @@ async function connect(auto=false){
       'TURN configurado: se usará si la conexión directa falla.':
       'Solo STUN: algunos tipos de NAT impedirán la conexión; pide TURN al anfitrión.';
     timer=setInterval(poll,750);
-    keepTabPin(pin);
     await poll();
   }catch(e){
     if(epoch===connectionEpoch){
-      clearTabPin(); // A revoked/expired PIN must not endlessly auto-rejoin.
-      message('No se pudo conectar: '+e.message);
-      disconnect(true); // Revoke the allocated guest slot when offer fails.
-      element('join').disabled=false;
+      const invalidPin=!credentialsAccepted&&e.status===403;
+      const roomGone=e.status===404||e.status===410;
+      // Wi-Fi/TURN 429/503 errors are NOT a revoked PIN. Preserve session
+      // access and retry with backoff rather than dropping to a login screen.
+      if(invalidPin||roomGone)clearTabPin();
+      const retry=(auto||credentialsAccepted)&&!invalidPin&&!roomGone&&!!tabPin();
+      disconnect(true,false,retry);
+      message(retry?'No hay señal temporalmente. Recuperando conexión…':
+        'No se pudo conectar: '+e.message);
+      if(retry)queueRecovery(e.status===429?60000:4200);
     }
-  }finally{connecting=false;}
+  }finally{if(epoch===connectionEpoch)connecting=false;}
 }
 function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
   closed=true;
-  if(forget)clearTabPin();
+  connecting=false;
+  if(forget){suppressAutoResume=true;clearTabPin();}
   if(recoveryTimer!==null){clearTimeout(recoveryTimer);recoveryTimer=null;}
   if(timer!==null){clearInterval(timer);timer=null;}
   if(peer){try{peer.close()}catch{}peer=null;}
   if(audioCtx){try{audioCtx.close()}catch{}audioCtx=null;audioAt=0;}
   video.pause();video.srcObject=null;
   updateVideoLayout();
-  const leaving=send&&viewerToken?
-    api('guest/leave',{method:'POST',body:{},keepalive:true}).catch(()=>{}):
-    Promise.resolve();
+  const oldToken=viewerToken;
   viewerToken='';peerId='';remoteReady=false;pending=[];seenAnswer=false;
+  // Never delay the user's UI by waiting for an unreachable network. An
+  // authenticated resumeToken lets the server reclaim the old slot on retry.
+  const leaving=send?revokeSessionToken(oldToken):Promise.resolve();
   iceQueue=[];iceSending=false;pollBusy=false;
   element('join').disabled=false;
   if(!preserveScreen){

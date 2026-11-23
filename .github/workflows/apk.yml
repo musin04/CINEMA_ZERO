@@ -110,7 +110,9 @@ jobs:
       - name: Guard early Android crashes and late service restarts
         run: node tests/startup-guard-contract.test.cjs
       - name: Preserve task and LIVE across app background and tab reload
-        run: node tests/background-resume-contract.test.cjs
+        run: |
+          node tests/background-resume-contract.test.cjs
+          node tests/deep-lifecycle-contract.test.cjs
       - name: Verify beginner-first onboarding and live recovery
         run: node tests/beginner-flow-contract.test.cjs
       - name: Validate APK distribution and size safeguards
@@ -131,6 +133,7 @@ jobs:
           node remote/test/integration.test.mjs
           node remote/test/cloudflare.test.mjs
           node remote/test/viewer.test.mjs
+          node remote/test/viewer-resilience.test.mjs
       - name: Validate optional VPS Docker deployment syntax
         shell: bash
         run: |
@@ -171,8 +174,8 @@ jobs:
           APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
           for apk in "$UNIVERSAL" "$ARM64" "$ARM32"; do
             "$APKSIGNER" verify "$apk"
-            "$AAPT" dump badging "$apk" | grep -q "versionCode='43'"
-            "$AAPT" dump badging "$apk" | grep -q "versionName='3.2.9'"
+            "$AAPT" dump badging "$apk" | grep -q "versionCode='44'"
+            "$AAPT" dump badging "$apk" | grep -q "versionName='3.2.10'"
           done
           arm64_archs="$(unzip -Z -1 "$ARM64" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
           arm32_archs="$(unzip -Z -1 "$ARM32" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"

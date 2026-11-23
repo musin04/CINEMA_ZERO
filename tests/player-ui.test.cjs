@@ -87,7 +87,7 @@ function makeMock(format, options={}) {
   activeElement:{tagName:'BODY'},fullscreenEnabled:false,fullscreenElement:null,
   exitFullscreen(){this.fullscreenElement=null;return Promise.resolve()}
  };
- const saved=new Map();
+ const saved=options.sessionData||new Map();
  const window={
   location:{origin:'http://192.168.43.1:8765',host:'192.168.43.1:8765',pathname:'/room/testroom',
    hash:options.noPin?'':(options.owner===false?'#pin=123456':'#pin=123456&owner=secretowner')+
@@ -804,6 +804,36 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(reboot.rtcPeers.length,2,'new host projection opens a new receiver without refreshing');
  assert(reboot.livePosts.filter(p=>p.action==='offer').length>=2,
   'receiver negotiates a fresh SDP offer after host restart');
+ // Full reload reconstructs JS/SDP; this must restore an owner receiver.
+ const ownerStorage=new Map();
+ const ownerBefore=makeMock('mp4',{live:true,liveWebRTC:true,owner:true,sessionData:ownerStorage});
+ await tick();await tick();
+ assert.equal(ownerBefore.rtcPeers.length,0,
+  'owner should not be forced to LIVE from the main player');
+ ownerBefore.element('czTabLive').onclick();
+ await ownerBefore.refreshLiveStatus();await tick();await tick();
+ assert.equal(ownerBefore.rtcPeers.length,1,
+  'host selecting LIVE must automatically create a receiver');
+ ownerBefore.windowListen.pagehide();
+ assert.equal(ownerBefore.rtcPeers[0].connectionState,'closed',
+  'refresh cleans up only the previous tab receiver');
+ const ownerAfter=makeMock('mp4',{live:true,liveWebRTC:true,owner:true,sessionData:ownerStorage});
+ await tick();await tick();await ownerAfter.refreshLiveStatus();await tick();await tick();
+ assert.equal(ownerAfter.rtcPeers.length,1,
+  'full owner refresh reestablishes WebRTC without pressing Live again');
+ assert(ownerAfter.livePosts.some(p=>p.action==='offer'),
+  'refreshed host must send new SDP offer');
+ ownerAfter.windowListen.pagehide();
+ ownerAfter.windowListen.pageshow({persisted:true});
+ await tick();await tick();await ownerAfter.refreshLiveStatus();await tick();await tick();
+ assert.equal(ownerAfter.rtcPeers.length,2,
+  'BFCache restore must establish fresh receiver after pagehide');
+ // Manual opt-out is not refresh and must prevent unwanted auto-join.
+ ownerAfter.element('liveLeave').onclick();await tick();
+ ownerAfter.windowListen.pageshow({persisted:true});await tick();await tick();
+ await ownerAfter.refreshLiveStatus();await tick();
+ assert.equal(ownerAfter.rtcPeers.length,2,
+  'explicit Leave must never silently reopen the stream');
  const admin=makeMock('mp4',{websocket:true});
  await tick();await tick();
  const adminData={...admin.getShared(),revision:12,

@@ -110,8 +110,17 @@ await oldPoll;
 assert.equal(newPeer.remoteSets,1,'old poll overwrote the newer SDP');
 assert.equal(newPeer.iceAdded||0,0,'old poll polluted newer ICE candidates');
 
+// WebRTC can report ICE-connected while no video track/decoder ever arrived.
+newPeer.connectionState='connected';
+vm.runInContext('peerCreatedAt=Date.now()-30000;video.srcObject=null;',context);
+await vm.runInContext('poll()',context);
+await flush();
+assert.equal(vm.runInContext('peer',context),null,
+  'ICE connected without actual video should be recovered after grace period');
+assert(pendingTimers.size>0,'missing video did not schedule a bounded retry');
+
 // Explicit exit must win even against a pending auto-resume microtask.
-vm.runInContext("peer.connectionState='failed';lastRecoveryAt=0;maybeRecover()",context);
+vm.runInContext('lastRecoveryAt=0;maybeRecover()',context);
 elements.get('disconnect').listeners.get('click')();
 await flush();
 assert.equal(joinAttempts,3,'a delayed automatic recovery reopened an explicitly closed tab');

@@ -31,7 +31,13 @@ function maybeRecover(){
   const pin=tabPin();
   if(!pin)return;
   const now=Date.now();
-  if(peer&&now-lastRecoveryAt<12000)return; // Protect the /join rate limit.
+  if(peer&&now-lastRecoveryAt<12000){
+    // Retry once the budget allows instead of getting stuck on a failed peer.
+    if(recoveryTimer===null)recoveryTimer=setTimeout(()=>{
+      recoveryTimer=null;maybeRecover();
+    },12000-(now-lastRecoveryAt));
+    return;
+  }
   lastRecoveryAt=now;recovering=true;
   Promise.resolve().then(async()=>{
     if(peer)await disconnect(true,false,true);
@@ -315,6 +321,9 @@ else if(restoredPin)element('pin').value=restoredPin;
 history.replaceState(null,'',location.pathname);
 element('join').addEventListener('click',()=>connect(false));
 if(restoredPin&&element('pin').value===restoredPin){
+  // Display the receiver immediately instead of flashing the PIN / logo UI
+  // on refresh; a failed authentication will return to the form.
+  element('gate').hidden=true;stage.hidden=false;element('actions').hidden=false;
   message('Recuperando esta pestaña…');
   connect(true);
 }
@@ -367,4 +376,4 @@ element('activate').addEventListener('click',async()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeRecover();});
 addEventListener('focus',()=>maybeRecover());
 addEventListener('pageshow',event=>{if(event&&event.persisted)maybeRecover();});
-addEventListener('pagehide',()=>disconnect());
+addEventListener('pagehide',()=>disconnect(true,false,true));

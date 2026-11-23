@@ -26,7 +26,7 @@ for(const id of ['pin','join','disconnect','reconnect','activate','status','vide
 }
 elements.get('pin').value='123456';
 const callbacks={};
-let candidatePosts=0,successfulCandidates=0,leavePosts=0,interval=null;
+let candidatePosts=0,successfulCandidates=0,leavePosts=0,joinPosts=0,interval=null;
 let instance;
 const tabMemory=new Map();
 const sessionStorage={
@@ -60,10 +60,10 @@ async function fetchMock(url,opts={}){
   const endpoint=String(url).split('/api/rooms/').pop();
   const method=opts.method||'GET';
   const ok=data=>({ok:true,status:200,json:async()=>data});
-  if(endpoint.endsWith('/join'))return ok({
+  if(endpoint.endsWith('/join')){joinPosts++;return ok({
     token:'a'.repeat(64),peerId:'r'+('b'.repeat(24)),iceServers:[],
     turnConfigured:true
-  });
+  });}
   if(endpoint.endsWith('/guest/offer'))return ok({ok:true});
   if(endpoint.endsWith('/guest/candidate')){
     candidatePosts++;
@@ -164,6 +164,7 @@ await new Promise(resolve=>setImmediate(resolve));
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(elements.get('stage').hidden,false,'BFCache return must restore LIVE');
 assert.equal(elements.get('gate').hidden,true,'return must not flash the login form');
+assert.equal(joinPosts,2,'one new authorized WebRTC join expected after BFCache');
 assert.equal(elements.get('video').muted,true,'automatic recovery must start muted');
 await elements.get('activate').listeners.get('click')();
 assert.equal(elements.get('video').muted,false,'sound requires a deliberate gesture');

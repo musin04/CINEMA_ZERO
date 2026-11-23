@@ -2083,7 +2083,11 @@ async function joinLive(automatic=false){
  const id=livePeerId;
  let pc;
  try{pc=new window.RTCPeerConnection({iceServers:[]})}
- catch(e){liveJoining=false;liveState('WebRTC no disponible en este receptor: '+String(e.message||e));return}
+ catch(e){
+  liveJoining=false;
+  scheduleLiveRetry('WebRTC no disponible en este receptor: '+String(e.message||e));
+  return;
+ }
  livePc=pc;
  let videoFrameWatcherStarted=false;
  const current=()=>liveGeneration===attempt&&livePc===pc&&livePeerId===id;
@@ -2092,13 +2096,21 @@ async function joinLive(automatic=false){
  liveFrame.classList.remove('cover');el('liveFit').textContent='▣ Rellenar (recorta)';
  el('liveJoin').textContent='🔊 Activar sonido';
  el('liveLeave').hidden=false;liveState('Negociando conexión local…');
- pc.addTransceiver('video',{direction:'recvonly'});
- pc.addTransceiver('audio',{direction:'recvonly'});
- if(typeof pc.createDataChannel==='function'){
+ try{
+  pc.addTransceiver('video',{direction:'recvonly'});
+ }catch(e){
+  leaveLive(false);
+  scheduleLiveRetry('El navegador no pudo preparar el vídeo. Reintentando conexión…');
+  return;
+ }
+ // Audio and the experimental PCM channel are optional. A browser rejecting
+ // them must not make the VIDEO receiver disappear on refresh.
+ try{pc.addTransceiver('audio',{direction:'recvonly'})}catch(e){}
+ if(typeof pc.createDataChannel==='function')try{
   const pcm=pc.createDataChannel('cz-internal-pcm',{ordered:false,maxRetransmits:0});
   pcm.binaryType='arraybuffer';
   pcm.onmessage=event=>{if(current())playLiveInternalPcm(event.data)};
- }
+ }catch(e){}
  pc.ontrack=event=>{
   if(!current())return;
   if(event.streams&&event.streams[0])liveVideo.srcObject=event.streams[0];
@@ -2177,8 +2189,7 @@ async function joinLive(automatic=false){
  }catch(e){
   if(current()){
    leaveLive(true);
-   liveAutoRetryAt=Date.now()+1200;
-   liveState('No se pudo recibir la pantalla: '+String(e.message||e)+'. Comprueba Wi-Fi y pulsa Reconectar.');
+   scheduleLiveRetry('No se pudo recibir la pantalla: '+String(e.message||e)+'. Reintentando por Wi-Fi.',1200);
   }
  }finally{if(current())liveJoining=false}
 }

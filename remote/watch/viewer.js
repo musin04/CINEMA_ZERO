@@ -262,6 +262,7 @@ async function connect(auto=false){
   if(connecting||(peer&&!closed))return;
   const epoch=++connectionEpoch;
   connecting=true;
+  let credentialsAccepted=false;
   const pin=element('pin').value.trim();
   if(!/^\d{6}$/.test(pin)){
     message('PIN incorrecto: deben ser seis cifras');connecting=false;return;
@@ -271,12 +272,16 @@ async function connect(auto=false){
   video.muted=!!auto; // Resume silently; sound always needs a user gesture.
   try{
     message('Validando PIN y negociando WebRTC…');
-    const registration=await api('join',{method:'POST',body:{pin}});
+    const registration=await api('join',{method:'POST',
+      body:{pin,resumeToken:storedPeerToken()},authToken:''});
     if(epoch!==connectionEpoch){
       await revokeSessionToken(registration.token);return;
     }
+    credentialsAccepted=true;
     viewerToken=registration.token;
     peerId=registration.peerId;
+    keepTabPin(pin);
+    rememberPeerToken(registration.token);
     // AudioContext is enabled by the deliberate click, and closed at disconnect.
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
     if(AudioContextClass&&!auto){
@@ -285,6 +290,7 @@ async function connect(auto=false){
     }
     const connection=new RTCPeerConnection({iceServers:registration.iceServers||[]});
     peer=connection;
+    peerCreatedAt=Date.now();
     connection.addTransceiver('video',{direction:'recvonly'});
     connection.addTransceiver('audio',{direction:'recvonly'});
     const audio=connection.createDataChannel('cz-internal-pcm',{ordered:false,maxRetransmits:0});
@@ -303,7 +309,7 @@ async function connect(auto=false){
     connection.onicecandidate=e=>{
       if(!e.candidate||peer!==connection)return;
       if(!remoteReady){if(pendingLocal.length<128)pendingLocal.push(e.candidate);}
-      else sendIce(e.candidate);
+      else sendIce(e.candidate,epoch);
     };
     connection.onconnectionstatechange=()=>{
       if(peer!==connection)return;
@@ -315,9 +321,7 @@ async function connect(auto=false){
         message(connection.connectionState==='failed'?
           'La conexión WebRTC falló. Intentando recuperarla…':
           'La red se ha interrumpido. Esperando reconexión…');
-        if(recoveryTimer===null)recoveryTimer=setTimeout(()=>{
-          recoveryTimer=null;maybeRecover();
-        },4200);
+        if(recoveryTimer===null)queueRecovery(4200);
       }
     };
     const pendingLocal=[];
@@ -327,7 +331,7 @@ async function connect(auto=false){
     await api('guest/offer',{method:'POST',body:{sdp:offer.sdp}});
     if(epoch!==connectionEpoch)return;
     remoteReady=true;
-    for(const candidate of pendingLocal)sendIce(candidate);
+    for(const candidate of pendingLocal)sendIce(candidate,epoch);
     element('gate').hidden=true;
     stage.hidden=false;
     element('actions').hidden=false;
@@ -335,20 +339,26 @@ async function connect(auto=false){
       'TURN configurado: se usará si la conexión directa falla.':
       'Solo STUN: algunos tipos de NAT impedirán la conexión; pide TURN al anfitrión.';
     timer=setInterval(poll,750);
-    keepTabPin(pin);
     await poll();
   }catch(e){
     if(epoch===connectionEpoch){
-      clearTabPin(); // A revoked/expired PIN must not endlessly auto-rejoin.
-      message('No se pudo conectar: '+e.message);
-      disconnect(true); // Revoke the allocated guest slot when offer fails.
-      element('join').disabled=false;
+      const invalidPin=!credentialsAccepted&&e.status===403;
+      const roomGone=e.status===404||e.status===410;
+      // Wi-Fi/TURN 429/503 errors are NOT a revoked PIN. Preserve session
+      // access and retry with backoff rather than dropping to a login screen.
+      if(invalidPin||roomGone)clearTabPin();
+      const retry=(auto||credentialsAccepted)&&!invalidPin&&!roomGone&&!!tabPin();
+      disconnect(true,false,retry);
+      message(retry?'No hay señal temporalmente. Recuperando conexión…':
+        'No se pudo conectar: '+e.message);
+      if(retry)queueRecovery(e.status===429?60000:4200);
     }
-  }finally{connecting=false;}
+  }finally{if(epoch===connectionEpoch)connecting=false;}
 }
 function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
   closed=true;
+  connecting=false;
   if(forget)clearTabPin();
   if(recoveryTimer!==null){clearTimeout(recoveryTimer);recoveryTimer=null;}
   if(timer!==null){clearInterval(timer);timer=null;}
@@ -356,10 +366,11 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   if(audioCtx){try{audioCtx.close()}catch{}audioCtx=null;audioAt=0;}
   video.pause();video.srcObject=null;
   updateVideoLayout();
-  const leaving=send&&viewerToken?
-    api('guest/leave',{method:'POST',body:{},keepalive:true}).catch(()=>{}):
-    Promise.resolve();
+  const oldToken=viewerToken;
   viewerToken='';peerId='';remoteReady=false;pending=[];seenAnswer=false;
+  // Never delay the user's UI by waiting for an unreachable network. An
+  // authenticated resumeToken lets the server reclaim the old slot on retry.
+  const leaving=send?revokeSessionToken(oldToken):Promise.resolve();
   iceQueue=[];iceSending=false;pollBusy=false;
   element('join').disabled=false;
   if(!preserveScreen){

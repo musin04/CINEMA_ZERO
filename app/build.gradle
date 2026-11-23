@@ -47,8 +47,8 @@ android {
         applicationId 'es.cinemazero'
         minSdk 26
         targetSdk 36
-        versionCode 43
-        versionName '3.2.9'
+        versionCode 44
+        versionName '3.2.10'
     }
 
     buildTypes {

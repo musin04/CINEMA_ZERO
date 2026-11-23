@@ -75,7 +75,7 @@ try{
   const events=await call('GET',prefix+'/host/events?since=0',made.data.ownerToken);
   assert.deepEqual(events.data.peers,[joined.data.peerId],'failed TURN must not consume a slot');
   // The socket IP, not a forged forwarding header, must determine throttling by default.
-  for(let i=0;i<4;i++){
+  for(let i=0;i<6;i++){
     await call('POST',prefix+'/join',null,{pin:'000bad'},
       {'X-Forwarded-For':'198.51.100.'+(i+1)});
   }

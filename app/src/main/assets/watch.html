@@ -1361,6 +1361,13 @@ let liveGeneration=0,liveLeavePending=Promise.resolve(),liveReconnectTimer=null;
 let liveStatusBusy=false,liveSessionId='';
 let lastLiveProbe=0,liveInfo=null,liveRtcStats='—';
 let liveWasActive=false,liveAutoOpened=false,liveAutoAttempts=0,liveAutoRetryAt=0,liveJoining=false;
+// Back off rather than permanently abandon LIVE after three failed attempts.
+function scheduleLiveRetry(message,minimumMs=0){
+ if(liveOptedOut)return;
+ liveAutoRetryAt=Date.now()+Math.max(minimumMs,
+  Math.min(20000,Math.round(900*Math.pow(1.7,Math.min(7,liveAutoAttempts)))));
+ if(message)liveState(message);
+}
 let liveOptedOut=saved('cz_live_optout_'+token)==='1',liveJoinStartedAt=0,liveReceivedFirstFrame=false,liveMissingFrameWarned=false;
 let liveLastFrameAt=0,liveLastFrameTimeout=16000;
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
@@ -1946,16 +1953,15 @@ async function refreshLiveStatus(){
   }
   // Monitor every decoded frame: ICE and one initial picture cannot prove
   // the stream still advances after rotation or resuming the app.
-  if(livePc&&liveJoinStartedAt&&!liveJoining&&
+  if(livePc&&liveJoinStartedAt&&!liveJoining&&document.hidden!==true&&
      ((!liveReceivedFirstFrame&&Date.now()-liveJoinStartedAt>10000)||
       (liveReceivedFirstFrame&&liveLastFrameAt>0&&
        Date.now()-liveLastFrameAt>liveLastFrameTimeout&&
        (livePc.connectionState==='failed'||livePc.connectionState==='disconnected'||
         (liveVideo.readyState!==undefined&&liveVideo.readyState<2))))){
-   if(liveAutoAttempts<3&&!liveOptedOut){
+   if(!liveOptedOut){
     leaveLive(true);
-    liveAutoRetryAt=Date.now()+1600;
-    liveState('No llegan fotogramas nuevos. Reconectando vídeo sin cerrar la sala…');
+    scheduleLiveRetry('No llegan fotogramas nuevos. Reconectando vídeo sin cerrar la sala…',1600);
    }else if(!liveMissingFrameWarned){
     liveMissingFrameWarned=true;
     liveState('No llegan imágenes nuevas. Pulsa Reconectar; si persiste, el anfitrión puede detener solo LIVE y volver a compartir sin cerrar la sala.');
@@ -1963,9 +1969,10 @@ async function refreshLiveStatus(){
   }
   // Receive-only, muted autoplay can paint the first frames without a tap.
   // Unmuting is always a deliberate action by this receiver.
-  if(!isHost&&!liveOptedOut&&currentScreen==='live'&&!livePc&&!liveJoining&&
-     liveAutoAttempts<3&&Date.now()>=liveAutoRetryAt){
-   liveAutoAttempts++;
+  if(!liveOptedOut&&currentScreen==='live'&&!livePc&&!liveJoining&&
+     document.hidden!==true&&Date.now()>=liveAutoRetryAt){
+   // Receiver only: retain the running host MediaProjection.
+   liveAutoAttempts=Math.min(8,liveAutoAttempts+1);
    joinLive(true);
   }
   el('liveInfo').textContent=(info.width||'—')+' × '+(info.height||'—')+
@@ -1995,7 +2002,7 @@ async function pollLive(){
   if(response.status===403||response.status===409){
    if(current()){
     leaveLive(false);
-    liveAutoRetryAt=Date.now()+900;
+    scheduleLiveRetry('El anfitrión cambió la emisión. Recuperando la conexión…',900);
     liveState('El anfitrión cambió la emisión. Recuperando la conexión…');
    }
    return;
@@ -2006,8 +2013,7 @@ async function pollLive(){
   if(!data.active||data.missing){
    leaveLive(true);
    if(data.active&&!liveOptedOut){
-    liveAutoRetryAt=Date.now()+900;
-    liveState('Recuperando la conexión del directo…');
+    scheduleLiveRetry('Recuperando la conexión del directo…',900);
    }else liveState('El directo terminó. Vuelve a entrar cuando el anfitrión comparta pantalla.');
    return;
   }
@@ -2077,7 +2083,11 @@ async function joinLive(automatic=false){
  const id=livePeerId;
  let pc;
  try{pc=new window.RTCPeerConnection({iceServers:[]})}
- catch(e){liveJoining=false;liveState('WebRTC no disponible en este receptor: '+String(e.message||e));return}
+ catch(e){
+  liveJoining=false;
+  scheduleLiveRetry('WebRTC no disponible en este receptor: '+String(e.message||e));
+  return;
+ }
  livePc=pc;
  let videoFrameWatcherStarted=false;
  const current=()=>liveGeneration===attempt&&livePc===pc&&livePeerId===id;
@@ -2086,13 +2096,21 @@ async function joinLive(automatic=false){
  liveFrame.classList.remove('cover');el('liveFit').textContent='▣ Rellenar (recorta)';
  el('liveJoin').textContent='🔊 Activar sonido';
  el('liveLeave').hidden=false;liveState('Negociando conexión local…');
- pc.addTransceiver('video',{direction:'recvonly'});
- pc.addTransceiver('audio',{direction:'recvonly'});
- if(typeof pc.createDataChannel==='function'){
+ try{
+  pc.addTransceiver('video',{direction:'recvonly'});
+ }catch(e){
+  leaveLive(false);
+  scheduleLiveRetry('El navegador no pudo preparar el vídeo. Reintentando conexión…');
+  return;
+ }
+ // Audio and the experimental PCM channel are optional. A browser rejecting
+ // them must not make the VIDEO receiver disappear on refresh.
+ try{pc.addTransceiver('audio',{direction:'recvonly'})}catch(e){}
+ if(typeof pc.createDataChannel==='function')try{
   const pcm=pc.createDataChannel('cz-internal-pcm',{ordered:false,maxRetransmits:0});
   pcm.binaryType='arraybuffer';
   pcm.onmessage=event=>{if(current())playLiveInternalPcm(event.data)};
- }
+ }catch(e){}
  pc.ontrack=event=>{
   if(!current())return;
   if(event.streams&&event.streams[0])liveVideo.srcObject=event.streams[0];
@@ -2114,6 +2132,7 @@ async function joinLive(automatic=false){
      if(meta&&meta.presentedFrames>0){
       const first=!liveReceivedFirstFrame;
       liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
+      liveAutoAttempts=0;liveAutoRetryAt=0;
       liveLastFrameAt=Date.now();
       if(first)liveState(liveVideo.muted?'● Pantalla visible. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
      }
@@ -2136,15 +2155,17 @@ async function joinLive(automatic=false){
   }
   if(state==='failed'||state==='disconnected')
    liveState('No llega la imagen: comprueba la misma Wi-Fi, el aislamiento de dispositivos y pulsa Reconectar.');
-  if(state==='failed'&&automatic&&liveAutoAttempts<3&&liveReconnectTimer===null)
+  if((state==='failed'||state==='disconnected')&&!liveOptedOut&&liveReconnectTimer===null)
    liveReconnectTimer=setTimeout(()=>{
     liveReconnectTimer=null;
-    if(current()){
+    if(current()&&['failed','disconnected'].includes(pc.connectionState)){
      leaveLive(true);
-     liveAutoRetryAt=Date.now()+1000;
-     liveState('Recuperando la conexión de pantalla…');
+     scheduleLiveRetry('Recuperando la conexión de pantalla…',1000);
     }
-   },900);
+   },state==='disconnected'?3000:900);
+  if(state==='connected'&&liveReconnectTimer!==null){
+   clearTimeout(liveReconnectTimer);liveReconnectTimer=null;
+  }
  };
  try{
   // Release the previous receiver before opening a replacement; cap LAN wait.
@@ -2154,7 +2175,15 @@ async function joinLive(automatic=false){
   if(!current())return;
   await pc.setLocalDescription(offer);
   if(!current())return;
-  await livePost({action:'offer',id,data:btoa(offer.sdp)});
+  // A reload may lose the old tab's keepalive "leave" request. Ask the host
+  // to reclaim ONLY this tab's previous viewer slot before allocating a new
+  // WebRTC peer. Never revoke the running MediaProjection or another PIN session.
+  const previous=saved('cz_live_peer_'+token);
+  const offerData={action:'offer',id,data:btoa(offer.sdp)};
+  if(/^[a-zA-Z0-9_-]{16,64}$/.test(previous)&&previous!==id)
+   offerData.previous=previous;
+  await livePost(offerData);
+  remember('cz_live_peer_'+token,id);
   if(!current()){
    // A late host reply must not resurrect a session after the guest left.
    livePost({action:'leave',id},true).catch(()=>{});
@@ -2168,8 +2197,7 @@ async function joinLive(automatic=false){
  }catch(e){
   if(current()){
    leaveLive(true);
-   liveAutoRetryAt=Date.now()+1200;
-   liveState('No se pudo recibir la pantalla: '+String(e.message||e)+'. Comprueba Wi-Fi y pulsa Reconectar.');
+   scheduleLiveRetry('No se pudo recibir la pantalla: '+String(e.message||e)+'. Reintentando por Wi-Fi.',1200);
   }
  }finally{if(current())liveJoining=false}
 }
@@ -2215,6 +2243,7 @@ liveVideo.ontimeupdate=()=>{
 liveVideo.onloadeddata=()=>{
  if(livePc&&liveVideo.videoWidth>0){
   liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
+  liveAutoAttempts=0;liveAutoRetryAt=0;
   liveLastFrameAt=Date.now();
   liveState(liveVideo.muted?'● Imagen recibida. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
   updateLiveLayout();
@@ -2224,7 +2253,7 @@ el('liveJoin').onclick=()=>{
  liveOptedOut=false;remember('cz_live_optout_'+token,'0');liveAutoAttempts=0;liveAutoRetryAt=0;
  return joinLive(false);
 };
-el('liveLeave').onclick=()=>{liveOptedOut=true;remember('cz_live_optout_'+token,'1');leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
+el('liveLeave').onclick=()=>{liveOptedOut=true;remember('cz_live_optout_'+token,'1');remember('cz_live_peer_'+token,'');leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
 async function sampleRtcStats(){
  if(!diagOpen||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
  rtcStatsBusy=true;rtcSampleAt=Date.now();
@@ -3130,16 +3159,23 @@ document.addEventListener('keydown',event=>{
   else cinemaShowControls();
  }
 });
-window.addEventListener('focus',()=>{poll(true);openRealtime()});
+window.addEventListener('focus',()=>{
+ poll(true);openRealtime();
+ if(roomAuthorized)refreshLiveStatus();
+});
 window.addEventListener('pageshow',event=>{
  // Back/forward cache restores JS state, not a valid WebRTC peer or decoder.
  if(!event||!event.persisted)return;
+ // BFCache may retain WebRTC state after Android disposed the decoder.
+ if(livePc)leaveLive(false);
+ liveAutoRetryAt=0;
  if(roomAuthorized){
   openRealtime();poll(true);refreshLiveStatus();
   if(playerInitialized&&(format==='hls'||format==='dash'))initialize();
  }else if(joinPin)enterPrivateRoom(joinPin);
 });
 window.addEventListener('pagehide',()=>{
+ // Release only this receiver; do NOT set the user's opt-out on refresh.
  leaveLive();
  if(hls){hls.destroy();hls=null}
  if(dash){try{dash.reset()}catch(e){}dash=null}

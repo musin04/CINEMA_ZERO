@@ -305,6 +305,24 @@ public final class RoomHttpServer implements AutoCloseable {
                             String sdp=decodeLive(data,10000);
                             if(!sdp.contains("v=0")||!sdp.contains("m=video"))
                                 throw new IllegalArgumentException("SDP inválido");
+                            // Browser refresh can lose its final keepalive
+                            // "leave" request and strand one of four RTC viewer slots.
+                            // A new page presents its prior tab-specific receiver ID.
+                            // Reclaim it ONLY if it belongs to this authenticated PIN
+                            // cookie; a guessed ID from another guest must stay intact.
+                            String previous=form.get("previous");
+                            if(previous!=null&&!previous.isEmpty()&&!previous.equals(id)){
+                                if(!validLiveId(previous))
+                                    throw new IllegalArgumentException("Receptor anterior inválido");
+                                try{
+                                    room.access.requireLivePeer(headers.get("cookie"),previous);
+                                    room.access.removeLivePeer(headers.get("cookie"),previous);
+                                    bridge.leave(previous);
+                                }catch(SecurityException staleOrForeign){
+                                    // The previous page may have cleaned up already.
+                                    // Never expose peer ownership or remove another user.
+                                }
+                            }
                             String recycled=room.access.bindLivePeer(headers.get("cookie"),id);
                             try{
                                 if(recycled!=null)bridge.leave(recycled);

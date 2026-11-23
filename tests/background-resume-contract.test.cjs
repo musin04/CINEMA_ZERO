@@ -9,7 +9,7 @@ const browser=read('remote/watch/viewer.js');
 
 const back=main.slice(main.indexOf('@Override public void onBackPressed()'),
   main.indexOf('private void openNavigationMenu('));
-assert.match(back,/moveTaskToBack\(true\)/);
+assert.match(back,/moveTaskToBack\(false\)/);
 assert.match(main,/platformBackCallback=this::handleCinemaBack/);
 assert.match(main,/registerOnBackInvokedCallback/);
 assert.match(main,/unregisterOnBackInvokedCallback/);

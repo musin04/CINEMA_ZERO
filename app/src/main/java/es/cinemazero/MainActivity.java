@@ -118,6 +118,8 @@ public final class MainActivity extends Activity {
     private TextView[] sessionTabs,sourcePickerTabs;
     private int sourcePickerMode=0;
     private int currentTab=0,currentSessionStep=0;
+    // Android 13+ predictive-back must reuse the same navigation as the Back key.
+    private android.window.OnBackInvokedCallback platformBackCallback;
     private static final String[] MAIN_AREAS={"Inicio","Salas","Compartir","Ajustes"};
 
     private ImageView qrView;
@@ -224,6 +226,11 @@ public final class MainActivity extends Activity {
         }
         // Sharing runs in a foreground service; keeping the display awake wastes battery.
         createUi();
+        if(Build.VERSION.SDK_INT>=33){
+            platformBackCallback=this::handleCinemaBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,platformBackCallback);
+        }
         acceptSharedYouTube(getIntent());
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -796,13 +803,14 @@ public final class MainActivity extends Activity {
         if(lp.bottomMargin==0)lp.bottomMargin=dp(8);
         target.addView(control,lp);
     }
-    @Override public void onBackPressed(){
+    @Override public void onBackPressed(){handleCinemaBack();}
+    private void handleCinemaBack(){
         if(currentTab==3&&currentOptionsCategory>=0){showOptionsCategory(-1);return;}
         if(currentTab==1&&currentSessionStep>0){showSessionStep(currentSessionStep-1);return;}
         if(currentTab!=0){showTab(0);return;}
-        // Back on Inicio backgrounds the existing task rather than finishing.
-        // Opening CINEMA ZERO again must retain its Activity, UI and LIVE service.
-        if(!moveTaskToBack(true))super.onBackPressed();
+        // Back on Inicio backgrounds the task. Android's root Activity survives
+        // reentry without replaying its launch UI or stopping a foreground LIVE.
+        if(!moveTaskToBack(true))finish();
     }
     private void openNavigationMenu(View anchor){
         PopupMenu menu=new PopupMenu(this,anchor);
@@ -2445,6 +2453,10 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        if(Build.VERSION.SDK_INT>=33&&platformBackCallback!=null){
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(platformBackCallback);
+            platformBackCallback=null;
+        }
         cancelVideoConversion();
         ui.removeCallbacks(conversionProgress);
         fileCopy.shutdownNow();qrEncoder.shutdownNow();connectionProbe.shutdownNow();

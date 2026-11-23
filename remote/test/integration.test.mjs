@@ -112,6 +112,43 @@ try{
     'host close failed');
   check((await call('GET',prefix+'/host/events?since=0',ownerToken)).status===404,
     'deleted room still active');
+
+  // Four phones behind ONE router need repeated valid refresh/rejoin without
+  // a shared-IP PIN lockout or a phantom fifth viewer.
+  const recover=await call('POST','/api/rooms',admin,{});
+  check(recover.status===201,'could not create independent recovery test room');
+  const rp='/api/rooms/'+recover.data.room;
+  const slots=[];
+  for(let i=0;i<4;i++){
+    const result=await call('POST',rp+'/join',null,{pin:recover.data.pin});
+    check(result.status===200,'valid viewer failed to fill test room');
+    slots.push(result.data);
+  }
+  check((await call('POST',rp+'/join',null,{pin:recover.data.pin,
+    resumeToken:'f'.repeat(64)})).status===409,
+    'an unowned resume token bypassed the four-viewer cap');
+  let latest=slots[0];
+  for(let i=0;i<12;i++){
+    const oldToken=latest.token;
+    const renewed=await call('POST',rp+'/join',null,{
+      pin:recover.data.pin,resumeToken:oldToken});
+    check(renewed.status===200,
+      'rejoin '+i+' rejected: one-IP limit or stale peer slot was not reclaimed');
+    latest=renewed.data;
+    check((await call('GET',rp+'/guest/poll',oldToken)).status===403,
+      'a replaced remote session token remains authorized');
+  }
+  check((await call('GET',rp+'/guest/poll',latest.token)).status===200,
+    'the newest rejoin token was not authorized');
+  check((await call('POST',rp+'/join',null,{pin:recover.data.pin})).status===409,
+    'valid rejoin exceeded the exact four viewer capacity');
+  for(let i=0;i<6;i++)
+    check((await call('POST',rp+'/join',null,{pin:'99999x'})).status===403,
+      'invalid PIN '+i+' did not fail with 403');
+  check((await call('POST',rp+'/join',null,{pin:'99999x'})).status===429,
+    'brute-force PIN retries were not throttled independently');
+  check((await call('DELETE',rp+'/host',recover.data.ownerToken)).status===200,
+    'independent test room was not released');
   console.log('PASS CINEMA ZERO remote broker '+assertions+' contract checks');
 }finally{
   await new Promise(resolve=>server.close(resolve));

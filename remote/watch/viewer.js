@@ -33,6 +33,10 @@ async function revokeSessionToken(token){
   try{await fetch(base+'/guest/leave',{method:'POST',headers:{Authorization:'Bearer '+token},
     cache:'no-store',credentials:'omit',keepalive:true});}catch{}
 }
+function queueRecovery(delay=4200){
+  if(recoveryTimer!==null)clearTimeout(recoveryTimer);
+  recoveryTimer=setTimeout(()=>{recoveryTimer=null;maybeRecover();},delay);
+}
 function maybeRecover(){
   if(document.hidden===true||connecting||recovering)return;
   const now=Date.now();
@@ -210,26 +214,49 @@ async function describeRoute(connection){
   }catch{message('● DIRECTO CONECTADO · WebRTC cifrado');}
 }
 async function poll(){
-  if(!peer || closed || !viewerToken || pollBusy)return;
+  if(!peer||closed||!viewerToken||pollBusy)return;
+  const epoch=connectionEpoch,connection=peer,token=viewerToken;
+  const current=()=>epoch===connectionEpoch&&peer===connection&&!closed;
   pollBusy=true;
   try{
-    const data=await api('guest/poll');
-    if(data.error){message('El anfitrión rechazó el directo: '+String(data.error));disconnect(false);return;}
+    const data=await api('guest/poll',{authToken:token});
+    if(!current())return;
+    if(data.error){
+      message('Error de negociación del anfitrión: '+String(data.error));
+      disconnect(false,false,true);
+      queueRecovery(3000);
+      return;
+    }
     if(data.answer&&!seenAnswer){
-      await peer.setRemoteDescription({type:'answer',sdp:data.answer});
+      await connection.setRemoteDescription({type:'answer',sdp:data.answer});
+      if(!current())return;
       seenAnswer=true;
-      for(const entry of pending)await peer.addIceCandidate(entry).catch(()=>{});
+      for(const entry of pending){
+        await connection.addIceCandidate(entry).catch(()=>{});
+        if(!current())return;
+      }
       pending=[];
     }
     for(const c of data.candidates||[]){
+      if(!current())return;
       const entry={candidate:atob(c.data),sdpMid:c.mid||null,sdpMLineIndex:c.line};
-      if(seenAnswer)await peer.addIceCandidate(entry).catch(()=>{});
+      if(seenAnswer)await connection.addIceCandidate(entry).catch(()=>{});
       else if(pending.length<128)pending.push(entry);
     }
-    await flushIce();
+    if(current())await flushIce(epoch);
   }catch(e){
-    message('Señalización interrumpida; reintentando: '+e.message);
-  }finally{pollBusy=false;}
+    if(!current())return;
+    message('Señalización interrumpida: '+e.message);
+    if(e.status===403){
+      // Server discarded the peer while Android throttled this background tab.
+      disconnect(false,false,true);
+      queueRecovery(2000);
+    }else if(e.status===404||e.status===410){
+      clearTabPin();
+      disconnect(false,false,false);
+      message('La sala ya no existe. Solicita un enlace nuevo.');
+    }
+  }finally{if(epoch===connectionEpoch)pollBusy=false;}
 }
 async function connect(auto=false){
   if(connecting||(peer&&!closed))return;

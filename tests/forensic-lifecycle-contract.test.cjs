@@ -13,6 +13,7 @@ assert.match(nativeObservers,/onIceConnectionChange[^}]+postSignaling\(/);
 const remote=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const player=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
+assert.match(player,/buildInterface\(getIntent\(\)\.getStringExtra\(EXTRA_TITLE\),kind\);\s*enterSystemImmersive\(\);/);
 const bridge=read('app/src/main/java/es/cinemazero/RemoteLiveBridge.java');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
 const http=read('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');

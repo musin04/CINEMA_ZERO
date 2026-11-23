@@ -122,8 +122,8 @@ public final class NativePlayerActivity extends Activity {
         FormatSupport.Kind kind=FormatSupport.detect(uriText);
         if(!FormatSupport.nativePreviewCandidate(kind)){finish();return;}
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        enterSystemImmersive();
         buildInterface(getIntent().getStringExtra(EXTRA_TITLE),kind);
+        enterSystemImmersive();
         player=new ExoPlayer.Builder(this).build();
         player.setRepeatMode(Player.REPEAT_MODE_OFF);
         // Never surprise the viewer with automatic subtitles; explicitly
@@ -169,7 +169,7 @@ public final class NativePlayerActivity extends Activity {
     private void enterSystemImmersive(){
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
-            android.view.WindowInsetsController c=getWindow().getInsetsController();
+            android.view.WindowInsetsController c=getWindow().getDecorView().getWindowInsetsController();
             if(c!=null){c.hide(android.view.WindowInsets.Type.statusBars()|android.view.WindowInsets.Type.navigationBars());
                 c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}
         }else{

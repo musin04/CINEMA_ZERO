@@ -810,7 +810,7 @@ public final class MainActivity extends Activity {
         if(currentTab!=0){showTab(0);return;}
         // Back on Inicio backgrounds the task. Android's root Activity survives
         // reentry without replaying its launch UI or stopping a foreground LIVE.
-        if(!moveTaskToBack(true))finish();
+        if(!moveTaskToBack(false))finish();
     }
     private void openNavigationMenu(View anchor){
         PopupMenu menu=new PopupMenu(this,anchor);

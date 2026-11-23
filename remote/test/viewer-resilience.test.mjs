@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const source=fs.readFileSync(new URL('../watch/viewer.js',import.meta.url),'utf8');
+
+const room='a'.repeat(40),key='cz_remote_pin_'+room,peerKey='cz_remote_session_'+room;
+const store=new Map([[key,'123456'],[peerKey,'b'.repeat(64)]]);
+const sessionStorage={
+  getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),
+  removeItem:k=>store.delete(k)
+};
+const classes=()=>({add(){},remove(){},contains(){return false},toggle(){return false}});
+const elements=new Map();
+const ids=['pin','join','disconnect','reconnect','activate','status','video','stage',
+  'exitScreen','fullscreen','landscape','rotate','fit','pip','streamInfo',
+  'gate','actions','quality'];
+for(const id of ids)elements.set(id,{
+  value:'',textContent:'',hidden:false,disabled:false,muted:false,
+  classList:classes(),style:{setProperty(){}},listeners:new Map(),
+  addEventListener(name,fn){this.listeners.set(name,fn)},
+  setAttribute(){},getBoundingClientRect(){return {width:800,height:450}},
+  play:async()=>{},pause(){},videoWidth:0,videoHeight:0
+});
+const callbacks={},pendingTimers=new Map(),peers=[];
+let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false;
+const ok=data=>({ok:true,status:200,json:async()=>data});
+const fail=(status,error)=>({ok:false,status,json:async()=>({error})});
+class Peer{
+  constructor(){this.connectionState='connecting';this.remoteSets=0;peers.push(this);}
+  addTransceiver(){}
+  createDataChannel(){return {binaryType:'arraybuffer'};}
+  async createOffer(){return {type:'offer',sdp:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96'};}
+  async setLocalDescription(){}
+  async setRemoteDescription(){this.remoteSets++;}
+  async addIceCandidate(){this.iceAdded=(this.iceAdded||0)+1;}
+  close(){this.connectionState='closed';}
+}
+async function mockFetch(url,options={}){
+  const path=String(url);
+  if(path.endsWith('/join')){
+    joinAttempts++;
+    if(joinAttempts===1)return fail(503,'Wi-Fi temporalmente inaccesible');
+    const body=JSON.parse(options.body);
+    assert.equal(body.pin,'123456');
+    if(joinAttempts===2)assert.equal(body.resumeToken,'b'.repeat(64),
+      'the previous tab token must be presented for owned peer reclaim');
+    return ok({token:'c'.repeat(64),peerId:'r'+'d'.repeat(24),
+      iceServers:[],turnConfigured:true});
+  }
+  if(path.endsWith('/guest/leave')){oldLeavePosts++;return ok({ok:true});}
+  if(path.endsWith('/guest/offer'))return ok({ok:true});
+  if(path.endsWith('/guest/candidate'))return ok({ok:true});
+  if(path.endsWith('/guest/poll')){
+    if(holdNextPoll){
+      holdNextPoll=false;
+      return new Promise(resolve=>{heldPoll=resolve});
+    }
+    return ok({answer:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96',
+      candidates:[],error:''});
+  }
+  throw Error('Unexpected route '+path);
+}
+const document={
+  hidden:false,getElementById:id=>elements.get(id),body:{classList:classes()},
+  addEventListener:(key,fn)=>{callbacks[key]=fn},
+  fullscreenElement:null,pictureInPictureEnabled:false
+};
+const context=vm.createContext({
+  document,location:{pathname:'/watch/'+room,hash:''},
+  window:{screen:{},sessionStorage,addEventListener(){}},
+  history:{replaceState(){}},URLSearchParams,RTCPeerConnection:Peer,
+  fetch:mockFetch,AbortSignal,atob,
+  setInterval:()=>99,clearInterval:()=>{},
+  setTimeout:(fn)=>{const id=++timerSeq;pendingTimers.set(id,fn);return id},
+  clearTimeout:id=>pendingTimers.delete(id),
+  addEventListener:(name,fn)=>{callbacks[name]=fn},
+  queueMicrotask
+});
+const flush=async()=>{for(let n=0;n<10;n++)await new Promise(resolve=>setImmediate(resolve));};
+vm.runInContext(source,context,{filename:'viewer.js'});
+await flush();
+assert.equal(joinAttempts,1,'the original tab should first attempt to auto-resume');
+assert.equal(store.get(key),'123456','temporary 503 must not erase the PIN');
+assert.equal(store.get(peerKey),'b'.repeat(64),'temporary 503 must not erase the peer token');
+assert.equal(elements.get('gate').hidden,true,'transient outage should not flash login UI');
+assert(pendingTimers.size>0,'temporary outage must schedule a bounded retry');
+const retry=pendingTimers.entries().next().value;
+pendingTimers.delete(retry[0]);retry[1]();
+await flush();
+assert.equal(joinAttempts,2,'LIVE was not rejoined after transient outage');
+assert.equal(elements.get('stage').hidden,false,'receiver surface not restored');
+assert.equal(store.get(peerKey),'c'.repeat(64),'successful join must rotate tab peer token');
+assert.equal(peers.length,1,'one recovered WebRTC peer expected');
+
+// A delayed poll from the OLD session must not apply SDP/ICE to the NEW peer.
+holdNextPoll=true;
+const oldPoll=vm.runInContext('poll()',context);
+await flush();
+assert(heldPoll,'the old response was not held');
+vm.runInContext('disconnect(true,false,true)',context);
+await flush();
+await vm.runInContext('connect(true)',context);
+await flush();
+const newPeer=peers.at(-1);
+assert.equal(newPeer.remoteSets,1,'new peer did not apply its own SDP');
+heldPoll(ok({answer:'v=0 OLD SDP',candidates:[
+  {data:btoa('candidate:old 1 UDP 1 127.0.0.1 54321 typ host'),mid:'0',line:0}],
+  error:''}));
+await oldPoll;
+assert.equal(newPeer.remoteSets,1,'old poll overwrote the newer SDP');
+assert.equal(newPeer.iceAdded||0,0,'old poll polluted newer ICE candidates');
+
+// Explicit exit must win even against a pending auto-resume microtask.
+vm.runInContext("peer.connectionState='failed';lastRecoveryAt=0;maybeRecover()",context);
+elements.get('disconnect').listeners.get('click')();
+await flush();
+assert.equal(joinAttempts,3,'a delayed automatic recovery reopened an explicitly closed tab');
+assert.equal(store.has(key),false,'explicit exit did not clear the PIN');
+assert.equal(store.has(peerKey),false,'explicit exit did not clear the peer token');
+assert.equal(elements.get('stage').hidden,true,'explicit exit did not hide the stream');
+console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation and explicit exit');

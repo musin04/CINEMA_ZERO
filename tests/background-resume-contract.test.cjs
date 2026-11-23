@@ -34,5 +34,5 @@ assert.match(browser,/addEventListener\('visibilitychange',[\s\S]*?maybeRecover\
 assert.match(browser,/if\(peer&&peer\.connectionState==='connected'&&!missingVideoTooLong\(\)\)/);
 assert.match(browser,/video\.muted=!!auto/);
 assert.match(browser,/disconnect\(true,true\)/);
-assert.match(read('app/build.gradle'),/versionCode 44[\s\S]*?versionName '3\.2\.10'/);
+assert.match(read('app/build.gradle'),/versionCode 45[\s\S]*?versionName '3\.2\.11'/);
 console.log('PASS Android background task and tab-local LIVE session recovery');

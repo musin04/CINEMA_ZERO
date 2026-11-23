@@ -49,5 +49,5 @@ assert.match(broker,/if\(previous\)releasePeer\(r,previous\)/);
 assert.match(broker,/join-invalid/);
 assert.match(flow,/remote\/test\/viewer-resilience\.test\.mjs/);
 assert.match(flow,/tests\/deep-lifecycle-contract\.test\.cjs/);
-assert.match(read('app/build.gradle'),/versionCode 44[\s\S]*?versionName '3\.2\.10'/);
+assert.match(read('app/build.gradle'),/versionCode 45[\s\S]*?versionName '3\.2\.11'/);
 console.log('PASS deep lifecycle: sticky background service, one-time imports, remote stale-packet guards');

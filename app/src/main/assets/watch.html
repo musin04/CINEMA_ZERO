@@ -1271,6 +1271,7 @@ const el=id=>document.getElementById(id);
   currentScreen=screen;
   el('roomMain').classList.toggle('companion-open',screen==='companion');
   if(screen==='companion'){
+   ++sourceGeneration;
    // A tablet is a sidecar. It must not duplicate the TV picture or sound.
    joined=false;localVerified=false;primePending=false;
    if(typeof pausedLocal==='function')try{pausedLocal()}catch(e){}
@@ -1328,6 +1329,8 @@ let mediaReady=false,mediaError=null,playingAt=0,muted=false,lastPlayCommandAt=0
 let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
 let localVerified=false,localBlocked=false,primePending=false,lastPresenceAt=0;
+let presenceBusy=false,presencePending=false,pageActive=true,pageEpoch=0;
+const pageRequests=new Set();
 let activationAttemptAt=0;
 let localEnded=false, endReportedRevision=-1, localEndRevision=-1;
 let skipStep=10;
@@ -1625,7 +1628,7 @@ el('toggleGuestControls').onclick=async()=>{
  * HTTP polling stays alive as a fallback and for session refresh.
  */
 function openRealtime(){
- if(!roomAuthorized||realtime||typeof window.WebSocket!=='function')return;
+ if(!roomAuthorized||!pageActive||realtime||typeof window.WebSocket!=='function')return;
  const host=window.location.host;
  if(!host)return;
  let socket;
@@ -1882,7 +1885,7 @@ el('liveRetry').onclick=async()=>{
  liveOptedOut=false;remember('cz_live_optout_'+token,'0');
  liveAutoAttempts=0;liveAutoRetryAt=0;
  liveMissingFrameWarned=false;
- await leaveLive();
+ leaveLive();
  await joinLive(false);
 };
 liveVideo.onresize=updateLiveLayout;
@@ -1911,21 +1914,36 @@ function playLiveInternalPcm(raw){
  try{output.start(liveAudioNextAt)}catch(e){return}
  liveAudioNextAt+=decoded.duration;
 }
+// Keep the deadline through the response body, including on older WebViews.
+async function roomJson(path,options={},readBody=true){
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ const timer=controller?setTimeout(()=>controller.abort(),8500):null;
+ if(controller&&!options.keepalive)pageRequests.add(controller);
+ try{
+  const result=await fetch(path,{...options,signal:controller?.signal});
+  const data=result.ok&&readBody?await result.json():null;
+  return {ok:result.ok,status:result.status,data};
+ }finally{
+  if(timer!==null)clearTimeout(timer);
+  pageRequests.delete(controller);
+ }
+}
 async function livePost(data,keepalive=false){
- const response=await fetch('/api/live/'+token,{method:'POST',
+ const response=await roomJson('/api/live/'+token,{method:'POST',
   headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1'},
   body:new URLSearchParams(data),credentials:'same-origin',cache:'no-store',
   keepalive:keepalive===true});
  if(!response.ok)throw Error('Señalización HTTP '+response.status);
- return response.json();
+ return response.data;
 }
 async function refreshLiveStatus(){
- if(!roomAuthorized||liveStatusBusy)return;
+ if(!roomAuthorized||!pageActive||liveStatusBusy)return;
+ const epoch=pageEpoch;
  liveStatusBusy=true;
  try{
-  const response=await fetch('/api/live/'+token,{cache:'no-store'});
-  if(!response.ok)return;
-  const info=await response.json();liveInfo=info;
+  const response=await roomJson('/api/live/'+token,{cache:'no-store'});
+  if(!response.ok||epoch!==pageEpoch||!pageActive)return;
+  const info=response.data;liveInfo=info;
   const nextSession=typeof info.session==='string'?info.session:'';
   const sessionReplaced=!!nextSession&&!!liveSessionId&&
    nextSession!==liveSessionId;
@@ -1982,7 +2000,7 @@ async function refreshLiveStatus(){
     info.audioError?'no disponible ('+String(info.audioError).slice(0,80)+')':'no incluido')+
    ' · '+(info.viewers||0)+'/'+(info.maxViewers||4)+' receptores';
  }catch(e){/* Ordinary room playback must survive LIVE diagnostics outages. */}
- finally{liveStatusBusy=false;}
+ finally{if(epoch===pageEpoch)liveStatusBusy=false;}
 }
 async function sendLiveCandidate(candidate,id=livePeerId){
  if(!id||id!==livePeerId)return; // Ignore ICE from a closed/replaced PeerConnection.
@@ -1997,7 +2015,7 @@ async function pollLive(){
  const current=()=>liveGeneration===attempt&&livePc===peer&&livePeerId===id;
  livePolling=true;
  try{
-  const response=await fetch('/api/live/'+token+'?op=poll&id='+encodeURIComponent(id),
+  const response=await roomJson('/api/live/'+token+'?op=poll&id='+encodeURIComponent(id),
    {cache:'no-store'});
   if(response.status===403||response.status===409){
    if(current()){
@@ -2008,7 +2026,7 @@ async function pollLive(){
    return;
   }
   if(!response.ok)throw Error('HTTP '+response.status);
-  const data=await response.json();
+  const data=response.data;
   if(!current())return;
   if(!data.active||data.missing){
    leaveLive(true);
@@ -2053,10 +2071,11 @@ function enableLiveAudio(){
  }catch(e){liveAudioCtx=null}
 }
 async function joinLive(automatic=false){
+ if(!pageActive)return;
  if(livePc){
   if(!automatic){
    if(['failed','disconnected','closed'].includes(livePc.connectionState)){
-    await leaveLive(true);
+    leaveLive(true);
     return joinLive(false);
    }
    enableLiveAudio();
@@ -2183,12 +2202,12 @@ async function joinLive(automatic=false){
   if(/^[a-zA-Z0-9_-]{16,64}$/.test(previous)&&previous!==id)
    offerData.previous=previous;
   await livePost(offerData);
-  remember('cz_live_peer_'+token,id);
   if(!current()){
    // A late host reply must not resurrect a session after the guest left.
    livePost({action:'leave',id},true).catch(()=>{});
    return;
   }
+  remember('cz_live_peer_'+token,id);
   liveOfferAccepted=true;
   for(const candidate of livePendingLocal){if(current())sendLiveCandidate(candidate,id);}
   livePendingLocal=[];
@@ -2228,6 +2247,7 @@ function leaveLive(send=true){
  liveAnswerSet=false;liveOfferAccepted=false;livePeerId='';
  liveJoinStartedAt=0;liveReceivedFirstFrame=false;liveLastFrameAt=0;
  livePendingRemote=[];livePendingLocal=[];liveRtcStats='—';rtcSample=null;rtcSampleAt=0;
+ rtcStatsBusy=false;
  el('liveJoin').textContent='▶ Ver pantalla en directo';
  el('liveLeave').hidden=true;
  if(send&&id)liveLeavePending=livePost({action:'leave',id},true).catch(()=>{});
@@ -2256,10 +2276,12 @@ el('liveJoin').onclick=()=>{
 el('liveLeave').onclick=()=>{liveOptedOut=true;remember('cz_live_optout_'+token,'1');remember('cz_live_peer_'+token,'');leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
 async function sampleRtcStats(){
  if(!diagOpen||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
+ const peer=livePc;
  rtcStatsBusy=true;rtcSampleAt=Date.now();
  try{
   let details=[];
-  const report=await livePc.getStats();
+  const report=await peer.getStats();
+  if(peer!==livePc)return;
   report.forEach(s=>{
    if(s.type==='inbound-rtp'&&(s.kind==='video'||s.mediaType==='video')){
     let measured='—';
@@ -2277,8 +2299,8 @@ async function sampleRtcStats(){
    }
   });
   liveRtcStats=details.join(' · ')||'—';
- }catch(e){liveRtcStats='No disponible'}
- finally{rtcStatsBusy=false}
+ }catch(e){if(peer===livePc)liveRtcStats='No disponible'}
+ finally{if(peer===livePc)rtcStatsBusy=false}
 }
 function localState(){
  if(currentScreen==='companion')return 'ready';
@@ -2315,20 +2337,29 @@ function activationPanel(){
 async function sendPresence(force=false){
  // Announce loading devices too; otherwise a participant isn't visible until
  // the browser has decoded the video, which can take time on slow Wi-Fi.
- if(!roomAuthorized)return;
+ if(!roomAuthorized||!pageActive)return;
+ if(presenceBusy){if(force)presencePending=true;return}
  const now=Date.now();
  if(!force&&now-lastPresenceAt<2600)return;
  lastPresenceAt=now;
+ presenceBusy=true;
+ const epoch=pageEpoch;
  try{
   const body=new URLSearchParams({id:presenceId,status:localState(),
    name:displayName,caps:browserCapabilities()});
-  const result=await fetch('/api/presence/'+token,{
+  const result=await roomJson('/api/presence/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
     'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
    body,credentials:'same-origin',cache:'no-store'
-  });
+  },false);
   if(!result.ok)throw Error('presence '+result.status);
- }catch(e){/* Diagnostics must never block playback or video rendering. */}
+ }catch(e){/* The next heartbeat retries. */}
+ finally{
+  if(epoch===pageEpoch){
+   presenceBusy=false;
+   if(presencePending){presencePending=false;sendPresence(true)}
+  }
+ }
 }
 function reportPlayback(){
  activationPanel();
@@ -2556,16 +2587,17 @@ function initializeHls(){
   if(!window.Hls||!Hls.isSupported()){setMediaError('Este navegador no permite reproducir HLS.');return}
   hls=new Hls({enableWorker:false,capLevelToPlayerSize:true,lowLatencyMode:false,maxBufferLength:30});
   hls.on(Hls.Events.MANIFEST_PARSED,(_,data)=>{
+   if(generation!==sourceGeneration)return;
    quality.replaceChildren(new Option('Calidad automática','-1'));
    data.levels.forEach((level,i)=>quality.add(new Option((level.height?level.height+'p':'Pista '+(i+1))+' · '+Math.round((level.bitrate||0)/1000)+' kb/s',String(i))));
    mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true);
   });
   hls.on(Hls.Events.ERROR,(_,data)=>{
-   if(data.fatal){setMediaError('No se pudo reproducir HLS ('+data.details+').')}
+   if(generation===sourceGeneration&&data.fatal){setMediaError('No se pudo reproducir HLS ('+data.details+').')}
   });
   hls.loadSource(master);hls.attachMedia(video);
  };
- js.onerror=()=>setMediaError('La biblioteca HLS no está disponible en esta APK.');
+ js.onerror=()=>{if(generation===sourceGeneration)setMediaError('La biblioteca HLS no está disponible en esta APK.')};
  document.head.appendChild(js);
 }
 function initializeDash(){
@@ -2589,7 +2621,7 @@ function initializeDash(){
    show('Preparando DASH VOD a través del servidor local…');
   }catch(e){dash=null;setMediaError('No se pudo abrir DASH: '+String(e.message||e));}
  };
- js.onerror=()=>setMediaError('DASH.js no incluido en esta compilación.');
+ js.onerror=()=>{if(generation===sourceGeneration)setMediaError('DASH.js no incluido en esta compilación.')};
  document.head.appendChild(js);
 }
 function browserCapabilities(){
@@ -2657,7 +2689,7 @@ function switchSource(next){
  overlay.hidden=false;
  quality.replaceChildren(new Option('Calidad auto','-1'));
  video.playbackRate=1;
- initialize();
+ if(currentScreen!=='companion')initialize();
  show('Cargando siguiente vídeo: '+String(next.title||'Vídeo'));
 }
 
@@ -2855,18 +2887,20 @@ try{
 }catch(e){cinemaScreen('player');}
 let lastHttpPollAt=0;
 async function poll(force=false){
- if(!roomAuthorized||polling)return;
+ if(!roomAuthorized||!pageActive||polling)return;
+ const epoch=pageEpoch;
  polling=true;const started=performance.now();
  lastHttpPollAt=Date.now();
  try{
-  const response=await fetch('/api/state/'+token,{cache:'no-store'});
+  const response=await roomJson('/api/state/'+token,{cache:'no-store'});
+  if(epoch!==pageEpoch||!pageActive)return;
   if(response.status===401){
    roomAuthorized=false;
    await enterPrivateRoom(joinPin);
    return;
   }
   if(!response.ok)throw Error('HTTP '+response.status);
-  const shared=await response.json();
+  const shared=response.data;
   const rtt=performance.now()-started;
   if(Number.isFinite(rtt)&&rtt>=0&&rtt<5000){
    measuredHalfRttMs=measuredHalfRttMs?measuredHalfRttMs*.8+rtt*.1:rtt/2;
@@ -2877,9 +2911,10 @@ async function poll(force=false){
   await apply(shared,force);
   sendPresence();
  }catch(e){
+  if(epoch!==pageEpoch||!pageActive)return;
   connection.textContent='SIN CONEXIÓN';connection.className='connection offline';
   show('Se perdió la conexión con el anfitrión. Comprueba el Wi-Fi.',true);
- }finally{polling=false}
+ }finally{if(epoch===pageEpoch)polling=false}
 }
 async function command(action,t,revision=null){
  if(!roomAuthorized){show('Acceso a la sala pendiente',true);return}
@@ -3166,6 +3201,7 @@ window.addEventListener('focus',()=>{
 window.addEventListener('pageshow',event=>{
  // Back/forward cache restores JS state, not a valid WebRTC peer or decoder.
  if(!event||!event.persisted)return;
+ pageActive=true;
  // BFCache may retain WebRTC state after Android disposed the decoder.
  if(livePc)leaveLive(false);
  liveAutoRetryAt=0;
@@ -3175,11 +3211,17 @@ window.addEventListener('pageshow',event=>{
  }else if(joinPin)enterPrivateRoom(joinPin);
 });
 window.addEventListener('pagehide',()=>{
+ pageActive=false;++pageEpoch;
+ for(const request of pageRequests)request.abort();
+ pageRequests.clear();
+ polling=false;liveStatusBusy=false;presenceBusy=false;presencePending=false;
+ if(format==='hls'||format==='dash')++sourceGeneration;
  // Release only this receiver; do NOT set the user's opt-out on refresh.
  leaveLive();
  if(hls){hls.destroy();hls=null}
  if(dash){try{dash.reset()}catch(e){}dash=null}
- if(reconnectTimer!==null)clearTimeout(reconnectTimer);
+ if(reconnectTimer!==null){clearTimeout(reconnectTimer);reconnectTimer=null}
+ realtimeOnline=false;
  if(realtime){const socket=realtime;realtime=null;try{socket.close()}catch(e){}}
 });
 setInterval(()=>{

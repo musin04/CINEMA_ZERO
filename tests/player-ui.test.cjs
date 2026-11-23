@@ -779,7 +779,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(liveRtc.rtcPeers.length,3,'retry releases old peer and creates replacement');
  assert.equal(liveRtc.rtcPeers[1].connectionState,'closed','retry closes old receiver');
  // Simulate a delayed HTTP offer arriving *after* the user has already left.
- const rapid=makeMock('mp4',{live:true,liveWebRTC:true,delayLiveOffers:true});
+ const rapidSession=new Map();
+ const rapid=makeMock('mp4',{live:true,liveWebRTC:true,delayLiveOffers:true,sessionData:rapidSession});
  await tick();await tick();
  rapid.element('liveJoin').onclick();await tick();await tick();
  assert.equal(rapid.pendingOfferCount(),1,'first offer is pending');
@@ -787,6 +788,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(rapid.rtcPeers[0].connectionState,'closed','exit closes negotiating receiver');
  rapid.releaseOffers();await tick();await tick();
  const initialOffer=rapid.livePosts.find(p=>p.action==='offer');
+ assert.equal(rapidSession.get('cz_live_peer_testroom'),'',
+  'a late offer must not restore a peer after explicit exit');
  assert(rapid.livePosts.filter(p=>p.action==='leave'&&p.id===initialOffer.id).length>=2,
   'late host acknowledgement triggers a second cleanup');
  rapid.element('liveJoin').onclick();await tick();await tick();

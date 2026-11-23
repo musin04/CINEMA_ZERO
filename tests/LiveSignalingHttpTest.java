@@ -117,6 +117,47 @@ public final class LiveSignalingHttpTest {
                 HttpURLConnection leave=post(url,cookie,"action=leave&id="+id,true);
                 check(leave.getResponseCode()==200&&fake.closed==1,"viewer may leave without host stopping");
                 leave.disconnect();
+                // Chrome may kill the old tab before its keepalive "leave" reaches
+                // the server. The next SDP offer must reclaim only the viewer
+                // belonging to that same authenticated PIN session.
+                String prior="viewerRefresh1234567890";
+                String next="viewerRefresh2234567890";
+                HttpURLConnection orphan=post(url,cookie,
+                    "action=offer&id="+prior+"&data="+URLEncoder.encode(offer,"UTF-8"),true);
+                check(orphan.getResponseCode()==200,"first browser tab joined LIVE");
+                orphan.disconnect();
+                int beforeReclaim=fake.closed;
+                HttpURLConnection recovered=post(url,cookie,
+                    "action=offer&id="+next+"&previous="+prior+"&data="+
+                    URLEncoder.encode(offer,"UTF-8"),true);
+                check(recovered.getResponseCode()==200,
+                    "refresh can rejoin with previous tab's viewer ID");
+                recovered.disconnect();
+                check(fake.closed==beforeReclaim+1,
+                    "refresh released stale peer without stopping projection");
+                boolean priorAllowed=true;
+                try{room.access.requireLivePeer(cookie,prior);}
+                catch(SecurityException expected){priorAllowed=false;}
+                check(!priorAllowed,"old refreshed receiver cannot keep signaling");
+                room.access.requireLivePeer(cookie,next);
+                HttpURLConnection departed=post(url,cookie,
+                    "action=leave&id="+next,true);
+                check(departed.getResponseCode()==200,
+                    "reconnected receiver may leave normally");
+                departed.disconnect();
+                // A correctly delivered old leave is also safe: stale IDs
+                // are ignored instead of causing a permanent 403 on reload.
+                String nextAfterLeave="viewerRefresh3234567890";
+                HttpURLConnection afterPriorGone=post(url,cookie,
+                    "action=offer&id="+nextAfterLeave+"&previous="+next+"&data="+
+                    URLEncoder.encode(offer,"UTF-8"),true);
+                check(afterPriorGone.getResponseCode()==200,
+                    "a stale already-released previous ID must not break refresh");
+                afterPriorGone.disconnect();
+                HttpURLConnection cleanup=post(url,cookie,
+                    "action=leave&id="+nextAfterLeave,true);
+                check(cleanup.getResponseCode()==200,"cleanup after stale previous accepted");
+                cleanup.disconnect();
                 // Invalid SDP cannot consume a permanent receiver slot.
                 String malformed="viewerMalformed123456";
                 HttpURLConnection broken=post(url,cookie,

@@ -8,7 +8,7 @@ let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
-let peerCreatedAt=0;
+let peerCreatedAt=0,suppressAutoResume=false;
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
 const resumeKey='cz_remote_pin_'+room,peerKey='cz_remote_session_'+room;
@@ -38,7 +38,7 @@ function queueRecovery(delay=4200){
   recoveryTimer=setTimeout(()=>{recoveryTimer=null;maybeRecover();},delay);
 }
 function maybeRecover(){
-  if(document.hidden===true||connecting||recovering)return;
+  if(document.hidden===true||connecting||recovering||suppressAutoResume)return;
   const now=Date.now();
   if(peer&&peer.connectionState==='connected'){
     // A live peer must never renegotiate just because the browser was hidden.
@@ -57,10 +57,16 @@ function maybeRecover(){
   }
   lastRecoveryAt=now;recovering=true;
   Promise.resolve().then(async()=>{
+    if(suppressAutoResume||tabPin()!==pin)return;
     if(peer)await disconnect(true,false,true);
+    // Exit may have been tapped while the old peer was closing.
+    if(suppressAutoResume||tabPin()!==pin)return;
     element('pin').value=pin;
     message('Recuperando el directo sin salir de la sala…');
     await connect(true);
+  }).catch(error=>{
+    message('No se pudo recuperar LIVE: '+String(error.message||error));
+    if(!suppressAutoResume&&tabPin())queueRecovery(8000);
   }).finally(()=>{recovering=false;});
 }
 
@@ -211,7 +217,9 @@ async function describeRoute(connection){
     const viaRelay=!!local&&local.candidateType==='relay';
     message('● DIRECTO CONECTADO · '+(viaRelay?'TURN RELÉ':'WebRTC cifrado'+
       (local?' · '+local.candidateType:' · ruta por confirmar')));
-  }catch{message('● DIRECTO CONECTADO · WebRTC cifrado');}
+  }catch{
+    if(peer===connection&&!closed)message('● DIRECTO CONECTADO · WebRTC cifrado');
+  }
 }
 async function poll(){
   if(!peer||closed||!viewerToken||pollBusy)return;
@@ -260,6 +268,8 @@ async function poll(){
 }
 async function connect(auto=false){
   if(connecting||(peer&&!closed))return;
+  if(!auto)suppressAutoResume=false;
+  if(auto&&suppressAutoResume)return;
   const epoch=++connectionEpoch;
   connecting=true;
   let credentialsAccepted=false;
@@ -303,7 +313,9 @@ async function connect(auto=false){
         if(!video.srcObject)video.srcObject=new MediaStream();
         video.srcObject.addTrack(e.track);
       }
-      video.play().catch(()=>message('Pulsa Activar imagen y sonido.'));
+      video.play().catch(()=>{
+        if(peer===connection&&!closed)message('Pulsa Activar imagen y sonido.');
+      });
       updateVideoLayout();
     };
     connection.onicecandidate=e=>{
@@ -359,7 +371,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
   closed=true;
   connecting=false;
-  if(forget)clearTabPin();
+  if(forget){suppressAutoResume=true;clearTabPin();}
   if(recoveryTimer!==null){clearTimeout(recoveryTimer);recoveryTimer=null;}
   if(timer!==null){clearInterval(timer);timer=null;}
   if(peer){try{peer.close()}catch{}peer=null;}

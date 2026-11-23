@@ -1564,7 +1564,8 @@ async function kickGuest(client,name){
  }catch(e){show('No se pudo expulsar: '+String(e.message||e),true)}
 }
 async function enterPrivateRoom(code){
- if(joinAttemptInProgress)return;
+ if(!pageActive||joinAttemptInProgress)return;
+ const epoch=pageEpoch;
  if(!/^[0-9]{6}$/.test(code||'')){
   el('accessGate').hidden=false;
   el('pinMessage').textContent='Introduce los 6 números que facilita el anfitrión.';
@@ -1573,13 +1574,14 @@ async function enterPrivateRoom(code){
  joinAttemptInProgress=true;
  el('pinMessage').textContent='Verificando acceso…';
  try{
-  const response=await fetch('/api/join/'+token,{
+  const response=await roomJson('/api/join/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
     'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey||''},
    body:new URLSearchParams({code}),credentials:'same-origin',cache:'no-store'
   });
+  if(epoch!==pageEpoch)return;
   if(!response.ok)throw Error('Código incorrecto o acceso limitado ('+response.status+')');
-  const data=await response.json();
+  const data=response.data;
   if(data.joined!==true)throw Error('El acceso no se ha autorizado');
   roomAuthorized=true;isHost=data.owner===true;
   joinPin=code;remember('cz_pin_'+token,code);
@@ -1590,10 +1592,11 @@ async function enterPrivateRoom(code){
   refreshLiveStatus(); // Do not make a newly joined guest hunt for the LIVE tab.
   sendPresence(true);
  }catch(error){
+  if(epoch!==pageEpoch)return;
   roomAuthorized=false;
   el('accessGate').hidden=false;
   el('pinMessage').textContent=error.message||'No se pudo acceder a la sala.';
- }finally{joinAttemptInProgress=false}
+ }finally{if(epoch===pageEpoch)joinAttemptInProgress=false}
 }
 el('enterRoom').onclick=()=>enterPrivateRoom(String(el('pinInput').value||'').trim());
 el('renameGuest').onclick=()=>{
@@ -3212,6 +3215,7 @@ window.addEventListener('pageshow',event=>{
 });
 window.addEventListener('pagehide',()=>{
  pageActive=false;++pageEpoch;
+ joinAttemptInProgress=false;
  for(const request of pageRequests)request.abort();
  pageRequests.clear();
  polling=false;liveStatusBusy=false;presenceBusy=false;presencePending=false;

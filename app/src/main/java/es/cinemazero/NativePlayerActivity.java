@@ -165,8 +165,6 @@ public final class NativePlayerActivity extends Activity {
             if(previous>0)player.seekTo(previous);
         }
         // Explicit user interaction is required for playback; no autoplay.
-        ui.post(refresh);
-        ui.post(refreshSubtitles);
     }
     private void enterSystemImmersive(){
         if(Build.VERSION.SDK_INT>=30){
@@ -571,8 +569,21 @@ public final class NativePlayerActivity extends Activity {
         if(player!=null)out.putLong("video_position",Math.max(0,player.getCurrentPosition()));
         super.onSaveInstanceState(out);
     }
-    @Override protected void onPause(){super.onPause();if(player!=null)player.pause();}
-    @Override protected void onResume(){super.onResume();enterSystemImmersive();}
+    @Override protected void onPause(){
+        if(player!=null)player.pause();
+        ui.removeCallbacks(refresh);
+        ui.removeCallbacks(refreshSubtitles);
+        ui.removeCallbacks(autoHide);
+        super.onPause();
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        enterSystemImmersive();
+        if(player!=null){
+            ui.post(refresh);
+            ui.post(refreshSubtitles);
+        }
+    }
     @Override protected void onDestroy(){
         ui.removeCallbacks(refresh);ui.removeCallbacks(refreshSubtitles);ui.removeCallbacks(autoHide);
         subtitleTasks.shutdownNow();

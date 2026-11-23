@@ -37,10 +37,15 @@ function queueRecovery(delay=4200){
   if(recoveryTimer!==null)clearTimeout(recoveryTimer);
   recoveryTimer=setTimeout(()=>{recoveryTimer=null;maybeRecover();},delay);
 }
+function missingVideoTooLong(){
+  const bad=!video.srcObject||
+    (typeof video.readyState==='number'&&video.readyState<2&&video.paused!==true);
+  return bad&&Date.now()-peerCreatedAt>25000;
+}
 function maybeRecover(){
   if(document.hidden===true||connecting||recovering||suppressAutoResume)return;
   const now=Date.now();
-  if(peer&&peer.connectionState==='connected'){
+  if(peer&&peer.connectionState==='connected'&&!missingVideoTooLong()){
     // A live peer must never renegotiate just because the browser was hidden.
     video.play().catch(()=>{});return;
   }
@@ -252,6 +257,14 @@ async function poll(){
       else if(pending.length<128)pending.push(entry);
     }
     if(current())await flushIce(epoch);
+    // ICE can say connected while no remote video track or decoder ever
+    // arrives. Retry after a long grace; static but visible frames stay intact.
+    if(current()&&connection.connectionState==='connected'&&
+        document.hidden!==true&&missingVideoTooLong()){
+      message('WebRTC conectado sin imagen. Recuperando el receptor…');
+      disconnect(true,false,true);
+      queueRecovery(2500);
+    }
   }catch(e){
     if(!current())return;
     message('Señalización interrumpida: '+e.message);

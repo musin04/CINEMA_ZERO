@@ -10,6 +10,9 @@ const browser=read('remote/watch/viewer.js');
 const back=main.slice(main.indexOf('@Override public void onBackPressed()'),
   main.indexOf('private void openNavigationMenu('));
 assert.match(back,/moveTaskToBack\(true\)/);
+assert.match(main,/platformBackCallback=this::handleCinemaBack/);
+assert.match(main,/registerOnBackInvokedCallback/);
+assert.match(main,/unregisterOnBackInvokedCallback/);
 assert.match(back,/if\(currentTab!=0\)\{showTab\(0\);return;\}/);
 assert.match(main,/void onResume\(\)[\s\S]*?ShareService\.isRoomServing/);
 assert.match(main,/void onPause\(\)[\s\S]*?ui\.removeCallbacks\(ticker\)/);
@@ -25,7 +28,7 @@ assert.doesNotMatch(notification,/FLAG_ACTIVITY_CLEAR_TOP/);
 
 assert.match(browser,/window\.sessionStorage\?\.setItem\(resumeKey,pin\)/);
 assert.match(browser,/window\.sessionStorage\?\.removeItem\(resumeKey\)/);
-assert.match(browser,/addEventListener\('pagehide',\(\)=>disconnect\(\)\)/);
+assert.match(browser,/addEventListener\('pagehide',\(\)=>disconnect\(true,false,true\)\)/);
 assert.match(browser,/addEventListener\('pageshow',[\s\S]*?maybeRecover\(\)/);
 assert.match(browser,/addEventListener\('visibilitychange',[\s\S]*?maybeRecover\(\)/);
 assert.match(browser,/if\(peer&&peer\.connectionState==='connected'\)/);

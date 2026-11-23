@@ -2002,7 +2002,7 @@ async function pollLive(){
   if(response.status===403||response.status===409){
    if(current()){
     leaveLive(false);
-    liveAutoRetryAt=Date.now()+900;
+    scheduleLiveRetry('El anfitrión cambió la emisión. Recuperando la conexión…',900);
     liveState('El anfitrión cambió la emisión. Recuperando la conexión…');
    }
    return;
@@ -2013,8 +2013,7 @@ async function pollLive(){
   if(!data.active||data.missing){
    leaveLive(true);
    if(data.active&&!liveOptedOut){
-    liveAutoRetryAt=Date.now()+900;
-    liveState('Recuperando la conexión del directo…');
+    scheduleLiveRetry('Recuperando la conexión del directo…',900);
    }else liveState('El directo terminó. Vuelve a entrar cuando el anfitrión comparta pantalla.');
    return;
   }
@@ -2121,6 +2120,7 @@ async function joinLive(automatic=false){
      if(meta&&meta.presentedFrames>0){
       const first=!liveReceivedFirstFrame;
       liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
+      liveAutoAttempts=0;liveAutoRetryAt=0;
       liveLastFrameAt=Date.now();
       if(first)liveState(liveVideo.muted?'● Pantalla visible. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
      }
@@ -2146,12 +2146,14 @@ async function joinLive(automatic=false){
   if((state==='failed'||state==='disconnected')&&!liveOptedOut&&liveReconnectTimer===null)
    liveReconnectTimer=setTimeout(()=>{
     liveReconnectTimer=null;
-    if(current()){
+    if(current()&&['failed','disconnected'].includes(pc.connectionState)){
      leaveLive(true);
-     liveAutoRetryAt=Date.now()+1000;
-     liveState('Recuperando la conexión de pantalla…');
+     scheduleLiveRetry('Recuperando la conexión de pantalla…',1000);
     }
-   },900);
+   },state==='disconnected'?3000:900);
+  if(state==='connected'&&liveReconnectTimer!==null){
+   clearTimeout(liveReconnectTimer);liveReconnectTimer=null;
+  }
  };
  try{
   // Release the previous receiver before opening a replacement; cap LAN wait.
@@ -2222,6 +2224,7 @@ liveVideo.ontimeupdate=()=>{
 liveVideo.onloadeddata=()=>{
  if(livePc&&liveVideo.videoWidth>0){
   liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
+  liveAutoAttempts=0;liveAutoRetryAt=0;
   liveLastFrameAt=Date.now();
   liveState(liveVideo.muted?'● Imagen recibida. Toca Activar sonido si lo necesitas.':'● Pantalla y sonido disponibles');
   updateLiveLayout();
@@ -3144,12 +3147,16 @@ window.addEventListener('focus',()=>{
 window.addEventListener('pageshow',event=>{
  // Back/forward cache restores JS state, not a valid WebRTC peer or decoder.
  if(!event||!event.persisted)return;
+ // BFCache may retain WebRTC state after Android disposed the decoder.
+ if(livePc)leaveLive(false);
+ liveAutoRetryAt=0;
  if(roomAuthorized){
   openRealtime();poll(true);refreshLiveStatus();
   if(playerInitialized&&(format==='hls'||format==='dash'))initialize();
  }else if(joinPin)enterPrivateRoom(joinPin);
 });
 window.addEventListener('pagehide',()=>{
+ // Release only this receiver; do NOT set the user's opt-out on refresh.
  leaveLive();
  if(hls){hls.destroy();hls=null}
  if(dash){try{dash.reset()}catch(e){}dash=null}

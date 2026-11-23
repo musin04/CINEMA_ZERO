@@ -74,6 +74,11 @@ public final class ShareService extends Service {
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
         }
     }
+    /** Secondary commands must not cancel START_STICKY room recovery. */
+    private int roomRestartPolicy(){
+        return getSharedPreferences("session",MODE_PRIVATE).getBoolean("resumeRoom",false)?
+            START_STICKY:START_NOT_STICKY;
+    }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         // Android may restart a START_STICKY foreground service without its old Intent.
         // Recreate the LAN room; MediaProjection is NEVER resumed without consent.
@@ -105,18 +110,18 @@ public final class ShareService extends Service {
         if(ACTION_TV_DISCOVERY.equals(action)){
             if(intent.getBooleanExtra(EXTRA_TV_VISIBLE,false))advertiseTvRoom();
             else hideTvRoom();
-            return START_NOT_STICKY;
+            return roomRestartPolicy();
         }
         if(ACTION_LIVE_STOP.equals(action)){
             liveGeneration.incrementAndGet();
             stopLive(true);
-            return START_NOT_STICKY;
+            return roomRestartPolicy();
         }
         if(ACTION_REMOTE_STOP.equals(action)){
-            stopRemote();return START_NOT_STICKY;
+            stopRemote();return roomRestartPolicy();
         }
         if(ACTION_REMOTE_START.equals(action)){
-            startRemote(intent);return START_NOT_STICKY;
+            startRemote(intent);return roomRestartPolicy();
         }
         if(ACTION_LIVE_START.equals(action)){
             final int requestEpoch=liveGeneration.incrementAndGet();
@@ -143,7 +148,7 @@ public final class ShareService extends Service {
                     else{stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}}
                 catch(RuntimeException ignored){stopSelf();}
             }
-            return START_NOT_STICKY;
+            return roomRestartPolicy();
         }
         final boolean recovering=ACTION_RECOVER.equals(action);
         if (!ACTION_START.equals(action)&&!recovering) return START_NOT_STICKY;

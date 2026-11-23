@@ -36,7 +36,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private final Runnable onStopped;
     private final boolean microphone, internalAudio;
     private InternalAudioCapture internalCapture;
-    private boolean internalAudioReady=false;
+    private volatile boolean internalAudioReady=false;
     private String internalAudioError="";
     private volatile int width,height;
     private final int fps,bitrate,maxShortEdge;
@@ -53,6 +53,18 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         if(closed||requestedWidth<=0||requestedHeight<=0)return;
         try{resizeWorker.execute(()->resizeCapture(requestedWidth,requestedHeight));}
         catch(java.util.concurrent.RejectedExecutionException stopped){}
+    }
+    // Native close and SDP calls can wait for the WebRTC signaling thread.
+    // Its callbacks must return before acquiring the host monitor or calling JNI.
+    private void postSignaling(Runnable event){
+        if(closed)return;
+        try{
+            resizeWorker.execute(()->{
+                synchronized(LiveRtcHost.this){if(!closed)event.run();}
+            });
+        }catch(java.util.concurrent.RejectedExecutionException stopped){
+            // close() invalidated this host and its pending signaling.
+        }
     }
     private DisplayManager displayManager;
     private final DisplayManager.DisplayListener displayListener=new DisplayManager.DisplayListener(){
@@ -77,7 +89,8 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private static final class Viewer {
         final String id;
         final PeerConnection peer;
-        DataChannel internalPcm;
+        volatile DataChannel internalPcm;
+        boolean retired;
         final ArrayDeque<IceCandidate> pending=new ArrayDeque<>();
         final ArrayList<IceCandidate> early=new ArrayList<>();
         String answer="";
@@ -222,8 +235,12 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         }
     }
     private static void closeViewer(Viewer v){
-        DataChannel channel=v.internalPcm;
-        v.internalPcm=null;
+        DataChannel channel;
+        synchronized(v){
+            v.retired=true;
+            channel=v.internalPcm;
+            v.internalPcm=null;
+        }
         if(channel!=null){
             safeNativeRelease("guest audio channel",channel::close);
             safeNativeRelease("guest audio channel allocation",channel::dispose);
@@ -269,44 +286,46 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                 iceServers==null?Collections.emptyList():new ArrayList<>(iceServers));
         cfg.sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN;
         cfg.iceTransportsType=PeerConnection.IceTransportsType.ALL;
-        final Viewer[] slot=new Viewer[1];
+        final java.util.concurrent.atomic.AtomicReference<Viewer> slot=
+            new java.util.concurrent.atomic.AtomicReference<>();
         PeerConnection connection=factory.createPeerConnection(cfg,new PeerConnection.Observer(){
             @Override public void onSignalingChange(PeerConnection.SignalingState state){}
             @Override public void onIceConnectionChange(PeerConnection.IceConnectionState state){
-                synchronized(LiveRtcHost.this){
-                    Viewer v=slot[0];
+                postSignaling(()->{
+                    Viewer v=slot.get();
                     if(v!=null&&!closed&&active&&viewers.get(id)==v)
                         v.connected=state==PeerConnection.IceConnectionState.CONNECTED||
                             state==PeerConnection.IceConnectionState.COMPLETED;
-                }
+                });
             }
             @Override public void onIceConnectionReceivingChange(boolean receiving){}
             @Override public void onIceGatheringChange(PeerConnection.IceGatheringState state){}
             @Override public void onIceCandidate(IceCandidate candidate){
-                synchronized(LiveRtcHost.this){
-                    Viewer v=slot[0];
+                postSignaling(()->{
+                    Viewer v=slot.get();
                     if(v!=null&&viewers.get(id)==v&&v.pending.size()<128)v.pending.add(candidate);
-                }
+                });
             }
             @Override public void onIceCandidatesRemoved(IceCandidate[] candidates){}
             @Override public void onAddStream(MediaStream stream){}
             @Override public void onRemoveStream(MediaStream stream){}
             @Override public void onDataChannel(DataChannel channel){
-                synchronized(LiveRtcHost.this){
-                    Viewer v=slot[0];
-                    if(v!=null&&viewers.get(id)==v&&
-                       internalAudioReady&&"cz-internal-pcm".equals(channel.label())){
-                        v.internalPcm=channel;
-                    }else{
-                        channel.close();channel.dispose();
+                Viewer v=slot.get();
+                if(v!=null&&!closed&&internalAudioReady&&"cz-internal-pcm".equals(channel.label())){
+                    synchronized(v){
+                        if(!v.retired&&v.internalPcm==null){
+                            v.internalPcm=channel;
+                            return;
+                        }
                     }
                 }
+                channel.close();channel.dispose();
             }
             @Override public void onRenegotiationNeeded(){}
             @Override public void onAddTrack(RtpReceiver receiver,MediaStream[] streams){}
         });
         if(connection==null)throw new IllegalStateException("PeerConnection no disponible");
-        Viewer viewer=new Viewer(id,connection);slot[0]=viewer;
+        Viewer viewer=new Viewer(id,connection);slot.set(viewer);
         viewers.put(id,viewer);
         // A native initialization failure must release its reserved viewer
         // immediately; otherwise repeated joins exhaust the four peer slots.
@@ -325,7 +344,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         try{
             connection.setRemoteDescription(new Observer(){
                 @Override public void onSetSuccess(){
-                    synchronized(LiveRtcHost.this){
+                    postSignaling(()->{
                         if(closed||!active||viewers.get(id)!=viewer)return;
                         try{
                             viewer.remoteReady=true;
@@ -333,40 +352,40 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                             viewer.early.clear();
                             connection.createAnswer(new Observer(){
                                 @Override public void onCreateSuccess(SessionDescription answer){
-                                    synchronized(LiveRtcHost.this){
+                                    postSignaling(()->{
                                         if(closed||!active||viewers.get(id)!=viewer)return;
                                         try{
                                             connection.setLocalDescription(new Observer(){
                                                 @Override public void onSetSuccess(){
-                                                    synchronized(LiveRtcHost.this){
+                                                    postSignaling(()->{
                                                         if(!closed&&active&&viewers.get(id)==viewer)
                                                             viewer.answer=encode(answer.description);
-                                                    }
+                                                    });
                                                 }
                                                 @Override public void onSetFailure(String reason){
-                                                    synchronized(LiveRtcHost.this){
+                                                    postSignaling(()->{
                                                         if(viewers.get(id)==viewer)leave(id);
-                                                    }
+                                                    });
                                                 }
                                             },answer);
                                         }catch(RuntimeException|LinkageError failed){
                                             Log.w("CinemaLive","ICE local SDP rejected",failed);
                                             if(viewers.get(id)==viewer)leave(id);
                                         }
-                                    }
+                                    });
                                 }
                                 @Override public void onCreateFailure(String reason){
-                                    synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
+                                    postSignaling(()->{if(viewers.get(id)==viewer)leave(id);});
                                 }
                             },new MediaConstraints());
                         }catch(RuntimeException|LinkageError failed){
                             Log.w("CinemaLive","ICE answer initialization failed",failed);
                             if(viewers.get(id)==viewer)leave(id);
                         }
-                    }
+                    });
                 }
                 @Override public void onSetFailure(String reason){
-                    synchronized(LiveRtcHost.this){if(viewers.get(id)==viewer)leave(id);}
+                    postSignaling(()->{if(viewers.get(id)==viewer)leave(id);});
                 }
             },new SessionDescription(SessionDescription.Type.OFFER,sdp));
         }catch(RuntimeException|LinkageError failed){

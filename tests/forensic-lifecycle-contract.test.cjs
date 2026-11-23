@@ -4,6 +4,12 @@ const fs=require('node:fs');
 const read=p=>fs.readFileSync(p,'utf8');
 const service=read('app/src/main/java/es/cinemazero/ShareService.java');
 const webrtc=read('app/src/main/java/es/cinemazero/LiveRtcHost.java');
+// The Android 14 thread dump of 3.2.10 showed nativeClose waiting on
+// onIceConnectionChange while leave() held LiveRtcHost's monitor.
+const nativeObservers=webrtc.slice(webrtc.indexOf('factory.createPeerConnection(cfg'),
+    webrtc.indexOf('private static String encode'));
+assert.doesNotMatch(nativeObservers,/synchronized\s*\(\s*LiveRtcHost\.this\s*\)/);
+assert.match(nativeObservers,/onIceConnectionChange[^}]+postSignaling\(/);
 const remote=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const player=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');

@@ -821,8 +821,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();await ownerAfter.refreshLiveStatus();await tick();await tick();
  assert.equal(ownerAfter.rtcPeers.length,1,
   'full owner refresh reestablishes WebRTC without pressing Live again');
- assert(ownerAfter.livePosts.some(p=>p.action==='offer'),
-  'refreshed host must send new SDP offer');
+ const originalOwnerOffer=ownerBefore.livePosts.find(p=>p.action==='offer');
+ const refreshedOwnerOffer=ownerAfter.livePosts.find(p=>p.action==='offer');
+ assert(refreshedOwnerOffer,'refreshed host must send new SDP offer');
+ assert.equal(refreshedOwnerOffer.previous,originalOwnerOffer.id,
+  'refresh identifies the old same-tab peer so server can reclaim an orphan');
  ownerAfter.windowListen.pagehide();
  ownerAfter.windowListen.pageshow({persisted:true});
  await tick();await tick();await ownerAfter.refreshLiveStatus();await tick();await tick();

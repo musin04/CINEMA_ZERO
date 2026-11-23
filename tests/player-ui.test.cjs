@@ -828,6 +828,19 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();await ownerAfter.refreshLiveStatus();await tick();await tick();
  assert.equal(ownerAfter.rtcPeers.length,2,
   'BFCache restore must establish fresh receiver after pagehide');
+ // A transient Wi-Fi handoff must not tear down an RTC connection that
+ // recovered before the disconnect grace period expires.
+ const currentReceiver=ownerAfter.rtcPeers[1];
+ currentReceiver.connectionState='disconnected';
+ currentReceiver.onconnectionstatechange();
+ assert(ownerAfter.pendingTimeouts().includes(3000),
+  'a disconnected receiver gets a short recovery grace period');
+ currentReceiver.connectionState='connected';
+ currentReceiver.onconnectionstatechange();
+ assert(!ownerAfter.pendingTimeouts().includes(3000),
+  'a healed connection cancels its pending reconnect timer');
+ assert.equal(currentReceiver.connectionState,'connected',
+  'a successful temporary reconnection keeps the current video receiver');
  // Manual opt-out is not refresh and must prevent unwanted auto-join.
  ownerAfter.element('liveLeave').onclick();await tick();
  ownerAfter.windowListen.pageshow({persisted:true});await tick();await tick();

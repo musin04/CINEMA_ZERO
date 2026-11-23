@@ -2175,7 +2175,15 @@ async function joinLive(automatic=false){
   if(!current())return;
   await pc.setLocalDescription(offer);
   if(!current())return;
-  await livePost({action:'offer',id,data:btoa(offer.sdp)});
+  // A reload may lose the old tab's keepalive "leave" request. Ask the host
+  // to reclaim ONLY this tab's previous viewer slot before allocating a new
+  // WebRTC peer. Never revoke the running MediaProjection or another PIN session.
+  const previous=saved('cz_live_peer_'+token);
+  const offerData={action:'offer',id,data:btoa(offer.sdp)};
+  if(/^[a-zA-Z0-9_-]{16,64}$/.test(previous)&&previous!==id)
+   offerData.previous=previous;
+  await livePost(offerData);
+  remember('cz_live_peer_'+token,id);
   if(!current()){
    // A late host reply must not resurrect a session after the guest left.
    livePost({action:'leave',id},true).catch(()=>{});
@@ -2245,7 +2253,7 @@ el('liveJoin').onclick=()=>{
  liveOptedOut=false;remember('cz_live_optout_'+token,'0');liveAutoAttempts=0;liveAutoRetryAt=0;
  return joinLive(false);
 };
-el('liveLeave').onclick=()=>{liveOptedOut=true;remember('cz_live_optout_'+token,'1');leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
+el('liveLeave').onclick=()=>{liveOptedOut=true;remember('cz_live_optout_'+token,'1');remember('cz_live_peer_'+token,'');leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
 async function sampleRtcStats(){
  if(!diagOpen||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
  rtcStatsBusy=true;rtcSampleAt=Date.now();

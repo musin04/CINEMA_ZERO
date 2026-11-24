@@ -8,7 +8,7 @@ let count=0;function check(ok,reason){assert(ok,reason);count++;}
 for(const name of ['navigationPages','navigationTabs','navigationScroll','showTab(int selected)',
  'navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE)',
  'shell.addView(header,0','shell.addView(bottom','showTab(Math.max',
- 'openNavigationMenu','homeStatus.setText']){
+ 'openNavigationMenu','setTextIfChanged(homeStatus,']){
  check(native.includes(name),'Android missing persistent navigation: '+name);
 }
 check(native.includes('setContentView(shell)')&&!native.includes('setContentView(scroll)'),
@@ -28,7 +28,7 @@ check(native.includes('sourcePickerPanels=new LinearLayout[2]')&&
  'local files and online links must be separate explicit choices');
 check(native.includes('showSessionStep(currentSessionStep-1)'),
  'Android Back must return through the session steps');
-check(native.includes('homePrimaryButton.setText('),
+check(native.includes('setTextIfChanged(homePrimaryButton,'),
  'home primary action should react to active room state');
 check(native.includes('showSourcePicker(0);')&&native.includes('showSourcePicker(1);'),
  'imported files and shared links should activate the matching content picker');

@@ -25,7 +25,7 @@ function makeMock(format, options={}) {
  function element(id){
   if(elements.has(id))return elements.get(id);
   const classes=new Set();
-  const el={id,hidden:['diagPanel','liveSection','liveVideo','liveFrame','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,
+  const el={id,hidden:['diagPanel','liveSection','liveVideo','liveFrame','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,children:[],
    style:{setProperty(key,value){this[key]=value}},
     classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
@@ -564,6 +564,13 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(diag.element('diagGrid').children.length>=9,'diagnostics render browser measurements');
  assert(diag.element('diagGrid').children.some(c=>c.textContent.startsWith('Búfer disponible:')),
   'buffer metric is shown even if unavailable');
+ const metric=diag.element('diagGrid').children[0];
+ diag.runIntervals();
+ assert.equal(diag.element('diagGrid').children[0],metric,'a metric refresh reuses its DOM node');
+ diag.element('seek').value='61.4';
+ diag.element('seek').oninput();
+ diag.element('movie').ontimeupdate();
+ assert.equal(diag.element('elapsed').textContent,'01:01','playback updates preserve the time being selected');
  diag.element('diagClose').onclick();
  assert(diag.element('diagPanel').hidden,'technical panel closes without affecting playback');
  const live=makeMock('mp4',{live:true});
@@ -862,6 +869,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  admin.sockets[0].open();admin.sockets[0].state(adminData);await tick();await tick();
  assert(!admin.element('kickGuestTools').hidden,'owner can see guest removal controls');
  assert.equal(admin.element('kickGuestTools').children.length,1,'host never gets an expel button');
+ const kickButton=admin.element('kickGuestTools').children[0];
+ admin.sockets[0].state({...adminData,participants:adminData.participants.map(p=>({...p,state:'playing'}))});
+ await tick();await tick();
+ assert.equal(admin.element('kickGuestTools').children[0],kickButton,
+  'periodic playback changes keep the guest control and its focus');
  await admin.element('kickGuestTools').children[0].onclick();await tick();
  assert.equal(admin.kickActions.length,1,'host submits authenticated kick request');
  assert.equal(admin.kickActions[0].id,'guest_1234567890abcdef','only target guest removed');

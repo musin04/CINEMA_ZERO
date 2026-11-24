@@ -1298,6 +1298,9 @@ let isYouTube=format==='youtube';
 // Source ID is embedded atomically with its format in the HTML response.
 let activeSourceId=Number('__SOURCE_ID__'),sourceGeneration=0,lastQueueFingerprint='';
 const el=id=>document.getElementById(id);
+function setTextIfChanged(node,text){
+ if(node.textContent!==text)node.textContent=text;
+}
  // Tabs only change visibility. All media/signaling remains mounted.
  const czScreens={
   player:['stage','watchShortcuts'],party:['socialSection','queueSection','roomPeople'],
@@ -1556,36 +1559,40 @@ el('socialClear').onclick=()=>{
  if(typeof window.confirm==='function'&&!window.confirm('¿Borrar el chat de esta sesión?'))return;
  return moderateSocial('clear');
 };
+let lastKickList='';
 function renderPeople(shared){
  const people=Array.isArray(shared.participants)?shared.participants:[];
- el('participants').textContent=people.length?people.map(p=>
+ setTextIfChanged(el('participants'),people.length?people.map(p=>
   (p.owner?'🎬 ':'● ')+String(p.name||'Invitado')+' · '+
   ({playing:'Reproduciendo',ready:'Preparado',blocked:'Bloqueado',
     error:'Error',loading:'Conectando'}[p.state]||'Conectado')+
   (String(p.capabilities||'').startsWith('engine=media3')?' · Media3':
    format==='dash'&&String(p.capabilities||'').includes('dash=no')?' · ⚠ sin DASH':
    format==='mkv'||format==='ts'?' · ⚠ comprobar códecs':'')
- ).join('   ·   '):'Esperando participantes…';
- el('roomRole').textContent=isHost?'Eres el anfitrión · acceso privado':
-  'Eres invitado · controles '+(shared.guestControls?'permitidos':'del anfitrión');
+ ).join('   ·   '):'Esperando participantes…');
+ setTextIfChanged(el('roomRole'),isHost?'Eres el anfitrión · acceso privado':
+  'Eres invitado · controles '+(shared.guestControls?'permitidos':'del anfitrión'));
  el('ownerTools').hidden=!isHost;
  const kickTools=el('kickGuestTools');
  kickTools.hidden=!isHost||!people.some(p=>!p.owner);
  if(isHost){
-  const buttons=people.filter(p=>!p.owner&&/^[a-zA-Z0-9_-]{12,64}$/.test(p.id||''))
-   .map(p=>{
-    const button=document.createElement('button');
-    button.type='button';button.className='btn btn-quiet';
-    button.textContent='Expulsar · '+String(p.name||'Invitado');
-    button.setAttribute('aria-label','Expulsar a '+String(p.name||'Invitado'));
-    button.onclick=()=>kickGuest(p.id,p.name);
-    return button;
-   });
-  kickTools.replaceChildren(...buttons);
+  const guests=people.filter(p=>!p.owner&&/^[a-zA-Z0-9_-]{12,64}$/.test(p.id||''));
+  const kickList=JSON.stringify(guests.map(p=>[p.id,p.name]));
+  if(kickList!==lastKickList){
+   lastKickList=kickList;
+   kickTools.replaceChildren(...guests.map(p=>{
+     const button=document.createElement('button');
+     button.type='button';button.className='btn btn-quiet';
+     button.textContent='Expulsar · '+String(p.name||'Invitado');
+     button.setAttribute('aria-label','Expulsar a '+String(p.name||'Invitado'));
+     button.onclick=()=>kickGuest(p.id,p.name);
+     return button;
+   }));
+  }
   const allow=shared.guestControls===true;
-  el('controlModeLabel').textContent=allow?'Los invitados pueden controlar la reproducción':
-   'Solo el anfitrión puede controlar la reproducción';
-  el('toggleGuestControls').textContent=allow?'Restringir al anfitrión':'Permitir controles invitados';
+  setTextIfChanged(el('controlModeLabel'),allow?'Los invitados pueden controlar la reproducción':
+   'Solo el anfitrión puede controlar la reproducción');
+  setTextIfChanged(el('toggleGuestControls'),allow?'Restringir al anfitrión':'Permitir controles invitados');
  }
  const can=roomControlsAllowed();
  for(const id of ['pause','back','forward','jumpStep']){
@@ -1846,10 +1853,14 @@ function refreshDiagnostics(){
   advice='LIVE SHARE perdió su enlace WebRTC. Comprueba la Wi-Fi y vuelve a entrar.';
  else if(measuredHalfRttMs>500)advice='Latencia elevada de la sala local: revisa señal Wi-Fi y aislamiento de clientes.';
  else if(!realtimeOnline)advice='WebSocket no activo. La sala utiliza HTTP de respaldo; revisa la red si se perciben retrasos.';
- el('diagIssues').textContent=advice;
- el('diagGrid').replaceChildren(...rows.map(([k,v])=>{
-  const cell=document.createElement('div');cell.className='diag-cell';cell.textContent=k+': '+v;return cell;
- }));
+ setTextIfChanged(el('diagIssues'),advice);
+ const grid=el('diagGrid');
+ if(grid.children.length!==rows.length){
+  grid.replaceChildren(...rows.map(()=>{
+   const cell=document.createElement('div');cell.className='diag-cell';return cell;
+  }));
+ }
+ rows.forEach(([key,value],i)=>setTextIfChanged(grid.children[i],key+': '+value));
 }
 function toggleDiagnostics(on){
  diagOpen=!!on;el('diagPanel').hidden=!diagOpen;
@@ -2485,7 +2496,7 @@ function stamp(time){
 }
 function show(text,warn=false){
  if(mediaError&&!warn)return;
- statusText.textContent=text;status.classList.toggle('warn',warn);
+ setTextIfChanged(statusText,text);status.classList.toggle('warn',warn);
 }
 function setMediaError(text){
  mediaError=text;
@@ -2532,12 +2543,21 @@ function limitTime(t){
  return Math.max(0,Number.isFinite(d)&&d>0?Math.min(t,d):t);
 }
 function updateProgress(){
- const d=durationNow(),t=localEnded&&Number.isFinite(durationNow())?durationNow():timeNow();
- el('elapsed').textContent=stamp(t);
- el('duration').textContent=liveNow()?'EN DIRECTO':stamp(d);
- const canSeek=Number.isFinite(d)&&d>0&&mediaReady;
- seek.disabled=!canSeek||!roomControlsAllowed();
- if(canSeek){seek.max=String(d);if(!dragging)seek.value=String(t)}
+ const d=durationNow(),finite=Number.isFinite(d);
+ const position=dragging?Number(seek.value):localEnded&&finite?d:timeNow();
+ setTextIfChanged(el('elapsed'),stamp(position));
+ setTextIfChanged(el('duration'),finite?stamp(d):'EN DIRECTO');
+ const canSeek=finite&&d>0&&mediaReady;
+ const disabled=!canSeek||!roomControlsAllowed();
+ if(seek.disabled!==disabled)seek.disabled=disabled;
+ if(canSeek){
+  const max=String(d);
+  if(seek.max!==max)seek.max=max;
+  if(!dragging){
+   const value=String(Math.min(d,Math.max(0,Math.round(position*10)/10)));
+   if(seek.value!==value)seek.value=value;
+  }
+ }
 }
 function setSourceInfo(){
  el('externalLink').hidden=true;

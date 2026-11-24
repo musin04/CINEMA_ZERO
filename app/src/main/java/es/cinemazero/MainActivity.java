@@ -2319,6 +2319,9 @@ public final class MainActivity extends Activity {
     private final Runnable ticker = new Runnable() {
         @Override public void run() { updateStatus(); ui.postDelayed(this, 1000); }
     };
+    private static void setTextIfChanged(TextView view,String value){
+        if(!android.text.TextUtils.equals(view.getText(),value))view.setText(value);
+    }
     private void updateStatus() {
         String status = getSharedPreferences("session", MODE_PRIVATE).getString("status", "DETENIDO");
         String token = getSharedPreferences("session",MODE_PRIVATE).getString("token","");
@@ -2328,17 +2331,17 @@ public final class MainActivity extends Activity {
         String liveError=getSharedPreferences("session",MODE_PRIVATE).getString("liveError","");
         long tvUntil=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
         boolean tvVisible=tvUntil>System.currentTimeMillis();
-        if(tvDiscoveryButton!=null)tvDiscoveryButton.setText(tvVisible?
+        if(tvDiscoveryButton!=null)setTextIfChanged(tvDiscoveryButton,tvVisible?
             "■ Ocultar sala a televisores · visible "+
                 Math.max(1,(tvUntil-System.currentTimeMillis()+59999)/60000)+" min":
             "📺 Hacer visible esta sala para Android TV (5 min)");
         boolean roomActive="EMITIENDO".equals(status)&&ShareService.isRoomServing(token);
         boolean interrupted="EMITIENDO".equals(status)&&!roomActive;
         live=roomActive&&live;
-        statusText.setText("Estado: "+(interrupted?"⚠ Sala desconectada · recuperando conexión":status)+
+        setTextIfChanged(statusText,"Estado: "+(interrupted?"⚠ Sala desconectada · recuperando conexión":status)+
             (live?" · ● LIVE SHARE activo":liveError.isEmpty()?"":" · LIVE: "+liveError));
-        joinCodeText.setText(!roomActive||pin.isEmpty()?"CÓDIGO DE SALA: —":"CÓDIGO DE SALA   ·   "+pin);
-        if(liveStateCard!=null)liveStateCard.setText(live?
+        setTextIfChanged(joinCodeText,!roomActive||pin.isEmpty()?"CÓDIGO DE SALA: —":"CÓDIGO DE SALA   ·   "+pin);
+        if(liveStateCard!=null)setTextIfChanged(liveStateCard,live?
             "● LIVE ACTIVO · Pantalla compartida. Puedes detener solo la pantalla.":
             roomActive?"○ Pantalla detenida · Sala y enlace disponibles":
             "○ Sin sala activa · crea o reabre una sala para emitir");
@@ -2356,31 +2359,31 @@ public final class MainActivity extends Activity {
         }
         if(beginnerHelp!=null){
             beginnerHelp.setVisibility(roomActive?View.VISIBLE:View.GONE);
-            beginnerHelp.setText(live?
+            setTextIfChanged(beginnerHelp,live?
                 "Puedes abrir otra app mientras compartes. Envía el enlace desde Salas.":
                 "Tu sala está lista. Ve a Salas para invitar a tus amigos.");
         }
-        if(inviteNextStep!=null)inviteNextStep.setText(live?
+        if(inviteNextStep!=null)setTextIfChanged(inviteNextStep,live?
             "✓ Ya compartes pantalla. Envía el enlace con Compartir invitación. Los invitados verán Directo; pueden activar sonido en su móvil.":
             roomActive?"✓ Sala lista. Pulsa Compartir invitación; después Abrir mando para reproducir o Compartir pantalla ahora.":
             status.startsWith("ERROR")?"No se pudo crear la sala. Vuelve a Inicio y reinténtalo.":
             "Preparando la sala… El QR y el código aparecerán cuando esté lista.");
-        if(inviteHeadline!=null)inviteHeadline.setText(roomActive?"¡Sala creada!":
+        if(inviteHeadline!=null)setTextIfChanged(inviteHeadline,roomActive?"¡Sala creada!":
             status.startsWith("ERROR")?"No se pudo crear la sala":"Preparando tu sala");
-        if(inviteSubtitle!=null)inviteSubtitle.setText(roomActive?
+        if(inviteSubtitle!=null)setTextIfChanged(inviteSubtitle,roomActive?
             "Escanea el QR o comparte el enlace.\nLos invitados usarán la misma Wi-Fi.":
             "La invitación estará disponible cuando la sala se active.");
         if(headerStatus!=null){
             headerStatus.setVisibility(roomActive?View.VISIBLE:View.GONE);
-            headerStatus.setText(live?"● En directo":"● Sala activa");
+            setTextIfChanged(headerStatus,live?"● En directo":"● Sala activa");
         }
-        if(homePrimaryButton!=null)homePrimaryButton.setText(
+        if(homePrimaryButton!=null)setTextIfChanged(homePrimaryButton,
             roomActive?"▶  Continuar mi sala":"▶  Ver juntos");
-        if(homeStatus!=null)homeStatus.setText(roomActive?
+        if(homeStatus!=null)setTextIfChanged(homeStatus,roomActive?
             "● Sala activa"+(live?" · pantalla compartida":"")+" · lista para invitar":
             status.startsWith("ERROR")?"⚠ No se pudo crear la sala · vuelve a intentarlo":
             "○ Elige un vídeo y empezamos");
-        if(sessionSummary!=null)sessionSummary.setText(roomActive?
+        if(sessionSummary!=null)setTextIfChanged(sessionSummary,roomActive?
             "Tu sala está en marcha · Invitar comparte el acceso":
             currentSessionStep==0?"Elige el contenido y continúa para crear la sala.":
                 "Aún no hay sala activa · completa los pasos para empezar.");
@@ -2390,7 +2393,7 @@ public final class MainActivity extends Activity {
             nextLanScanAt=now+4000L;
         }
         String localIp=cachedLanIp;
-        if(homeNetworkInfo!=null)homeNetworkInfo.setText(localIp==null?
+        if(homeNetworkInfo!=null)setTextIfChanged(homeNetworkInfo,localIp==null?
             "⚠ No hay red local. Activa Wi-Fi o punto de acceso.":
             "✓ Red local lista · los invitados deben conectarse a la misma Wi-Fi");
         String roomPath=!roomActive||token.isEmpty()||localIp==null||pin.isEmpty()?null:
@@ -2400,7 +2403,7 @@ public final class MainActivity extends Activity {
             roomPath+"#pin="+pin+"&owner="+owner;
         if(socialEntryButton!=null)socialEntryButton.setVisibility(
             roomActive&&ownerRoomUrl!=null?View.VISIBLE:View.GONE);
-        linkText.setText(currentRoomUrl == null ?
+        setTextIfChanged(linkText,currentRoomUrl == null ?
             "Sin enlace todavía. Comprueba que Wi-Fi/hotspot esté activo." :
             "Dirección privada:\n" + currentRoomUrl);
         copyButton.setEnabled(currentRoomUrl != null);
@@ -2409,8 +2412,8 @@ public final class MainActivity extends Activity {
                 .getString("remoteState","Acceso remoto no configurado");
             String invite=getSharedPreferences("session",MODE_PRIVATE)
                 .getString("remoteWatchUrl","");
-            remoteStatusText.setText(state);
-            remoteInviteText.setText(invite.isEmpty()?
+            setTextIfChanged(remoteStatusText,state);
+            setTextIfChanged(remoteInviteText,invite.isEmpty()?
                 "Sin enlace remoto. Conecta el servidor HTTPS después de iniciar LIVE.":invite);
             remoteCopyButton.setEnabled(!invite.isEmpty());
         }

@@ -35,19 +35,19 @@ import androidx.media3.transformer.Transformer;
 public final class MainActivity extends Activity {
     // AURA 3.1 — reference-matched ultraviolet cinema design.
     // UI assets are local, accessible and lightweight; player/room logic is untouched.
-    private static final int CZ_BG=0xff141413;
-    private static final int CZ_HEADER=0xff191918;
-    private static final int CZ_SURFACE=0xff1D1D1B;
-    private static final int CZ_RAISED=0xff242422;
-    private static final int CZ_INPUT=0xff171716;
-    private static final int CZ_BORDER=0xff4F4C44;
-    private static final int CZ_BORDER_SOFT=0xff373530;
-    private static final int CZ_TEXT=0xffF4F0E7;
-    private static final int CZ_MUTED=0xffB9B4A9;
-    private static final int CZ_ACCENT=0xffE8C77C;
+    private static final int CZ_BG=0xff090912;
+    private static final int CZ_HEADER=0xff10101A;
+    private static final int CZ_SURFACE=0xff151520;
+    private static final int CZ_RAISED=0xff1C1C29;
+    private static final int CZ_INPUT=0xff101019;
+    private static final int CZ_BORDER=0xff44335E;
+    private static final int CZ_BORDER_SOFT=0xff2B273A;
+    private static final int CZ_TEXT=0xffF8F7FE;
+    private static final int CZ_MUTED=0xffC3BBD6;
+    private static final int CZ_ACCENT=0xffB87AFF;
     private static final int CZ_SUCCESS=0xff59E09F;
     private static final int CZ_ERROR=0xffFF9EAF;
-    private static final int CZ_PRIMARY_INK=0xff221B10;
+    private static final int CZ_PRIMARY_INK=0xff190D29;
     private static final int CZ_QR_BORDER=0xffE4D7F6;
     private static final int CZ_GOLD=0xffFFCC82;
     private static final int CZ_MINT=0xff82E9BA;
@@ -404,14 +404,15 @@ public final class MainActivity extends Activity {
         b.setTextSize(accent?15:14);
         b.setTextColor(new android.content.res.ColorStateList(
             new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},
-            new int[]{CZ_MUTED,accent?CZ_PRIMARY_INK:CZ_TEXT}));
+            new int[]{CZ_MUTED,CZ_TEXT}));
         b.setMinHeight(dp(accent?56:52));
         b.setPadding(dp(14),dp(10),dp(14),dp(10));
         android.graphics.drawable.StateListDrawable background=new android.graphics.drawable.StateListDrawable();
         background.addState(new int[]{-android.R.attr.state_enabled},rounded(CZ_INPUT,CZ_BORDER_SOFT,15));
-        background.addState(new int[]{},accent?rounded(CZ_ACCENT,0,9):rounded(CZ_RAISED,CZ_BORDER_SOFT,9));
+        background.addState(new int[]{},accent?gradient(new int[]{0xff812EED,0xff5314CB},12,0):
+            rounded(CZ_RAISED,CZ_BORDER_SOFT,11));
         b.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x40E8C77C),
+            android.content.res.ColorStateList.valueOf(0x44C896FF),
             background,null));
         b.setElevation(0);
         b.setStateListAnimator(null);
@@ -528,8 +529,8 @@ public final class MainActivity extends Activity {
                 android.graphics.drawable.Drawable artwork=tab.getCompoundDrawables()[1];
                 if(artwork!=null)artwork.setTint(active?CZ_ACCENT:CZ_MUTED);
                 tab.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(0x33E8C77C),
-                    rounded(active?0xff30291C:Color.TRANSPARENT,0,8),
+                    android.content.res.ColorStateList.valueOf(0x33C896FF),
+                    rounded(active?0xff241836:Color.TRANSPARENT,0,8),
                     rounded(Color.WHITE,0,8)));
                 tab.setSelected(active);
             }
@@ -800,29 +801,26 @@ public final class MainActivity extends Activity {
         else{oneTapPending=true;loadDemo();}
     }
     private void addQuickSource(LinearLayout parent,int icon,String name,int mode){
-        View divider=new View(this);
-        divider.setBackgroundColor(CZ_BORDER_SOFT);
-        parent.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
         LinearLayout row=new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(4),dp(7),dp(4),dp(7));
-        row.setMinimumHeight(dp(52));
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(dp(3),dp(9),dp(3),dp(8));
+        row.setMinimumHeight(dp(84));
         row.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x33E8C77C),null,rounded(Color.WHITE,0,6)));
+            android.content.res.ColorStateList.valueOf(0x44C896FF),
+            gradient(new int[]{CZ_RAISED,CZ_SURFACE},13,CZ_BORDER_SOFT),null));
         ImageView image=new ImageView(this);image.setImageResource(icon);
-        image.setImageTintList(android.content.res.ColorStateList.valueOf(CZ_MUTED));
-        row.addView(image,new LinearLayout.LayoutParams(dp(23),dp(23)));
-        TextView caption=text(name,15,CZ_TEXT);
-        LinearLayout.LayoutParams label=new LinearLayout.LayoutParams(0,-2,1);
-        label.leftMargin=dp(14);
-        row.addView(caption,label);
-        TextView arrow=text("›",22,CZ_ACCENT);
-        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        row.addView(arrow);
+        image.setImageTintList(android.content.res.ColorStateList.valueOf(CZ_ACCENT));
+        row.addView(image,new LinearLayout.LayoutParams(dp(26),dp(26)));
+        TextView caption=text(mode==2?name+"\n(offline)":name,11,CZ_TEXT);
+        caption.setGravity(Gravity.CENTER);
+        row.addView(caption,new LinearLayout.LayoutParams(-1,-2));
         row.setFocusable(true);
         row.setContentDescription(name+". Seleccionar contenido y crear sala.");
         row.setOnClickListener(v->quickSource(mode));
-        parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-1,1);
+        if(mode>0)cell.leftMargin=dp(8);
+        parent.addView(row,cell);
     }
 
     private void showSourcePicker(int mode){
@@ -964,12 +962,13 @@ public final class MainActivity extends Activity {
         header.setPadding(dp(18),dp(9),dp(12),dp(8));
         header.setBackgroundColor(CZ_BG);
         ImageView brandMark=new ImageView(this);
-        brandMark.setImageResource(R.drawable.cz_art_play);
-        brandMark.setImageTintList(android.content.res.ColorStateList.valueOf(CZ_ACCENT));
+        brandMark.setImageResource(R.drawable.cz_pro_mark);
         header.addView(brandMark,new LinearLayout.LayoutParams(dp(34),dp(34)));
-        TextView brand=headline("CINEMA ZERO",18);
-        android.text.SpannableString wordmark=new android.text.SpannableString("CINEMA ZERO");
-        wordmark.setSpan(new android.text.style.ForegroundColorSpan(CZ_ACCENT),7,11,
+        TextView brand=headline("CINEMA PRO",18);
+        android.text.SpannableString wordmark=new android.text.SpannableString("CINEMA PRO");
+        wordmark.setSpan(new android.text.style.ForegroundColorSpan(CZ_ACCENT),7,10,
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        wordmark.setSpan(new android.text.style.StyleSpan(Typeface.BOLD_ITALIC),7,10,
             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         brand.setText(wordmark);
         brand.setSingleLine(true);
@@ -994,13 +993,18 @@ public final class MainActivity extends Activity {
 
         LinearLayout feature=new LinearLayout(this);
         feature.setOrientation(LinearLayout.VERTICAL);
-        feature.setPadding(dp(6),dp(24),dp(6),dp(6));
-        TextView heroTitle=headline("Cine en compañía",42);
-        heroTitle.setTypeface(Typeface.create("serif",Typeface.NORMAL));
+        feature.setPadding(0,0,0,dp(6));
+        ImageView scenery=new ImageView(this);
+        scenery.setImageResource(R.drawable.cz_pro_home);
+        scenery.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        scenery.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int heroHeight=Math.min(240,Math.max(130,(getResources().getConfiguration().screenWidthDp-32)/2));
+        feature.addView(scenery,new LinearLayout.LayoutParams(-1,dp(heroHeight)));
+        TextView heroTitle=headline("El cine, mejor juntos.",30);
         heroTitle.setLetterSpacing(-.03f);
         if(Build.VERSION.SDK_INT>=28)heroTitle.setAccessibilityHeading(true);
         feature.addView(heroTitle);
-        TextView heroSubtitle=text("Pon un vídeo o comparte lo que estás viendo con tus amigos.",15,CZ_MUTED);
+        TextView heroSubtitle=text("Reproduce tus vídeos, enlaces o comparte tu pantalla con quien quieras, en una sala privada.",14,CZ_MUTED);
         heroSubtitle.setLineSpacing(dp(2),1.06f);
         feature.addView(heroSubtitle);
         gap(feature,14);
@@ -1009,22 +1013,26 @@ public final class MainActivity extends Activity {
         watchTogether.setContentDescription("Ver juntos. Elegir vídeo y crear sala automáticamente.");
         addButton(feature,watchTogether,true);
         watchTogether.setOnClickListener(v->startOneTap());
-        Button shareMyScreen=button("◎  Compartir mi pantalla");
-        addButton(feature,shareMyScreen,false);
-        shareMyScreen.setContentDescription("Compartir pantalla. Crea la sala automáticamente y solicita permiso de Android.");
-        shareMyScreen.setOnClickListener(v->startGuidedScreenShare());
         gap(feature,10);
         beginnerHelp=text("",13,CZ_MUTED);
         beginnerHelp.setVisibility(View.GONE);
         feature.addView(beginnerHelp);
         gap(feature,19);
-        TextView sourceHeading=headline("Fuentes de vídeo",16);
+        TextView sourceHeading=headline("Reproducir en una sala",16);
         if(Build.VERSION.SDK_INT>=28)sourceHeading.setAccessibilityHeading(true);
         feature.addView(sourceHeading);
         gap(feature,6);
-        addQuickSource(feature,R.drawable.cz_art_folder,"Vídeo local",0);
-        addQuickSource(feature,R.drawable.cz_art_link,"Enlace",1);
-        addQuickSource(feature,R.drawable.cz_art_demo,"Demostración",2);
+        LinearLayout sources=new LinearLayout(this);
+        addQuickSource(sources,R.drawable.cz_art_folder,"Vídeo local",0);
+        addQuickSource(sources,R.drawable.cz_art_link,"Enlace",1);
+        addQuickSource(sources,R.drawable.cz_art_demo,"Demostración",2);
+        feature.addView(sources,new LinearLayout.LayoutParams(-1,-2));
+        gap(feature,6);
+        Button shareMyScreen=button("▣   LIVE Share\n      Comparte tu pantalla en vivo");
+        addButton(feature,shareMyScreen,false);
+        shareMyScreen.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        shareMyScreen.setContentDescription("LIVE Share. Compartir pantalla. Crea la sala y solicita permiso de Android.");
+        shareMyScreen.setOnClickListener(v->startGuidedScreenShare());
         LinearLayout.LayoutParams featuredParams=new LinearLayout.LayoutParams(-1,-2);
         featuredParams.bottomMargin=dp(12);
         body.addView(feature,featuredParams);
@@ -1730,7 +1738,7 @@ public final class MainActivity extends Activity {
         View navigationDivider=new View(this);
         navigationDivider.setBackgroundColor(CZ_BORDER_SOFT);
         shell.addView(navigationDivider,new LinearLayout.LayoutParams(-1,dp(1)));
-        String[] tabs={"Inicio","Salas","Compartir","Ajustes"};
+        String[] tabs={"Inicio","Salas","Actividad","Perfil"};
         int[] tabIcons={R.drawable.cz_art_home,R.drawable.cz_art_room,
             R.drawable.cz_art_activity,R.drawable.cz_art_profile};
         navigationTabs=new TextView[tabs.length];

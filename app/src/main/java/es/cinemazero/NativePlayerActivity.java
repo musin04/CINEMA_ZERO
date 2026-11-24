@@ -211,7 +211,7 @@ public final class NativePlayerActivity extends Activity {
         header.setPadding(dp(18),dp(18),dp(18),dp(12));
         header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{0xe80C0718,0x000C0718}));
-        TextView brand=text("CINEMA ZERO  ·  AURA PLAYER",11,0xffDDC1F4,true);
+        TextView brand=text("CINEMA PRO",12,0xffDDC1F4,true);
         header.addView(brand);
         title=text(selected==null||selected.isEmpty()?"Vista previa":selected,20,Color.WHITE,true);
         title.setMaxLines(2);header.addView(title);

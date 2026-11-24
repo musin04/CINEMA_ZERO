@@ -14,7 +14,7 @@ for(const name of ['navigationPages','navigationTabs','navigationScroll','showTa
 check(native.includes('setContentView(shell)')&&!native.includes('setContentView(scroll)'),
  'Android still uses the original one-page scrolling root');
 check(native.includes('new LinearLayout[4]'),'Android must expose four task-first main destinations');
-check(native.includes('String[] tabs={"Inicio","Salas","Compartir","Ajustes"}')&&
+check(native.includes('String[] tabs={"Inicio","Salas","Actividad","Perfil"}')&&
  native.includes('nav.setCompoundDrawables(null,tabIcon,null,null)'),
  'main navigation must reflect the four user goals');
 check(native.includes('sessionSteps=new LinearLayout[stepLabels.length]')&&
@@ -64,7 +64,7 @@ for(const id of ['gate','actions','stage','video','advancedMenu','join','activat
 }
 check(remote.includes('<details class="options-menu"'),'remote options must be collapsible');
 check(remote.includes('class="controls primary-controls"'),'remote primary controls not separated');
-check(remote.includes('CINEMA ZERO · AURA 3.1'),'remote UI version wrong');
+check(remote.includes('CINEMA PRO'),'remote UI version wrong');
 check(remote.indexOf('id="gate"')<remote.indexOf('id="stage" hidden')&&
  remote.includes('id="actions"'),
  'remote login must be PIN-first instead of an empty video-first screen');
@@ -74,10 +74,10 @@ check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  'native quiet theme or press feedback missing');
 check(native.includes('homePrimaryButton=watchTogether')&&
  native.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
- native.includes('headline("Cine en compañía",42)')&&
+ native.includes('headline("El cine, mejor juntos.",30)')&&
  native.includes('headerStatus=text('),
  'premium ONE TAP hero must precede concise live-room status');
-check(native.includes('brand=headline("CINEMA ZERO",18)')&&
+check(native.includes('brand=headline("CINEMA PRO",18)')&&
  native.includes('wordmark.setSpan('),
  'premium wordmark must retain readable typography and violet accent');
 check(local.includes('--void:#0c0718')&&
@@ -85,7 +85,7 @@ check(local.includes('--void:#0c0718')&&
  local.includes('body.theater-open .cz-nav{display:none!important}'),
  'premium violet room palette or immersive navigation rule missing');
 check(remote.includes('--bg:#0c0718')&&remote.includes('--accent:#b95bfa')&&
- remote.includes('CINEMA ZERO · AURA 3.1'),
+ remote.includes('CINEMA PRO'),
  'remote theater palette not aligned with violet theme');
 const manifest=read('app/src/main/AndroidManifest.xml');
 const theme=read('app/src/main/res/values/styles.xml');
@@ -105,7 +105,7 @@ check(icon.includes('#B95BFA')&&!icon.includes('#83CAFF')&&
  banner.includes('#B95BFA')&&!banner.includes('#83CAFF'),
  'launcher icon / TV banner must use violet accent');
 check(native.includes('brand.setEllipsize(android.text.TextUtils.TruncateAt.END)')&&
- native.includes('row.setMinimumHeight(dp(52))')&&
+ native.includes('row.setMinimumHeight(dp(84))')&&
  native.includes('new LinearLayout.LayoutParams(0,-2,1)'),
  'small Android phones need a responsive wordmark and accessible source rows');
 // Concrete WCAG contrast checks for the visible neutral backgrounds and labels.
@@ -157,7 +157,7 @@ check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
 check(native.includes('wordmark.setSpan(')&&
- native.includes('addQuickSource(feature,R.drawable.cz_art_folder,"Vídeo local",0)')&&
+ native.includes('addQuickSource(sources,R.drawable.cz_art_folder,"Vídeo local",0)')&&
  native.includes('homePrimaryButton=watchTogether'),
  'AURA native header, cinematic hero and functional ONE TAP action must stay linked');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
@@ -201,7 +201,7 @@ for(const id of ['landscape','rotate','fit','pip','reconnect']){
   remote.includes('class="remote-option-icon"'),
   'remote option visuals must preserve their original button id '+id);
 }
-check(theme.includes('android:colorAccent">#E8C77C')&&
- theme.includes('android:windowBackground">#141413'),
+check(theme.includes('android:colorAccent">#B87AFF')&&
+ theme.includes('android:windowBackground">#090912'),
  'platform theme is out of sync with the native colour palette');
 console.log('PASS navigation-ui: '+count+' assertions (AURA premium native / web / remote visual UX + retained functionality)');

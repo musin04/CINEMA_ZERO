@@ -633,6 +633,10 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   'tablet sees owner-selected primary TV');
  assert.equal(sidecar.element('companionTitle').textContent,'Primer vídeo',
   'tablet mirrors current playback metadata');
+ assert(sidecar.element('companionPlay').disabled,'tablet guest respects host playback permissions');
+ sidecar.element('sideQueue').onclick();
+ assert.equal(sidecar.element('roomSide')['data-pane'],'queue','the tablet switches to the shared queue');
+ assert.equal(sidecar.element('sideQueue')['aria-pressed'],'true');
  assert(!String(sidecar.element('movie').src||'').includes('/media/'),
   'tablet receiving playback events must not start a hidden player');
  sidecar.element('companionWatchHere').onclick();

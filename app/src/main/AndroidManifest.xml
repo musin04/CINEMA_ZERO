@@ -14,7 +14,7 @@
 
     <application
         android:name=".CinemaApplication"
-        android:label="CINEMA ZERO NEXUS"
+        android:label="CINEMA PRO"
         android:icon="@drawable/cinema_zero_icon"
         android:banner="@drawable/cinema_tv_banner"
         android:usesCleartextTraffic="true"

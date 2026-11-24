@@ -135,7 +135,7 @@ public final class TvRoomActivity extends Activity {
     }
     private void buildLayout(){
         LinearLayout outer=new LinearLayout(this);
-        outer.setBackgroundColor(0xff0C0718);
+        outer.setBackgroundColor(0xff090912);
         outer.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         outer.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
         setContentView(outer);
@@ -145,11 +145,10 @@ public final class TvRoomActivity extends Activity {
         menu.setClipToPadding(false);
         sidebar=new LinearLayout(this);sidebar.setOrientation(LinearLayout.VERTICAL);
         sidebar.setPadding(dp(16),dp(17),dp(16),dp(17));
-        sidebar.setBackground(bg(0xff19112B,0xff4D336A,20));
+        sidebar.setBackground(bg(0xff151520,0xff44335E,16));
         menu.addView(sidebar);
 
-        add(sidebar,txt("CINEMA ZERO  /  TV",22,true),3);
-        add(sidebar,txt("NEXUS 2.0 · MULTIDISPOSITIVO",12,true),10);
+        add(sidebar,txt("CINEMA PRO  /  TV",22,true),10);
         add(sidebar,txt("Salas cercanas · solo la misma Wi-Fi",14,false),5);
         Button refresh=button("↻  Buscar salas");
         add(sidebar,refresh,10);refresh.setOnClickListener(v->restartDiscovery());

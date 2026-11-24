@@ -1,5 +1,7 @@
 package es.cinemazero;
 
+import android.widget.FrameLayout;
+
 import androidx.fragment.app.FragmentActivity;
 import es.cinemazero.core.CastReceiverEvents;
 import es.cinemazero.core.ConnectionRecovery;
@@ -56,9 +58,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class RemoteControlActivity extends FragmentActivity {
     public static final String EXTRA_OWNER_INVITE="es.cinemazero.ownerInvite";
-    private static final int BG=0xff0C0718,PANEL=0xff19112B,RAISED=0xff28193C;
-    private static final int TEXT=0xffF8F1FF,MUTED=0xffBAACCD,ACCENT=0xffB95BFA;
-    private static final int BORDER=0xff4D336A,GREEN=0xff59E09F,GOLD=0xffFFCC82;
+    private static final int BG=0xff090912,PANEL=0xff151520,RAISED=0xff1C1C29;
+    private static final int TEXT=0xffF8F7FE,MUTED=0xffC3BBD6,ACCENT=0xffB87AFF;
+    private static final int BORDER=0xff44335E,GREEN=0xff59E09F,GOLD=0xffFFCC82;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final AtomicBoolean polling=new AtomicBoolean(false);
@@ -227,27 +229,68 @@ public final class RemoteControlActivity extends FragmentActivity {
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16),dp(18),dp(16),dp(32));scroll.addView(page);
         setContentView(scroll);
-        Button back=button("←  CINEMA ZERO",false);
-        add(page,back,17);back.setOnClickListener(v->finish());
-        TextView kicker=text("AURA 3.1 · DISPOSITIVOS",11,ACCENT,true);
-        kicker.setLetterSpacing(.10f);add(page,kicker,2);
-        add(page,text("Mando de mi sala",28,TEXT,true),4);
-        add(page,text("Primero pulsa Reproducir para empezar la película. Puedes permitir que tus invitados controlen la reproducción. Conectar TV es opcional.",13,MUTED,false),15);
+        Button back=button("←  Sala privada",false);
+        back.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        add(page,back,10);back.setOnClickListener(v->finish());
         LinearLayout room=group(page);
         roomPanel=room;
-        add(room,text("PASO 1 · REPRODUCIR EN TODOS",11,ACCENT,true),4);
-        headline=text("Conectando con tu sala…",20,TEXT,true);add(room,headline,2);
         stateText=text("Verificando acceso privado…",13,GREEN,false);add(room,stateText,5);
-        positionText=text("00:00",30,TEXT,true);
-        positionText.setGravity(Gravity.CENTER);add(room,positionText,12);
-        playButton=button("▶ Reproducir",true);
-        pauseButton=button("Ⅱ Pausar",false);
+        android.widget.ImageView poster=new android.widget.ImageView(this);
+        poster.setImageResource(R.drawable.cz_pro_room);
+        poster.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        poster.setBackground(bg(BG,0,12));
+        poster.setClipToOutline(true);
+        poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        room.addView(poster,new LinearLayout.LayoutParams(-1,dp(154)));
+        LinearLayout meta=new LinearLayout(this);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        headline=text("Mi sala",20,TEXT,true);
+        meta.addView(headline,new LinearLayout.LayoutParams(0,-2,1));
+        Button viewRoom=button("Ver sala ›",false);
+        meta.addView(viewRoom);viewRoom.setOnClickListener(v->openRoom("player"));
+        add(room,meta,4);
+        positionText=text("00:00",14,MUTED,true);
+        positionText.setGravity(Gravity.CENTER);add(room,positionText,7);
+        playButton=button("▶",true);
+        playButton.setContentDescription("Reproducir la sala");
+        pauseButton=button("Ⅱ",false);
+        pauseButton.setContentDescription("Pausar la sala");
         playButton.setEnabled(false);
         pauseButton.setEnabled(false);
-        pair(room,playButton,pauseButton);
-        add(room,text("Estos botones se activarán cuando la sala esté conectada. Pulsa Reproducir para que los invitados vean la película.",12,MUTED,false),7);
+        pauseButton.setVisibility(View.GONE);
+        LinearLayout transport=new LinearLayout(this);
+        transport.setGravity(Gravity.CENTER);
+        Button minus=button("⏮",false),plus=button("⏭",false);
+        minus.setContentDescription("Retroceder quince segundos");
+        plus.setContentDescription("Avanzar quince segundos");
+        transport.addView(minus,new LinearLayout.LayoutParams(dp(52),dp(48)));
+        FrameLayout center=new FrameLayout(this);
+        LinearLayout.LayoutParams centerParams=new LinearLayout.LayoutParams(dp(60),dp(60));
+        centerParams.setMargins(dp(14),0,dp(14),0);
+        transport.addView(center,centerParams);
+        for(Button control:new Button[]{playButton,pauseButton}){
+            control.setBackground(bg(0xff321954,ACCENT,40));
+            control.setTextColor(TEXT);
+            center.addView(control,new FrameLayout.LayoutParams(-1,-1));
+        }
+        transport.addView(plus,new LinearLayout.LayoutParams(dp(52),dp(48)));
+        add(room,transport,10);
         playButton.setOnClickListener(v->action("control","play",0,""));
         pauseButton.setOnClickListener(v->action("control","pause",0,""));
+        minus.setOnClickListener(v->seek(-15));plus.setOnClickListener(v->seek(15));
+        Button inviteRoom=button("▦ Invitar\nQR / PIN",true),devices=button("▣ Dispositivos",false);
+        pair(room,inviteRoom,devices);
+        inviteRoom.setOnClickListener(v->{
+            Intent invite=new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT,endpoint.roomUrl()+"#pin="+endpoint.pin);
+            startActivity(Intent.createChooser(invite,"Invitar a la sala privada"));
+        });
+        Button castShortcut=button("▣ Cast",false),queueShortcut=button("☷ Cola",false);
+        pair(room,castShortcut,queueShortcut);
+        queueShortcut.setOnClickListener(v->openRoom("queue"));
+        castShortcut.setOnClickListener(v->prepareCastOnDemand());
+        Button chatShortcut=button("▤ Chat · Conversación en la sala  ›",false);
+        add(room,chatShortcut,9);chatShortcut.setOnClickListener(v->openRoom("party"));
         guestPermissionInfo=text("Solo tú controlas la película. Si quieres, permite que tus invitados también puedan pulsar Play y Pausa.",12,MUTED,false);
         add(room,guestPermissionInfo,6);
         guestPermissionButton=button("Permitir controles de invitados",false);
@@ -255,15 +298,13 @@ public final class RemoteControlActivity extends FragmentActivity {
         guestPermissionButton.setContentDescription("Permitir o restringir que otros dispositivos controlen la reproducción");
         add(room,guestPermissionButton,9);
         guestPermissionButton.setOnClickListener(v->toggleGuestPermission());
-        Button minus=button("↶ −15 segundos",false),plus=button("+15 segundos ↷",false);
-        pair(room,minus,plus);
-        minus.setOnClickListener(v->seek(-15));plus.setOnClickListener(v->seek(15));
         Button replay=button("↺ Reproducir desde el principio",false);
         add(room,replay,9);replay.setOnClickListener(v->action("control","replay",0,""));
         nextButton=button("⏭ Siguiente vídeo de la cola",false);add(room,nextButton,7);
         nextButton.setOnClickListener(v->action("queue","next",0,""));
         LinearLayout screens=group(page);
         screensPanel=screens;
+        devices.setOnClickListener(v->scroll.smoothScrollTo(0,screens.getTop()));
         add(screens,text("PASO 2 · ELEGIR PANTALLA (OPCIONAL)",11,ACCENT,true),2);
         add(screens,text("Enviar a un dispositivo",22,TEXT,true),4);
         primaryText=text("Buscando televisiones conectadas…",13,MUTED,false);
@@ -312,15 +353,6 @@ public final class RemoteControlActivity extends FragmentActivity {
         });
         deviceCount=text("Dispositivos: esperando…",13,MUTED,false);
         add(secondary,deviceCount,0);
-        // Beginner-first order: playback/guest permissions ABOVE optional TVs,
-        // Cast, and companion features. Preserve the actual Media3/Cast widgets.
-        page.removeView(room);
-        page.addView(room,Math.min(4,page.getChildCount()));
-        page.removeView(screens);
-        page.addView(screens,Math.min(5,page.getChildCount()));
-        page.removeView(cast);
-        page.addView(cast,Math.min(6,page.getChildCount()));
-
         recoveryPanel=group(page);
         recoveryPanel.setVisibility(View.GONE);
         recoveryPanel.setPadding(dp(18),dp(20),dp(18),dp(24));
@@ -349,7 +381,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         retryButton.setVisibility(View.GONE);
         add(recoveryPanel,retryButton,0);
         page.removeView(recoveryPanel);
-        page.addView(recoveryPanel,Math.min(4,page.getChildCount()));
+        page.addView(recoveryPanel,1);
         retryButton.setOnClickListener(v->{
             reconnectFailures=0;retryAt=0;cookie="";
             android.content.SharedPreferences session=getSharedPreferences("session",MODE_PRIVATE);
@@ -368,6 +400,15 @@ public final class RemoteControlActivity extends FragmentActivity {
             retryButton.setVisibility(View.GONE);
             refresh();
         });
+    }
+    private void openRoom(String view){
+        if(endpoint==null)return;
+        try{
+            startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(endpoint.roomUrl()+
+                "#pin="+endpoint.pin+"&owner="+ownerSecret+"&view="+view)));
+        }catch(android.content.ActivityNotFoundException unavailable){
+            Toast.makeText(this,"Abre la invitación en un navegador compatible.",Toast.LENGTH_LONG).show();
+        }
     }
     /** Google Cast is a manually requested secondary feature, not a startup dependency. */
     private void prepareCastOnDemand(){
@@ -571,7 +612,10 @@ public final class RemoteControlActivity extends FragmentActivity {
         boolean playing=state.optBoolean("playing",false),ended=state.optBoolean("ended",false);
         stateText.setText(ended?"■ Película finalizada":playing?"● Reproduciendo en sala":"Ⅱ Sala en pausa");
         positionText.setText(clock(state.optDouble("position",0)));
-        playButton.setText(ended?"↺ Repetir":"▶ Reproducir");
+        playButton.setText(ended?"↺":"▶");
+        playButton.setContentDescription(ended?"Repetir la sala":"Reproducir la sala");
+        playButton.setVisibility(playing&&!ended?View.GONE:View.VISIBLE);
+        pauseButton.setVisibility(playing&&!ended?View.VISIBLE:View.GONE);
         boolean guestsAllowed=state.optBoolean("guestControls",false);
         if(guestPermissionInfo!=null)guestPermissionInfo.setText(guestsAllowed?
             "✓ Los invitados pueden reproducir, pausar y mover la posición.":

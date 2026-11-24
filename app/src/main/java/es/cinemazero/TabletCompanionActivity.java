@@ -27,8 +27,8 @@ import es.cinemazero.core.TvRoomLink;
 
 /** Android tablet sidecar with no public website, backend or third-party WebView access. */
 public final class TabletCompanionActivity extends Activity {
-    private static final int BACKGROUND=0xff0B1220,CARD=0xff162235,
-        BORDER=0xff344D68,INK=0xffF5F8FF,MUTED=0xffB1C3D6,ACCENT=0xff83CAFF;
+    private static final int BACKGROUND=0xff090912,CARD=0xff151520,
+        BORDER=0xff44335E,INK=0xffF8F7FE,MUTED=0xffC3BBD6,ACCENT=0xffB87AFF;
     private EditText inviteInput;
     private TextView hint;
     private LinearLayout login,header;
@@ -53,7 +53,7 @@ public final class TabletCompanionActivity extends Activity {
     private Button button(String label,boolean primary){
         Button b=new Button(this);b.setText(label);b.setTextSize(14);
         b.setAllCaps(false);b.setMinHeight(dp(52));b.setTextColor(primary?BACKGROUND:INK);
-        b.setBackground(background(primary?ACCENT:0xff203047,primary?ACCENT:BORDER,12));
+        b.setBackground(background(primary?ACCENT:0xff1C1C29,primary?ACCENT:BORDER,12));
         return b;
     }
     private void add(LinearLayout parent,View v,int bottom){
@@ -75,7 +75,7 @@ public final class TabletCompanionActivity extends Activity {
         Button exit=button("← Volver",false);
         header.addView(exit,new LinearLayout.LayoutParams(dp(115),dp(51)));
         exit.setOnClickListener(v->{if(connected)disconnect();else finish();});
-        TextView title=text("▤ SEGUNDA PANTALLA",15,ACCENT,true);
+        TextView title=text("CINEMA PRO",15,ACCENT,true);
         title.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
         header.addView(title,new LinearLayout.LayoutParams(0,-1,1));
         root.addView(header,new LinearLayout.LayoutParams(-1,-2));
@@ -83,8 +83,7 @@ public final class TabletCompanionActivity extends Activity {
         login=new LinearLayout(this);login.setOrientation(LinearLayout.VERTICAL);
         login.setPadding(dp(20),dp(27),dp(20),dp(20));
         root.addView(login,new LinearLayout.LayoutParams(-1,-2));
-        add(login,text("CINE COMPANION",11,ACCENT,true),1);
-        add(login,text("La película en la TV. La sala en tu tablet.",25,INK,true),8);
+        add(login,text("Control complementario (tablet / TV)",25,INK,true),8);
         add(login,text("Consulta el vídeo actual, conversa, reacciona y gestiona la cola sin duplicar sonido. Usa el enlace privado enviado por el anfitrión, en la misma Wi-Fi.",14,MUTED,false),18);
         inviteInput=new EditText(this);inviteInput.setTextColor(INK);
         inviteInput.setHintTextColor(MUTED);inviteInput.setHint("http://192.168…:8765/room/…#pin=…");

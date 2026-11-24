@@ -74,7 +74,7 @@ check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  'native quiet theme or press feedback missing');
 check(native.includes('homePrimaryButton=watchTogether')&&
  native.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
- native.includes('CinemaArtworkView art=new CinemaArtworkView(this)')&&
+ native.includes('art.setImageResource(R.drawable.cz_cinema_hero)')&&
  native.includes('headerStatus=text('),
  'premium ONE TAP hero must precede concise live-room status');
 check(native.includes('brand=headline("CINEMA ZERO",18)')&&
@@ -105,7 +105,8 @@ check(icon.includes('#B95BFA')&&!icon.includes('#83CAFF')&&
  banner.includes('#B95BFA')&&!banner.includes('#83CAFF'),
  'launcher icon / TV banner must use violet accent');
 check(native.includes('brand.setEllipsize(android.text.TextUtils.TruncateAt.END)')&&
- native.includes('screenWidthDp<360?dp(148):dp(174)')&&
+ native.includes('int widthDp=getResources().getConfiguration().screenWidthDp')&&
+ native.includes('Math.min(260,(widthDp-68)/2)')&&
  native.includes('new LinearLayout.LayoutParams(0,-2,1)'),
  'small Android phones need responsive wordmark and hero image sizing');
 // Concrete WCAG contrast checks for the visible neutral backgrounds and labels.
@@ -157,7 +158,7 @@ check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
 check(native.includes('wordmark.setSpan(')&&
- native.includes('CinemaArtworkView art=new CinemaArtworkView(this)')&&
+ native.includes('art.setImageResource(R.drawable.cz_cinema_hero)')&&
  native.includes('homePrimaryButton=watchTogether'),
  'AURA native header, cinematic hero and functional ONE TAP action must stay linked');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.

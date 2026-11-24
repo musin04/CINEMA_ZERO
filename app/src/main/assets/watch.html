@@ -1012,6 +1012,49 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
  #companionWatchHere{width:100%}
 }
 
+/* Match the Android room controls. Keep the fullscreen and TV geometry. */
+body:not(.tv-mode){background:#100b18!important}
+.app .topbar{border-bottom-color:#352841;margin-bottom:12px;padding-bottom:12px}
+.app .mark{background:#e2c0ff;color:#210d32;border:0;box-shadow:none}
+.app .hero{
+ background:linear-gradient(115deg,#291c38,#171021 75%);
+ border-color:#41304e;box-shadow:none;
+ padding:clamp(14px,1.7vw,22px)
+}
+.app .hero::after{content:none}
+.app .hero h1{margin:5px 0;color:#f8f1ff;font-size:clamp(24px,4vw,43px)}
+.app .hero .kicker{color:#e2c0ff;letter-spacing:.13em}
+.app .hero .kicker::before{content:none}
+.app .cz-nav{background:#181020f7;border-color:#443352;box-shadow:none}
+.app .cz-tab,.app .cz-tab-art{color:#c9b9d7}
+.app .cz-tab.is-active{
+ color:#f8ecff;background:#352545;box-shadow:inset 0 0 0 1px #59436c
+}
+.app .cz-tab.is-active .cz-tab-art{color:#e2c0ff}
+body:not(.theater-open) .app .stage:not(:fullscreen),
+.app .live-section:not(.live-expanded):not(:fullscreen){
+ border-color:#41304e!important;background:#1b1326!important;box-shadow:none!important
+}
+.app .btn-primary,#accessGate .btn-primary{
+ background:#e2c0ff!important;color:#210d32!important;
+ border-color:#e2c0ff!important;box-shadow:none!important
+}
+.app .btn-primary:hover,#accessGate .btn-primary:hover{background:#efd9ff!important}
+.app .btn:focus-visible,.app .cz-tab:focus-visible,#accessGate :focus-visible{outline-color:#e2c0ff}
+#accessGate .gate-panel{
+ background:#21162e!important;border-color:#5b4270;
+ box-shadow:0 24px 65px #0008
+}
+#accessGate .gate-mark{color:#e2c0ff}
+#accessGate #pinInput{
+ background:#130d1c;border-color:#6b507f;
+ font-size:25px;font-variant-numeric:tabular-nums
+}
+#accessGate #pinInput:focus{outline:2px solid #e2c0ff;outline-offset:3px}
+@media(max-width:430px){
+ .app .topbar{flex-wrap:wrap}
+ .app .top-right{margin-inline-start:auto}
+}
 </style>
 </head>
 <body>
@@ -1029,12 +1072,11 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
 <div class="app">
 <header class="topbar">
  <div class="identity"><span class="mark" aria-hidden="true">▶</span><span>CINEMA ZERO</span></div>
- <div class="top-right"><span class="ver">AURA 3.1 · CINEMA ZERO</span><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
+ <div class="top-right"><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
- <div class="kicker">SALA PRIVADA · VER JUNTOS</div>
+ <div class="kicker">Sala privada</div>
  <h1>__ROOM_TITLE__</h1>
- <p>Disfruta de la película y gestiona la sala sin perderte entre menús.</p>
 </div>
 <nav class="cz-nav" id="czNav" role="tablist" aria-label="Navegación de sala">
  <button id="czTabPlayer" class="cz-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="stage"><span class="cz-tab-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="12" width="34" height="25" rx="4"/><path d="m19 19 12 5-12 6V19Z"/><path d="M12 7h7m5 0h7m5 0h3"/></svg></span><span>Ver</span></button>

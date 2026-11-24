@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
-const hero=read('app/src/main/java/es/cinemazero/CinemaArtworkView.java');
+const hero=fs.readFileSync('app/src/main/res/drawable-nodpi/cz_cinema_hero.webp');
 const remote=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
 const native=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
@@ -22,8 +22,8 @@ for(const token of [
 ])assert.ok(main.includes(token),'Missing AURA design token: '+token);
 assert.match(main,/brand=headline\("CINEMA ZERO",18\)/);
 assert.match(main,/wordmark\.setSpan\(/);
-assert.match(main,/new CinemaArtworkView\(this\)/);
-assert.match(main,/headline\("Ver juntos",28\)/);
+assert.match(main,/art\.setImageResource\(R\.drawable\.cz_cinema_hero\)/);
+assert.match(main,/headline\("Ver juntos",36\)/);
 assert.match(main,/homePrimaryButton=watchTogether/);
 assert.match(main,/watchTogether\.setOnClickListener\(v->startOneTap\(\)\)/);
 for(const card of [
@@ -50,11 +50,9 @@ assert.match(main,/open\.setText\("⚙  Gestionar sala"\)/);
 assert.match(main,/linkText\.setVisibility\(View\.GONE\)/);
 assert.match(main,/qrEncoder\.execute\(\(\)->/);
 assert.match(main,/if\(!isFinishing\(\)&&!isDestroyed\(\)&&invite\.equals\(qrUrl\)\)/);
-assert.match(hero,/extends View/);
-assert.match(hero,/onDraw\(Canvas real\)/);
-assert.match(hero,/Canvas|drawRoundRect/);
-assert.match(hero,/setImportantForAccessibility\(IMPORTANT_FOR_ACCESSIBILITY_NO\)/);
-assert.ok(!/https?:\/\//.test(hero),'Cinema illustration must not request remote images');
+assert.equal(hero.toString('ascii',8,12),'WEBP');
+assert.ok(hero.length<80*1024,'The packaged hero should stay lightweight');
+assert.match(main,/art\.setImportantForAccessibility\(View\.IMPORTANT_FOR_ACCESSIBILITY_NO\)/);
 for(const asset of ['play','home','profile','activity','folder','link','demo']){
  const xml=read('app/src/main/res/drawable/cz_art_'+asset+'.xml');
  assert.ok(xml.includes('<vector')&&xml.includes('android:pathData='),'Local art missing '+asset);

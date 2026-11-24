@@ -437,9 +437,14 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         Viewer viewer=viewers.remove(id);
         if(viewer!=null)closeViewer(viewer);
     }
-    @Override public synchronized void close(){
-        if(closed)return;
-        closed=true;active=false;
+    @Override public void close(){
+        final ArrayList<Viewer> oldViewers;
+        synchronized(this){
+            if(closed)return;
+            closed=true;active=false;
+            oldViewers=new ArrayList<>(viewers.values());
+            viewers.clear();
+        }
         resizeWorker.shutdownNow();
         if(displayManager!=null){
             safeNativeRelease("display listener",()->displayManager.unregisterDisplayListener(displayListener));
@@ -450,13 +455,12 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             safeNativeRelease("internal capture",old::close);
         }
         internalAudioReady=false;
-        for(Viewer v:new ArrayList<>(viewers.values()))closeViewer(v);
-        viewers.clear();
         if(capturer!=null){
             ScreenCapturerAndroid old=capturer;capturer=null;
             safeNativeRelease("screen capture",old::stopCapture);
             safeNativeRelease("screen capture allocation",old::dispose);
         }
+        for(Viewer viewer:oldViewers)closeViewer(viewer);
         if(surface!=null){
             SurfaceTextureHelper old=surface;surface=null;
             safeNativeRelease("capture surface",old::dispose);

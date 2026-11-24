@@ -23,6 +23,7 @@ assert.match(ci,/APK_BYTES universal=/);
 assert.match(ci,/app-universal-debug\.apk/);
 assert.match(ci,/app-arm64-v8a-debug\.apk/);
 assert.match(ci,/app-armeabi-v7a-debug\.apk/);
+assert.match(ci,/app-x86_64-debug\.apk/);
 assert.match(ci,/apksigner|APKSIGNER/);
 assert.match(ci,/assembleRelease/);
 assert.match(ci,/NEXUS-RELEASE-UNSIGNED-DO-NOT-INSTALL/);

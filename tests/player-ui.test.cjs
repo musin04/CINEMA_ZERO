@@ -125,6 +125,8 @@ function makeMock(format, options={}) {
  }
  const fetch=async(url,request)=>{
   if(String(url).includes('/api/live/')){
+   if(options.liveStatusUnavailable&&!String(url).includes('?')&&request?.method!=='POST')
+    return {ok:false,status:503};
    if(options.liveWebRTC&&request&&request.method==='POST'){
     const payload=Object.fromEntries(request.body.entries());
     livePosts.push(payload);
@@ -573,6 +575,16 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(diag.element('elapsed').textContent,'01:01','playback updates preserve the time being selected');
  diag.element('diagClose').onclick();
  assert(diag.element('diagPanel').hidden,'technical panel closes without affecting playback');
+ const statusOutage={liveStatusUnavailable:true};
+ const waiting=makeMock('mp4',statusOutage);
+ await tick();await tick();await waiting.refreshLiveStatus();
+ assert.match(waiting.element('liveStandbyStatus').textContent,/Reintentando/);
+ statusOutage.liveStatusUnavailable=false;
+ await waiting.refreshLiveStatus();
+ assert.match(waiting.element('liveStandbyStatus').textContent,/no está compartiendo/);
+ statusOutage.live=true;
+ await waiting.refreshLiveStatus();
+ assert.equal(waiting.element('liveSection').hidden,false,'live video appears when status recovers');
  const live=makeMock('mp4',{live:true});
  await tick();await tick();live.runIntervals();await tick();
  assert(!live.element('liveSection').hidden,'room browser discovers host LIVE SHARE');

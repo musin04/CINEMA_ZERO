@@ -1167,7 +1167,7 @@ body:not(.theater-open) .app .stage:not(:fullscreen),
    <span id="socialPulse" role="status" aria-live="polite"></span>
   </div>
  </section>
- <section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p>El anfitrión todavía no ha activado la retransmisión. Cuando comience, aparecerán aquí los controles de pantalla y audio.</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
+ <section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p id="liveStandbyStatus" role="status">Comprobando si el anfitrión está compartiendo pantalla…</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
 <section id="liveSection" class="live-section" hidden aria-label="Retransmisión de pantalla LIVE">
  <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
@@ -2012,7 +2012,9 @@ async function refreshLiveStatus(){
  liveStatusBusy=true;
  try{
   const response=await roomJson('/api/live/'+token,{cache:'no-store'});
-  if(!response.ok||epoch!==pageEpoch||!pageActive)return;
+  if(epoch!==pageEpoch||!pageActive)return;
+  if(!response.ok||typeof response.data?.active!=='boolean')
+   throw Error('Estado LIVE no disponible');
   const info=response.data;liveInfo=info;
   const nextSession=typeof info.session==='string'?info.session:'';
   const sessionReplaced=!!nextSession&&!!liveSessionId&&
@@ -2028,6 +2030,7 @@ async function refreshLiveStatus(){
   el('liveSection').hidden=!info.active;
   el('liveStandby').hidden=!!info.active;
   if(!info.active){
+   setTextIfChanged(el('liveStandbyStatus'),'El anfitrión no está compartiendo pantalla.');
    liveSessionId='';
    liveAutoAttempts=0;liveAutoOpened=false;liveAutoRetryAt=0;liveOptedOut=false;
    remember('cz_live_optout_'+token,'0');
@@ -2069,7 +2072,10 @@ async function refreshLiveStatus(){
     info.audio==='internal'?'interno permitido · experimental':
     info.audioError?'no disponible ('+String(info.audioError).slice(0,80)+')':'no incluido')+
    ' · '+(info.viewers||0)+'/'+(info.maxViewers||4)+' receptores';
- }catch(e){/* Ordinary room playback must survive LIVE diagnostics outages. */}
+ }catch(e){
+  if(epoch===pageEpoch&&pageActive&&!liveWasActive)
+   setTextIfChanged(el('liveStandbyStatus'),'No se pudo comprobar el directo. Reintentando…');
+ }
  finally{if(epoch===pageEpoch)liveStatusBusy=false;}
 }
 async function sendLiveCandidate(candidate,id=livePeerId){

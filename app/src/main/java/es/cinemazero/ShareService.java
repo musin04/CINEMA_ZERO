@@ -99,8 +99,13 @@ public final class ShareService extends Service {
             state("CERRANDO SALA…","");
             try{
                 tasks.execute(()->{
-                    stopSharing();
-                    mainHandler.post(()->stopSelf(startId));
+                    try{stopSharing();}
+                    catch(RuntimeException|LinkageError error){
+                        android.util.Log.e("CinemaLive","Room close failed",error);
+                        state("ERROR: No se pudo completar el cierre de la sala","");
+                    }finally{
+                        mainHandler.post(()->stopSelf(startId));
+                    }
                 });
             }catch(java.util.concurrent.RejectedExecutionException stopped){
                 stopSelf(startId);
@@ -410,13 +415,17 @@ public final class ShareService extends Service {
                     }
                 });
             host.start();
+            final boolean current;
             synchronized(this){
-                if(roomServer!=server||requestEpoch!=liveGeneration.get()){
-                    host.close();
-                    if(roomServer!=null)startVisibleNotification(false);
-                    return;
+                current=roomServer==server&&requestEpoch==liveGeneration.get();
+                if(current){
+                    liveHost=host;server.setLiveSession(host);
                 }
-                liveHost=host;server.setLiveSession(host);
+            }
+            if(!current){
+                host.close();
+                if(roomServer!=null)startVisibleNotification(false);
+                return;
             }
             getSharedPreferences("session",MODE_PRIVATE).edit()
                 .putBoolean("live",true).remove("liveError").apply();
@@ -476,10 +485,10 @@ public final class ShareService extends Service {
             }
         }
         Runnable cleanup=()->{
-            if(oldRemote!=null)try{oldRemote.close();}
-            catch(RuntimeException failure){android.util.Log.w("CinemaLive","Remote cleanup failed",failure);}
-            if(oldHost!=null)try{oldHost.close();}
-            catch(RuntimeException failure){android.util.Log.w("CinemaLive","WebRTC cleanup failed",failure);}
+            try{releaseLive(oldRemote,oldHost);}
+            catch(RuntimeException|LinkageError failure){
+                android.util.Log.w("CinemaLive","WebRTC cleanup failed",failure);
+            }
         };
         if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()){
             try{tasks.execute(cleanup);}
@@ -493,6 +502,15 @@ public final class ShareService extends Service {
                 emergency.start();
             }
         }else cleanup.run();
+    }
+    private void releaseLive(RemoteLiveBridge remote,LiveRtcHost host){
+        try{
+            if(remote!=null)remote.close();
+        }catch(RuntimeException|LinkageError failure){
+            android.util.Log.w("CinemaLive","Remote cleanup failed",failure);
+        }finally{
+            if(host!=null)host.close();
+        }
     }
     /**
      * Never broadcast the random room routing token by default.
@@ -525,13 +543,33 @@ public final class ShareService extends Service {
         getSharedPreferences("session",MODE_PRIVATE).edit()
             .putLong("tvDiscoverUntil",0).apply();
     }
-    private synchronized void stopEngineOnly() {
+    private void stopEngineOnly() {
         liveGeneration.incrementAndGet();
-        stopLive(false);
-        if(roomAdvertiser!=null){roomAdvertiser.close();roomAdvertiser=null;}
-        if (roomServer != null) { roomServer.close(); roomServer = null; }
-        File oldDemo=activeRoom==null?null:activeRoom.localFile;
-        activeRoom=null;
+        final RoomHttpServer server;
+        final RoomAdvertiser advertiser;
+        final RemoteLiveBridge remote;
+        final LiveRtcHost host;
+        final File oldDemo;
+        synchronized(this){
+            server=roomServer; roomServer=null;
+            advertiser=roomAdvertiser; roomAdvertiser=null;
+            remote=remoteBridge; remoteBridge=null;
+            host=liveHost; liveHost=null;
+            oldDemo=activeRoom==null?null:activeRoom.localFile;
+            activeRoom=null;
+        }
+        // The UI checks room availability under the same monitor. Release it
+        // before closing sockets or waiting for WebRTC/EGL.
+        getSharedPreferences("session",MODE_PRIVATE).edit()
+            .putBoolean("live",false).putLong("tvDiscoverUntil",0).apply();
+        mainHandler.removeCallbacks(hideTvRunnable);
+        try{
+            if(server!=null)server.close();
+        }finally{
+            try{
+                if(advertiser!=null)advertiser.close();
+            }finally{releaseLive(remote,host);}
+        }
         if(oldDemo!=null&&oldDemo.getName().startsWith("cinema-video-live-")){
             try{
                 if(oldDemo.getCanonicalFile().getParentFile().equals(getCacheDir().getCanonicalFile()))

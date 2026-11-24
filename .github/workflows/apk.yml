@@ -167,12 +167,13 @@ jobs:
           UNIVERSAL="$APK_DIR/app-universal-debug.apk"
           ARM64="$APK_DIR/app-arm64-v8a-debug.apk"
           ARM32="$APK_DIR/app-armeabi-v7a-debug.apk"
-          for apk in "$UNIVERSAL" "$ARM64" "$ARM32"; do
+          X64="$APK_DIR/app-x86_64-debug.apk"
+          for apk in "$UNIVERSAL" "$ARM64" "$ARM32" "$X64"; do
             test -s "$apk"
           done
           AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
           APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
-          for apk in "$UNIVERSAL" "$ARM64" "$ARM32"; do
+          for apk in "$UNIVERSAL" "$ARM64" "$ARM32" "$X64"; do
             "$APKSIGNER" verify "$apk"
             "$AAPT" dump badging "$apk" | grep -q "versionCode='45'"
             "$AAPT" dump badging "$apk" | grep -q "versionName='3.2.11'"
@@ -181,6 +182,8 @@ jobs:
           arm32_archs="$(unzip -Z -1 "$ARM32" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
           test "$arm64_archs" = "arm64-v8a"
           test "$arm32_archs" = "armeabi-v7a"
+          x64_archs="$(unzip -Z -1 "$X64" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
+          test "$x64_archs" = "x86_64"
           universal_bytes="$(stat -c %s "$UNIVERSAL")"
           arm64_bytes="$(stat -c %s "$ARM64")"
           arm32_bytes="$(stat -c %s "$ARM32")"
@@ -220,5 +223,6 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
             app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+            app/build/outputs/apk/debug/app-x86_64-debug.apk
           if-no-files-found: error
           retention-days: 14

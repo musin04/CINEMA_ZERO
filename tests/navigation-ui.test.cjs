@@ -74,7 +74,7 @@ check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  'native quiet theme or press feedback missing');
 check(native.includes('homePrimaryButton=watchTogether')&&
  native.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
- native.includes('art.setImageResource(R.drawable.cz_cinema_hero)')&&
+ native.includes('headline("Cine en compañía",42)')&&
  native.includes('headerStatus=text('),
  'premium ONE TAP hero must precede concise live-room status');
 check(native.includes('brand=headline("CINEMA ZERO",18)')&&
@@ -105,10 +105,9 @@ check(icon.includes('#B95BFA')&&!icon.includes('#83CAFF')&&
  banner.includes('#B95BFA')&&!banner.includes('#83CAFF'),
  'launcher icon / TV banner must use violet accent');
 check(native.includes('brand.setEllipsize(android.text.TextUtils.TruncateAt.END)')&&
- native.includes('int widthDp=getResources().getConfiguration().screenWidthDp')&&
- native.includes('Math.min(260,(widthDp-68)/2)')&&
+ native.includes('row.setMinimumHeight(dp(52))')&&
  native.includes('new LinearLayout.LayoutParams(0,-2,1)'),
- 'small Android phones need responsive wordmark and hero image sizing');
+ 'small Android phones need a responsive wordmark and accessible source rows');
 // Concrete WCAG contrast checks for the visible neutral backgrounds and labels.
 const luminance=hex=>{
  const rgb=hex.match(/[0-9a-f]{2}/gi).slice(-3).map(n=>parseInt(n,16)/255);
@@ -158,7 +157,7 @@ check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
 check(native.includes('wordmark.setSpan(')&&
- native.includes('art.setImageResource(R.drawable.cz_cinema_hero)')&&
+ native.includes('addQuickSource(feature,R.drawable.cz_art_folder,"Vídeo local",0)')&&
  native.includes('homePrimaryButton=watchTogether'),
  'AURA native header, cinematic hero and functional ONE TAP action must stay linked');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
@@ -202,7 +201,7 @@ for(const id of ['landscape','rotate','fit','pip','reconnect']){
   remote.includes('class="remote-option-icon"'),
   'remote option visuals must preserve their original button id '+id);
 }
-check(theme.includes('android:colorAccent">#B95BFA')&&
- theme.includes('android:windowBackground">#0C0718'),
- 'platform theme not aligned to AURA ultraviolet');
+check(theme.includes('android:colorAccent">#E8C77C')&&
+ theme.includes('android:windowBackground">#141413'),
+ 'platform theme is out of sync with the native colour palette');
 console.log('PASS navigation-ui: '+count+' assertions (AURA premium native / web / remote visual UX + retained functionality)');

@@ -1012,45 +1012,60 @@ body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
  #companionWatchHere{width:100%}
 }
 
-/* Match the Android room controls. Keep the fullscreen and TV geometry. */
-body:not(.tv-mode){background:#100b18!important}
-.app .topbar{border-bottom-color:#352841;margin-bottom:12px;padding-bottom:12px}
-.app .mark{background:#e2c0ff;color:#210d32;border:0;box-shadow:none}
+/* Room chrome shared with Android. Fullscreen and TV keep their own layout. */
+body:not(.tv-mode){background:#141413!important}
+.app .topbar{border-bottom-color:#373530;margin-bottom:12px;padding-bottom:12px}
+.app .mark{background:#e8c77c;color:#221b10;border:0;border-radius:7px;box-shadow:none}
 .app .hero{
- background:linear-gradient(115deg,#291c38,#171021 75%);
- border-color:#41304e;box-shadow:none;
- padding:clamp(14px,1.7vw,22px)
+ background:none;border:0;box-shadow:none;
+ padding:10px 0 8px
 }
 .app .hero::after{content:none}
-.app .hero h1{margin:5px 0;color:#f8f1ff;font-size:clamp(24px,4vw,43px)}
-.app .hero .kicker{color:#e2c0ff;letter-spacing:.13em}
-.app .hero .kicker::before{content:none}
-.app .cz-nav{background:#181020f7;border-color:#443352;box-shadow:none}
-.app .cz-tab,.app .cz-tab-art{color:#c9b9d7}
-.app .cz-tab.is-active{
- color:#f8ecff;background:#352545;box-shadow:inset 0 0 0 1px #59436c
+.app .hero h1,#accessGate h2{
+ margin:5px 0;color:#f4f0e7;font:400 clamp(28px,4vw,44px)/1.12 Georgia,serif;
+ letter-spacing:-.025em
 }
-.app .cz-tab.is-active .cz-tab-art{color:#e2c0ff}
+.app .hero .kicker{color:#b9b4a9;letter-spacing:.09em}
+.app .hero .kicker::before{content:none}
+.app .cz-nav{background:#191918;border-color:#373530;box-shadow:none;border-radius:8px}
+.app .cz-tab,.app .cz-tab-art{color:#b9b4a9}
+.app .cz-tab.is-active{
+ color:#f4f0e7;background:#30291c;box-shadow:inset 0 -2px #e8c77c
+}
+.app .cz-tab.is-active .cz-tab-art{color:#e8c77c}
+@media(min-width:731px){
+ body:not(.tv-mode) .app .cz-nav{
+  max-width:none;width:max-content;margin-inline:0;grid-template-columns:repeat(4,minmax(104px,1fr))
+ }
+ body:not(.tv-mode) .app .cz-tab{flex-direction:row;min-height:44px;padding-inline:12px}
+}
+@media(max-width:730px){.app .cz-nav{border-radius:0}}
 body:not(.theater-open) .app .stage:not(:fullscreen),
 .app .live-section:not(.live-expanded):not(:fullscreen){
- border-color:#41304e!important;background:#1b1326!important;box-shadow:none!important
+ border-color:#373530!important;background:#1d1d1b!important;
+ box-shadow:none!important;border-radius:10px!important
 }
+.app .btn:not(.btn-primary),.app .btn-small{
+ background:#242422;color:#f4f0e7;border-color:#4f4c44
+}
+.app .btn:not(.btn-primary):hover,.app .btn-small:hover{background:#34312b}
 .app .btn-primary,#accessGate .btn-primary{
- background:#e2c0ff!important;color:#210d32!important;
- border-color:#e2c0ff!important;box-shadow:none!important
+ background:#e8c77c!important;color:#221b10!important;
+ border-color:#e8c77c!important;box-shadow:none!important
 }
-.app .btn-primary:hover,#accessGate .btn-primary:hover{background:#efd9ff!important}
-.app .btn:focus-visible,.app .cz-tab:focus-visible,#accessGate :focus-visible{outline-color:#e2c0ff}
+.app .btn-primary:hover,#accessGate .btn-primary:hover{background:#f4d990!important}
+.app .btn:focus-visible,.app .cz-tab:focus-visible,#accessGate :focus-visible{outline-color:#e8c77c}
+#accessGate{background:#141413!important}
 #accessGate .gate-panel{
- background:#21162e!important;border-color:#5b4270;
- box-shadow:0 24px 65px #0008
+ background:#1d1d1b!important;border-color:#4f4c44;
+ border-radius:12px;box-shadow:none
 }
-#accessGate .gate-mark{color:#e2c0ff}
+#accessGate .gate-mark{color:#e8c77c}
 #accessGate #pinInput{
- background:#130d1c;border-color:#6b507f;
+ background:#141413;border-color:#4f4c44;
  font-size:25px;font-variant-numeric:tabular-nums
 }
-#accessGate #pinInput:focus{outline:2px solid #e2c0ff;outline-offset:3px}
+#accessGate #pinInput:focus{outline:2px solid #e8c77c;outline-offset:3px}
 @media(max-width:430px){
  .app .topbar{flex-wrap:wrap}
  .app .top-right{margin-inline-start:auto}
@@ -1062,8 +1077,7 @@ body:not(.theater-open) .app .stage:not(:fullscreen),
  <div class="gate-panel">
   <div class="gate-mark">▶ CINEMA ZERO</div>
   <h2>Sala privada</h2>
-  <p>El QR contiene tu acceso. Si abriste el enlace sin código, introdúcelo para conectarte.</p>
-  <label for="pinInput">Código de sala (6 números)</label>
+  <label for="pinInput">Código de sala de 6 dígitos</label>
   <input id="pinInput" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000"/>
   <button class="btn btn-primary" id="enterRoom" type="button">Entrar en la sala</button>
   <p class="gate-message" id="pinMessage" role="status">La conexión requiere autorización del anfitrión.</p>

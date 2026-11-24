@@ -3,7 +3,6 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
-const hero=fs.readFileSync('app/src/main/res/drawable-nodpi/cz_cinema_hero.webp');
 const remote=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
 const native=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
@@ -17,19 +16,18 @@ const gradle=read('app/build.gradle');
 assert.match(gradle,/versionCode\s+45/);
 assert.match(gradle,/versionName '3\.2\.11'/);
 for(const token of [
- 'CZ_BG=0xff0C0718','CZ_SURFACE=0xff19112B','CZ_ACCENT=0xffB95BFA',
- 'CZ_TEXT=0xffF8F1FF','CZ_SUCCESS=0xff59E09F'
+ 'CZ_BG=0xff141413','CZ_SURFACE=0xff1D1D1B','CZ_ACCENT=0xffE8C77C',
+ 'CZ_TEXT=0xffF4F0E7','CZ_SUCCESS=0xff59E09F'
 ])assert.ok(main.includes(token),'Missing AURA design token: '+token);
 assert.match(main,/brand=headline\("CINEMA ZERO",18\)/);
 assert.match(main,/wordmark\.setSpan\(/);
-assert.match(main,/art\.setImageResource\(R\.drawable\.cz_cinema_hero\)/);
-assert.match(main,/headline\("Ver juntos",36\)/);
+assert.match(main,/headline\("Cine en compañía",42\)/);
 assert.match(main,/homePrimaryButton=watchTogether/);
 assert.match(main,/watchTogether\.setOnClickListener\(v->startOneTap\(\)\)/);
 for(const card of [
- 'quickSourceTile(R.drawable.cz_art_folder,"Vídeo local",0)',
- 'quickSourceTile(R.drawable.cz_art_link,"Enlace",1)',
- 'quickSourceTile(R.drawable.cz_art_demo,"Demostración",2)'
+ 'addQuickSource(feature,R.drawable.cz_art_folder,"Vídeo local",0)',
+ 'addQuickSource(feature,R.drawable.cz_art_link,"Enlace",1)',
+ 'addQuickSource(feature,R.drawable.cz_art_demo,"Demostración",2)'
 ])assert.ok(main.includes(card),'Missing interactive source card '+card);
 assert.match(main,/quickSource\(mode\)/);
 assert.match(main,/oneTapPending=true/);
@@ -50,9 +48,8 @@ assert.match(main,/open\.setText\("⚙  Gestionar sala"\)/);
 assert.match(main,/linkText\.setVisibility\(View\.GONE\)/);
 assert.match(main,/qrEncoder\.execute\(\(\)->/);
 assert.match(main,/if\(!isFinishing\(\)&&!isDestroyed\(\)&&invite\.equals\(qrUrl\)\)/);
-assert.equal(hero.toString('ascii',8,12),'WEBP');
-assert.ok(hero.length<80*1024,'The packaged hero should stay lightweight');
-assert.match(main,/art\.setImportantForAccessibility\(View\.IMPORTANT_FOR_ACCESSIBILITY_NO\)/);
+assert.match(main,/row\.setMinimumHeight\(dp\(52\)\)/);
+assert.match(main,/row\.setContentDescription\(name\+/);
 for(const asset of ['play','home','profile','activity','folder','link','demo']){
  const xml=read('app/src/main/res/drawable/cz_art_'+asset+'.xml');
  assert.ok(xml.includes('<vector')&&xml.includes('android:pathData='),'Local art missing '+asset);
@@ -73,6 +70,6 @@ assert.ok(tv.includes('0xffB95BFA'),'TV selector not violet');
 assert.ok(room.includes('--void:#0c0718')&&room.includes('--violet:#ba63ff'),'Guest theater colors wrong');
 assert.ok(room.includes('.btn-primary{background:linear-gradient(120deg,#ce7fff,#952de9,#7422bf)'),'Guest primary control not premium violet');
 assert.ok(webRemote.includes('--bg:#0c0718')&&webRemote.includes('--accent:#b95bfa'),'Remote browser colors wrong');
-assert.ok(theme.includes('#B95BFA')&&theme.includes('#0C0718'),'Android system theme wrong');
+assert.ok(theme.includes('#E8C77C')&&theme.includes('#141413'),'Android system theme wrong');
 assert.ok(icon.includes('#B95BFA')&&banner.includes('#B95BFA'),'Launcher/TV brand mismatch');
 console.log('PASS AURA premium UI contracts: hero, cards, QR, true devices, recover, phone/TV/web, low-overhead art');

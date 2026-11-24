@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- AURA ultraviolet platform chrome: native dialogs, selection handles and focus use one palette. -->
     <style name="CinemaZeroTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#B95BFA</item>
-        <item name="android:statusBarColor">#0C0718</item>
-        <item name="android:navigationBarColor">#0C0718</item>
-        <item name="android:windowBackground">#0C0718</item>
+        <item name="android:colorAccent">#E8C77C</item>
+        <item name="android:statusBarColor">#141413</item>
+        <item name="android:navigationBarColor">#141413</item>
+        <item name="android:windowBackground">#141413</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>

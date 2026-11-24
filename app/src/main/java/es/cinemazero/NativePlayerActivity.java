@@ -201,7 +201,12 @@ public final class NativePlayerActivity extends Activity {
         captionParams.leftMargin=dp(22);captionParams.rightMargin=dp(22);
         captionParams.bottomMargin=dp(110);
         root.addView(subtitleOverlay,captionParams);
-        video.setOnClickListener(v->{if(!locked){if(controlsVisible)setControlsVisible(false);else showControls();}});
+        // PlayerView can ignore touch when its built-in controller is disabled.
+        root.setOnClickListener(v->{
+            if(locked)return;
+            if(controlsVisible)setControlsVisible(false);
+            else showControls();
+        });
         header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(18),dp(18),dp(18),dp(12));
         header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,

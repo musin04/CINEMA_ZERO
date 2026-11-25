@@ -28,6 +28,19 @@ function ipRemoteRefresh(){
  select.disabled=!tracks.length;
  if(tracks.length)select.value=String(tracks.findIndex(track=>track.mode==='showing'));
 }
+// Native media controls and the immersive controls share the same receiver state.
+function ipRemoteSyncMedia(kind){
+ const vid=video;
+ if(!vid.srcObject)return;
+ if(kind==='volumechange'){
+  ipRemoteLevel=vid.volume;ipRemoteMuted=vid.muted;
+  ipRemoteN('Volume').value=String(Math.round(vid.volume*100));
+  ipRemoteN('VolumeValue').textContent=Math.round(vid.volume*100)+'%';
+ }else if(!remoteIsImmersive()){
+  ipRemotePaused=vid.paused;
+ }
+ ipRemoteAudio(audioCtx);ipRemoteRefresh();
+}
 function ipRemoteAudio(ctx){
  if(!ctx||typeof ctx.createGain!=='function')return ctx?.destination;
  if(ipRemoteContext!==ctx){ipRemoteContext=ctx;ipRemoteGain=ctx.createGain();ipRemoteGain.connect(ctx.destination);}
@@ -46,6 +59,7 @@ function ipRemoteOpen(){
 function ipRemoteBind(){
  if(!ipRemoteN('Top'))return;
  const root=stage,vid=video;
+ for(const event of ['volumechange','play','pause'])vid.addEventListener?.(event,()=>ipRemoteSyncMedia(event));
  const on=(name,fn)=>{const n=ipRemoteN(name);if(n)n.onclick=fn;};
  const resize=()=>{updateVideoLayout();ipRemoteRefresh();};
  const close=()=>{ipRemoteClose();resize();};
@@ -116,6 +130,7 @@ function showRemoteChat(open){
   const panel=element('remoteChat'),toggle=element('remoteChatToggle'),full=element('remoteFullChat');
   if(!panel||!toggle)return;
   if(open){ipRemoteClose();stage.classList.remove('ip-clean');if(ipRemoteN('Cinema'))ipRemoteN('Cinema').checked=false;}
+  const wasHidden=panel.hidden;
   panel.hidden=!open;
   toggle.setAttribute('aria-expanded',String(open));
   if(full){
@@ -124,6 +139,7 @@ function showRemoteChat(open){
     if(open)full.setAttribute('data-unread','false');
   }
   syncRemoteChatPlacement();
+  if(open&&wasHidden){const feed=element('remoteChatFeed');if(feed)feed.scrollTop=feed.scrollHeight;}
 }
 async function sendRemoteChat(event){
   event.preventDefault();
@@ -170,7 +186,7 @@ function queueRecovery(delay=4200){
 function missingVideoTooLong(){
   const bad=!video.srcObject||
     (typeof video.readyState==='number'&&video.readyState<2&&video.paused!==true);
-  return bad&&Date.now()-peerCreatedAt>25000;
+  return !ipRemotePaused&&bad&&Date.now()-peerCreatedAt>25000;
 }
 function maybeRecover(){
   if(document.hidden===true||connecting||recovering||suppressAutoResume)return;

@@ -60,7 +60,8 @@ public final class TvRoomActivity extends Activity {
     private LinearLayout receiverRoot;
     private boolean webLiveFullscreen;
     private ViewGroup.LayoutParams previousReceiverLayout;
-    private int previousMenuVisibility,previousSystemUi;
+    private int previousMenuVisibility,previousSystemUi,previousBarsBehavior;
+    private boolean previousStatusBarVisible=true,previousNavigationBarVisible=true;
     private int[] previousReceiverPadding;
     private PlayerView playerView;
     private Button connectButton,playButton,pauseButton,fullButton,webReceiverButton;
@@ -245,6 +246,30 @@ public final class TvRoomActivity extends Activity {
         refresh.requestFocus();
     }
 
+    @Override public void onConfigurationChanged(Configuration configuration){
+        super.onConfigurationChanged(configuration);
+        // Preserve the same WebView/peer when a phone rotates. The page adapts
+        // via Resize; only switch native sidebar geometry at the wide breakpoint.
+        boolean nextWide=getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)||configuration.screenWidthDp>=900;
+        if(receiverRoot==null||nextWide==wide)return;
+        wide=nextWide;
+        receiverRoot.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams normalScreen=wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,dp(265));
+        if(!wide)normalScreen.bottomMargin=dp(12);
+        LinearLayout.LayoutParams normalMenu=wide?new LinearLayout.LayoutParams(dp(365),-1):new LinearLayout.LayoutParams(-1,0,1);
+        if(wide)normalMenu.rightMargin=dp(17);
+        menuPane.setLayoutParams(normalMenu);
+        if(wide)screen.bringToFront();else menuPane.bringToFront();
+        int[] padding={dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12)};
+        if(webLiveFullscreen){
+            previousReceiverLayout=normalScreen;previousReceiverPadding=padding;
+            screen.setLayoutParams(wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
+        }else{
+            screen.setLayoutParams(normalScreen);
+            receiverRoot.setPadding(padding[0],padding[1],padding[2],padding[3]);
+        }
+        receiverRoot.requestLayout();
+    }
     private void toggleFullscreen(){
         fullscreen=!fullscreen;
         // On TV, hide the sidebar and expand picture; use Back to restore it.
@@ -610,6 +635,17 @@ public final class TvRoomActivity extends Activity {
             decor.setSystemUiVisibility(previousSystemUi|View.SYSTEM_UI_FLAG_FULLSCREEN|
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            if(Build.VERSION.SDK_INT>=30){
+                WindowInsets insets=decor.getRootWindowInsets();
+                WindowInsetsController controller=getWindow().getInsetsController();
+                previousStatusBarVisible=insets==null||insets.isVisible(WindowInsets.Type.statusBars());
+                previousNavigationBarVisible=insets==null||insets.isVisible(WindowInsets.Type.navigationBars());
+                if(controller!=null){
+                    previousBarsBehavior=controller.getSystemBarsBehavior();
+                    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    controller.hide(WindowInsets.Type.systemBars());
+                }
+            }
         }else{
             if(previousReceiverLayout!=null)screen.setLayoutParams(previousReceiverLayout);
             if(previousReceiverPadding!=null)receiverRoot.setPadding(previousReceiverPadding[0],
@@ -617,6 +653,16 @@ public final class TvRoomActivity extends Activity {
             menuPane.setVisibility(previousMenuVisibility);
             screen.setClipToOutline(true);
             decor.setSystemUiVisibility(previousSystemUi);
+            if(Build.VERSION.SDK_INT>=30){
+                WindowInsetsController controller=getWindow().getInsetsController();
+                if(controller!=null){
+                    controller.setSystemBarsBehavior(previousBarsBehavior);
+                    if(previousStatusBarVisible)controller.show(WindowInsets.Type.statusBars());
+                    else controller.hide(WindowInsets.Type.statusBars());
+                    if(previousNavigationBarVisible)controller.show(WindowInsets.Type.navigationBars());
+                    else controller.hide(WindowInsets.Type.navigationBars());
+                }
+            }
             previousReceiverLayout=null;previousReceiverPadding=null;
         }
         screen.requestLayout();

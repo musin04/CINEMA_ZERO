@@ -2076,6 +2076,33 @@ body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){background:
 }
 @media(prefers-reduced-motion:reduce){.ultimate-mini,.ultimate-mini *{animation:none!important;transition:none!important}}
 
+
+/* The direct Chat button also uses the compact viewer on a phone, while
+   landscape/desktop keeps the wide split-screen and the original controls. */
+@media(max-width:849px) and (orientation:portrait){
+ body.cinema-social-open.cinema-chat-docked #roomMain:not(.ultimate-party)>#stage:not(.cz-not-current),
+ body.cinema-social-open.cinema-chat-docked #roomMain:not(.ultimate-party)>#liveSection:not(.cz-not-current):not([hidden]):not(.live-expanded):not(:fullscreen){
+  position:sticky!important;top:8px;z-index:15;justify-self:end;width:min(100%,340px)!important;max-width:100%!important;min-width:0!important;padding:5px!important;margin:0!important;display:flex!important;flex-direction:column!important;gap:4px!important;background:linear-gradient(145deg,#40273c,#171018)!important;border:1px solid #a96b90!important;border-radius:15px!important;box-shadow:0 8px 26px #0007!important
+ }
+ body.cinema-chat-docked #roomMain:not(.ultimate-party)>#stage:not(.cz-not-current)>.ultimate-mini-bar,
+ body.cinema-chat-docked #roomMain:not(.ultimate-party)>#liveSection:not(.cz-not-current):not(.live-expanded):not(:fullscreen)>.ultimate-mini-bar{display:flex!important;align-items:center;justify-content:space-between;gap:5px;padding:0 3px;min-width:0}
+ body.cinema-chat-docked #roomMain>#stage:not(.cz-not-current)>.stage-head,
+ body.cinema-chat-docked #roomMain>#stage:not(.cz-not-current)>#cinemaDock,
+ body.cinema-chat-docked #roomMain>#stage:not(.cz-not-current)>#controlReveal{display:none!important}
+ body.cinema-chat-docked #roomMain>#stage:not(.cz-not-current)>.stage-media{display:block!important;width:100%!important;min-height:0!important;margin:0!important;padding:0!important}
+ body.cinema-chat-docked #roomMain>#stage:not(.cz-not-current) #screen{width:100%!important;height:auto!important;aspect-ratio:var(--cinema-source-aspect,1.777778)!important;max-height:35dvh!important;min-height:0!important;border-radius:10px!important}
+ body.cinema-chat-docked #roomMain>#stage:not(.cz-not-current):has(.youtube-mode) #screen{min-height:200px!important;max-height:none!important}
+ body.cinema-chat-docked #roomMain>#liveSection:not(.live-expanded):not(:fullscreen)>.queue-heading,
+ body.cinema-chat-docked #roomMain>#liveSection:not(.live-expanded):not(:fullscreen)>.live-primary-actions,
+ body.cinema-chat-docked #roomMain>#liveSection:not(.live-expanded):not(:fullscreen)>.live-meta{display:none!important}
+ body.cinema-chat-docked #roomMain>#liveSection:not(.live-expanded):not(:fullscreen) #liveFrame:not([hidden]){width:min(100%,calc(32dvh * var(--live-aspect,1.777778)))!important;max-height:32dvh!important;margin:0 auto!important}
+ body.cinema-chat-docked #roomMain>#liveSection:not(.live-expanded):not(:fullscreen) #liveFrame .ip-top,
+ body.cinema-chat-docked #roomMain>#liveSection:not(.live-expanded):not(:fullscreen) #liveFrame .ip-bottom{display:none!important}
+ body.cinema-chat-docked #roomMain>#roomSide{background:linear-gradient(150deg,#281b2b,#171019)!important;border:1px solid #945b80!important}
+ body.cinema-chat-docked #roomMain>#roomSide #socialFeed{max-height:36dvh!important;min-height:100px}
+ body.cinema-chat-docked #roomMain>#roomSide .social-compose{position:sticky;bottom:0;background:#201421;padding-top:5px}
+}
+
 </style>
 </head>
 <body>
@@ -2439,7 +2466,7 @@ function setTextIfChanged(node,text){
  el('openDirect').onclick=()=>cinemaScreen('live');
  el('companionWatchHere').onclick=()=>cinemaScreen('player');
  el('ultimateVideoExpand').onclick=()=>cinemaScreen('player');
- el('ultimateLiveExpand').onclick=()=>cinemaScreen('live');
+ el('ultimateLiveExpand').onclick=()=>{cinemaScreen('live');return liveEnterFullscreen();};
  el('ultimateVideoSound').onclick=()=>el('sound').onclick();
  el('ultimateLiveSound').onclick=()=>el('ipLanMute').onclick();
  const sideTabs={chat:'sideChat',people:'sidePeople',queue:'sideQueue'};
@@ -4908,7 +4935,11 @@ function cinemaShowControls(){
  el('railCaption').textContent='Ocultar controles';
  cinemaScheduleHide();
 }
+function movieNativeViewport(enabled){
+ try{window.CinemaLiveViewport?.movieFullscreen?.(enabled===true);}catch(e){}
+}
 function exitCinema(){
+ movieNativeViewport(false);
  cinemaClearTimer();
  focusActive=false;controlsPinned=false;controlsLocked=false;nativeFullscreenSeen=false;
  stage.classList.remove('controls-visible');
@@ -4933,6 +4964,7 @@ function enterCinema(){
  // Keep the IFrame itself unobstructed; video occupies every available pixel
  // except a thin, separately placed edge rail to open our own controls.
  focusActive=true;controlsPinned=false;controlsLocked=false;
+ movieNativeViewport(true);
  document.body.classList.add('theater-open');
  stage.classList.remove('controls-visible');
  el('full').setAttribute('aria-pressed','true');

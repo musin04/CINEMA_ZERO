@@ -817,8 +817,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(social.getShared().social.events.length,0,'host moderation clears chat');
  assert.equal(social.sockets.length,1,'social never opens a new WebSocket');
 
- const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true});
+ // This is a guest flow. The default mock is an owner, who intentionally stays on the player tab.
+ const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true,owner:false});
  await tick();await tick();liveRtc.runIntervals();await tick();
+ assert.equal(liveRtc.element('czTabLive').getAttribute('aria-selected'),'true',
+  'active LIVE automatically selects the guest LIVE tab before opening its controls');
  await liveRtc.element('liveJoin').onclick();
  await tick();await tick();
  assert.equal(liveRtc.rtcPeers.length,1,'guest creates exactly one WebRTC peer');

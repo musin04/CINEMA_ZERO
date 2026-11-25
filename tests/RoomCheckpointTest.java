@@ -39,6 +39,10 @@ public final class RoomCheckpointTest {
                 catch(IllegalStateException expectedFailure){checks++;}
                 check(first.snapshot().revision==committed.revision&&first.snapshot().position==42,
                     "playback and receipt roll back after failed commit");
+                RoomQueue.View committedView=first.queueView();
+                check(committedView.index==committed.queueIndex&&committedView.epoch==committed.sourceEpoch&&
+                    committedView.revision==committed.queueRevision&&committedView.source.id==2,
+                    "HTTP-facing view never exposes rolled-back source");
             }finally{Files.delete(parent);Files.move(savedParent,parent);}
             check(Arrays.equals(confirmed,store.read()),"last durable commit remains unchanged");
             SharedRoom restored=new SharedRoom("Original",movie.toFile(),null,first.token,first.access.pin,first.access.ownerSecret);

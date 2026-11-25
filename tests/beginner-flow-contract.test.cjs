@@ -59,4 +59,14 @@ assert.ok(watch.includes('No llegan fotogramas nuevos. Reconectando vídeo'));
 assert.ok(watch.includes('el anfitrión puede detener solo LIVE y volver a compartir'));
 assert.ok(manifest.includes('FOREGROUND_SERVICE_MEDIA_PROJECTION'));
 assert.ok(engine.includes('EXTRA_PROJECTION'));
+
+// Quick launch still requires explicit audio consent. The former image-only
+// shortcut must not silently discard a user's intended audio.
+const guided=host.slice(host.indexOf('private void beginGuidedLiveConsent()'),host.indexOf('private void startOneTap()'));
+assert.ok(guided.includes('Audio del dispositivo (apps compatibles)')&&guided.includes('Micrófono')&&guided.includes('Solo imagen'));
+assert.match(guided,/\.setItems\(audioChoices,\(dialog,which\)->\{/);
+assert.match(guided,/selectedLiveInternal=canCapturePlayback&&which==0/);
+assert.match(guided,/selectedLiveMic=which==\(canCapturePlayback\?1:0\)/);
+assert.match(guided,/requestPermissions\(new String\[\]\{Manifest\.permission\.RECORD_AUDIO\},REQUEST_MICROPHONE\)/);
+assert.match(guided,/else requestProjection\(\)/);
 console.log('PASS BEGINNER FLOW 3.2.12: simple LIVE launch, explicit projection, safe audio, help, permissions, TV optional, bounded-delay recovery');

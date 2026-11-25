@@ -1,7 +1,6 @@
 package es.cinemazero;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.util.TypedValue;
@@ -297,13 +296,13 @@ public final class NativePlayerActivity extends Activity {
             else player.play();
             scheduleHide();
         });
-        jump.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Intervalo de salto")
+        jump.setOnClickListener(v->new CinemaDialog.Builder(this).setTitle("Intervalo de salto")
             .setSingleChoiceItems(new String[]{"5 segundos","10 segundos","30 segundos"},jumpSeconds==5?0:jumpSeconds==10?1:2,
                 (dialog,which)->{jumpSeconds=new int[]{5,10,30}[which];
                     skipBack.setText("−"+jumpSeconds+"s");skipAhead.setText("+"+jumpSeconds+"s");
                     jump.setText("Saltos "+jumpSeconds+"s");dialog.dismiss();scheduleHide();}).show());
-        speed.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Velocidad")
-            .setSingleChoiceItems(new String[]{"0,75×","1×","1,25×","1,5×","2×"},1,
+        speed.setOnClickListener(v->new CinemaDialog.Builder(this).setTitle("Velocidad")
+            .setSingleChoiceItems(new String[]{"0,75×","1×","1,25×","1,5×","2×"},playbackSpeedIndex(),
                 (dialog,which)->{float value=new float[]{.75f,1f,1.25f,1.5f,2f}[which];
                     if(player!=null)player.setPlaybackSpeed(value);
                     speed.setText(value+"×");dialog.dismiss();scheduleHide();}).show());
@@ -318,6 +317,14 @@ public final class NativePlayerActivity extends Activity {
         });
         exit.setOnClickListener(v->finish());
         setContentView(root);
+    }
+
+    private int playbackSpeedIndex(){
+        float actual=player==null?1f:player.getPlaybackParameters().speed;
+        float[] values={.75f,1f,1.25f,1.5f,2f};
+        int best=0;
+        for(int i=1;i<values.length;i++)if(Math.abs(values[i]-actual)<Math.abs(values[best]-actual))best=i;
+        return best;
     }
 
     private static final class TrackChoice {
@@ -358,7 +365,7 @@ public final class NativePlayerActivity extends Activity {
         String[] labels=new String[options.size()+1];
         labels[0]=type==C.TRACK_TYPE_VIDEO?"Automática (adaptativa)":"Audio automático";
         for(int i=0;i<options.size();i++)labels[i+1]=options.get(i).label;
-        new AlertDialog.Builder(this)
+        new CinemaDialog.Builder(this)
             .setTitle(type==C.TRACK_TYPE_VIDEO?"Calidad de imagen":"Idioma / pista de audio")
             .setItems(labels,(dialog,index)->{
                 TrackSelectionParameters.Builder params=player.getTrackSelectionParameters().buildUpon();
@@ -385,7 +392,7 @@ public final class NativePlayerActivity extends Activity {
             "Tamaño de letra",
             "Posición vertical"
         };
-        new AlertDialog.Builder(this).setTitle("Subtítulos · CINEMA ZERO")
+        new CinemaDialog.Builder(this).setTitle("Subtítulos · CINEMA ZERO")
             .setItems(choices,(dialog,which)->{
                 if(which==0){
                     showExternal=false;
@@ -408,11 +415,11 @@ public final class NativePlayerActivity extends Activity {
         labels[0]="Auto / según idioma";
         for(int i=0;i<options.size();i++)labels[i+1]=options.get(i).label;
         if(options.isEmpty()){
-            new AlertDialog.Builder(this).setMessage("Este vídeo no ofrece pistas internas. Puedes cargar un archivo SRT o WebVTT.")
+            new CinemaDialog.Builder(this).setMessage("Este vídeo no ofrece pistas internas. Puedes cargar un archivo SRT o WebVTT.")
                 .setPositiveButton("Aceptar",null).show();
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Pistas de subtítulos")
+        new CinemaDialog.Builder(this).setTitle("Pistas de subtítulos")
             .setItems(labels,(dialog,index)->{
                 showExternal=false;subtitleOverlay.setVisibility(View.GONE);
                 TrackSelectionParameters.Builder params=player.getTrackSelectionParameters().buildUpon()
@@ -483,7 +490,7 @@ public final class NativePlayerActivity extends Activity {
             status.setText("La sincronización manual es para subtítulos externos SRT/VTT");
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Sincronizar subtítulos")
+        new CinemaDialog.Builder(this).setTitle("Sincronizar subtítulos")
             .setMessage("Tiempo actual: "+subtitleOffsetMs+" ms. Positivo retrasa el subtítulo.")
             .setItems(new String[]{"Adelantar 250 ms","Retrasar 250 ms","Restablecer sincronía"},(d,n)->{
                 if(n==0)subtitleOffsetMs=Math.max(-10000,subtitleOffsetMs-250);
@@ -496,7 +503,7 @@ public final class NativePlayerActivity extends Activity {
     private void showSubtitleSize(){
         int[] sizes={16,20,24,28,32,38};
         String[] labels={"16 sp · compactos","20 sp","24 sp · normal","28 sp","32 sp","38 sp · grandes"};
-        new AlertDialog.Builder(this).setTitle("Tamaño de subtítulos").setItems(labels,(d,i)->{
+        new CinemaDialog.Builder(this).setTitle("Tamaño de subtítulos").setItems(labels,(d,i)->{
             subtitleSizeSp=sizes[i];
             subtitleOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP,subtitleSizeSp);
             applyEmbeddedSubtitleStyle();
@@ -506,7 +513,7 @@ public final class NativePlayerActivity extends Activity {
     private void showSubtitlePosition(){
         final float[] margins={.07f,.12f,.19f,.26f};
         String[] labels={"Muy abajo · 7%","Normal · 12%","Más arriba · 19%","Alto · 26%"};
-        new AlertDialog.Builder(this).setTitle("Posición de subtítulos").setItems(labels,(d,i)->{
+        new CinemaDialog.Builder(this).setTitle("Posición de subtítulos").setItems(labels,(d,i)->{
             subtitleBottomFraction=margins[i];
             applyEmbeddedSubtitleStyle();updateSubtitlePlacement();
         }).show();

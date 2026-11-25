@@ -15,7 +15,9 @@ const ipRemoteN=name=>element('ipRemote'+name);
 function ipRemoteRefresh(){
  const vid=video;
  if(!ipRemoteN('Top'))return;
- vid.controls=!remoteIsImmersive();
+ vid.controls=false;
+ ipRemoteN('Exit').setAttribute('aria-label',remoteIsImmersive()?'Salir de pantalla completa':'Pantalla completa');
+ ipRemoteN('Exit').setAttribute('title',remoteIsImmersive()?'Salir de pantalla completa':'Pantalla completa');
  const ready=!!vid.srcObject&&!ipRemotePaused&&!!peer&&peer.connectionState==='connected';
  ipRemoteN('OnAir').textContent=ipRemotePaused?'PAUSA LOCAL':ready?'EN DIRECTO':'CONECTANDO';
  ipRemoteN('OnAir').setAttribute('data-live',String(ready));ipRemoteN('Signal').setAttribute('data-live',String(ready));
@@ -50,7 +52,8 @@ function ipRemoteClose(){
  const panel=ipRemoteN('Menu'),root=stage;if(!panel)return;
  panel.hidden=true;root.classList.remove('ip-options-open');ipRemoteN('Settings').setAttribute('aria-expanded','false');
 }
-function ipRemoteOpen(){
+async function ipRemoteOpen(){
+ if(!remoteIsImmersive())await enterFullscreen();
  if(!remoteIsImmersive())return;
  showRemoteChat(false);
  const root=stage;root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;ipRemoteN('Menu').hidden=false;root.classList.add('ip-options-open');ipRemoteN('Settings').setAttribute('aria-expanded','true');
@@ -79,7 +82,7 @@ function ipRemoteBind(){
  on('Settings',()=>root.classList.contains('ip-options-open')?close():ipRemoteOpen());on('Close',close);
  on('Pause',async()=>{if(!vid.srcObject)return;if(ipRemotePaused){ipRemotePaused=false;try{await vid.play();}catch{ipRemotePaused=true;}}else{ipRemotePaused=true;vid.pause();}ipRemoteAudio(audioCtx);ipRemoteRefresh();});
  on('Mute',async()=>{if(vid.muted||ipRemoteLevel===0){if(ipRemoteLevel===0){ipRemoteLevel=1;vid.volume=1;ipRemoteN('Volume').value='100';ipRemoteN('VolumeValue').textContent='100%';}ipRemoteMuted=false;vid.muted=false;const Ctor=window.AudioContext||window.webkitAudioContext;if(!audioCtx&&Ctor)try{audioCtx=new Ctor({sampleRate:48000});}catch{}if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});if(!ipRemotePaused)try{await vid.play();}catch{}}else{ipRemoteMuted=true;vid.muted=true;}ipRemoteAudio(audioCtx);ipRemoteRefresh();});
- on('Exit',exitFullscreen);on('MenuFull',exitFullscreen);
+ on('Exit',()=>remoteIsImmersive()?exitFullscreen():enterFullscreen());on('MenuFull',exitFullscreen);
  const chat=()=>{close();showRemoteChat(true);};on('MenuChat',chat);on('React',chat);
  on('Advanced',()=>{const extra=ipRemoteN('Extra');extra.hidden=!extra.hidden;});
  on('Details',()=>{ipRemoteN('Extra').hidden=false;ipRemoteN('Note').textContent=element('streamInfo').textContent+' · '+info.textContent;});
@@ -595,7 +598,11 @@ element('remoteChatToggle')?.addEventListener('click',async()=>{
   showRemoteChat(element('remoteChat').hidden);
 });
 element('remoteChatClose')?.addEventListener('click',()=>showRemoteChat(false));
-element('remoteFullChat')?.addEventListener('click',()=>{if(viewerToken)showRemoteChat(element('remoteChat').hidden);});
+element('remoteFullChat')?.addEventListener('click',()=>{
+ if(!viewerToken)return;
+ if(remoteIsImmersive())return showRemoteChat(element('remoteChat').hidden);
+ return enterFullscreen().then(()=>{if(viewerToken&&remoteIsImmersive())showRemoteChat(true);});
+});
 element('remoteChatForm')?.addEventListener('submit',sendRemoteChat);
 if(restoredPin&&element('pin').value===restoredPin){
   // Display the receiver immediately instead of flashing the PIN / logo UI

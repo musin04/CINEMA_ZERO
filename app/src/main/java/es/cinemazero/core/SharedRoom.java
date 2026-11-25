@@ -37,15 +37,20 @@ public final class SharedRoom {
     }
     /** Retry receipts are independent of playback commands and committed only on success. */
     public synchronized Snapshot queueCommand(String action,String url,String title,long id,String requestId){
+        return queueCommand(action,url,title,id,requestId,-1);
+    }
+    public synchronized Snapshot queueCommand(String action,String url,String title,long id,String requestId,long expectedQueueRevision){
         if(requestId!=null&&!requestId.matches("[a-zA-Z0-9_-]{16,64}"))
             throw new IllegalArgumentException("ID de cola inválido");
         java.util.List<String> fingerprint=requestId==null?null:
-            java.util.Arrays.asList(action,url,title,Long.toString(id));
+            java.util.Arrays.asList(action,url,title,Long.toString(id),Long.toString(expectedQueueRevision));
         if(requestId!=null&&queueReceipts.containsKey(requestId)){
             if(!queueReceipts.get(requestId).equals(fingerprint))
                 throw new IllegalArgumentException("ID de cola reutilizado con otros datos");
             return snapshot();
         }
+        if(expectedQueueRevision>=0&&expectedQueueRevision!=queue.revision())
+            throw new IllegalStateException("La cola cambió; vuelve a intentarlo");
         if(action==null)throw new IllegalArgumentException("Acción de cola inválida");
         long before=queue.epoch(), beforeRevision=queue.revision();
         switch(action){

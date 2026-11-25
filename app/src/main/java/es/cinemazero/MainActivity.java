@@ -1159,7 +1159,7 @@ public final class MainActivity extends Activity {
         String[] homeLabels={"Inicio","Explorar","Salas","Mi lista"};
         int[] homeIcons={R.drawable.cz_art_home,R.drawable.cz_art_folder,R.drawable.cz_art_room,R.drawable.cz_art_queue};
         Runnable[] homeRoutes={()->showTab(0),()->showOneTapSources(),()->showSession(0),()->{
-            if(isActiveRoom())openEcosystem();else showSession(0);
+            if(isActiveRoom())openSalaViva();else showSession(0);
         }};
         for(int i=0;i<homeLabels.length;i++){
             final Runnable route=homeRoutes[i];

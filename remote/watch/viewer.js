@@ -9,6 +9,43 @@ let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
 let peerCreatedAt=0,suppressAutoResume=false;
+let chatFingerprint='',chatSending=false;
+function renderRemoteChat(messages){
+  const feed=element('remoteChatFeed');
+  if(!feed||!Array.isArray(messages))return;
+  const safe=messages.slice(-64).filter(x=>x&&Number.isSafeInteger(x.seq)&&typeof x.name==='string'&&typeof x.text==='string');
+  const fingerprint=JSON.stringify(safe);
+  if(fingerprint===chatFingerprint)return;
+  chatFingerprint=fingerprint;
+  const nearBottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<60;
+  const rows=safe.map(item=>{
+    const p=document.createElement('p'),name=document.createElement('strong');
+    name.textContent=item.name.slice(0,40)+': ';
+    p.append(name,document.createTextNode(item.text.slice(0,160)));return p;
+  });
+  feed.replaceChildren(...rows);
+  if(nearBottom)feed.scrollTop=feed.scrollHeight;
+}
+function showRemoteChat(open){
+  const panel=element('remoteChat'),toggle=element('remoteChatToggle'),container=element('remoteStream');
+  if(!panel||!toggle||!container)return;
+  panel.hidden=!open;container.classList.toggle('chat-open',open);
+  toggle.setAttribute('aria-expanded',String(open));
+}
+async function sendRemoteChat(event){
+  event.preventDefault();
+  const input=element('remoteChatText'),button=element('remoteChatSend'),status=element('remoteChatStatus');
+  const text=input.value.trim(),epoch=connectionEpoch,token=viewerToken;
+  if(!text||text.length>160||!token||chatSending)return;
+  chatSending=true;button.disabled=true;
+  try{
+    const response=await api('guest/chat',{method:'POST',authToken:token,body:{text}});
+    if(epoch!==connectionEpoch)return;
+    if(input.value.trim()===text)input.value='';
+    renderRemoteChat(response.chat);status.textContent='Mensaje enviado';
+  }catch(e){if(epoch===connectionEpoch)status.textContent='No enviado: '+e.message;}
+  finally{if(epoch===connectionEpoch){chatSending=false;button.disabled=false;}}
+}
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
 const resumeKey='cz_remote_pin_'+room,peerKey='cz_remote_session_'+room;
@@ -234,6 +271,7 @@ async function poll(){
   try{
     const data=await api('guest/poll',{authToken:token});
     if(!current())return;
+    renderRemoteChat(data.chat);
     if(data.error){
       message('Error de negociación del anfitrión: '+String(data.error));
       disconnect(false,false,true);
@@ -402,7 +440,9 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   // Never delay the user's UI by waiting for an unreachable network. An
   // authenticated resumeToken lets the server reclaim the old slot on retry.
   const leaving=send?revokeSessionToken(oldToken):Promise.resolve();
-  iceQueue=[];iceSending=false;pollBusy=false;
+  iceQueue=[];iceSending=false;pollBusy=false;chatSending=false;
+  if(element('remoteChatSend'))element('remoteChatSend').disabled=false;
+  if(!preserveScreen){showRemoteChat(false);renderRemoteChat([]);if(element('remoteChatText'))element('remoteChatText').value='';}
   element('join').disabled=false;
   if(!preserveScreen){
     element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;
@@ -415,6 +455,13 @@ if(/^\d{6}$/.test(incomingPin))element('pin').value=incomingPin;
 else if(restoredPin)element('pin').value=restoredPin;
 history.replaceState(null,'',location.pathname);
 element('join').addEventListener('click',()=>connect(false));
+element('remoteChatToggle')?.addEventListener('click',async()=>{
+  if(!viewerToken)return;
+  if(document.fullscreenElement===stage||stage.classList.contains('theater'))await exitFullscreen();
+  showRemoteChat(element('remoteChat').hidden);
+});
+element('remoteChatClose')?.addEventListener('click',()=>showRemoteChat(false));
+element('remoteChatForm')?.addEventListener('submit',sendRemoteChat);
 if(restoredPin&&element('pin').value===restoredPin){
   // Display the receiver immediately instead of flashing the PIN / logo UI
   // on refresh; a failed authentication will return to the form.

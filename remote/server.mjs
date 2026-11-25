@@ -244,7 +244,7 @@ const server=http.createServer(async(req,res)=>{
       const pin=String(crypto.randomInt(0,1_000_000)).padStart(6,'0');
       const r={id,owner:ownerToken,pinDigest:crypto.scryptSync(pin,id,32),
         expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map(),
-        pendingJoins:0,hostIcePromise:null,turnUsers:new Set()};
+        pendingJoins:0,hostIcePromise:null,turnUsers:new Set(),chat:[],chatSeq:0,chatBudget:{until:0,count:0},hostChatAt:0};
       rooms.set(id,r);
       reply(res,201,{room:id,ownerToken,pin,watchUrl:ORIGIN+'/watch/'+id+'#pin='+pin,
         expiresAt:new Date(r.expires).toISOString(),turnConfigured:TURN_ENABLED});return;
@@ -292,13 +292,34 @@ const server=http.createServer(async(req,res)=>{
     // An authenticated host may resume after 45s offline (before room expiry).
     // Guests remain blocked until the host has confirmed its presence again.
     const r=roomById(id,action.startsWith('host'));
+    // Same authenticated room; chat cannot alter SDP, ICE or playback.
+    if((action==='guest/chat'||action==='host/chat')&&req.method==='POST'){
+      const host=action==='host/chat';
+      let viewer=null;
+      if(host){owner(req,r);r.hostSeen=now();}else viewer=peer(req,r);
+      const data=await body(req,2048);
+      if(rooms.get(id)!==r||r.expires<now()||(!host&&r.peers.get(viewer.id)!==viewer))
+        fail(410,'Sesión cerrada');
+      const message=typeof data.text==='string'?data.text.trim():'';
+      if(!message||message.length>160||/[\u0000-\u001f\u007f]/.test(message))
+        fail(400,'Mensaje inválido');
+      const at=now(),last=host?r.hostChatAt:(viewer.chatAt||0);
+      if(at-last<1200)fail(429,'Espera un momento antes de escribir');
+      if(r.chatBudget.until<at)r.chatBudget={until:at+60000,count:0};
+      if(r.chatBudget.count>=80)fail(429,'Chat temporalmente ocupado');
+      r.chatBudget.count++;
+      if(host)r.hostChatAt=at;else viewer.chatAt=at;
+      r.chat.push({seq:++r.chatSeq,name:host?'Anfitrión':'Invitado '+viewer.id.slice(-4),text:message});
+      if(r.chat.length>64)r.chat.shift();
+      reply(res,200,{ok:true,chat:r.chat});return;
+    }
     if(action==='host/events'&&req.method==='GET'){
       owner(req,r);r.hostSeen=now();
       const since=Math.max(0,Number(url.searchParams.get('since'))||0);
       const first=r.events.length?r.events[0].seq:r.sequence+1;
       reply(res,200,{seq:r.sequence,reset:since<first-1,
         events:r.events.filter(e=>e.seq>since).slice(0,16),
-        peers:[...r.peers.keys()]});return;
+        peers:[...r.peers.keys()],chat:r.chat});return;
     }
     if(action==='host/peer'&&req.method==='POST'){
       owner(req,r);r.hostSeen=now();
@@ -361,7 +382,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='guest/poll'&&req.method==='GET'){
       const v=peer(req,r);const candidates=v.candidates.splice(0,32);
-      reply(res,200,{active:true,answer:v.answer,candidates,error:v.error});return;
+      reply(res,200,{active:true,answer:v.answer,candidates,error:v.error,chat:r.chat});return;
     }
     if(action==='guest/leave'&&req.method==='POST'){
       const v=peer(req,r);releasePeer(r,v);

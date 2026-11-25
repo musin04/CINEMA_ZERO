@@ -33,6 +33,8 @@ public final class RemoteLiveBridge implements AutoCloseable {
     private volatile boolean closed;
     private volatile String roomId="",ownerToken="";
     private long lastSequence=0;
+    private volatile String chatSnapshot="[]",chatStatus="";
+    private final java.util.concurrent.atomic.AtomicBoolean chatBusy=new java.util.concurrent.atomic.AtomicBoolean();
     private List<PeerConnection.IceServer> iceServers=Collections.emptyList();
 
     public RemoteLiveBridge(Context context,LiveRtcHost live,String origin,String enrollmentKey)
@@ -64,7 +66,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
     private SharedPreferences session(){
         return context.getSharedPreferences("session",Context.MODE_PRIVATE);
     }
-    private void state(String message){
+    private synchronized void state(String message){
         if(!closed)session().edit().putString("remoteState",message).apply();
     }
     private JSONObject request(String method,String path,String token,JSONObject body)
@@ -133,17 +135,20 @@ public final class RemoteLiveBridge implements AutoCloseable {
         executor.execute(()->{
             try{
                 JSONObject response=request("POST","/api/rooms",enrollmentKey,new JSONObject());
-                if(closed)return;
                 String room=response.optString("room","");
                 String owner=response.optString("ownerToken","");
                 String pin=response.optString("pin","");
                 String url=response.optString("watchUrl","");
                 if(!room.matches("[0-9a-f]{40}")||!owner.matches("[0-9a-f]{64}")||
-                   !pin.matches("\\d{6}")||!url.startsWith(origin+"/watch/"+room+"#pin="+pin))
+                   !pin.matches("\\d{6}")||!url.equals(origin+"/watch/"+room+"#pin="+pin))
                     throw new IOException("Respuesta de sala remota inválida");
-                roomId=room;ownerToken=owner;
-                iceServers=parseIce(request("GET","/api/rooms/"+room+"/host/turn",owner,null)
-                    .optJSONArray("iceServers"));
+                synchronized(this){
+                    if(!closed){roomId=room;ownerToken=owner;}
+                }
+                if(closed){try{request("DELETE","/api/rooms/"+room+"/host",owner,null);}catch(IOException ignored){}return;}
+                JSONObject turn=request("GET","/api/rooms/"+room+"/host/turn",owner,null);
+                iceServers=parseIce(turn.optJSONArray("iceServers"));
+                synchronized(this){
                 if(closed)return;
                 session().edit().putString("remoteWatchUrl",url)
                     .putString("remotePin",pin)
@@ -151,8 +156,13 @@ public final class RemoteLiveBridge implements AutoCloseable {
                         "Sala remota lista · TURN habilitado":"Sala remota lista · solo STUN (NAT restringido puede fallar)")
                     .apply();
                 executor.scheduleWithFixedDelay(this::tick,0,800,TimeUnit.MILLISECONDS);
+                }
             }catch(Exception error){
-                if(!closed)state("Error remoto: "+String.valueOf(error.getMessage()));
+                if(!closed){
+                    String id=roomId,token=ownerToken;
+                    if(!id.isEmpty()&&!token.isEmpty())try{request("DELETE","/api/rooms/"+id+"/host",token,null);}catch(IOException ignored){}
+                    synchronized(this){if(!closed){roomId="";ownerToken="";state("Error remoto: "+String.valueOf(error.getMessage()));}}
+                }
             }
         });
     }
@@ -162,6 +172,8 @@ public final class RemoteLiveBridge implements AutoCloseable {
             JSONObject events=request("GET","/api/rooms/"+roomId+
                 "/host/events?since="+lastSequence,ownerToken,null);
             if(closed)return;
+            JSONArray chat=events.optJSONArray("chat");
+            if(chat!=null)chatSnapshot=chat.toString();
             if(events.optBoolean("reset",false)){
                 // A disconnected host cannot safely recover missing offers
                 // without renegotiation; make room explicitly unavailable.
@@ -255,6 +267,27 @@ public final class RemoteLiveBridge implements AutoCloseable {
         }catch(Exception issue){
             state("Reintentando ICE/SDP remoto…");
         }
+    }
+    public String chatSnapshot(){return closed?"[]":chatSnapshot;}
+    public String chatStatus(){return closed?"Sala remota cerrada":chatStatus;}
+    public boolean sendChat(String message){
+        if(closed||roomId.isEmpty()||message==null||message.trim().isEmpty()||message.length()>160||
+            !chatBusy.compareAndSet(false,true))return false;
+        chatStatus="Enviando…";
+        try{
+            executor.execute(()->{
+                try{
+                    if(closed)return;
+                    JSONObject payload=new JSONObject().put("text",message.trim());
+                    JSONObject response=request("POST","/api/rooms/"+roomId+"/host/chat",ownerToken,payload);
+                    JSONArray chat=response.optJSONArray("chat");
+                    if(chat!=null&&!closed)chatSnapshot=chat.toString();
+                    chatStatus="Mensaje enviado";
+                }catch(Exception e){chatStatus="Mensaje no enviado. Inténtalo de nuevo.";}
+                finally{chatBusy.set(false);}
+            });
+            return true;
+        }catch(RejectedExecutionException e){chatBusy.set(false);return false;}
     }
     private void endViewer(String id){
         if(remoteIds.remove(id)){

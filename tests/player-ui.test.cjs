@@ -953,6 +953,18 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await ownerAfter.refreshLiveStatus();await tick();
  assert.equal(ownerAfter.rtcPeers.length,2,
   'explicit Leave must never silently reopen the stream');
+ const resumed=makeMock('mp4',{websocket:true});
+ await tick();await tick();
+ const previousSocket=resumed.sockets[0];
+ previousSocket.open();
+ resumed.document.hidden=true;
+ resumed.listen.visibilitychange();
+ resumed.document.hidden=false;
+ resumed.listen.visibilitychange();
+ await tick();await tick();
+ assert.equal(resumed.sockets.length,1,'visibility resume preserves the healthy room socket');
+ assert.equal(resumed.sockets[0],previousSocket,'visibility resume does not replace the active transport');
+ assert.equal(resumed.loginCalls.length,1,'visibility resume does not unnecessarily reauthenticate');
  const admin=makeMock('mp4',{websocket:true});
  await tick();await tick();
  const adminData={...admin.getShared(),revision:12,

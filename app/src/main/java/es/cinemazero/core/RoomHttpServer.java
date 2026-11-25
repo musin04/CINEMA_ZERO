@@ -43,12 +43,37 @@ public final class RoomHttpServer implements AutoCloseable {
     private volatile LiveSession liveSession;
     // Native calls may stall; the server lifecycle monitor must remain independent.
     private final Object liveLock=new Object();
+    private final LiveStatusBackoff liveStatusBackoff=new LiveStatusBackoff(System::nanoTime);
     public void setLiveSession(LiveSession session){
         synchronized(liveLock){
             synchronized(this){
                 if(closed)return;
-                if(this.liveSession!=session)room.access.clearLivePeers();
+                if(this.liveSession!=session){
+                    room.access.clearLivePeers();
+                    liveStatusBackoff.reset();
+                }
                 this.liveSession=session;
+            }
+        }
+    }
+    /** Status-only circuit breaker: does not retry mutating SDP/ICE operations. */
+    public static final class LiveStatusBackoff {
+        private final java.util.function.LongSupplier clock;
+        private int failures;
+        private long failedAt,delay;
+        public LiveStatusBackoff(java.util.function.LongSupplier clock){this.clock=Objects.requireNonNull(clock);}
+        public synchronized void reset(){failures=0;failedAt=0;delay=0;}
+        public synchronized String read(LiveSession bridge){
+            if(failures>0&&clock.getAsLong()-failedAt<delay)
+                throw new IllegalStateException("LIVE en recuperación");
+            try{
+                String status=Objects.requireNonNull(bridge.statusJson());
+                reset();return status;
+            }catch(RuntimeException failure){
+                failures=Math.min(6,failures+1);
+                failedAt=clock.getAsLong();
+                delay=500_000_000L<<(failures-1); // 0.5 to 16 seconds
+                throw failure;
             }
         }
     }
@@ -110,6 +135,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         catch(IOException unavailable){/* bounded retry, same port only */}
                     }
                     if(recovered)continue;
+                    if(!running)break;
                     synchronized(this){
                         running=false;
                         try{listening.close();}catch(IOException ignored){}
@@ -372,7 +398,7 @@ public final class RoomHttpServer implements AutoCloseable {
                             respondText(output,403,"Forbidden","Este directo pertenece a otra sesión");return;
                         }
                         json=bridge==null?"{\"active\":false}":bridge.poll(query.get("id"));
-                    }else json=bridge==null?"{\"active\":false,\"audio\":\"off\"}":bridge.statusJson();
+                    }else json=bridge==null?"{\"active\":false,\"audio\":\"off\"}":liveStatusBackoff.read(bridge);
                     }
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         json.getBytes(StandardCharsets.UTF_8),head);

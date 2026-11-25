@@ -49,26 +49,32 @@ public final class RoomSocketBridge {
             long lastRevision=Long.MIN_VALUE,lastQueue=Long.MIN_VALUE;
             long lastSocial=Long.MIN_VALUE,lastDevices=Long.MIN_VALUE,lastPush=0;
             long lastAuthCheck=0;
+            boolean checkedAuth=false,lastGuestControls=false;
+            String lastParticipants=null;
             final String cookie=headers.get("cookie");
             while(running && !socket.isClosed()){
-                long now=System.currentTimeMillis();
-                if(now-lastAuthCheck>900){
+                long now=System.nanoTime();
+                if(!checkedAuth||now-lastAuthCheck>900_000_000L){
                     if(!room.access.authenticated(cookie)){
                         writeFrame(out,8,new byte[0]);break;
                     }
-                    lastAuthCheck=now;
+                    lastAuthCheck=now;checkedAuth=true;
                 }
                 SharedRoom.Snapshot state=room.snapshot();
                 // Fast push on controls/queue changes; heartbeat while playing.
                 if(state.revision!=lastRevision||state.queueRevision!=lastQueue||
                    state.socialRevision!=lastSocial||state.deviceRevision!=lastDevices||
-                   now-lastPush>(state.playing?450:1400)){
-                    String json="{\"kind\":\"state\",\"sentAt\":"+now+",\"state\":"+state.toJson()+"}";
+                   state.guestControls!=lastGuestControls||
+                   state.participantsJson!=lastParticipants||
+                   now-lastPush>(state.playing?450_000_000L:1_400_000_000L)){
+                    String json="{\"kind\":\"state\",\"sentAt\":"+System.currentTimeMillis()+",\"state\":"+state.toJson()+"}";
                     writeFrame(out,1,json.getBytes(StandardCharsets.UTF_8));
                     lastRevision=state.revision;
                     lastQueue=state.queueRevision;
                     lastSocial=state.socialRevision;
                     lastDevices=state.deviceRevision;
+                    lastGuestControls=state.guestControls;
+                    lastParticipants=state.participantsJson;
                     lastPush=now;
                 }
                 // Client text ping gets an immediate ping/pong RTT sample.

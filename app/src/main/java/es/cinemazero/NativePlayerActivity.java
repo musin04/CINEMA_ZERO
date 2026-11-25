@@ -115,6 +115,12 @@ public final class NativePlayerActivity extends Activity {
         b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setStateListAnimator(null);
         return b;
     }
+    private void updateSkipGlyphs(){
+        skipBack.setForeground(new SkipGlyph(this,R.drawable.cz_skip_back,jumpSeconds));
+        skipAhead.setForeground(new SkipGlyph(this,R.drawable.cz_skip_forward,jumpSeconds));
+        skipBack.setContentDescription("Retroceder "+jumpSeconds+" segundos");
+        skipAhead.setContentDescription("Avanzar "+jumpSeconds+" segundos");
+    }
     private void addControl(LinearLayout group,Button b) {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);
         p.setMargins(dp(3),0,dp(3),0);group.addView(b,p);
@@ -247,12 +253,13 @@ public final class NativePlayerActivity extends Activity {
                 updateProgress();scheduleHide();
             }
         });
-        skipBack=button("−10s");
+        skipBack=button("");
         play=button("▶ Play");play.setTextColor(0xffF8F1FF);
         GradientDrawable primary=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xffD48AFC,0xff9A39E6,0xff6820C4});
         primary.setCornerRadius(dp(28));primary.setStroke(dp(1),0xffE2AFFF);
         play.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x66FFFFFF),primary,null));
-        skipAhead=button("+10s");
+        skipAhead=button("");
+        updateSkipGlyphs();
         Button jump=button("Saltos 10s");
         Button speed=button("1×");
         Button quality=button("Calidad Auto");
@@ -319,7 +326,7 @@ public final class NativePlayerActivity extends Activity {
         jump.setOnClickListener(v->new CinemaDialog.Builder(this).setTitle("Intervalo de salto")
             .setSingleChoiceItems(new String[]{"5 segundos","10 segundos","30 segundos"},jumpSeconds==5?0:jumpSeconds==10?1:2,
                 (dialog,which)->{jumpSeconds=new int[]{5,10,30}[which];
-                    skipBack.setText("−"+jumpSeconds+"s");skipAhead.setText("+"+jumpSeconds+"s");
+                    updateSkipGlyphs();
                     jump.setText("Saltos "+jumpSeconds+"s");dialog.dismiss();scheduleHide();}).show());
         speed.setOnClickListener(v->new CinemaDialog.Builder(this).setTitle("Velocidad")
             .setSingleChoiceItems(new String[]{"0,75×","1×","1,25×","1,5×","2×"},1,

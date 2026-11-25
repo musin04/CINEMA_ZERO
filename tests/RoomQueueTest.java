@@ -258,6 +258,60 @@ public final class RoomQueueTest {
                     }
                 }
             }
+            // Replay shortest counterexamples found by the finite-state model.
+            // Each case would fail if its corresponding mutation reached production.
+            SharedRoom staleEndRoom=new SharedRoom("Stale end",path.toFile(),null);
+            long captured=staleEndRoom.snapshot().revision;
+            SharedRoom.Snapshot started=staleEndRoom.command("play",0);
+            SharedRoom.Snapshot staleDelivery=staleEndRoom.command("end",10,captured);
+            eq(staleDelivery.playing&&!staleDelivery.ended&&staleDelivery.revision==started.revision,
+                "model stale mutant: capture-end, play, deliver-end");
+
+            SharedRoom noLoop=new SharedRoom("No implicit loop",path.toFile(),null);
+            noLoop.queueCommand("add","https://cdn.example.com/second.mp4","Second",0);
+            noLoop.queueCommand("add","https://cdn.example.com/third.mp4","Third",0);
+            noLoop.queueCommand("next",null,null,0);
+            SharedRoom.Snapshot last=noLoop.queueCommand("next",null,null,0);
+            SharedRoom.Snapshot terminal=noLoop.command("end",10,last.revision);
+            eq(terminal.ended&&!terminal.playing&&terminal.queueIndex==2&&terminal.sourceEpoch==last.sourceEpoch,
+                "model loop mutant: next, next, capture-end, deliver-end");
+            eq(noLoop.command("end",10,last.revision).revision==terminal.revision,
+                "duplicate stale end cannot advance the queue");
+
+            SharedRoom terminalRoom=new SharedRoom("Terminal",path.toFile(),null);
+            terminalRoom.queueCommand("auto-off",null,null,0);
+            SharedRoom.Snapshot stopped=terminalRoom.command("end",10,terminalRoom.snapshot().revision);
+            SharedRoom.Snapshot unsolicited=terminalRoom.command("play",0);
+            eq(unsolicited.ended&&!unsolicited.playing&&unsolicited.revision==stopped.revision,
+                "model terminal mutant: auto-off, capture-end, deliver-end, play");
+
+            SharedRoom authRoom=new SharedRoom("Authorization",path.toFile(),null);
+            for(boolean allowed:new boolean[]{false,true}){
+                authRoom.setGuestControls(allowed,true);
+                try{
+                    authRoom.authorizedCommand(false,"cz_session=invalid","play",0,-1,null);
+                    throw new AssertionError("model auth mutant: guest-play");
+                }catch(SecurityException expected){checks++;}
+                eq(authRoom.snapshot().revision==0&&!authRoom.snapshot().playing,
+                    "unauthorized guest never mutates playback, even when guest control is enabled");
+            }
+            String verifiedGuest="cz_session="+authRoom.access.join(authRoom.access.pin,"127.0.0.1");
+            authRoom.setGuestControls(false,true);
+            try{
+                authRoom.authorizedCommand(false,verifiedGuest,"play",0,-1,null);
+                throw new AssertionError("permission revoked but guest accepted");
+            }catch(SecurityException expected){checks++;}
+            eq(authRoom.snapshot().revision==0,"revocation is independent of session validity");
+
+            SharedRoom retryModel=new SharedRoom("Retry model",path.toFile(),null);
+            String tag="model_command_0001";
+            retryModel.command("play",0,-1,tag);
+            SharedRoom.Snapshot afterPause=retryModel.command("pause",0);
+            SharedRoom.Snapshot retryResult=retryModel.command("play",0,-1,tag);
+            eq(!retryResult.playing&&retryResult.revision==afterPause.revision,
+                "model retry mutant: tag-play, pause, tag-play");
+            eq(retryModel.command("replay",0,-1,tag).revision==afterPause.revision,
+                "reused command ID cannot smuggle a new action");
             System.out.println("PASS RoomQueueTest: "+checks+" checks");
         }finally{Files.deleteIfExists(path);}
     }

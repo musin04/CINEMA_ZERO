@@ -549,8 +549,7 @@ public final class MainActivity extends Activity {
             sessionSteps[i].setVisibility(active?View.VISIBLE:View.GONE);
             sessionTabs[i].setSelected(active);
             sessionTabs[i].setTextColor(active?CZ_PRIMARY_INK:CZ_MUTED);
-            sessionTabs[i].setBackground(rounded(active?CZ_ACCENT:CZ_RAISED,
-                active?CZ_ACCENT:CZ_BORDER_SOFT,11));
+            sessionTabs[i].setBackground(active?gradient(new int[]{0xffD18AFC,0xffA74AF1},12,0xffCF96FF):rounded(0xff191528,0,12));
         }
         if(navigationScroll!=null)navigationScroll.scrollTo(0,0);
         getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("sessionStep",step).apply();
@@ -831,8 +830,9 @@ public final class MainActivity extends Activity {
             sourcePickerPanels[i].setVisibility(active?View.VISIBLE:View.GONE);
             sourcePickerTabs[i].setSelected(active);
             sourcePickerTabs[i].setTextColor(active?CZ_PRIMARY_INK:CZ_TEXT);
-            sourcePickerTabs[i].setBackground(rounded(active?CZ_ACCENT:CZ_RAISED,
-                active?CZ_ACCENT:CZ_BORDER_SOFT,11));
+            sourcePickerTabs[i].setBackground(active?gradient(new int[]{0xffD28AFD,0xffA94DF0},12,0xffC995FA):rounded(0xff211B30,0,12));
+            android.graphics.drawable.Drawable icon=sourcePickerTabs[i].getCompoundDrawablesRelative()[0];
+            if(icon!=null)icon.setTint(active?CZ_PRIMARY_INK:CZ_TEXT);
         }
         getSharedPreferences("ui",MODE_PRIVATE).edit().putInt("sourceMode",mode).apply();
     }
@@ -1059,19 +1059,38 @@ public final class MainActivity extends Activity {
         body.addView(feature,featuredParams);
 
         LinearLayout content=panel(libraryPage);
-        sectionLead(content,R.drawable.cz_art_movie,"PASO 1 · CONTENIDO",
-            "¿Qué vamos a ver?","Un archivo del móvil o un enlace compatible.",CZ_GOLD);
-        gap(content,8);
-        chosenText=text("Todavía no has seleccionado ningún archivo",13,CZ_TEXT);
-        chosenText.setPadding(dp(12),dp(12),dp(12),dp(12));
-        chosenText.setBackground(rounded(CZ_INPUT,CZ_BORDER_SOFT,12));
+        content.setPadding(dp(14),dp(12),dp(14),dp(16));
+        content.setBackground(gradient(new int[]{0xff1A142B,0xff12101F},20,0xff35264B));
+        ImageView roomArt=new ImageView(this);
+        roomArt.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        roomArt.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        try(InputStream artwork=getAssets().open("cinema-room-reference.jpg.base64")){
+            ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+            byte[] bytes=new byte[4096];int read;
+            while((read=artwork.read(bytes))!=-1)buffer.write(bytes,0,read);
+            byte[] jpeg=android.util.Base64.decode(buffer.toByteArray(),android.util.Base64.DEFAULT);
+            Bitmap image=android.graphics.BitmapFactory.decodeByteArray(jpeg,0,jpeg.length);
+            if(image==null)roomArt.setImageResource(R.drawable.cz_pro_mark);
+            else roomArt.setImageBitmap(image);
+        }catch(Exception unavailable){roomArt.setImageResource(R.drawable.cz_pro_mark);}
+        content.addView(roomArt,new LinearLayout.LayoutParams(-1,dp(100)));
+        TextView roomQuestion=headline("¿Qué vamos a ver?",23);
+        roomQuestion.setGravity(Gravity.CENTER);
+        roomQuestion.setPadding(0,dp(3),0,dp(12));
+        content.addView(roomQuestion);
+        chosenText=text("Sin contenido seleccionado",12,CZ_MUTED);
+        chosenText.setPadding(dp(12),dp(11),dp(12),dp(11));
+        chosenText.setBackground(rounded(0xff221E34,0xff403351,12));
+        android.graphics.drawable.Drawable fileIndicator=getDrawable(R.drawable.cz_art_movie).mutate();
+        fileIndicator.setTint(CZ_MUTED);fileIndicator.setBounds(0,0,dp(20),dp(20));
+        chosenText.setCompoundDrawablesRelative(fileIndicator,null,null,null);chosenText.setCompoundDrawablePadding(dp(9));
         content.addView(chosenText);
-        browseButton=button("▣  Importar vídeo de mi móvil");
+        browseButton=button("Importa un vídeo\nDesde tu dispositivo");
         addButton(content,browseButton,false);
         browseButton.setOnClickListener(v->chooseVideo());
         cancelImportButton=button("■  Cancelar importación");
         addButton(content,cancelImportButton,false);
-        cancelImportButton.setEnabled(false);
+        setImportCancelVisible(false);
         cancelImportButton.setOnClickListener(v->{
             if(converting){
                 cancelVideoConversion();
@@ -1146,9 +1165,10 @@ public final class MainActivity extends Activity {
         toolsToggle.setOnClickListener(v->{
             boolean open=toolsDrawer.getVisibility()!=View.VISIBLE;
             toolsDrawer.setVisibility(open?View.VISIBLE:View.GONE);
-            toolsToggle.setText(open?"⌃  Ocultar herramientas":"⚙  Más herramientas de contenido");
+            toolsToggle.setText(open?"Ocultar herramientas  ⌃":"Más herramientas  ⌄");
         });
-        content.addView(text("YouTube utiliza su reproductor oficial. Los archivos originales nunca se modifican.",12,CZ_MUTED));
+        TextView sourceNote=text("YouTube utiliza su reproductor oficial. Los archivos originales nunca se modifican.",12,CZ_MUTED);
+        toolsDrawer.addView(sourceNote);
         // One choice at a time: long link forms no longer sit under local import controls.
         LinearLayout sourceSwitch=new LinearLayout(this);
         sourceSwitch.setOrientation(LinearLayout.HORIZONTAL);
@@ -1156,10 +1176,14 @@ public final class MainActivity extends Activity {
         sourceSwitch.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,13));
         sourcePickerPanels=new LinearLayout[2];
         sourcePickerTabs=new TextView[2];
-        String[] sourceLabels={"▣  Archivo del móvil","↗  Enlace online"};
+        String[] sourceLabels={"Archivo","Enlace"};
         for(int i=0;i<2;i++){
             final int choice=i;
-            TextView tab=text(sourceLabels[i],12,CZ_TEXT);
+            TextView tab=text(sourceLabels[i],14,CZ_TEXT);
+            android.graphics.drawable.Drawable sourceIcon=getDrawable(i==0?R.drawable.cz_art_folder:R.drawable.cz_art_link).mutate();
+            sourceIcon.setBounds(0,0,dp(19),dp(19));sourceIcon.setTint(CZ_TEXT);
+            tab.setCompoundDrawablesRelative(sourceIcon,null,null,null);tab.setCompoundDrawablePadding(dp(6));
+            tab.setPadding(dp(12),0,dp(10),0);
             tab.setGravity(Gravity.CENTER);
             tab.setMinHeight(dp(48));tab.setClickable(true);tab.setFocusable(true);
             tab.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
@@ -1171,13 +1195,38 @@ public final class MainActivity extends Activity {
             sourcePickerPanels[i]=new LinearLayout(this);
             sourcePickerPanels[i].setOrientation(LinearLayout.VERTICAL);
         }
-        content.addView(sourceSwitch,3);
-        content.addView(sourcePickerPanels[0],4);
-        content.addView(sourcePickerPanels[1],5);
-        for(View view:new View[]{chosenText,browseButton,cancelImportButton,compatibilityInfo})
-            moveControl(sourcePickerPanels[0],view);
+        content.addView(sourceSwitch,2);
+        content.addView(sourcePickerPanels[0],3);
+        content.addView(sourcePickerPanels[1],4);
+        moveControl(sourcePickerPanels[0],browseButton);
+        moveControl(sourcePickerPanels[0],chosenText);
+        // Cancellation stays reachable even if the user switches source tabs mid-import.
+        content.removeView(cancelImportButton);
+        content.addView(cancelImportButton,5,new LinearLayout.LayoutParams(-1,-2));
+        moveControl(toolsDrawer,compatibilityInfo);
         for(View view:new View[]{onlineLabel,urlInput,sourceMode})
             moveControl(sourcePickerPanels[1],view);
+        // The original import Button and its click listener remain the only import entry.
+        android.graphics.drawable.GradientDrawable uploadSurface=rounded(0xff171326,0,14);
+        uploadSurface.setStroke(dp(1),0xff9369BD,dp(5),dp(4));
+        android.graphics.drawable.StateListDrawable uploadStates=new android.graphics.drawable.StateListDrawable();
+        uploadStates.addState(new int[]{-android.R.attr.state_enabled},rounded(0xff1E192E,0xff403351,14));
+        uploadStates.addState(new int[]{},uploadSurface);
+        browseButton.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x44C896FF),uploadStates,rounded(Color.WHITE,0,14)));
+        browseButton.setMinHeight(dp(112));browseButton.setMinimumHeight(dp(112));
+        browseButton.setPadding(dp(10),dp(13),dp(10),dp(12));browseButton.setGravity(Gravity.CENTER);
+        browseButton.setTextSize(16);browseButton.setLineSpacing(dp(3),1f);
+        android.text.SpannableString uploadCopy=new android.text.SpannableString("Importa un vídeo\nDesde tu dispositivo");
+        uploadCopy.setSpan(new android.text.style.RelativeSizeSpan(.80f),17,uploadCopy.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        uploadCopy.setSpan(new android.text.style.ForegroundColorSpan(CZ_MUTED),17,uploadCopy.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        browseButton.setText(uploadCopy);
+        android.graphics.drawable.Drawable cloud=getDrawable(R.drawable.cz_room_upload).mutate();
+        cloud.setBounds(0,0,dp(38),dp(38));browseButton.setCompoundDrawables(null,cloud,null,null);
+        browseButton.setCompoundDrawablePadding(dp(5));
+        browseButton.setContentDescription("Importa un vídeo desde tu dispositivo");
+        toolsToggle.setText("Más herramientas  ⌄");toolsToggle.setTextSize(12);
+        toolsToggle.setMinHeight(dp(40));toolsToggle.setMinimumHeight(dp(40));
         showSourcePicker(getSharedPreferences("ui",MODE_PRIVATE).getInt("sourceMode",
             urlInput.getText().length()>0?1:0));
 
@@ -1561,21 +1610,20 @@ public final class MainActivity extends Activity {
         // The web room keeps the exact same media, PIN and session implementation.
         // ONE user task: choose a source, start the room, and invite guests.
         // The original functional views are attached once to these stages.
-        sessionPage.addView(kicker("CREAR Y COMPARTIR"));
-        sessionPage.addView(headline("Mis salas",27));
-        sessionSummary=text("Elige un contenido para empezar.",13,CZ_MUTED);
+        sessionPage.addView(headline("Crear sala",27));
+        sessionSummary=text("Mira contenido con tus amigos en sincronía.",13,CZ_MUTED);
         sessionPage.addView(sessionSummary);
         gap(sessionPage,13);
         LinearLayout stepsBar=new LinearLayout(this);
         stepsBar.setOrientation(LinearLayout.HORIZONTAL);
         stepsBar.setPadding(dp(4),dp(4),dp(4),dp(4));
-        stepsBar.setBackground(rounded(CZ_HEADER,CZ_BORDER_SOFT,14));
+        stepsBar.setBackground(rounded(0xff171326,0xff322348,15));
         String[] stepLabels={"01 · Elegir","02 · Crear","03 · Invitar"};
         sessionSteps=new LinearLayout[stepLabels.length];
         sessionTabs=new TextView[stepLabels.length];
         for(int i=0;i<stepLabels.length;i++){
             final int step=i;
-            TextView tab=text(stepLabels[i],12,CZ_MUTED);
+            TextView tab=text(new String[]{"① Elegir","② Crear","③ Invitar"}[i],12,CZ_MUTED);
             tab.setGravity(Gravity.CENTER);
             tab.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
             tab.setMinHeight(dp(48));
@@ -1584,6 +1632,8 @@ public final class MainActivity extends Activity {
             tab.setContentDescription("Paso "+(i+1)+": "+stepLabels[i].substring(5));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(49),1);
             p.setMargins(dp(2),0,dp(2),0);
+            if(i>0){View connector=new View(this);connector.setBackground(rounded(0xff6C4A90,0,2));
+                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(9),dp(2));cp.gravity=Gravity.CENTER_VERTICAL;stepsBar.addView(connector,cp);}
             stepsBar.addView(tab,p);
             sessionTabs[i]=tab;
             tab.setOnClickListener(v->showSessionStep(step));
@@ -1596,8 +1646,16 @@ public final class MainActivity extends Activity {
         for(LinearLayout step:sessionSteps)
             sessionPage.addView(step,new LinearLayout.LayoutParams(-1,-2));
         sessionSteps[0].addView(libraryPage);
-        Button toRoom=button("Continuar · Crear sala   →");
-        addButton(sessionSteps[0],toRoom,true);
+        Button toRoom=button("Continuar   →");
+        addButton(content,toRoom,true);
+        // Main CTA stays in the source card, immediately above optional tools.
+        android.view.ViewGroup.LayoutParams nextLayout=toRoom.getLayoutParams();
+        content.removeView(toRoom);
+        content.addView(toRoom,content.indexOfChild(toolsToggle),nextLayout);
+        toRoom.setTextSize(16);toRoom.setMinHeight(dp(50));toRoom.setMinimumHeight(dp(50));
+        toRoom.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x44FFFFFF),
+            gradient(new int[]{0xffC97CFA,0xffA34BED,0xff8032D7},14,0xffC68AFA),null));
         toRoom.setOnClickListener(v->showSessionStep(1));
 
         sessionSteps[1].addView(roomPage);
@@ -1930,6 +1988,7 @@ public final class MainActivity extends Activity {
     private static final long MAX_IMPORTED_BYTES=1_500_000_000L;
     private volatile boolean cancelImport;
     private Button cancelImportButton;
+    private void setImportCancelVisible(boolean active){if(cancelImportButton!=null){cancelImportButton.setEnabled(active);cancelImportButton.setVisibility(active?View.VISIBLE:View.GONE);}}
     private String inspectLocalMedia(File file){
         android.media.MediaExtractor extractor=new android.media.MediaExtractor();
         String video="—",audio="—",size="—",fps="—";
@@ -1999,7 +2058,7 @@ public final class MainActivity extends Activity {
         importing=true;cancelImport=false;
         oneTapAutoDiscovery=autoStart;
         if(browseButton!=null)browseButton.setEnabled(false);
-        if(cancelImportButton!=null)cancelImportButton.setEnabled(true);
+        if(cancelImportButton!=null)setImportCancelVisible(true);
         chosenText.setText("Importando "+title+" · cancelar si necesitas…");
         if(!submitFileCopy(()->{
             File target=new File(getCacheDir(),"cinema-video-"+System.currentTimeMillis()+suffix);
@@ -2044,7 +2103,7 @@ public final class MainActivity extends Activity {
                     updateSourceMode();
                     importing=false;
                     if(browseButton!=null)browseButton.setEnabled(true);
-                    if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+                    if(cancelImportButton!=null)setImportCancelVisible(false);
                     if(autoStart&&!isFinishing()&&!isDestroyed())startRoom();
                 });
             }catch(Exception failure){
@@ -2055,13 +2114,13 @@ public final class MainActivity extends Activity {
                     oneTapAutoDiscovery=false;
                     importing=false;
                     if(browseButton!=null)browseButton.setEnabled(true);
-                    if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+                    if(cancelImportButton!=null)setImportCancelVisible(false);
                 });
             }
         })){
             importing=false;oneTapAutoDiscovery=false;
             if(browseButton!=null)browseButton.setEnabled(true);
-            if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+            if(cancelImportButton!=null)setImportCancelVisible(false);
         }
     }
     private void startLiveShare(){
@@ -2198,7 +2257,7 @@ public final class MainActivity extends Activity {
         if(conversionOutput!=null){conversionOutput.delete();conversionOutput=null;}
         if(browseButton!=null)browseButton.setEnabled(true);
         if(convertButton!=null)convertButton.setEnabled(true);
-        if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+        if(cancelImportButton!=null)setImportCancelVisible(false);
         chosenText.setText("Conversión cancelada: se conserva el vídeo original.");
     }
 
@@ -2210,7 +2269,7 @@ public final class MainActivity extends Activity {
         if(conversionOutput!=null){conversionOutput.delete();conversionOutput=null;}
         if(browseButton!=null)browseButton.setEnabled(true);
         if(convertButton!=null)convertButton.setEnabled(true);
-        if(cancelImportButton!=null)cancelImportButton.setEnabled(false);
+        if(cancelImportButton!=null)setImportCancelVisible(false);
         failedConversionSource=localPath;
         chosenText.setText("No se pudo crear MP4 compatible: "+reason+" · el original sigue disponible.");
         if(startAfter&&!isFinishing()){
@@ -2247,7 +2306,7 @@ public final class MainActivity extends Activity {
             conversionOutput=output;converting=true;
             browseButton.setEnabled(false);
             convertButton.setEnabled(false);
-            cancelImportButton.setEnabled(true);
+            setImportCancelVisible(true);
             chosenText.setText("Preparando MP4 H.264/AAC · no cierres la aplicación durante el proceso");
             mediaTransformer=new Transformer.Builder(this)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
@@ -2268,7 +2327,7 @@ public final class MainActivity extends Activity {
                             failedConversionSource=null;
                             browseButton.setEnabled(true);
                             convertButton.setEnabled(true);
-                            cancelImportButton.setEnabled(false);
+                            setImportCancelVisible(false);
                             chosenText.setText("✓ MP4 H.264/AAC preparado · "+output.length()/1_000_000L+" MB · original conservado");
                             updateSourceMode();
                             if(startAfter&&!isFinishing())startRoom();
@@ -2437,7 +2496,7 @@ public final class MainActivity extends Activity {
             "○ Elige un vídeo y empezamos");
         if(sessionSummary!=null)setTextIfChanged(sessionSummary,roomActive?
             "Tu sala está en marcha · Invitar comparte el acceso":
-            currentSessionStep==0?"Elige el contenido y continúa para crear la sala.":
+            currentSessionStep==0?"Mira contenido con tus amigos en sincronía.":
                 "Aún no hay sala activa · completa los pasos para empezar.");
         long now=SystemClock.elapsedRealtime();
         if(now>=nextLanScanAt){

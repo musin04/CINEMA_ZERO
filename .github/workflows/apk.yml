@@ -45,6 +45,8 @@ jobs:
           node-version: '22'
       - name: Run shared quality contracts
         run: node quality/verify.cjs --candidate
+      - name: Real Chromium Imperial LIVE responsive matrix
+        run: node quality/imperial-browser.cjs
       - name: Validate optional VPS Docker deployment syntax
         shell: bash
         run: |

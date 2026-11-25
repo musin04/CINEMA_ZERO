@@ -61,7 +61,26 @@ public final class RoomQueue {
     private static String cleanTitle(String text){
         if(text==null||text.isBlank())return "Vídeo compartido";
         String t=text.replaceAll("[\\p{Cntrl}]"," ").trim();
-        return t.length()>72?t.substring(0,72):t;
+        if(t.isEmpty())return "Vídeo compartido";
+        return t.codePointCount(0,t.length())>72?t.substring(0,t.offsetByCodePoints(0,72)):t;
+    }
+    /** One immutable observation: no mixed source/index/epoch under concurrent edits. */
+    public static final class View {
+        public final Item source;
+        public final int index;
+        public final long epoch,revision;
+        public final boolean autoNext;
+        public final String json;
+        private View(Item source,int index,long epoch,long revision,boolean autoNext,String json){
+            this.source=source;this.index=index;this.epoch=epoch;this.revision=revision;
+            this.autoNext=autoNext;this.json=json;
+        }
+    }
+    private View cachedView;
+    public synchronized View view(){
+        if(cachedView==null||cachedView.revision!=revision)
+            cachedView=new View(current(),index,epoch,revision,autoNext,toJson());
+        return cachedView;
     }
     public synchronized Item current(){return entries.get(index);}
     public synchronized long epoch(){return epoch;}

@@ -1970,7 +1970,20 @@ body.cinema-social-open #liveSection.live-chat-open>#roomSide{background:radial-
 @container (max-width:245px){#liveFrame .ip-brand span{display:none}#liveFrame .ip-viewers svg{display:none}#liveFrame .ip-onair{font-size:8px}}
 
 #liveSection:not(.live-expanded):not(:fullscreen){background:linear-gradient(145deg,#281728,#151019)!important;border-color:#8e5175!important}
-#liveSection:not(.live-expanded):not(:fullscreen) #liveFrame{width:100%!important;max-height:65dvh!important;border-color:#9f6386!important}
+/* Keep the original aspect-derived width and 52dvh cap from the LIVE layout.
+   Imperial styling must not override preview geometry for portrait captures. */
+#liveSection:not(.live-expanded):not(:fullscreen) #liveFrame{border-color:#9f6386!important}
+@container (max-width:225px){
+ #liveSection:not(.live-expanded):not(:fullscreen) #liveFrame .ip-onair{font-size:0;gap:0}
+ #liveSection:not(.live-expanded):not(:fullscreen) #liveFrame .ip-viewers{display:none}
+}
+@container (max-width:175px){
+ /* A very narrow portrait preview cannot fit three 44px controls plus the
+    timeline. Keep the existing external sound/fullscreen/chat actions instead;
+    the full Imperial toolbar returns in immersive mode. */
+ #liveSection:not(.live-expanded):not(:fullscreen) #liveFrame .ip-top,
+ #liveSection:not(.live-expanded):not(:fullscreen) #liveFrame .ip-bottom{display:none!important}
+}
 #liveSection #liveJoin{background:linear-gradient(145deg,#d93985,#83194e)!important;border-color:#e96ba5!important}
 #liveSection:is(:fullscreen,.live-expanded):has(#liveFrame:not([hidden]))>#liveFrame{width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important}
 #liveSection:is(:fullscreen,.live-expanded).live-chat-open:has(#liveFrame:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(180px,36%);grid-template-rows:minmax(0,1fr)}

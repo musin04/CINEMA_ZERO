@@ -2484,8 +2484,8 @@ public final class MainActivity extends Activity {
         final int[] pendingQuality={Math.max(0,Math.min(2,selectedLiveQuality))};
         RadioGroup modes=new RadioGroup(this);
         modes.setOrientation(LinearLayout.HORIZONTAL);
-        int[] qualityOrder={1,2,0};
-        String[] qualityLabels={"Ahorro\n480p · 15 FPS","Equilibrado\n720p · 24 FPS","Alta\n1080p · 30 FPS"};
+        int[] qualityOrder={0,1,2};
+        String[] qualityLabels={"Ahorro\n480p · 15 FPS","Equilibrado\n720p · 30 FPS","Alta\n1080p · 30 FPS"};
         int[] ids=new int[3];
         RadioButton[] cards=new RadioButton[3];
         for(int i=0;i<qualityOrder.length;i++){
@@ -2510,7 +2510,7 @@ public final class MainActivity extends Activity {
         });
         modes.check(ids[pendingQuality[0]]);
         choices.addView(modes);
-        TextView bitrateHint=text("480p: 700 kbps · 720p: 1.800 kbps · 1080p: 3.500 kbps",11,CZ_MUTED);
+        TextView bitrateHint=text("480p: 700 kbps · 720p: 2.400 kbps · 1080p: 3.500 kbps",11,CZ_MUTED);
         choices.addView(bitrateHint);
         CheckBox mic=new CheckBox(this);
         mic.setText("Incluir micrófono");

@@ -100,7 +100,6 @@ public final class RoomAdversarialTest {
             check(auth.await(5,TimeUnit.SECONDS),"delayed request reached session gate");
             // Synchronize with the in-flight access check before changing virtual time.
             synchronized(room.access){}
-            if(scenario%2==0)room.setGuestControls(false,true);
             time.addAndGet(10_800_000L);
             ((ServerSocket)field(server,"listening")).close();
             await(()->server.isServing()&&server.listenerRecoveryCount()==1,"listener recovered under simultaneous faults");
@@ -126,6 +125,8 @@ public final class RoomAdversarialTest {
             check(status!=null&&(status.startsWith("HTTP/1.1 401")||status.startsWith("HTTP/1.1 403")),
                 "expired in-flight request cannot commit");
             for(Future<Integer> result:controlRequests)check(result.get(12,TimeUnit.SECONDS)==200,"valid or stale no-op command handled");
+            room.setGuestControls(false,true);
+            check(request(control,fresh,null,"action=play")==403,"revocation rejects a valid session without owner secret");
             SharedRoom.Snapshot finalState=room.snapshot();
             check(finalState.revision==before+1,"duplicate command and stale END cause exactly one mutation");
             check(finalState.queueIndex==1&&finalState.sourceEpoch==2,"old END cannot skip new video");

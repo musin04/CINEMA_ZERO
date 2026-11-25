@@ -538,6 +538,21 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(queue.getShared().sourceEpoch,2,'source epoch increments after switch');
  assert(queue.element('queueMeta').textContent.includes('2/3'),'queue index follows host next');
 
+
+ // The destructive reference dialog must never remove a track after Cancel.
+ const queueCancel=makeMock('mp4',{queue:true,confirm:false});
+ await tick();await tick();await tick();
+ const cancelRemove=queueCancel.element('queueItems').children[1].children.at(-1);
+ await cancelRemove.onclick();await tick();
+ assert.equal(queueCancel.getShared().queue.length,2,'cancel keeps queue');
+ assert(!queueCancel.queueActions.some(a=>a.action==='remove'),'cancel sends no destructive request');
+ const queueConfirm=makeMock('mp4',{queue:true,confirm:true});
+ await tick();await tick();await tick();
+ const confirmRemove=queueConfirm.element('queueItems').children[1].children.at(-1);
+ await confirmRemove.onclick();await tick();await tick();
+ assert(queueConfirm.queueActions.some(a=>a.action==='remove'),'confirmed removal uses actual endpoint');
+ assert.equal(queueConfirm.getShared().queue.length,1,'only confirmed track removed');
+
  // The HTML snapshot may have been rendered before a host source switch.
  const lateJoin=makeMock('mp4',{queue:true});
  const lateState=lateJoin.getShared();

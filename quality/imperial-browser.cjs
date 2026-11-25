@@ -44,6 +44,14 @@ const geometry=function(kind){
  check(Math.abs(rect(picture).top-beforePicture.top)<1&&Math.abs(rect(picture).height-beforePicture.height)<1,'messages do not move picture');
  check(Math.abs(rect(composer).top-beforeComposer.top)<1,'messages do not move composer');
  if(chatInput){chatInput.focus({preventScroll:true});check(Math.abs(rect(picture).top-beforePicture.top)<1,'input focus does not move picture');}
+ if(!wide&&innerHeight>=600){
+  // Exercise the same CSS viewport contract used when the Android keyboard opens.
+  const viewport=document.documentElement;
+  viewport.style.setProperty('--chat-height','340px');viewport.setAttribute('data-stream-compact','true');
+  check(within(picture,root)&&within(composer,chat),'compact viewport retains both video and message input');
+  check(separate(picture,chat),'compact keyboard viewport does not cover video');
+  viewport.style.setProperty('--chat-height',innerHeight+'px');viewport.setAttribute('data-stream-compact','false');
+ }
  feed.replaceChildren();
  if(chatInput)chatInput.value='borrador local';
  p('Settings').click();

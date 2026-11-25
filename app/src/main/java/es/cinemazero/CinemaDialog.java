@@ -62,6 +62,10 @@ final class CinemaDialog {
             GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));
             if(stroke!=0)d.setStroke(dp(1),stroke);return d;
         }
+        private GradientDrawable glass(int[] colors,int stroke,int radius){
+            GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors);
+            d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;
+        }
         private RippleDrawable interactive(int fill,int stroke,int radius){
             StateListDrawable states=new StateListDrawable();
             states.addState(new int[]{android.R.attr.state_focused},shape(fill,fill==ACCENT||fill==DANGER?Color.WHITE:ACCENT,radius));
@@ -76,9 +80,9 @@ final class CinemaDialog {
         private Button button(CharSequence label,boolean primary){
             Button b=new Button(activity);b.setText(label);b.setAllCaps(false);b.setTextSize(15);
             b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-            b.setTextColor(primary?INK:TEXT);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
+            b.setTextColor(TEXT);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
             b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setGravity(Gravity.CENTER);
-            b.setBackground(interactive(primary?(destructive?DANGER:ACCENT):CARD,primary?0:BORDER,11));
+            b.setBackground(primary?new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF),glass(destructive?new int[]{0xffD44460,0xff9B213C}:new int[]{0xffB755FA,0xff7825D4},destructive?0xffF07891:0xffC483FF,11),shape(Color.WHITE,0,11)):interactive(CARD,BORDER,11));
             b.setFocusable(true);return b;
         }
         private void action(LinearLayout box,Dialog dialog,CharSequence label,boolean primary,int which,DialogInterface.OnClickListener listener){
@@ -98,15 +102,15 @@ final class CinemaDialog {
             if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)styleCustom(g.getChildAt(i));}
         }
         private View row(Dialog dialog,int index){
-            final String[] names={"Vídeo local","Enlace de vídeo","Vídeo de ejemplo","Compartir pantalla"};
-            final String[] details={"Elige un vídeo guardado en tu móvil","Pega una URL o un enlace de YouTube","Prueba Cinema Pro sin conexión","Emite en directo desde tu dispositivo"};
+            final String[] names={"Vídeo en este dispositivo","Enlace de vídeo o YouTube","Vídeo de ejemplo","Compartir mi pantalla (directo)"};
+            final String[] details={"Reproduce un vídeo guardado en tu móvil.","Pega una URL y mírala en la sala.","Prueba la experiencia sin conexión.","Emite tu pantalla en tiempo real."};
             boolean rich=sources&&index<names.length;
             LinearLayout r=new LinearLayout(activity);r.setOrientation(LinearLayout.HORIZONTAL);r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setPadding(dp(12),dp(12),dp(12),dp(12));r.setMinimumHeight(dp(rich?72:52));
-            r.setBackground(interactive(single&&selected==index?0xff252137:CARD,single&&selected==index?ACCENT:BORDER,12));
+            r.setPadding(dp(10),dp(11),dp(10),dp(11));r.setMinimumHeight(dp(rich?72:52));
+            r.setBackground(rich?new RippleDrawable(ColorStateList.valueOf(0x30B87AFF),glass(new int[]{0xff30253F,0xff181925},0xff514064,14),shape(Color.WHITE,0,14)):interactive(single&&selected==index?0xff252137:CARD,single&&selected==index?ACCENT:BORDER,12));
             r.setFocusable(true);r.setClickable(true);
             if(rich){
-                SourceIcon icon=new SourceIcon(activity,index);icon.setBackground(shape(0xff252137,0,10));
+                SourceIcon icon=new SourceIcon(activity,index);icon.setBackground(glass(new int[]{0xff653280,0xff342048},0xff694488,24));
                 LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(42),dp(42));ip.rightMargin=dp(12);r.addView(icon,ip);
                 icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
@@ -146,10 +150,10 @@ final class CinemaDialog {
             Dialog dialog=new Dialog(activity);
             if(activity.isFinishing()||activity.isDestroyed())return dialog;
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-            boolean bottom=activity.getResources().getConfiguration().screenWidthDp<600 &&
+            boolean bottom=sources&&activity.getResources().getConfiguration().screenWidthDp<600 &&
                 activity.getResources().getConfiguration().orientation!=android.content.res.Configuration.ORIENTATION_LANDSCAPE;
             LinearLayout panel=column();panel.setPadding(dp(20),dp(bottom?12:20),dp(20),dp(20));
-            panel.setBackground(shape(SURFACE,BORDER,22));
+            panel.setBackground(glass(new int[]{0xff221535,0xff11111C,0xff13101F},0xff9871BC,24));
             if(bottom){
                 View grip=new View(activity);grip.setBackground(shape(0xff454853,0,4));
                 LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(32),dp(4));gp.gravity=Gravity.CENTER_HORIZONTAL;gp.bottomMargin=dp(16);panel.addView(grip,gp);
@@ -157,9 +161,9 @@ final class CinemaDialog {
             }
             LinearLayout header=new LinearLayout(activity);header.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout headings=column();
-            TextView eyebrow=text(sources?"VER JUNTOS":destructive?"CONFIRMACIÓN":warning?"ATENCIÓN":items!=null?"SELECCIONAR":custom!=null?"CONFIGURACIÓN":"CINEMA PRO",11,destructive||warning?DANGER:ACCENT,true);
-            eyebrow.setLetterSpacing(.10f);headings.addView(eyebrow);
-            TextView heading=text(title==null?"Información":title,22,TEXT,true);
+            TextView eyebrow=text(sources?"Ver juntos":destructive?"CONFIRMACIÓN":warning?"ATENCIÓN":items!=null?"SELECCIONAR":custom!=null?"CONFIGURACIÓN":"CINEMA PRO",11,destructive||warning?DANGER:ACCENT,true);
+            eyebrow.setLetterSpacing(sources?0f:.10f);headings.addView(eyebrow);
+            TextView heading=text(sources?"¿Qué quieres ver?":title==null?"Información":title,24,TEXT,true);
             if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);add(headings,heading,7);
             header.addView(headings,new LinearLayout.LayoutParams(0,-2,1));
             Button close=button("×",false);close.setTextSize(22);close.setContentDescription("Cerrar diálogo");
@@ -173,7 +177,16 @@ final class CinemaDialog {
                 for(int i=0;i<items.length;i++)add(list,row(dialog,i),i==0?0:8);
             }
             if(custom!=null){styleCustom(custom);add(panel,custom,12);}
-            if(sources)add(panel,text("Puedes invitar a tus amigos después.",12,MUTED,false),14);
+            if(sources){
+                FrameLayout footer=new FrameLayout(activity);
+                footer.setBackground(glass(new int[]{0xff11111C,0xff24103F,0xff4D1D75},0,14));
+                android.widget.ImageView mark=new android.widget.ImageView(activity);
+                mark.setImageResource(R.drawable.cz_pro_mark);
+                FrameLayout.LayoutParams logo=new FrameLayout.LayoutParams(dp(70),dp(70),Gravity.CENTER);
+                footer.addView(mark,logo);
+                footer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,dp(100));fp.topMargin=dp(16);panel.addView(footer,fp);
+            }
             if(positive!=null||negative!=null||neutral!=null){
                 LinearLayout actions=column();add(panel,actions,10);
                 action(actions,dialog,positive,true,DialogInterface.BUTTON_POSITIVE,posAction);

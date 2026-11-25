@@ -234,7 +234,10 @@ jobs:
       # PRs still build and verify all ABIs and the release above. Store only
       # the installable ARM64 candidate to avoid exhausting private Actions storage.
       - name: Publish ARM64 candidate (pull requests)
+        id: pr_candidate_upload
         if: success() && github.event_name == 'pull_request'
+        # Upload is optional for PRs only; all build and test gates above stay strict.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: CINEMA-ZERO-APK
@@ -242,3 +245,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
+
+      - name: Report unavailable PR download explicitly
+        if: always() && steps.pr_candidate_upload.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::warning::PR APK upload failed. No downloadable artifact is guaranteed. Use Codemagic; compilation and tests are separate."
+          echo "### APK download unavailable from this run" >> "$GITHUB_STEP_SUMMARY"
+          echo "The optional PR artifact upload failed. Check its log or compile the same commit in Codemagic. This does not waive any compilation or test gate." >> "$GITHUB_STEP_SUMMARY"

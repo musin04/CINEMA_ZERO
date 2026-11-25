@@ -4422,8 +4422,15 @@ window.addEventListener('pagehide',()=>{
  realtimeOnline=false;
  if(realtime){const socket=realtime;realtime=null;try{socket.close()}catch(e){}}
 });
+// Android browser tab suspension does not necessarily emit pagehide.
+ // Resume state/presence immediately without rebuilding a healthy decoder.
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!pageActive||!roomAuthorized)return;
+  openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
+  updateProgress();
+ });
 setInterval(()=>{
- if(document.hidden)return;
+ if(document.hidden||!pageActive)return;
  const now=Date.now();
  if(realtimeOnline&&realtime&&realtime.readyState===1&&now-lastTransportPing>2500){
   lastTransportPing=now;

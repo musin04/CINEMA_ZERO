@@ -8,9 +8,9 @@ const assert=require('node:assert/strict');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const lan=read('app/src/main/assets/watch.html'),remote=read('remote/watch/index.html'),viewer=read('remote/watch/viewer.js');
 const block=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,'Missing production block '+a);return s.slice(i,j);};
-const lanSetup="const el=id=>document.getElementById(id),liveSection=el('liveSection'),liveFrame=el('liveFrame'),liveVideo=el('liveVideo');let livePc=null,liveAudioCtx=null,liveLastFrameAt=0,liveJoinStartedAt=0,currentScreen='live',cinemaSocialReturn=null,unreadSocial=0,focusActive=false;function cinemaScheduleHide(){}function enableLiveAudio(){}function liveExitFullscreen(){};el('sideChat').onclick=()=>{el('roomSide').dataset.pane='chat'};liveSection.hidden=false;liveFrame.hidden=false;liveVideo.hidden=false;liveSection.classList.add('live-expanded');document.body.classList.add('live-lockscroll');";
+const lanSetup="const el=id=>document.getElementById(id),liveSection=el('liveSection'),liveFrame=el('liveFrame'),liveVideo=el('liveVideo'),stage=el('stage');let livePc=null,liveAudioCtx=null,liveLastFrameAt=0,liveJoinStartedAt=0,currentScreen='live',cinemaSocialReturn=null,unreadSocial=0,focusActive=false;function cinemaScheduleHide(){}function enableLiveAudio(){}function liveExitFullscreen(){};el('sideChat').onclick=()=>{el('roomSide').dataset.pane='chat'};liveSection.hidden=false;liveFrame.hidden=false;liveVideo.hidden=false;liveSection.classList.add('live-expanded');document.body.classList.add('live-lockscroll');";
 const remoteSetup="const element=id=>document.getElementById(id),stage=element('stage'),video=element('video'),info=element('status');let rotation=0,peer=null,audioCtx=null,viewerToken='fixture';function exitFullscreen(){};stage.hidden=false;stage.classList.add('theater');document.body.classList.add('remote-theater');";
-const lanHandlers=block(lan,'let ipLanPaused=','function liveClearTheater()')+'\n'+block(lan,'function cinemaOpenSocial(pane){',"el('cinemaPeople').onclick")+"\nel('liveFullChat').onclick=()=>liveSection.classList.contains('live-chat-open')?cinemaCloseSocial():cinemaOpenSocial('chat');el('cinemaSideClose').onclick=()=>cinemaCloseSocial();ipLanBind();";
+const lanHandlers=block(lan,'let ipLanPaused=','function liveClearTheater()')+'\n'+block(lan,'function streamChatViewport(){',"el('cinemaPeople').onclick")+"\nel('liveFullChat').onclick=()=>liveSection.classList.contains('live-chat-open')?cinemaCloseSocial():cinemaOpenSocial('chat');el('cinemaSideClose').onclick=()=>cinemaCloseSocial();ipLanBind();";
 const remoteHandlers=block(viewer,'let ipRemotePaused=','let chatFingerprint=')+'\n'+block(viewer,'let chatFingerprint=','async function sendRemoteChat')+'\n'+block(viewer,'function updateVideoLayout(){','function clearTheater(){')+"\nelement('remoteFullChat').onclick=()=>showRemoteChat(element('remoteChat').hidden);element('remoteChatClose').onclick=()=>showRemoteChat(false);ipRemoteBind();";
 const geometry=function(kind){
  const local=kind==='LAN',prefix=local?'ipLan':'ipRemote',get=id=>document.getElementById(id),p=id=>get(prefix+id);
@@ -32,6 +32,19 @@ const geometry=function(kind){
  const original=video;
  chatButton.click();
  check(visible(chat),'chat opens');check(separate(picture,chat),'chat does not overlap picture');check(within(chat,root),'chat in surface');controls();
+ const wide=innerWidth>=481&&innerWidth>innerHeight;
+ if(wide)check(rect(picture).right<=rect(chat).left+1,'landscape chat stays on the right');
+ else check(rect(picture).bottom<=rect(chat).top+1,'portrait picture stays above chat');
+ const feed=get(local?'socialFeed':'remoteChatFeed'),composer=get(local?'socialForm':'remoteChatForm');
+ check(within(composer,chat),'composer stays within chat');
+ const beforePicture=rect(picture),beforeComposer=rect(composer);
+ for(let i=0;i<80;i++){const row=document.createElement('p');row.textContent='Mensaje de prueba '+i;feed.appendChild(row);}
+ feed.scrollTop=feed.scrollHeight;
+ check(feed.scrollHeight>feed.clientHeight,'message list is independently scrollable');
+ check(Math.abs(rect(picture).top-beforePicture.top)<1&&Math.abs(rect(picture).height-beforePicture.height)<1,'messages do not move picture');
+ check(Math.abs(rect(composer).top-beforeComposer.top)<1,'messages do not move composer');
+ if(chatInput){chatInput.focus({preventScroll:true});check(Math.abs(rect(picture).top-beforePicture.top)<1,'input focus does not move picture');}
+ feed.replaceChildren();
  if(chatInput)chatInput.value='borrador local';
  p('Settings').click();
  check(!visible(chat),'menu closes chat');check(visible(p('Menu')),'menu opens');check(separate(picture,p('Menu')),'options do not overlap picture');check(within(p('Menu'),root),'options in surface');controls();

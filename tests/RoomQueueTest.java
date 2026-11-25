@@ -291,7 +291,7 @@ public final class RoomQueueTest {
                 try{
                     authRoom.authorizedCommand(false,"cz_session=invalid","play",0,-1,null);
                     throw new AssertionError("model auth mutant: guest-play");
-                }catch(SecurityException expected){checks++;}
+                }catch(SecurityException deniedByPolicy){checks++;}
                 eq(authRoom.snapshot().revision==0&&!authRoom.snapshot().playing,
                     "unauthorized guest never mutates playback, even when guest control is enabled");
             }
@@ -300,7 +300,7 @@ public final class RoomQueueTest {
             try{
                 authRoom.authorizedCommand(false,verifiedGuest,"play",0,-1,null);
                 throw new AssertionError("permission revoked but guest accepted");
-            }catch(SecurityException expected){checks++;}
+            }catch(SecurityException deniedByPolicy){checks++;}
             eq(authRoom.snapshot().revision==0,"revocation is independent of session validity");
 
             SharedRoom retryModel=new SharedRoom("Retry model",path.toFile(),null);
@@ -342,7 +342,7 @@ public final class RoomQueueTest {
             try{
                 txQueue.queueCommand("previous",null,null,0,"queue_versioned_002",expectedQueue);
                 throw new AssertionError("stale new transaction accepted");
-            }catch(IllegalStateException expected){checks++;}
+            }catch(IllegalStateException staleRevision){checks++;}
             eq(txQueue.queue.index()==1&&txQueue.snapshot().revision==committedVersioned.revision,
                 "stale transaction cannot overwrite newer queue state");
             System.out.println("PASS RoomQueueTest: "+checks+" checks");

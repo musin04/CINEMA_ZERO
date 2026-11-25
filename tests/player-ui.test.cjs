@@ -721,10 +721,19 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   'movie stage remains visible when opening the contextual room sheet');
  assert(organized.element('body').classList.contains('cinema-social-open'),
   'the room shortcut must open the real social sheet');
+ assert(organized.element('body').classList.contains('cinema-chat-docked'),'chat uses non-modal dock');
+ assert(!organized.element('socialSection').classList.contains('cz-not-current'),'chat panel is visible');
  organized.element('sideQueue').onclick();
  assert.equal(organized.element('roomSide')['data-pane'],'queue','queue opens in the contextual room panel');
  organized.element('cinemaSideClose').onclick();
  assert(!organized.element('body').classList.contains('cinema-social-open'),'sheet closes without navigating away');
+ organized.element('czTabLive').onclick();
+ organized.element('liveChat').onclick();
+ assert(!organized.element('liveSection').classList.contains('cz-not-current'),'opening chat must not navigate away from LIVE');
+ assert(organized.element('stage').classList.contains('cz-not-current'),'do not switch LIVE to movie');
+ assert(organized.element('body').classList.contains('cinema-chat-docked'),'LIVE uses the same dock');
+ organized.element('cinemaSideClose').onclick();
+ assert(!organized.element('liveSection').classList.contains('cz-not-current'),'closing chat preserves LIVE');
  organized.element('czTabParty').onclick();
  assert(organized.element('stage').classList.contains('cz-not-current'),
   'full room workspace remains available through its tab');

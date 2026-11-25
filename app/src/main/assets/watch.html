@@ -2342,6 +2342,7 @@ function renderSocial(shared){
  const events=state.events.filter(item=>item&&Number.isSafeInteger(item.id));
  const chats=events.filter(item=>['chat','join','leave'].includes(item.kind)).slice(-96);
  const feed=el('socialFeed');
+ const keepBottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<60||socialRevisionSeen<0;
  if(chats.length===0){
   const empty=document.createElement('p');empty.className='social-empty';
   empty.textContent='La conversación empieza cuando alguien escribe.';
@@ -2372,7 +2373,7 @@ function renderSocial(shared){
    row.append(who,body);return row;
   });
   feed.replaceChildren(...rows);
-  feed.scrollTop=feed.scrollHeight;
+  if(keepBottom)feed.scrollTop=feed.scrollHeight;
  }
  if(socialRevisionSeen>=0){
   const incoming=events.filter(item=>item.id>socialEventSeen);
@@ -2384,7 +2385,7 @@ function renderSocial(shared){
    if(socialPulseTimer!==null)clearTimeout(socialPulseTimer);
    socialPulseTimer=setTimeout(()=>{el('socialPulse').textContent='';socialPulseTimer=null},3600);
   }
-  if(currentScreen!=='party'&&currentScreen!=='companion'){
+  if(currentScreen!=='party'&&currentScreen!=='companion'&&!document.body.classList.contains('cinema-chat-docked')){
    const arrivals=incoming.filter(item=>item.kind==='join');
     if(arrivals.length){
      const latest=arrivals[arrivals.length-1];
@@ -4219,7 +4220,8 @@ function cinemaOpenSocial(pane){
   liveClearTheater();
   el('sideChat').onclick();
   el('socialSection').classList.remove('cz-not-current');
-  document.body.classList.add('cinema-social-open','cinema-chat-docked');
+  document.body.classList.add('cinema-social-open');
+  document.body.classList.add('cinema-chat-docked');
   el('liveChat').setAttribute('aria-expanded','true');
   el('cinemaChat').setAttribute('aria-expanded','true');
   unreadSocial=0;el('openParty').textContent='▤ Mi sala';
@@ -4242,7 +4244,8 @@ function cinemaOpenSocial(pane){
 function cinemaCloseSocial(restoreFocus=true){
  const dialog=el('cinemaSocialSheet'),panel=el('roomSide'),anchor=el('cinemaSocialAnchor');
  const docked=document.body.classList.contains('cinema-chat-docked');
- document.body.classList.remove('cinema-chat-docked','cinema-social-open');
+ document.body.classList.remove('cinema-chat-docked');
+ document.body.classList.remove('cinema-social-open');
  if(docked&&(currentScreen==='player'||currentScreen==='live'))el('socialSection').classList.add('cz-not-current');
  el('liveChat').setAttribute('aria-expanded','false');
  el('cinemaChat').setAttribute('aria-expanded','false');

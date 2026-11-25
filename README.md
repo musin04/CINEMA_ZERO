@@ -1,8 +1,12 @@
-# CINEMA PRO 3.2.11 — Imperial (candidato de madurez)
+# CINEMA PRO 3.2.12 — LIVE CHAT + actualizaciones (candidato)
+
+Chat no modal LAN y remoto; canal estable de actualizaciones con validación de firma, paquete, versión y SHA-256. La publicación firmada y el despliegue TURN requieren configuración real. [Guía de despliegue](docs/LIVE_CHAT_AND_UPDATES.md).
+
+## CINEMA PRO 3.2.11 — Imperial (candidato de madurez)
 
 Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, Cast compatible y LIVE Share. Esta rama contiene el rediseño Imperial y las correcciones de estabilidad y rendimiento. No se considera una publicación final hasta validar los dispositivos físicos y la firma.
 
-**Instalación de prueba:** [Codemagic](https://codemagic.io/apps) → CINEMA_ZERO → `feat/cinema-pro-reference-fidelity-3211` → CINEMA PRO - Android ARM64. Descarga la APK y consulta BUILD-INFO.txt y SHA256SUMS.txt. No desinstales una versión previa por un conflicto de firma sin respaldar datos.
+**Instalación de prueba:** [Codemagic](https://codemagic.io/apps) → CINEMA_ZERO → `feat/cinema-pro-live-chat-updater` → CINEMA PRO - Android ARM64. Descarga la APK y consulta BUILD-INFO.txt y SHA256SUMS.txt. No desinstales una versión previa por un conflicto de firma sin respaldar datos.
 
 [Guía de aceptación y publicación](docs/PRODUCTION_READINESS.md) · [Código en revisión](https://github.com/musin04/CINEMA_ZERO/pull/50)
 

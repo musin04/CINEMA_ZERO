@@ -9,11 +9,14 @@ let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
 let peerCreatedAt=0,suppressAutoResume=false;
-let chatFingerprint='',chatSending=false;
+let chatFingerprint='',chatSending=false,lastChatSeq=0;
 function renderRemoteChat(messages){
   const feed=element('remoteChatFeed');
   if(!feed||!Array.isArray(messages))return;
   const safe=messages.slice(-64).filter(x=>x&&Number.isSafeInteger(x.seq)&&typeof x.name==='string'&&typeof x.text==='string');
+  const latest=safe.length?safe[safe.length-1].seq:0;
+  if(latest<lastChatSeq)return;
+  lastChatSeq=latest;
   const fingerprint=JSON.stringify(safe);
   if(fingerprint===chatFingerprint)return;
   chatFingerprint=fingerprint;
@@ -442,7 +445,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   const leaving=send?revokeSessionToken(oldToken):Promise.resolve();
   iceQueue=[];iceSending=false;pollBusy=false;chatSending=false;
   if(element('remoteChatSend'))element('remoteChatSend').disabled=false;
-  if(!preserveScreen){showRemoteChat(false);renderRemoteChat([]);if(element('remoteChatText'))element('remoteChatText').value='';}
+  if(!preserveScreen){showRemoteChat(false);lastChatSeq=0;renderRemoteChat([]);if(element('remoteChatText'))element('remoteChatText').value='';}
   element('join').disabled=false;
   if(!preserveScreen){
     element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;

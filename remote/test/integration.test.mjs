@@ -47,6 +47,18 @@ try{
   // Regression 1.7: the broker rejects 33 ICE candidates at once. Android
   // must submit them in <=32 chunks or the queue stalls indefinitely.
   const second=viewers[1];
+  const feed=await call('GET','/api/update/android');
+  check(feed.status===200&&feed.data.available===false,'unpublished update must be unavailable');
+  check((await call('POST',prefix+'/guest/chat',null,{text:'no'})).status===403,'anonymous chat accepted');
+  check((await call('POST',prefix+'/host/chat',second.token,{text:'no'})).status===403,'guest impersonated host');
+  check((await call('POST',prefix+'/guest/chat',second.token,{text:'x'.repeat(161)})).status===400,'oversized message accepted');
+  check((await call('POST',prefix+'/guest/chat',second.token,{text:'Hola <img onerror=alert(1)>'})).status===200,'authenticated guest chat rejected');
+  check((await call('POST',prefix+'/guest/chat',second.token,{text:'spam'})).status===429,'chat spam accepted');
+  check((await call('POST',prefix+'/host/chat',ownerToken,{text:'Bienvenido'})).status===200,'host chat rejected');
+  const conversation=(await call('GET',prefix+'/guest/poll',viewers[0].token)).data.chat;
+  check(conversation.length===2&&conversation[0].seq===1&&conversation[1].name==='Anfitrión','chat history missing or unordered');
+  check(!JSON.stringify(conversation).includes(second.token),'chat leaked guest bearer token');
+  check((await call('GET',prefix+'/host/events?since=0',ownerToken)).data.chat.length===2,'host cannot read conversation');
   const candidateBatch=Array.from({length:33},(_,i)=>({
     mid:'0',line:0,data:Buffer.from('candidate:'+i+' 1 UDP 123 203.0.113.1 5000 typ srflx').toString('base64')
   }));

@@ -15,7 +15,7 @@ const TURN_ENABLED=!!TURN_SECRET||CF_TURN;
 // Explicit stable release manifest, no GitHub credentials in the APK.
 const UPDATE_JSON=process.env.CINEMA_ANDROID_UPDATE_JSON||'';
 let updateManifest={available:false};
-if(UPDATE_JSON){
+if(UPDATE_JSON)try{
   const m=JSON.parse(UPDATE_JSON);
   const u=new URL(m.url);
   if(m.packageName!=='es.cinemazero'||!Number.isSafeInteger(m.versionCode)||m.versionCode<1||m.versionCode>2147483647||
@@ -23,7 +23,7 @@ if(UPDATE_JSON){
      !/^[a-f0-9]{64}$/.test(m.sha256)||u.protocol!=='https:'||u.username||u.password||u.hash||u.port)
     throw Error('Invalid stable Android release manifest');
   updateManifest={available:true,packageName:m.packageName,versionCode:m.versionCode,versionName:m.versionName,size:m.size,sha256:m.sha256,url:u.href};
-}
+}catch{console.warn('Stable Android update channel disabled: invalid manifest');}
 const MAX_ROOMS = 10;
 const MAX_PEERS = 4;
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
@@ -300,7 +300,7 @@ const server=http.createServer(async(req,res)=>{
       const data=await body(req,2048);
       if(rooms.get(id)!==r||r.expires<now()||(!host&&r.peers.get(viewer.id)!==viewer))
         fail(410,'Sesión cerrada');
-      const message=typeof data.text==='string'?data.text.trim():'';
+      const message=data&&typeof data.text==='string'?data.text.trim():'';
       if(!message||message.length>160||/[\u0000-\u001f\u007f]/.test(message))
         fail(400,'Mensaje inválido');
       const at=now(),last=host?r.hostChatAt:(viewer.chatAt||0);

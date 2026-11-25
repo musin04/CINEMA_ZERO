@@ -22,7 +22,6 @@ import javax.net.ssl.HttpsURLConnection;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -84,7 +83,9 @@ public final class CinemaUpdateActivity extends Activity {
             if(conn.getResponseCode()!=200)throw new IOException("Canal estable todavía no disponible");
             try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buf=new byte[4096];int n;
+                long deadline=android.os.SystemClock.elapsedRealtime()+20000;
                 while((n=in.read(buf))!=-1){
+                    if(android.os.SystemClock.elapsedRealtime()>deadline)throw new IOException("Tiempo agotado");
                     if(out.size()+n>16384)throw new IOException("Manifiesto demasiado grande");
                     out.write(buf,0,n);
                 }
@@ -128,7 +129,7 @@ public final class CinemaUpdateActivity extends Activity {
                 if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Sin espacio de actualización");
                 // Only this activity uses this private cache. Remove stale previous downloads.
                 File[] stale=dir.listFiles();
-                if(stale!=null)for(File old:stale)if(old.isFile())old.delete();
+                if(stale!=null)for(File old:stale)if(old.isFile()&&System.currentTimeMillis()-old.lastModified()>86400000L)old.delete();
                 target=File.createTempFile("cinema-",".apk",dir);
                 HttpsURLConnection conn=open(selected.getString("url"));
                 MessageDigest sha=MessageDigest.getInstance("SHA-256");

@@ -1729,6 +1729,26 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 }
 #liveSection .live-primary-actions:has(#liveLeave[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
 
+
+/* Symmetric fullscreen transport, even in narrow split-screen windows. */
+body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{
+ display:grid!important;grid-template-columns:repeat(5,minmax(44px,1fr))!important;
+ justify-items:center;align-items:center;max-width:380px;margin-inline:auto!important
+}
+body.theater-open #stage #cinemaDock .controls .btn,#stage:fullscreen #cinemaDock .controls .btn{grid-column:auto!important}
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock .controls,
+#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock .controls{
+ grid-template-columns:repeat(6,minmax(44px,1fr))!important;max-width:440px;gap:4px!important
+}
+@container(max-width:283px){
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock .controls,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock .controls{
+  grid-template-columns:repeat(3,minmax(44px,1fr))!important;max-width:240px;gap:7px!important
+ }
+}
+@container(max-width:236px){
+ body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{grid-template-columns:repeat(3,minmax(44px,1fr))!important}
+}
 </style>
 </head>
 <body>

@@ -24,7 +24,7 @@ assert.match(tv,/explainGuestPermission\(\)/);
 assert.match(tv,/KEYCODE_MEDIA_PLAY/);
 assert.ok(!tv.includes('playButton.setEnabled(guestControls);'), 'Do not reintroduce disabled Play bug');
 assert.match(remote,/guestPermissionButton\.setOnClickListener\(v->toggleGuestPermission\(\)\)/);
-assert.match(remote,/new android\.app\.AlertDialog\.Builder\(this\)/);
+assert.match(remote,/new CinemaDialog\.Builder\(this\)/);
 assert.match(remote,/post\("\/api\/permissions",form\)/);
 assert.match(remote,/form\.put\("allow",allow\?"true":"false"\)/);
 assert.match(remote,/guestPermissionButton\.setEnabled\(false\)/);

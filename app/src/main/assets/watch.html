@@ -1766,6 +1766,11 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
  margin:0!important;transform:translate(-50%,-50%)!important;
  -webkit-mask:var(--skip-arc) center/contain no-repeat!important;mask:var(--skip-arc) center/contain no-repeat!important;
 }
+
+/* Consistent keyboard and accessibility feedback without changing approved geometry. */
+:where(button,select,input,summary,a):focus-visible{outline:2px solid #e2b7ff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(forced-colors:active){button:focus-visible,a:focus-visible{outline:2px solid Highlight}.status-indicator{forced-color-adjust:none}}
 </style>
 </head>
 <body>
@@ -2560,11 +2565,11 @@ function referenceConfirm(title,message,action){
 function renderQueue(shared){
  if(!Array.isArray(shared.queue))return; // 1.0 mock/backwards compatibility
  const fingerprint=String(shared.queueRevision)+'/'+String(shared.sourceEpoch)+'/'+isHost;
- el('queueMeta').textContent=shared.queue.length+' vídeos · '+
+ setTextIfChanged(el('queueMeta'),shared.queue.length+' vídeos · '+
   'Ahora '+(Number(shared.queueIndex)+1)+'/'+shared.queue.length+
-  ' · Siguiente '+(shared.autoNext?'automático':'manual');
+  ' · Siguiente '+(shared.autoNext?'automático':'manual'));
  el('queueHost').hidden=!isHost;
- el('queueAuto').textContent=shared.autoNext?'Autoavance: sí':'Autoavance: no';
+ setTextIfChanged(el('queueAuto'),shared.autoNext?'Autoavance: sí':'Autoavance: no');
  if(fingerprint===lastQueueFingerprint)return;
  lastQueueFingerprint=fingerprint;
  const container=el('queueItems');
@@ -2627,8 +2632,11 @@ el('queueNext').onclick=()=>queueCommand('next');
 el('queuePrevious').onclick=()=>queueCommand('previous');
 el('queueAuto').onclick=()=>queueCommand(lastState&&lastState.autoNext?'auto-off':'auto-on');
 
+let lastDiagnosticsPaint=0;
 function refreshDiagnostics(){
- if(!diagOpen)return;
+ if(!diagOpen||document.hidden)return;
+ const nowMs=Date.now();if(nowMs-lastDiagnosticsPaint<1000)return;
+ lastDiagnosticsPaint=nowMs;
  const rows=[],fmt=n=>Number.isFinite(n)?String(Math.round(n)):'—';
  const resolution=isYouTube?'—':video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'—';
  rows.push(['Fuente',isYouTube?'YouTube':format.toUpperCase()],['Resolución decodificada',resolution]);
@@ -3389,7 +3397,8 @@ function updateCinemaTransport(){
  if(play.getAttribute('aria-label')!==label)play.setAttribute('aria-label',label);
  const center=el('cinemaCenterPlay');
  setTextIfChanged(center,showPause?'Ⅱ':'▶');
- center.setAttribute('aria-label',showPause?'Pausar':label);
+ const centerLabel=showPause?'Pausar':label;
+ if(center.getAttribute('aria-label')!==centerLabel)center.setAttribute('aria-label',centerLabel);
  center.disabled=showPause?pause.disabled:play.disabled;
  el('cinemaCenterBack').disabled=el('back').disabled;
  el('cinemaCenterForward').disabled=el('forward').disabled;
@@ -3602,10 +3611,11 @@ function initialize(){
  * A source ID changes only for an actual next/previous/remove-active event.
  */
 function switchSource(next){
- cinemaAmbientAt=0;cinemaAmbientDisabled=false;cinemaAmbientCanvas=null;cinemaDriftMs=null;
- stage.style.setProperty('--cinema-ambient','transparent');
  if(!next||!Number.isSafeInteger(next.id))return;
  if(activeSourceId===next.id)return;
+ cinemaAmbientAt=0;cinemaAmbientDisabled=false;cinemaAmbientCanvas=null;cinemaDriftMs=null;
+ cinemaAmbientFrame=-1;
+ stage.style.setProperty('--cinema-ambient','transparent');
  // The client loaded an exact source ID in its HTML. If the server has
  // switched since the page was rendered, it MUST rebuild the decoder.
  activeSourceId=next.id;
@@ -4005,7 +4015,7 @@ seek.onchange=()=>{
 // Cinematic controls use the existing permission-checked transport, never an independent clock.
 let cinemaLastTap=0,cinemaPointer=null,cinemaSuppressClickUntil=0,cinemaHintTimer=null,cinemaReactionTimer=null;
 let cinemaDriftMs=null,cinemaDriftAt=0,cinemaPeopleFingerprint='',cinemaSocialReturn=null;
-let cinemaAmbientAt=0,cinemaAmbientCanvas=null,cinemaAmbientDisabled=false,cinemaDeviceFingerprint='',cinemaDisplayBusy=false;
+let cinemaAmbientAt=0,cinemaAmbientFrame=-1,cinemaAmbientCanvas=null,cinemaAmbientDisabled=false,cinemaDeviceFingerprint='',cinemaDisplayBusy=false;
 function cinemaFloatReaction(value){
  const emoji=String(value||'');
  if(!['❤️','😂','👏','😮','🔥','❤'].includes(emoji))return;
@@ -4108,10 +4118,12 @@ async function cinemaSelectDisplay(id){
  finally{cinemaDisplayBusy=false;cinemaRenderDevices()}
 }
 function cinemaPaintAmbient(){
- if(isYouTube||!mediaReady||!video.videoWidth||!video.videoHeight||currentScreen!=='player'||
+ if(document.hidden||!pageActive||isYouTube||!mediaReady||!video.videoWidth||!video.videoHeight||currentScreen!=='player'||
     !el('cinemaAmbient').checked||cinemaAmbientDisabled||Date.now()-cinemaAmbientAt<1800)return;
  if(typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- cinemaAmbientAt=Date.now();
+ const frame=video.currentTime;
+ if(frame===cinemaAmbientFrame)return;
+ cinemaAmbientFrame=frame;cinemaAmbientAt=Date.now();
  try{
   if(!cinemaAmbientCanvas){cinemaAmbientCanvas=document.createElement('canvas');cinemaAmbientCanvas.width=12;cinemaAmbientCanvas.height=8}
   const ctx=cinemaAmbientCanvas.getContext('2d',{willReadFrequently:true});if(!ctx){cinemaAmbientDisabled=true;return}
@@ -4160,7 +4172,7 @@ function cinemaRefreshSettings(){
  setTextIfChanged(el('cinemaSyncValue'),cinemaDriftMs!==null&&Date.now()-cinemaDriftAt<5000?Math.round(cinemaDriftMs)+' ms · desfase estimado':'Sin medir');
 }
 el('cinemaVolume').oninput=()=>cinemaSetVolume(el('cinemaVolume').value);
-el('cinemaAmbient').onchange=()=>{if(!el('cinemaAmbient').checked)stage.style.setProperty('--cinema-ambient','transparent');else cinemaPaintAmbient()};
+el('cinemaAmbient').onchange=()=>{if(!el('cinemaAmbient').checked)stage.style.setProperty('--cinema-ambient','transparent');else{cinemaAmbientFrame=-1;cinemaAmbientAt=0;cinemaPaintAmbient()}};
 el('cinemaAudio').onchange=()=>{if(!isYouTube&&video.audioTracks)Array.from(video.audioTracks).forEach((track,index)=>{track.enabled=index===Number(el('cinemaAudio').value)})};
 el('cinemaBrightness').oninput=()=>cinemaSetBrightness(el('cinemaBrightness').value);
 el('cinemaSubtitles').onchange=()=>{

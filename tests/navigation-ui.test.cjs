@@ -146,7 +146,7 @@ check(local.includes("el('openParty').onclick=()=>cinemaOpenSocial('chat')")&&
  'film-first shortcuts must actually navigate to the requested screens');
 check(local.includes('party:[\'socialSection\',\'queueSection\',\'roomPeople\']'),
  'social activity belongs to the party workspace, never a fifth destination');
-check(local.includes("if(socialRevisionSeen>=revision)return")&&
+check(local.includes("if(!Number.isSafeInteger(revision)||socialRevisionSeen>=revision)return")&&
  local.includes('renderSocial(shared);'),
  'social events must update independently of playback revisions');
 check(local.includes("body:new URLSearchParams({action:'send',id:presenceId,kind,text})"),

@@ -57,7 +57,7 @@ assert.match(main,/toRoom\.setOnClickListener\(v->showSessionStep\(1\)\)/);
 assert.match(main,/getAssets\(\)\.open\("cinema-room-reference\.jpg\.base64"\)/);
 assert.match(main,/uploadSurface\.setStroke\(dp\(1\),0xff9369BD,dp\(5\),dp\(4\)\)/);
 assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
-assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,43);
+assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,42);
 assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,10);
 for(const [name,source,count] of [['Main',main,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
  assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);

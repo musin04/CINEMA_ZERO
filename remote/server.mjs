@@ -12,6 +12,18 @@ const CF_TURN_KEY_ID=process.env.CF_TURN_KEY_ID||'';
 const CF_TURN_API_TOKEN=process.env.CF_TURN_API_TOKEN||'';
 const CF_TURN=!!CF_TURN_KEY_ID&&!!CF_TURN_API_TOKEN;
 const TURN_ENABLED=!!TURN_SECRET||CF_TURN;
+// Explicit stable release manifest, no GitHub credentials in the APK.
+const UPDATE_JSON=process.env.CINEMA_ANDROID_UPDATE_JSON||'';
+let updateManifest={available:false};
+if(UPDATE_JSON){
+  const m=JSON.parse(UPDATE_JSON);
+  const u=new URL(m.url);
+  if(m.packageName!=='es.cinemazero'||!Number.isSafeInteger(m.versionCode)||m.versionCode<1||m.versionCode>2147483647||
+     !/^[0-9]+(?:\.[0-9]+){1,3}$/.test(m.versionName)||!Number.isSafeInteger(m.size)||m.size<1||m.size>209715200||
+     !/^[a-f0-9]{64}$/.test(m.sha256)||u.protocol!=='https:'||u.username||u.password||u.hash||u.port)
+    throw Error('Invalid stable Android release manifest');
+  updateManifest={available:true,packageName:m.packageName,versionCode:m.versionCode,versionName:m.versionName,size:m.size,sha256:m.sha256,url:u.href};
+}
 const MAX_ROOMS = 10;
 const MAX_PEERS = 4;
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
@@ -206,8 +218,11 @@ const server=http.createServer(async(req,res)=>{
     checkOrigin(req);
     const url=new URL(req.url,'http://localhost');
     const p=url.pathname;
+    if(req.method==='GET'&&p==='/api/update/android'){
+      reply(res,200,updateManifest);return;
+    }
     if(req.method==='GET'&&p==='/health'){
-      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:TURN_ENABLED});return;
+      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:TURN_ENABLED,protocolRevision:2,updateChannel:true});return;
     }
     if(req.method==='GET'&& /^\/watch\/[a-f0-9]{40}$/.test(p)){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8',

@@ -38,6 +38,7 @@ jobs:
           java -ea -cp .test-classes RoomHttpServerSmokeTest
           java -ea -cp .test-classes RoomRecoveryTest
           java -ea -cp .test-classes RoomCheckpointTest
+          java -ea -cp .test-classes ResourceBudgetTest
           java -ea -cp .test-classes RoomAdversarialTest
           java -ea -cp .test-classes RoomRecoveryPolicyTest
           java -ea -cp .test-classes OwnerControlRouteTest

@@ -45,72 +45,7 @@ workflows:
           #!/usr/bin/env bash
           set -euo pipefail
           cd "$CM_BUILD_DIR"
-          node quality/verify.cjs --audit
-          mkdir -p .test-classes
-          javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/*.java
-          java -ea -cp .test-classes PlaybackControlPolicyTest
-          java -ea -cp .test-classes ConnectionRecoveryTest
-          java -ea -cp .test-classes RoomHttpServerSmokeTest
-          java -ea -cp .test-classes RoomRecoveryTest
-          java -ea -cp .test-classes RoomCheckpointTest
-          java -ea -cp .test-classes ResourceBudgetTest
-          java -ea -cp .test-classes RoomDiagnosticsTest
-          java -ea -cp .test-classes RoomAdversarialTest
-          java -ea -cp .test-classes RoomRecoveryPolicyTest
-          java -ea -cp .test-classes OwnerControlRouteTest
-          java -ea -cp .test-classes HlsRelayTest
-          java -ea -cp .test-classes YouTubeSourceTest
-          java -ea -cp .test-classes FormatSupportTest
-          java -ea -cp .test-classes SubtitleCuesTest
-          java -ea -cp .test-classes RoomAccessTest
-          java -ea -cp .test-classes RoomQueueTest
-          java -ea -cp .test-classes RoomWebSocketTest
-          java -ea -cp .test-classes RoomSocialTest
-          java -ea -cp .test-classes RoomPresenceTest
-          java -ea -cp .test-classes RoomSocialHttpTest
-          java -ea -cp .test-classes LiveSignalingHttpTest
-          java -ea -cp .test-classes TvRoomLinkTest
-          java -ea -cp .test-classes DashRelayTest
-          java -ea -cp .test-classes DashHttpTest
-          java -ea -cp .test-classes KickGuestTest
-          java -ea -cp .test-classes NexusSyncTest
-          java -ea -cp .test-classes EcosystemHandoffTest
-          java -ea -cp .test-classes CastTicketsTest
-          java -ea -cp .test-classes CastHttpTest
-          java -ea -cp .test-classes CastReceiverEventsTest
-          java -ea -cp .test-classes CastReceiverControlTest
-          java -ea -cp .test-classes CastManifestUrlsTest
-          java -ea -cp .test-classes CastAdaptiveHttpTest
-          node --check remote/server.mjs
-          node --check remote/watch/viewer.js
-          node tests/playback-controls-contract.test.cjs
-          node tests/formal-room-model.test.cjs
-          node tests/room-differential.test.cjs
-          node tests/adversarial-schedule-model.test.cjs
-          node tests/room-convergence.test.cjs
-          node tests/adaptive-resource-policy.test.cjs
-          node tests/one-tap-contract.test.cjs
-          node tests/aura-ui-contract.test.cjs
-          node tests/live-receiver-contract.test.cjs
-          node tests/live-lifecycle-contract.test.cjs
-          node tests/room-resilience-contract.test.cjs
-          node tests/owner-remote-crash-contract.test.cjs
-          node tests/owner-control-loopback-contract.test.cjs
-          node tests/forensic-lifecycle-contract.test.cjs
-          node tests/startup-guard-contract.test.cjs
-          node tests/background-resume-contract.test.cjs
-          node tests/deep-lifecycle-contract.test.cjs
-          node tests/beginner-flow-contract.test.cjs
-          node tests/apk-distribution.test.cjs
-          node tests/player-ui.test.cjs
-          node tests/player-responsive.test.cjs --if-available
-          node tests/multidevice-contract.test.cjs
-          node tests/navigation-ui.test.cjs
-          node tests/internal-audio.test.cjs
-          node remote/test/integration.test.mjs
-          node remote/test/cloudflare.test.mjs
-          node remote/test/viewer.test.mjs
-          node remote/test/viewer-resilience.test.mjs
+          node quality/verify.cjs --candidate
       - name: Bundle offline HLS and DASH players
         script: |
           #!/usr/bin/env bash
@@ -150,3 +85,4 @@ workflows:
       - dist-codemagic/*.apk
       - dist-codemagic/SHA256SUMS.txt
       - dist-codemagic/BUILD-INFO.txt
+      - .quality-report.json

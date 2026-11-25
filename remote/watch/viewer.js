@@ -126,7 +126,23 @@ function renderRemoteChat(messages){
 function remoteIsImmersive(){
   return document.fullscreenElement===stage||stage.classList.contains('theater');
 }
+function remoteChatViewport(){
+ const root=document.documentElement;if(!root?.style)return;
+ const vv=window.visualViewport;
+ if(vv&&Number.isFinite(vv.height)){
+  root.style.setProperty('--chat-height',Math.round(vv.height)+'px');
+  root.style.setProperty('--chat-top',Math.round(vv.offsetTop||0)+'px');
+ }
+ const orientation=window.screen?.orientation?.type;
+ const wide=orientation?orientation.startsWith('landscape'):window.matchMedia?.('(orientation: landscape) and (min-width: 500px)').matches;
+ root.setAttribute('data-stream-axis',wide?'wide':'tall');
+}
+window.visualViewport?.addEventListener('resize',remoteChatViewport);
+window.visualViewport?.addEventListener('scroll',remoteChatViewport);
+window.addEventListener?.('resize',remoteChatViewport);
+window.screen?.orientation?.addEventListener?.('change',remoteChatViewport);
 function syncRemoteChatPlacement(){
+  remoteChatViewport();
   const panel=element('remoteChat'),container=element('remoteStream');
   if(!panel||!container)return;
   const immersive=remoteIsImmersive(),open=!panel.hidden;

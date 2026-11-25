@@ -95,6 +95,7 @@ public final class SharedRoom {
         if(presence==null)throw new IllegalArgumentException("Participante no conectado");
         if(presence.owner)throw new SecurityException("No puedes expulsar al anfitrión");
         clients.remove(client);
+        presenceDirty=true;
         social.presence("leave",presence.name);
         if(client.equals(primaryDisplayId)){primaryDisplayId="";deviceRevision++;}
         return snapshot();
@@ -106,6 +107,9 @@ public final class SharedRoom {
     // Ephemeral LAN presence only. No accounts, IP addresses or persistence.
     private static final long PRESENCE_TTL_NANOS = 15_000_000_000L;
     private final Map<String, ClientPresence> clients = new LinkedHashMap<>();
+    private boolean presenceDirty=true;
+    private String cachedParticipants="[]";
+    private int cachedReady,cachedPlaying,cachedBlocked;
     private static final class ClientPresence {
         String state;
         String name;
@@ -125,6 +129,7 @@ public final class SharedRoom {
                 if(entry.getKey().equals(primaryDisplayId)){primaryDisplayId="";deviceRevision++;}
                 if(!entry.getValue().owner)social.presence("leave",entry.getValue().name);
                 iterator.remove();
+                presenceDirty=true;
             }
         }
     }
@@ -155,8 +160,19 @@ public final class SharedRoom {
         if (!clients.containsKey(client) && clients.size() >= 32) {
             throw new IllegalArgumentException("Sala con demasiados clientes");
         }
-        if(!clients.containsKey(client)&&!owner)social.presence("join",name);
-        clients.put(client, new ClientPresence(state,name,capabilities,owner,now));
+        ClientPresence previous=clients.get(client);
+        if(previous==null){
+            if(!owner)social.presence("join",name);
+            clients.put(client,new ClientPresence(state,name,capabilities,owner,now));
+            presenceDirty=true;
+        }else{
+            if(!previous.state.equals(state)||!previous.name.equals(name)||
+                !previous.capabilities.equals(capabilities)||previous.owner!=owner){
+                previous.state=state;previous.name=name;previous.capabilities=capabilities;
+                previous.owner=owner;presenceDirty=true;
+            }
+            previous.seenAt=now;
+        }
         if(client.equals(primaryDisplayId)&&!hasDeviceCapability(capabilities,"tv")){
             primaryDisplayId="";deviceRevision++;
         }
@@ -202,6 +218,7 @@ public final class SharedRoom {
 
     public synchronized Snapshot snapshot() {
         expireClients(System.nanoTime());
+        if(presenceDirty){
         int playingClients = 0, readyClients = 0, blockedClients = 0;
         for (ClientPresence client : clients.values()) {
             if ("playing".equals(client.state)) playingClients++;
@@ -219,10 +236,14 @@ public final class SharedRoom {
                 .append(",\"owner\":").append(participant.owner).append('}');
         }
         people.append(']');
+        cachedParticipants=people.toString();
+        cachedReady=readyClients;cachedPlaying=playingClients;cachedBlocked=blockedClients;
+        presenceDirty=false;
+        }
         RoomSocial.State conversation=social.snapshot();
         return new Snapshot(playing, ended, positionNow(), revision,
-            clients.size(), readyClients, playingClients, blockedClients,
-            guestControlsAllowed,people.toString(),
+            clients.size(), cachedReady, cachedPlaying, cachedBlocked,
+            guestControlsAllowed,cachedParticipants,
             queue.current().sourceJson(),queue.toJson(),queue.index(),queue.autoNext(),
             queue.epoch(),queue.revision(),conversation.json,conversation.revision,
             primaryDisplayId,deviceRevision);

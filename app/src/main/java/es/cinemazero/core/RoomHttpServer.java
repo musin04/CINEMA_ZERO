@@ -220,6 +220,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 }else{
                     Map<String,String> args=parseForm(rawPath.contains("?")?
                         rawPath.substring(rawPath.indexOf('?')+1):"");
+                    if(args==null){respondText(output,400,"Bad Request","Consulta Cast inválida");return;}
                     bearer=args.get("ticket");requestedSource=args.get("source");
                 }
                 RoomQueue.Item source;
@@ -295,6 +296,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(method.equals("GET")||head){
                     Map<String,String> query=parseForm(rawPath.contains("?")?
                         rawPath.substring(rawPath.indexOf('?')+1):"");
+                    if(query==null){respondText(output,400,"Bad Request","Consulta LIVE inválida");return;}
                     if(head&&"poll".equals(query.get("op"))){
                         respondBytes(output,405,"Method Not Allowed","text/plain; charset=utf-8",
                             "La consulta de candidatos requiere GET".getBytes(StandardCharsets.UTF_8),true);return;
@@ -549,6 +551,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     received+=n;
                 }
                 Map<String,String> query=parseForm(new String(body,StandardCharsets.UTF_8));
+                if(query==null){respondText(output,400,"Bad Request","Formulario inválido");return;}
                 try {
                     SharedRoom.Snapshot info;
                     synchronized(room){
@@ -591,6 +594,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     read += n;
                 }
                 Map<String, String> q = parseForm(new String(body, StandardCharsets.UTF_8));
+                if(q==null){respondText(output,400,"Bad Request","Formulario inválido");return;}
                 try {
                     double t = Double.parseDouble(q.getOrDefault("time", "0"));
                     long expected = -1L;
@@ -1062,9 +1066,14 @@ public final class RoomHttpServer implements AutoCloseable {
     }
     private static Map<String, String> parseForm(String body) {
         Map<String, String> result = new HashMap<>();
-        for (String part : body.split("&")) {
+        if(body.isEmpty())return result;
+        for (String part : body.split("&",-1)) {
             String[] kv = part.split("=", 2);
-            try { result.put(URLDecoder.decode(kv[0], "UTF-8"), kv.length == 2 ? URLDecoder.decode(kv[1], "UTF-8") : ""); }
+            try {
+                String key=URLDecoder.decode(kv[0],"UTF-8");
+                String value=kv.length==2?URLDecoder.decode(kv[1],"UTF-8"):"";
+                if(key.isEmpty()||result.size()>=32||result.putIfAbsent(key,value)!=null)return null;
+            } catch (IllegalArgumentException malformed) { return null; }
             catch (UnsupportedEncodingException e) { throw new IllegalStateException(e); }
         }
         return result;

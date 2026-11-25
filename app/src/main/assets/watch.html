@@ -1406,6 +1406,112 @@ body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){box-shadow:
 .cinema-device-list{display:grid;gap:8px}.cinema-device-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:10px;background:#251c32;border:1px solid #473556;border-radius:11px}
 .cinema-device-row strong{font-size:13px;overflow-wrap:anywhere;flex:1;min-width:100px}.cinema-device-row small{color:#c3b4d2;font-size:11px}.cinema-device-row button{min-height:44px}
 @media(max-width:520px){.stage-actions #cinemaResolution{display:none}.stage-actions{gap:2px!important}.stage-actions .cinema-tool{min-width:40px;padding:5px}}
+
+/* IMPERIAL RESPONSIVE — one source of truth for the normal player geometry.
+   Grid columns reserve the toolbar space before text is laid out. No overlapping
+   metadata, no single orphan button, and no dark overlay over the actual film. */
+body:not(.theater-open):has(#roomMain.pro-player) .app .hero{display:none!important}
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){
+ grid-template-areas:"head" "picture" "activation" "dock" "status"!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ min-width:0!important;padding:12px!important;border-radius:20px!important;
+ background:linear-gradient(155deg,#21172e,#16121f 58%,#171221)!important;
+ border-color:#61467f!important;
+ box-shadow:0 10px 24px #0004,0 0 24px var(--cinema-ambient,transparent)!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-head{
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title actions";
+ align-items:center!important;gap:12px!important;width:100%;margin:0!important;padding:0 0 12px!important;
+ background:none!important;overflow:visible!important
+}
+#stage .stage-title{grid-area:title;display:flex!important;flex-direction:column;align-items:flex-start!important;gap:5px!important;min-width:0!important;width:100%;max-width:100%}
+#stage .stage-name{font-size:clamp(17px,4.6vw,23px)!important;line-height:1.2!important;letter-spacing:-.03em!important;margin:0!important;white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:anywhere;max-width:100%!important;font-weight:750!important}
+#stage .stage-sub{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%;font-size:11px;color:#c5b9d8!important;line-height:1.4}
+#stage .privacy-chip{margin:0!important;padding:3px 8px!important;white-space:nowrap;line-height:1.3}
+#stage .stage-sub .mode-chip{font-size:10px;padding:3px 5px}
+#stage .stage-actions{grid-area:actions;display:flex!important;justify-content:flex-end;align-items:center;gap:5px!important;flex-wrap:nowrap;min-width:0;max-width:100%}
+#stage .stage-actions .cinema-tool{display:inline-flex!important;justify-content:center;align-items:center;flex:0 0 auto;min-width:44px!important;width:44px;min-height:44px!important;height:44px;padding:0!important;gap:3px!important;border:1px solid #554363!important;border-radius:12px!important;background:#30253e!important;color:#fff;box-shadow:none!important}
+#stage .stage-actions #cinemaPeople{width:auto;min-width:44px!important;padding:0 7px!important}
+#stage .stage-actions .cinema-tool svg{width:20px;height:20px;flex:none}
+#stage .stage-actions .cinema-tool:active{background:#52376e!important}
+#stage .stage-actions .cinema-tool:focus-visible{outline:2px solid #e0b0ff;outline-offset:2px}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-media{width:100%;min-width:0;grid-area:picture!important}
+body:not(.theater-open) #stage:not(:fullscreen) .screen{width:100%!important;max-width:100%!important;border-radius:12px!important;border:0!important;background:#060509!important;aspect-ratio:16/9}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock,
+body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{
+ grid-area:dock!important;padding:12px 0 10px!important;min-width:0!important;background:transparent!important;position:relative!important
+}
+#stage #cinemaDock .timeline{gap:9px!important;margin:0 0 10px!important}
+#stage #cinemaDock .time{font-size:12px!important;min-width:0;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+#stage #cinemaDock .seek::-webkit-slider-thumb{box-shadow:0 0 5px #b36ef780}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls{
+ display:grid!important;grid-template-columns:repeat(6,minmax(44px,1fr))!important;align-items:center!important;
+ justify-items:center;gap:4px!important;min-width:0!important;max-width:100%;width:100%;margin:0!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls .btn{
+ width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+ background:transparent!important;border:1px solid transparent!important;box-shadow:none!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls .btn:hover:not(:disabled),
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls .btn:focus-visible{background:#392b4b!important;border-color:#654d83!important}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #play,
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause{
+ width:min(100%,52px)!important;min-width:44px!important;height:48px!important;min-height:48px!important;
+ border-radius:50%!important;background:linear-gradient(140deg,#d9a0ff,#a34ae7 60%,#8029c9)!important;
+ border:1px solid #dba6ff!important;box-shadow:0 3px 12px #9a45da40!important;color:#180b27!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #play::before,
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause::before{width:23px;height:23px}
+#stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{width:31px;height:31px;inset:auto}
+#stage #cinemaDock #back,#stage #cinemaDock #forward{padding-top:2px!important;font-size:10px!important}
+#stage #cinemaDock #cinemaTheaterSettings{order:10}
+#stage #cinemaDock #cinemaTheaterSettings::before{display:none}
+#stage #cinemaDock #cinemaTheaterSettings svg{width:21px;height:21px}
+body:not(.theater-open) #stage:not(:fullscreen) #status{
+ padding:9px 10px!important;margin:3px 0 0!important;border-radius:11px!important;
+ font-size:12px!important;line-height:1.5!important;gap:8px!important;min-width:0;
+ background:#211a2d!important;color:#e5dcee!important
+}
+#stage #status .status-indicator{flex:none;width:8px;height:8px}
+#stage #status .status-content{min-width:0;overflow-wrap:anywhere}
+body:not(.theater-open) #stage:not(:fullscreen) #status.cinema-ready{background:linear-gradient(115deg,#18312d,#211b2e)!important}
+body:not(.theater-open) #stage:not(:fullscreen) #status.warn{background:#321e2d!important;border-color:#8b4e65!important;color:#ffdfeb!important}
+#watchShortcuts{margin-top:12px!important}
+@media(max-width:620px){
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-head{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "actions";gap:9px!important}
+ #stage .stage-title{flex-direction:row;align-items:center!important;justify-content:space-between;flex-wrap:wrap;column-gap:8px!important;row-gap:5px!important}
+ #stage .stage-name{flex:1 1 175px;min-width:0}
+ #stage .stage-sub{flex:0 1 auto}
+ #stage .stage-sub #stageDevices,#stage .stage-sub #modeChip{display:none!important}
+ #stage .stage-actions{justify-content:flex-end;gap:6px!important}
+ #stage .stage-actions .cinema-tool{background:#2b2238!important}
+ body:not(.tv-mode):not(.theater-open) .app{padding:10px 8px calc(88px + env(safe-area-inset-bottom))!important}
+ body:not(.tv-mode):not(.theater-open) .app .topbar{margin-bottom:12px!important;padding:8px!important;min-height:52px;gap:5px}
+ .app .top-right{gap:4px!important}
+ .app .identity{font-size:clamp(12px,3.8vw,16px)!important;gap:5px!important;min-width:0}
+ .app .mark{width:29px;height:29px;flex:none}
+ .app #tvModeToggle{min-height:44px;padding:5px 7px!important;font-size:10px!important}
+ .app #connection{font-size:9px!important;padding:5px 6px!important;white-space:nowrap}
+ body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){padding:9px!important;border-radius:17px!important}
+}
+@media(max-width:340px){
+ body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){padding:7px!important}
+ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls{gap:2px!important}
+ .app .identity{font-size:12px!important}
+}
+/* For exceptionally narrow windows or large zoom, use two balanced rows,
+   never a clipped touch target or a seventh button on its own. */
+@media(max-width:300px){
+ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls{grid-template-columns:repeat(3,minmax(44px,1fr))!important;row-gap:8px!important}
+ .app .topbar{flex-wrap:wrap}
+}
+/* Keep the full set of immersive controls; settings is also available when
+   YouTube requires the dock below its cross-origin picture. */
+body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{display:flex!important;flex-wrap:wrap!important;gap:5px!important}
+body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex:1;min-width:0}
+body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{flex:0 0 auto}
+@media(prefers-reduced-motion:reduce){#stage .cinema-tool,#stage #cinemaDock .btn{transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -1447,8 +1553,8 @@ body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){box-shadow:
 <main id="roomMain" class="pro-player">
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
  <div class="stage-head">
-  <div class="stage-title"><div><div class="stage-name"><span id="cinemaSourceTitle">__ROOM_TITLE__</span> <span class="privacy-chip">Privada</span></div><div class="stage-sub"><span id="stageDevices">Conectando</span> · Wi-Fi local</div></div></div>
-  <div class="stage-actions"><span id="modeChip" class="mode-chip">LOCAL</span><span id="cinemaResolution" class="mode-chip" hidden></span><button type="button" class="cinema-tool" id="cinemaDevices" aria-label="Enviar a dispositivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/><path d="M3 13a8 8 0 0 1 8 8M3 17a4 4 0 0 1 4 4"/></svg></button><button type="button" class="cinema-tool" id="cinemaPeople" aria-label="Participantes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span id="cinemaPeopleCount">—</span></button><button type="button" class="cinema-tool" id="cinemaChat" aria-label="Chat de la sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4Z M7 9h10m-10 4h7"/></svg></button><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
+  <div class="stage-title"><h1 class="stage-name" id="cinemaSourceTitle">__ROOM_TITLE__</h1><div class="stage-sub"><span class="privacy-chip">Privada</span><span id="stageDevices">Conectando</span><span id="modeChip" class="mode-chip">LOCAL</span><span id="cinemaResolution" class="mode-chip" hidden></span></div></div>
+  <div class="stage-actions"><button type="button" class="cinema-tool" id="cinemaDevices" aria-label="Enviar a dispositivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/><path d="M3 13a8 8 0 0 1 8 8M3 17a4 4 0 0 1 4 4"/></svg></button><button type="button" class="cinema-tool" id="cinemaPeople" aria-label="Participantes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span id="cinemaPeopleCount">—</span></button><button type="button" class="cinema-tool" id="cinemaChat" aria-label="Chat de la sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4Z M7 9h10m-10 4h7"/></svg></button><button class="cinema-tool" id="cinemaSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg></button><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
  </div>
  <div class="stage-media">
   <div class="screen" id="screen">
@@ -1497,7 +1603,7 @@ body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){box-shadow:
    <button class="btn btn-quiet theater-extra" id="dockPin" type="button" aria-pressed="false" title="Mantener controles visibles">◎ Fijar</button>
    <button class="btn btn-quiet theater-extra" id="dockLock" type="button" title="Bloquear y ocultar controles">▣ Bloquear</button>
    <button class="btn btn-quiet theater-extra" id="theaterExit" type="button" title="Salir de pantalla cine">✕ Salir</button>
-   <button class="btn btn-quiet" id="cinemaSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg></button>
+   <button class="btn btn-quiet theater-extra" id="cinemaTheaterSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg></button>
   </div>
  </div>
  <button id="controlReveal" class="immersive-rail" type="button" aria-label="Mostrar controles de cine" aria-expanded="false">
@@ -3812,6 +3918,7 @@ el('cinemaSettings').onclick=()=>{
  else dialog.setAttribute('open','');
 };
 el('cinemaSettingsClose').onclick=cinemaCloseSettings;
+el('cinemaTheaterSettings').onclick=()=>el('cinemaSettings').onclick();
 el('cinemaDevices').onclick=()=>{el('cinemaSettings').onclick();el('cinemaDevicePanel').open=true;el('cinemaDevicePanel').scrollIntoView?.({block:'nearest'});};
 el('cinemaSettingsSheet').onclose=()=>cinemaScheduleHide();
 screen.onpointerdown=event=>{

@@ -364,6 +364,47 @@ public final class LiveSignalingHttpTest {
                 check(lane.availablePermits()==3,"all LIVE permits returned");
                 server.setLiveSession(null);
 
+                // Stopping capture must not wait for a blocked native status call.
+                java.util.concurrent.CountDownLatch detachEntered=new java.util.concurrent.CountDownLatch(1);
+                java.util.concurrent.CountDownLatch detachRelease=new java.util.concurrent.CountDownLatch(1);
+                server.setLiveSession(new LiveSession(){
+                    public String statusJson(){
+                        detachEntered.countDown();
+                        try{
+                            if(!detachRelease.await(12,java.util.concurrent.TimeUnit.SECONDS))
+                                throw new IllegalStateException("test timeout");
+                        }catch(InterruptedException stop){
+                            Thread.currentThread().interrupt();throw new IllegalStateException(stop);
+                        }
+                        return "{\"active\":true}";
+                    }
+                    public void offer(String id,String sdp){}
+                    public String poll(String id){return "{}";}
+                    public void candidate(String id,String mid,int line,String sdp){}
+                    public void leave(String id){}
+                });
+                java.util.concurrent.ExecutorService detachWorkers=java.util.concurrent.Executors.newFixedThreadPool(2);
+                try{
+                    java.util.concurrent.Future<Integer> obsolete=detachWorkers.submit(()->{
+                        HttpURLConnection c=get(url,cookie);c.setReadTimeout(12000);
+                        try{return c.getResponseCode();}finally{c.disconnect();}
+                    });
+                    check(detachEntered.await(3,java.util.concurrent.TimeUnit.SECONDS),"native status entered before detach");
+                    detachWorkers.submit(()->server.setLiveSession(null)).get(2,java.util.concurrent.TimeUnit.SECONDS);
+                    check(detachRelease.getCount()==1,"detach does not wait for native call");
+                    HttpURLConnection duringDetach=get("http://127.0.0.1:"+server.port()+"/api/state/"+room.token,cookie);
+                    try{check(duringDetach.getResponseCode()==200,"room remains usable during detach");}
+                    finally{duringDetach.disconnect();}
+                    detachRelease.countDown();
+                    check(obsolete.get(5,java.util.concurrent.TimeUnit.SECONDS)==409,"obsolete LIVE response rejected");
+                    HttpURLConnection detached=get(url,cookie);
+                    try{check(detached.getResponseCode()==200&&new String(detached.getInputStream().readAllBytes(),StandardCharsets.UTF_8)
+                        .contains("\"active\":false"),"capture stays detached");}
+                    finally{detached.disconnect();}
+                }finally{
+                    detachRelease.countDown();detachWorkers.shutdownNow();
+                }
+
                 // A native call that ignores interruption must not prevent the
                 // HTTP listener and all sockets from closing independently.
                 java.util.concurrent.CountDownLatch nativeEntered=new java.util.concurrent.CountDownLatch(1);

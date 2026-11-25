@@ -301,7 +301,7 @@ public final class TvRoomActivity extends Activity {
         }
     }
     private void explainGuestPermission(){
-        new android.app.AlertDialog.Builder(this)
+        new CinemaDialog.Builder(this)
             .setTitle("La reproducción la controla el anfitrión")
             .setMessage("La sala está en pausa. En el móvil que creó la sala, abre Salas → Abrir mando para reproducir y pulsa Reproducir. También puede activar «Permitir controles de invitados» si quiere que esta TV controle la sala.")
             .setPositiveButton("Entendido",null)

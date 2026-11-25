@@ -53,7 +53,7 @@ public final class SharedRoom {
         if(expectedQueueRevision>=0&&expectedQueueRevision!=queue.revision())
             throw new IllegalStateException("La cola cambió; vuelve a intentarlo");
         if(action==null)throw new IllegalArgumentException("Acción de cola inválida");
-        byte[] previous=beforeCommit();
+        MutationState previous=beforeCommit();
         long before=queue.epoch(), beforeRevision=queue.revision();
         switch(action){
             case "add":queue.add(title,url);break;
@@ -72,8 +72,7 @@ public final class SharedRoom {
         }
         if(queue.revision()!=beforeRevision)revision++;
         if(requestId!=null){
-            if(queueReceipts.size()>=256)queueReceipts.remove(queueReceipts.keySet().iterator().next());
-            queueReceipts.put(requestId,fingerprint);
+            remember(queueReceipts,requestId,fingerprint);
         }
         if(queue.revision()!=beforeRevision||requestId!=null)commit(previous);
         return snapshot();
@@ -86,7 +85,12 @@ public final class SharedRoom {
     private long revision = 0;
     // Logical order independent of wall clock and playback revision.
     private long stateGeneration=1,stateSequence=0;
-    private final java.util.LinkedHashMap<String,Long> recentCommands=new java.util.LinkedHashMap<>();
+    private static final int RECEIPT_LIMIT=256;
+    private final LinkedHashMap<String,Long> recentCommands=new LinkedHashMap<>();
+    private static <V> void remember(LinkedHashMap<String,V> history,String id,V value){
+        if(history.size()>=RECEIPT_LIMIT)history.remove(history.keySet().iterator().next());
+        history.put(id,value);
+    }
     private boolean guestControlsAllowed=false;
     // A TV assignment changes presentation, not access rights or the playback clock.
     private String primaryDisplayId="";
@@ -332,13 +336,9 @@ public final class SharedRoom {
         return command(action,time,expectedRevision,id);
     }
 
-    private Snapshot rememberCommand(String id,byte[] previous,boolean changed){
+    private Snapshot rememberCommand(String id,MutationState previous,boolean changed){
         if(id!=null){
-            if(recentCommands.size()>=256){
-                String oldest=recentCommands.keySet().iterator().next();
-                recentCommands.remove(oldest);
-            }
-            recentCommands.put(id,revision);
+            remember(recentCommands,id,revision);
         }
         if(changed||id!=null)commit(previous);
         return snapshot();
@@ -353,7 +353,7 @@ public final class SharedRoom {
         if (action == null || Double.isNaN(time) || Double.isInfinite(time)) {
             throw new IllegalArgumentException("Control inválido");
         }
-        byte[] previous=beforeCommit();
+        MutationState previous=beforeCommit();
         switch (action) {
             case "play":
                 // An ended room can only restart via an explicit "replay" action.
@@ -406,22 +406,36 @@ public final class SharedRoom {
         store.write(encodeCheckpoint());
         checkpoint=store;
     }
-    private byte[] beforeCommit(){
-        if(checkpoint==null)return null;
-        try{return encodeCheckpoint();}
-        catch(IOException e){throw new IllegalStateException("No se pudo preparar la operación",e);}
-    }
-    private void commit(byte[] previous){
-        if(checkpoint==null)return;
-        try{checkpoint.write(encodeCheckpoint());
-            diagnostics.recovered(RoomDiagnostics.Code.STORAGE_FAILURE,RoomDiagnostics.Code.STORAGE_RECOVERED);
+    /** Rollback stays in memory; binary decoding is only a restart boundary. */
+    private final class MutationState {
+        final RoomQueue.Saved queueState=queue.saveState();
+        final Playback mode=playback;
+        final double time=anchorTime;
+        final long nano=anchorNano,version=revision;
+        final LinkedHashMap<String,Long> controls=new LinkedHashMap<>(recentCommands);
+        final LinkedHashMap<String,java.util.List<String>> receipts=new LinkedHashMap<>(queueReceipts);
+        void restore(){
+            queue.restoreCheckpoint(queueState,false);
+            playback=mode;anchorTime=time;anchorNano=nano;revision=version;
+            recentCommands.clear();recentCommands.putAll(controls);
+            queueReceipts.clear();queueReceipts.putAll(receipts);
         }
+    }
+    private MutationState beforeCommit(){return checkpoint==null?null:new MutationState();}
+    private void commit(MutationState previous){
+        if(checkpoint==null)return;
+        try{checkpoint.write(encodeCheckpoint());}
         catch(IOException|RuntimeException failure){
             diagnostics.record(RoomDiagnostics.Code.STORAGE_FAILURE);
-            try{restoreCheckpoint(previous,false);}
-            catch(IOException rollback){diagnostics.record(RoomDiagnostics.Code.STORAGE_ROLLBACK_FAILED);throw new IllegalStateException("No se pudo restaurar el estado",rollback);}
+            try{previous.restore();}
+            catch(RuntimeException rollback){
+                diagnostics.record(RoomDiagnostics.Code.STORAGE_ROLLBACK_FAILED);
+                throw new IllegalStateException("No se pudo restaurar el estado",rollback);
+            }
             throw new IllegalStateException("No se pudo confirmar la operación",failure);
         }
+        // A diagnostic side effect must not roll back an already committed file.
+        diagnostics.recovered(RoomDiagnostics.Code.STORAGE_FAILURE,RoomDiagnostics.Code.STORAGE_RECOVERED);
     }
     private byte[] encodeCheckpoint()throws IOException{
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -459,7 +473,7 @@ public final class SharedRoom {
             RoomQueue.Saved savedQueue=RoomQueue.readCheckpoint(in,localFile,remoteUrl);
             LinkedHashMap<String,Long> controls=new LinkedHashMap<>();
             int count=in.readInt();
-            if(count<0||count>256)throw new IOException("Recibos inválidos");
+            if(count<0||count>RECEIPT_LIMIT)throw new IOException("Recibos inválidos");
             for(int i=0;i<count;i++){
                 String id=in.readUTF();long version=in.readLong();
                 if(!id.matches("[a-zA-Z0-9_-]{16,64}")||version<0||version>savedRevision||controls.put(id,version)!=null)
@@ -467,7 +481,7 @@ public final class SharedRoom {
             }
             LinkedHashMap<String,java.util.List<String>> receipts=new LinkedHashMap<>();
             count=in.readInt();
-            if(count<0||count>256)throw new IOException("Recibos de cola inválidos");
+            if(count<0||count>RECEIPT_LIMIT)throw new IOException("Recibos de cola inválidos");
             for(int i=0;i<count;i++){
                 String id=in.readUTF();
                 java.util.List<String> values=new java.util.ArrayList<>();

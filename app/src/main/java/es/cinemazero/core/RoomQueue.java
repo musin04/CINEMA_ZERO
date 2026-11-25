@@ -152,6 +152,62 @@ public final class RoomQueue {
         cachedJson=json.append(']').toString();cachedJsonRevision=revision;
         return cachedJson;
     }
+    // Checkpoints never trust stored filesystem paths: the service supplies its
+    // already validated original local file (including a recreated demo).
+    synchronized void writeCheckpoint(java.io.DataOutputStream out)throws IOException{
+        out.writeInt(entries.size());out.writeInt(index);out.writeLong(nextId);
+        out.writeLong(epoch);out.writeLong(revision);out.writeBoolean(autoNext);
+        for(Item item:entries){
+            out.writeLong(item.id);out.writeUTF(item.title);
+            out.writeBoolean(item.file!=null);
+            if(item.file==null)out.writeUTF(item.url);
+        }
+    }
+    static final class Saved {
+        final List<Item> items;final int index;final long nextId,epoch,revision;final boolean auto;
+        Saved(List<Item> items,int index,long nextId,long epoch,long revision,boolean auto){
+            this.items=items;this.index=index;this.nextId=nextId;this.epoch=epoch;this.revision=revision;this.auto=auto;
+        }
+    }
+    static Saved readCheckpoint(java.io.DataInputStream in,File originalFile,String originalUrl)throws IOException{
+        int size=in.readInt(),index=in.readInt();
+        long next=in.readLong(),epoch=in.readLong(),revision=in.readLong();
+        boolean auto=in.readBoolean();
+        if(size<1||size>MAX_ITEMS||index<0||index>=size||next<2||epoch<1||revision<1||
+            next==Long.MAX_VALUE||epoch==Long.MAX_VALUE||revision==Long.MAX_VALUE)
+            throw new IOException("Cola guardada inválida");
+        List<Item> items=new ArrayList<>();
+        java.util.Set<Long> ids=new java.util.HashSet<>();
+        for(int i=0;i<size;i++){
+            long id=in.readLong();String title=in.readUTF();boolean local=in.readBoolean();
+            if(id<1||id>=next||!ids.add(id)||!title.equals(cleanTitle(title)))
+                throw new IOException("Elemento guardado inválido");
+            if(local){
+                if(id!=1||originalFile==null)throw new IOException("Archivo guardado inválido");
+                String format=webFormat(originalFile.getName());
+                items.add(new Item(id,title,originalFile,null,null,format.equals("unknown")?"mp4":format));
+            }else{
+                String url=in.readUTF();
+                try{
+                    String youtube=YouTubeSource.parseVideoId(url);
+                    String format=youtube!=null?"youtube":webFormat(url);
+                    if(id==1&&url.equals(originalUrl)){
+                        if(format.equals("unknown"))format="mp4";
+                    }else{
+                        if(id==1||url.length()>1800||format.equals("unknown"))throw new IOException("Fuente guardada inválida");
+                        if(youtube==null)HlsRelay.validateUri(url);
+                    }
+                    items.add(new Item(id,title,null,url,youtube,format));
+                }catch(IllegalArgumentException invalid){throw new IOException("Fuente guardada inválida",invalid);}
+            }
+        }
+        return new Saved(items,index,next,epoch,revision,auto);
+    }
+    synchronized void restoreCheckpoint(Saved saved,boolean restart){
+        entries.clear();entries.addAll(saved.items);index=saved.index;nextId=saved.nextId;
+        epoch=saved.epoch+(restart?1:0);revision=saved.revision+(restart?1:0);autoNext=saved.auto;
+        cachedJson=null;cachedJsonRevision=-1;cachedView=null;
+    }
     public static String quote(String raw){
         StringBuilder s=new StringBuilder("\"");
         for(int i=0;i<raw.length();i++){

@@ -2196,6 +2196,79 @@ let displayName=saved('cz_name_'+token)||savedNickname()||'Invitado';
 let roomAuthorized=false,isHost=false,playerInitialized=false,joinAttemptInProgress=false;
 let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
 let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
+// Pure local controller. Unknown telemetry is not evidence of overload.
+// Two stressed samples lower the cap; six healthy samples restore one level.
+function adaptiveMediaStep(previous,sample){
+ const n={...previous};
+ const buffer=Number.isFinite(sample.buffer)&&sample.buffer>=0?sample.buffer:null;
+ const drops=Number.isFinite(sample.drops)&&sample.drops>=0&&sample.drops<=1?sample.drops:null;
+ const elapsed=Number.isFinite(sample.elapsed)&&sample.elapsed>=1&&sample.elapsed<=5?sample.elapsed:null;
+ const slope=buffer!==null&&Number.isFinite(previous.buffer)&&elapsed!==null?
+  (buffer-previous.buffer)/elapsed:null;
+ n.buffer=buffer;
+ const projected=slope!==null&&slope<0?buffer+slope*4:buffer;
+ const risk=(buffer!==null&&buffer<2)||(projected!==null&&projected<2&&slope!==null&&slope<-.25)||
+  (drops!==null&&drops>.10);
+ const healthy=buffer!==null&&buffer>=8&&!(slope!==null&&slope<-.25)&&(drops===null||drops<.025);
+ n.bad=risk?Math.min(2,n.bad+1):0;
+ n.good=healthy?Math.min(6,n.good+1):0;
+ if(n.bad>=2){
+  n.pressure=true;n.good=0;n.bad=0;
+  if(Number.isInteger(sample.level)&&sample.level>=0&&sample.level<sample.levels&&sample.levels>1){
+   const base=n.cap<0?sample.level:Math.min(n.cap,sample.level);
+   n.cap=Math.max(0,base-1);
+  }
+ }else if(n.good>=6){
+  n.pressure=false;n.bad=0;n.good=0;
+  if(n.cap>=0)n.cap=n.cap+1>=sample.levels-1?-1:n.cap+1;
+ }
+ return n;
+}
+function adaptivePollDelay(failures){
+ return Math.min(4800,1200*2**Math.min(2,Math.max(0,failures)));
+}
+let mediaPolicy={buffer:null,bad:0,good:0,cap:-1,pressure:false};
+let policyFrame=null,policyAt=0,httpFailures=0;
+function resetMediaPolicy(){
+ mediaPolicy={buffer:null,bad:0,good:0,cap:-1,pressure:false};
+ policyFrame=null;policyAt=0;
+ if(hls)try{hls.autoLevelCapping=-1}catch(e){}
+}
+function sampleAdaptiveMedia(){
+ if(document.hidden||!pageActive||currentScreen!=='player'||isYouTube||!mediaReady||
+    mediaError||localEnded||!lastState?.playing||video.paused||video.seeking){
+  policyFrame=null;policyAt=0;mediaPolicy.buffer=null;mediaPolicy.bad=0;mediaPolicy.good=0;return;
+ }
+ const now=performance.now(),elapsed=policyAt?(now-policyAt)/1000:0;
+ if(policyAt&&elapsed<2)return;
+ policyAt=now;
+ let buffer=null,drops=null;
+ try{
+  const time=video.currentTime;
+  for(let i=0;i<video.buffered.length;i++){
+   if(video.buffered.start(i)<=time&&video.buffered.end(i)>=time){buffer=video.buffered.end(i)-time;break;}
+  }
+ }catch(e){}
+ try{
+  if(typeof video.getVideoPlaybackQuality==='function'){
+   const q=video.getVideoPlaybackQuality();
+   if(policyFrame&&elapsed>=1&&elapsed<=5){
+    const total=q.totalVideoFrames-policyFrame.total,drop=q.droppedVideoFrames-policyFrame.dropped;
+    if(total>=12&&drop>=0&&drop<=total)drops=drop/total;
+   }
+   policyFrame={total:q.totalVideoFrames,dropped:q.droppedVideoFrames};
+  }
+ }catch(e){policyFrame=null;}
+ const auto=hls&&Array.isArray(hls.levels)&&String(quality.value)==='-1'&&hls.autoLevelEnabled!==false;
+ const level=auto?(hls.currentLevel>=0?hls.currentLevel:hls.loadLevel):-1;
+ const levels=auto?hls.levels.length:0;
+ const next=adaptiveMediaStep(mediaPolicy,{buffer,drops,elapsed,level,levels});
+ if(!auto)next.cap=-1;
+ if(auto&&next.cap!==mediaPolicy.cap){
+  try{hls.autoLevelCapping=next.cap}catch(e){next.cap=mediaPolicy.cap;}
+ }
+ mediaPolicy=next;
+}
 let diagOpen=false,frameSample=null;
 let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false,socialPulseTimer=null;
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
@@ -2537,7 +2610,7 @@ function openRealtime(){
   el('queueConnection').textContent='HTTP de respaldo';
   el('queueConnection').className='queue-connection';
   if(!roomAuthorized)return;
-  const delay=Math.min(15000,700*Math.pow(2,Math.min(realtimeRetry++,5)));
+  const delay=Math.min(15000,700*Math.pow(2,Math.min(realtimeRetry++,5)))*(0.85+Math.random()*.15);
   if(reconnectTimer!==null)clearTimeout(reconnectTimer);
   reconnectTimer=setTimeout(()=>{reconnectTimer=null;openRealtime();},delay);
  };
@@ -2684,6 +2757,7 @@ function refreshDiagnostics(){
    fmt(window.performance.memory.usedJSHeapSize/1048576)+' MiB (solo JS)':'—'],
  ['Capacidades declaradas',browserCapabilities()],['Transporte',realtimeOnline?'WebSocket':'HTTP respaldo'],
  ['RTT estimado',measuredHalfRttMs?fmt(measuredHalfRttMs*2)+' ms':'—'],
+ ['Adaptación local',mediaPolicy.pressure?'Protección de reproducción':'Normal'],
  ['LIVE WebRTC',livePc?(livePc.connectionState||'conectando'):'Inactivo'],
  ['LIVE resolución',livePc&&liveVideo.videoWidth&&liveVideo.videoHeight?
   liveVideo.videoWidth+' × '+liveVideo.videoHeight:'—'],
@@ -3663,12 +3737,13 @@ function switchSource(next,reload=false){
  localVerified=previouslyVerified&&!isYouTube;
  overlay.hidden=false;
  quality.replaceChildren(new Option('Calidad auto','-1'));
+ resetMediaPolicy();
  video.playbackRate=1;
  if(currentScreen!=='companion')initialize();
  show('Cargando siguiente vídeo: '+String(next.title||'Vídeo'));
 }
 
-quality.onchange=()=>{if(hls)hls.currentLevel=Number(quality.value)};
+quality.onchange=()=>{resetMediaPolicy();if(hls)hls.currentLevel=Number(quality.value)};
 video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true)};
 video.onplaying=()=>{onPlaybackConfirmed();updateCinemaTransport()};
 video.onpause=()=>updateCinemaTransport();
@@ -3894,6 +3969,7 @@ async function poll(force=false){
    return;
   }
   if(!response.ok)throw Error('HTTP '+response.status);
+  httpFailures=0;
   const shared=response.data;
   const rtt=performance.now()-started;
   if(Number.isFinite(rtt)&&rtt>=0&&rtt<5000){
@@ -3906,6 +3982,9 @@ async function poll(force=false){
   sendPresence();
  }catch(e){
   if(epoch!==pageEpoch||!pageActive)return;
+  httpFailures=Math.min(8,httpFailures+1);
+  // HTTP fallback failure is not a room outage if authenticated push is fresh.
+  if(realtimeOnline&&Date.now()-lastRealtimeAt<2600)return;
   connection.textContent='SIN CONEXIÓN';connection.className='connection offline';
   show('Se perdió la conexión con el anfitrión. Comprueba el Wi-Fi.',true);
  }finally{if(epoch===pageEpoch)polling=false}
@@ -4140,7 +4219,7 @@ async function cinemaSelectDisplay(id){
 }
 function cinemaPaintAmbient(){
  if(document.hidden||!pageActive||isYouTube||!mediaReady||!video.videoWidth||!video.videoHeight||currentScreen!=='player'||
-    !el('cinemaAmbient').checked||cinemaAmbientDisabled||Date.now()-cinemaAmbientAt<1800)return;
+    !el('cinemaAmbient').checked||cinemaAmbientDisabled||Date.now()-cinemaAmbientAt<(mediaPolicy.pressure?6000:1800))return;
  if(typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const frame=video.currentTime;
  if(frame===cinemaAmbientFrame)return;
@@ -4458,12 +4537,12 @@ setInterval(()=>{
   try{realtime.send('ping:'+Math.round(performance.now()))}catch(e){}
  }
  const needsFallback=!realtimeOnline||now-lastRealtimeAt>2600;
- if((needsFallback&&now-lastHttpPollAt>1200)||now-lastHttpPollAt>8000)poll();
+ if((needsFallback&&now-lastHttpPollAt>adaptivePollDelay(httpFailures))||now-lastHttpPollAt>8000)poll();
  if(roomAuthorized&&now-lastLiveProbe>(livePc||liveWasActive?900:2200)){
   lastLiveProbe=now;refreshLiveStatus()
  }
  if(livePc&&diagOpen)sampleRtcStats();
- updateProgress();sendPresence();refreshDiagnostics();
+ sampleAdaptiveMedia();updateProgress();sendPresence();refreshDiagnostics();
 },500);
 activationPanel();
 if(joinPin){el('pinInput').value=joinPin;enterPrivateRoom(joinPin)}

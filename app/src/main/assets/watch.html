@@ -2606,13 +2606,14 @@ async function queueCommand(action,other={}){
  if(!roomAuthorized||!isHost){show('Solo el anfitrión gestiona la lista.',true);return}
  const commandId='queue'+Date.now().toString(36)+Math.random().toString(36).slice(2).padEnd(16,'0');
  const body=new URLSearchParams({action,commandId});
+ if(lastState&&Number.isSafeInteger(lastState.queueRevision))body.set('queueRevision',String(lastState.queueRevision));
  if(Number.isSafeInteger(other.id))body.set('id',String(other.id));
  if(typeof other.title==='string')body.set('title',other.title);
  if(typeof other.url==='string')body.set('url',other.url);
  try{
   const options={method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
     'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},
-   body:body.toString(),credentials:'same-origin',cache:'no-store'};
+   body,credentials:'same-origin',cache:'no-store'};
   let response;
   try{response=await fetch('/api/queue/'+token,options)}
   catch(networkError){

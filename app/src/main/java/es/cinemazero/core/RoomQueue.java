@@ -163,6 +163,10 @@ public final class RoomQueue {
             if(item.file==null)out.writeUTF(item.url);
         }
     }
+    /** Immutable item references suffice for an in-memory transaction rollback. */
+    synchronized Saved saveState(){
+        return new Saved(new ArrayList<>(entries),index,nextId,epoch,revision,autoNext);
+    }
     static final class Saved {
         final List<Item> items;final int index;final long nextId,epoch,revision;final boolean auto;
         Saved(List<Item> items,int index,long nextId,long epoch,long revision,boolean auto){

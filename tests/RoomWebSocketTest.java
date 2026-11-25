@@ -129,6 +129,24 @@ public final class RoomWebSocketTest {
                     eq(handoffObserved,"TV handoff broadcasts over WebSocket without HTTP fallback");
                     eq(room.snapshot().revision==playbackRevision,
                         "device handoff never fakes a playback revision");
+                    room.setGuestControls(true,true);
+                    boolean permissionsObserved=false;
+                    for(int attempt=0;attempt<10;attempt++){
+                        String update=textFrame(socket.getInputStream());
+                        if(update.contains("\"guestControls\":true")){
+                            permissionsObserved=true;break;
+                        }
+                    }
+                    eq(permissionsObserved,"guest permission change is pushed to browser");
+                    room.setGuestControls(false,true);
+                    boolean revokedObserved=false;
+                    for(int attempt=0;attempt<10;attempt++){
+                        String update=textFrame(socket.getInputStream());
+                        if(update.contains("\"guestControls\":false")){
+                            revokedObserved=true;break;
+                        }
+                    }
+                    eq(revokedObserved,"guest permission revocation is pushed to browser");
                     ping(socket,"123456");
                     boolean pong=false;
                     for(int attempt=0;attempt<10;attempt++){

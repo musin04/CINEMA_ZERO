@@ -36,6 +36,51 @@ public final class LiveSignalingHttpTest {
         return c;
     }
     public static void main(String[] args)throws Exception{
+        // Virtual time proves exact retry boundaries without sleeping or Android.
+        java.util.concurrent.atomic.AtomicLong clock=new java.util.concurrent.atomic.AtomicLong(0);
+        java.util.concurrent.atomic.AtomicInteger calls=new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean failing=new java.util.concurrent.atomic.AtomicBoolean(true);
+        RoomHttpServer.LiveStatusBackoff breaker=new RoomHttpServer.LiveStatusBackoff(clock::get);
+        LiveSession unstable=new LiveSession(){
+            public String statusJson(){
+                calls.incrementAndGet();
+                if(failing.get())throw new IllegalStateException("injected fault");
+                return "{\"active\":true}";
+            }
+            public void offer(String id,String sdp){}
+            public String poll(String id){return "{}";}
+            public void candidate(String id,String mid,int line,String sdp){}
+            public void leave(String id){}
+        };
+        long[] delays={500_000_000L,1_000_000_000L,2_000_000_000L,
+            4_000_000_000L,8_000_000_000L,16_000_000_000L,16_000_000_000L};
+        for(long delay:delays){
+            int before=calls.get();
+            try{breaker.read(unstable);throw new AssertionError("fault not propagated");}
+            catch(IllegalStateException expected){}
+            check(calls.get()==before+1,"exactly one probe after retry deadline");
+            for(int burst=0;burst<1000;burst++){
+                try{breaker.read(unstable);throw new AssertionError("open circuit accepted");}
+                catch(IllegalStateException expected){}
+            }
+            check(calls.get()==before+1,"1000 status requests cannot amplify failure");
+            clock.addAndGet(delay-1);
+            try{breaker.read(unstable);throw new AssertionError("premature retry");}
+            catch(IllegalStateException expected){}
+            check(calls.get()==before+1,"no retry one nanosecond before deadline");
+            clock.incrementAndGet();
+        }
+        failing.set(false);
+        check(breaker.read(unstable).contains("true"),"healthy probe closes circuit");
+        int before=calls.get();
+        breaker.read(unstable);
+        check(calls.get()==before+1,"healthy operation no longer delayed");
+        failing.set(true);
+        try{breaker.read(unstable);throw new AssertionError("fault not propagated");}
+        catch(IllegalStateException expected){}
+        breaker.reset();failing.set(false);
+        check(breaker.read(unstable).contains("true"),"new LIVE generation does not inherit previous cooldown");
+
         Path movie=Files.createTempFile("cinema-live-", ".mp4");
         Files.write(movie,new byte[]{1,2,3,4});
         try{

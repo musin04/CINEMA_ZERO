@@ -10,10 +10,11 @@ public final class LiveSignalingHttpTest {
     private static int checks;
     private static void check(boolean ok,String label){checks++;if(!ok)throw new AssertionError(label);}
     private static final class Fake implements LiveSession {
-        String offer="",ice="";int line=-1,closed=0;String peer="";
+        String offer="",ice="";int line=-1,closed=0,polls=0;String peer="";
+        boolean rejectOffer=false;
         public String statusJson(){return "{\"active\":true,\"fps\":24,\"audio\":\"off\"}";}
-        public void offer(String id,String sdp){peer=id;offer=sdp;}
-        public String poll(String id){return "{\"active\":true,\"answer\":\"\",\"candidates\":[]}";}
+        public void offer(String id,String sdp){peer=id;offer=sdp;if(rejectOffer)throw new IllegalStateException("simulated failure after allocation");}
+        public String poll(String id){polls++;return "{\"active\":true,\"answer\":\"\",\"candidates\":[]}";}
         public void candidate(String id,String mid,int line,String value){peer=id;this.line=line;ice=value;}
         public void leave(String id){closed++;}
     }
@@ -94,6 +95,12 @@ public final class LiveSignalingHttpTest {
                 check(poll.getResponseCode()==200,"authenticated answer polling");
                 check(new String(poll.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"candidates\""),
                       "poll returns bounded ICE queue");poll.disconnect();
+                int pollsBeforeHead=fake.polls;
+                HttpURLConnection headPoll=get(url+"?op=poll&id="+id,cookie);
+                headPoll.setRequestMethod("HEAD");
+                check(headPoll.getResponseCode()==405,"HEAD cannot drain pending ICE candidates");
+                headPoll.disconnect();
+                check(fake.polls==pollsBeforeHead,"HEAD never invokes destructive poll");
                 String otherCookie="cz_session="+room.access.join(room.access.pin,"127.0.0.2");
                 HttpURLConnection snoop=get(url+"?op=poll&id="+id,otherCookie);
                 check(snoop.getResponseCode()==403,"another PIN session cannot read WebRTC answers");
@@ -227,6 +234,25 @@ public final class LiveSignalingHttpTest {
                 check(new String(after.getInputStream().readAllBytes(),StandardCharsets.UTF_8).contains("\"active\":false"),
                       "projection revocation hides LIVE");
                 after.disconnect();
+                // Direct non-null host replacement is a separate generation, even
+                // when stop and restart are coalesced by Android lifecycle events.
+                Fake generationA=new Fake();server.setLiveSession(generationA);
+                HttpURLConnection oldGeneration=post(url,cookie,send,true);
+                check(oldGeneration.getResponseCode()==200,"old generation admitted");oldGeneration.disconnect();
+                Fake generationB=new Fake();server.setLiveSession(generationB);
+                HttpURLConnection stalePoll=get(url+"?op=poll&id="+id,cookie);
+                check(stalePoll.getResponseCode()==403&&generationB.polls==0,
+                    "old authorization cannot poll replacement generation");stalePoll.disconnect();
+                generationB.rejectOffer=true;
+                HttpURLConnection failedOffer=post(url,cookie,send,true);
+                check(failedOffer.getResponseCode()==409&&generationB.closed==1,
+                    "failed native allocation releases peer and reports conflict");failedOffer.disconnect();
+                HttpURLConnection failedPoll=get(url+"?op=poll&id="+id,cookie);
+                check(failedPoll.getResponseCode()==403,"failed allocation cannot retain binding");failedPoll.disconnect();
+                generationB.rejectOffer=false;
+                HttpURLConnection retried=post(url,cookie,send,true);
+                check(retried.getResponseCode()==200,"receiver can retry after partial allocation failure");retried.disconnect();
+                server.setLiveSession(null);
             }
         }finally{Files.deleteIfExists(movie);}
         System.out.println("PASS LiveSignalingHttpTest: "+checks+" checks");

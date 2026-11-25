@@ -37,6 +37,8 @@ public final class RoomQueue {
     private int index=0;
     private long nextId=1,epoch=1,revision=1;
     private boolean autoNext=true;
+    private long cachedJsonRevision=-1;
+    private String cachedJson;
 
     public RoomQueue(String title,File file,String url){
         if((file==null)==(url==null))throw new IllegalArgumentException("Fuente inicial incorrecta");
@@ -122,12 +124,14 @@ public final class RoomQueue {
         throw new IllegalArgumentException("Vídeo no encontrado");
     }
     public synchronized String toJson(){
+        if(cachedJsonRevision==revision&&cachedJson!=null)return cachedJson;
         StringBuilder json=new StringBuilder("[");
         for(int i=0;i<entries.size();i++){
             if(i>0)json.append(',');
             json.append(entries.get(i).toJson(i==index));
         }
-        return json.append(']').toString();
+        cachedJson=json.append(']').toString();cachedJsonRevision=revision;
+        return cachedJson;
     }
     public static String quote(String raw){
         StringBuilder s=new StringBuilder("\"");

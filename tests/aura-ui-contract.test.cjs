@@ -72,6 +72,8 @@ assert.match(tv,/states\.addState\(new int\[\]\{\},bg\(0xff392337,0xff966285,12\
 const luminance=hex=>{const rgb=hex.match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};
 for(const background of ['79345c','392337'])assert.ok(1.05/(luminance(background)+.05)>=4.5,'TV selector white text contrast: '+background);
 assert.ok((luminance('f088ba')+.05)/(luminance('79345c')+.05)>=3,'TV focused outline contrast');
+assert.match(tv,/v\.setTextColor\(Color\.WHITE\)/,'selector uses the tested white foreground');
+console.log('PASS Imperial TV selector palette, focused outline and text contrast');
 assert.ok(room.includes('--void:#0c0718')&&room.includes('--violet:#ba63ff'),'Guest theater colors wrong');
 assert.ok(room.includes('.btn-primary{background:linear-gradient(120deg,#ce7fff,#952de9,#7422bf)'),'Guest primary control not premium violet');
 assert.ok(webRemote.includes('--bg:#0c0718')&&webRemote.includes('--accent:#b95bfa'),'Remote browser colors wrong');

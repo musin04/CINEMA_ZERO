@@ -456,13 +456,18 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  jumps.element('movie').onloadedmetadata();
  jumps.element('movie').currentTime=75;
  jumps.element('jumpStep').onclick(); // from 10 to 30 seconds
- assert.equal(jumps.element('back').textContent,'−30s','back skip interval is configurable');
- assert.equal(jumps.element('forward').textContent,'+30s','forward skip interval is configurable');
+ assert.equal(jumps.element('back').textContent,'30','back skip interval is configurable');
+ assert.equal(jumps.element('back').getAttribute('aria-label'),'Retroceder 30 segundos');
+ assert.equal(jumps.element('cinemaCenterBack').textContent,'30');
+ assert.equal(jumps.element('forward').textContent,'30','forward skip interval is configurable');
+ assert.equal(jumps.element('forward').getAttribute('aria-label'),'Avanzar 30 segundos');
  jumps.element('back').onclick();await tick();await tick();
  assert.equal(jumps.posts.at(-1).action,'seek','skip uses shared seek');
  assert.equal(Number(jumps.posts.at(-1).time),45,'configured -30 second seek');
  jumps.element('jumpStep').onclick(); // from 30 to 5 seconds
- assert.equal(jumps.element('forward').textContent,'+5s','5s skip selector');
+ assert.equal(jumps.element('forward').textContent,'5','5s skip selector');
+ assert.equal(jumps.element('cinemaCenterForward').textContent,'5');
+ assert.equal(jumps.element('cinemaCenterForward').getAttribute('aria-label'),'Avanzar 5 segundos');
  jumps.element('forward').onclick();await tick();await tick();
  assert.equal(Number(jumps.posts.at(-1).time),80,'configured +5 second seek');
  // Owner may grant guest controls without leaking ownerSecret in QR.

@@ -93,7 +93,7 @@ function makeMock(format, options={}) {
    hash:options.noPin?'':(options.owner===false?'#pin=123456':'#pin=123456&owner=secretowner')+
      (options.companion?'&view=companion':'')},
   sessionStorage:{getItem(k){return saved.get(k)||null},setItem(k,v){saved.set(k,v)}},
-  history:{replaceState(){}},prompt(){return 'Invitado de prueba'},
+  history:{replaceState(){}},prompt(){return 'Invitado de prueba'},confirm(){return options.confirm!==false},
   isSecureContext:false,addEventListener(name,fn){windowListeners[name]=fn},document,YT:mockYT
  };
  if(options.websocket){

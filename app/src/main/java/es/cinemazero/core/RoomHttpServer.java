@@ -117,10 +117,12 @@ public final class RoomHttpServer implements AutoCloseable {
                             finally {acceptedSockets.remove(socket);closeQuietly(socket);}
                         });
                     } catch (RejectedExecutionException busy) {
+                        room.diagnostics.record(RoomDiagnostics.Code.HTTP_SATURATED);
                         acceptedSockets.remove(socket);closeQuietly(socket);
                     }
                 } catch (IOException e) {
                     if(!running)break;
+                    room.diagnostics.record(RoomDiagnostics.Code.LISTENER_FAILED);
                     // A failed/closed listening socket cannot recover by
                     // spinning on accept() indefinitely at 100% CPU.
                     long now=System.nanoTime();
@@ -130,7 +132,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         int attempt=++attempts;
                         try{
                             Thread.sleep(250L<<(attempt-1));
-                            if(rebindListener(boundPort)){listenerRecoveries++;recovered=true;break;}
+                            if(rebindListener(boundPort)){listenerRecoveries++;room.diagnostics.record(RoomDiagnostics.Code.LISTENER_RECOVERED);recovered=true;break;}
                         }catch(InterruptedException stopped){Thread.currentThread().interrupt();break;}
                         catch(IOException unavailable){/* bounded retry, same port only */}
                     }
@@ -140,6 +142,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         running=false;
                         try{listening.close();}catch(IOException ignored){}
                     }
+                    room.diagnostics.record(RoomDiagnostics.Code.LISTENER_EXHAUSTED);
                     System.err.println("CinemaZero HTTP listener recovery exhausted");
                     break;
                 }
@@ -221,6 +224,7 @@ public final class RoomHttpServer implements AutoCloseable {
             else if(path.equals("/api/live/"+room.token)||path.equals("/api/kick/"+room.token))lane=liveSlots;
             if(lane!=null){
                 if(!lane.tryAcquire()){
+                    room.diagnostics.record(lane==liveSlots?RoomDiagnostics.Code.LIVE_SATURATED:RoomDiagnostics.Code.MEDIA_SATURATED);
                     head(output,503,"Service Unavailable","text/plain",0L,Collections.singletonMap("Retry-After","1"));return;
                 }
                 admitted=lane;
@@ -230,6 +234,7 @@ public final class RoomHttpServer implements AutoCloseable {
             boolean known=path.equals("/room/"+room.token)||
                 path.equals("/api/join/"+room.token)||
                 path.equals("/api/state/"+room.token)||
+                path.equals("/api/diagnostics/"+room.token)||
                 path.equals("/api/presence/"+room.token)||
                 path.equals("/api/control/"+room.token)||
                 path.equals("/api/permissions/"+room.token)||
@@ -403,7 +408,11 @@ public final class RoomHttpServer implements AutoCloseable {
                             respondText(output,403,"Forbidden","Este directo pertenece a otra sesión");return;
                         }
                         json=bridge==null?"{\"active\":false}":bridge.poll(query.get("id"));
-                    }else json=bridge==null?"{\"active\":false,\"audio\":\"off\"}":liveStatusBackoff.read(bridge);
+                    }else if(bridge==null)json="{\"active\":false,\"audio\":\"off\"}";
+                    else{
+                        json=liveStatusBackoff.read(bridge);
+                        room.diagnostics.recovered(RoomDiagnostics.Code.LIVE_FAILURE,RoomDiagnostics.Code.LIVE_RECOVERED);
+                    }
                     }
                     // A native call can outlive the credential used to enter it.
                     // Do not return its result to an expired or revoked session.
@@ -633,6 +642,12 @@ public final class RoomHttpServer implements AutoCloseable {
                 room.setGuestControls("true".equals(q.get("allow")),true);
                 respondBytes(output,200,"OK","application/json; charset=utf-8",
                     room.snapshot().toJson().getBytes(StandardCharsets.UTF_8),false);
+            } else if(path.equals("/api/diagnostics/"+room.token)&&(method.equals("GET")||head)){
+                if(!room.access.isOwner(headers.get("x-cinema-owner"))){
+                    respondBytes(output,403,"Forbidden","text/plain",new byte[0],head);return;
+                }
+                respondBytes(output,200,"OK","application/json; charset=utf-8",
+                    room.diagnostics.toJson().getBytes(StandardCharsets.UTF_8),head);
             } else if (path.equals("/api/state/" + room.token) && !method.equals("POST")) {
                 respondBytes(output, 200, "OK", "application/json; charset=utf-8",
                     room.snapshot().toJson().getBytes(StandardCharsets.UTF_8), head);
@@ -821,6 +836,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(!output.committed)respondText(output,admitted==mediaSlots?502:400,
                     admitted==mediaSlots?"Bad Gateway":"Bad Request","Petición interrumpida");
             }catch(RuntimeException failure){
+                room.diagnostics.record(admitted==liveSlots?RoomDiagnostics.Code.LIVE_FAILURE:RoomDiagnostics.Code.REQUEST_FAILURE);
                 if(!output.committed)respondText(output,503,"Service Unavailable","Operación temporalmente no disponible");
             }
         } catch(IOException disconnected){

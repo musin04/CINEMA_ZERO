@@ -126,6 +126,40 @@ public final class RoomQueueTest {
             eq(simultaneous.snapshot().sourceEpoch==2,"concurrent END advances source exactly once");
             eq(simultaneous.queue.index()==1,"concurrent END does not skip second video");
             eq(simultaneous.snapshot().playing,"second video continues after simultaneous END");
+            SharedRoom retry=new SharedRoom("Retry",path.toFile(),null);
+            long initialRevision=retry.snapshot().revision;
+            eq(retry.queueCommand("previous",null,null,0).revision==initialRevision,
+                "boundary previous must not invalidate playback revision");
+            eq(retry.queueCommand("auto-on",null,null,0).revision==initialRevision,
+                "unchanged queue preference must not invalidate playback revision");
+            rejected(()->retry.queueCommand(null,null,null,0),"missing queue action rejected");
+            retry.command("play",0);
+            String playId="retry_play_0000001";
+            retry.command("play",0,-1,playId);
+            retry.command("pause",0);
+            eq(!retry.command("play",0,-1,playId).playing,
+                "retry of a previously redundant play cannot restart playback");
+            String pauseId="retry_pause_000001";
+            retry.command("pause",0,-1,pauseId);
+            retry.command("play",0);
+            eq(retry.command("pause",0,-1,pauseId).playing,
+                "retry of a previously redundant pause cannot stop playback");
+            String cookie="cz_session="+retry.access.join(retry.access.pin,"127.0.0.1");
+            retry.setGuestControls(true,true);
+            eq(!retry.authorizedCommand(false,cookie,"pause",0,-1,null).playing,
+                "authenticated guest can control when enabled");
+            retry.setGuestControls(false,true);
+            try{
+                retry.authorizedCommand(false,cookie,"play",0,-1,null);
+                throw new AssertionError("revoked guest control accepted");
+            }catch(SecurityException expectedDenied){checks++;}
+            retry.setGuestControls(true,true);
+            try{
+                retry.authorizedCommand(false,"cz_session=invalid","play",0,-1,null);
+                throw new AssertionError("invalid guest cookie accepted");
+            }catch(SecurityException expectedDenied){checks++;}
+            eq(retry.authorizedCommand(true,null,"play",0,-1,null).playing,
+                "owner playback remains permitted");
             System.out.println("PASS RoomQueueTest: "+checks+" checks");
         }finally{Files.deleteIfExists(path);}
     }

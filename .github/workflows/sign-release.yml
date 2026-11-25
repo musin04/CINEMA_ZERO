@@ -37,6 +37,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Enforce all automated contracts before accessing signing secrets
+        run: node quality/verify.cjs --release
       - name: Bundle offline playback libraries before signing
         shell: bash
         run: |
@@ -92,7 +94,9 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/apk/release/SHA256SUMS.txt
+            .quality-report.json
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
       - name: Erase temporary keystore
         if: always()

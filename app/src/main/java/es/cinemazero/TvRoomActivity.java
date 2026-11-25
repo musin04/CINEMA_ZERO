@@ -66,7 +66,7 @@ public final class TvRoomActivity extends Activity {
     private PlayerView playerView;
     private Button connectButton,playButton,pauseButton,fullButton,webReceiverButton;
     private WebView webReceiver;
-    private boolean webReceiverActive=false,liveReceiverChosen=false;
+    private boolean webReceiverActive=false,liveReceiverChosen=false,webMovieOptOut=false;
     private boolean hostLiveActive=false,liveManuallyDismissed=false;
     private long lastWebSource=-1;
     private ExoPlayer player;
@@ -193,7 +193,10 @@ public final class TvRoomActivity extends Activity {
         webReceiverButton=button("◉ Ver LIVE SHARE / YouTube");
         add(sidebar,webReceiverButton,7);
         webReceiverButton.setOnClickListener(v->{
-            if(webReceiverActive&&liveReceiverChosen){
+            if(webReceiverActive&&!liveReceiverChosen&&!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
+                webMovieOptOut=true;
+                leaveWebReceiver();activeSource=-1;pollRoom(true);
+            }else if(webReceiverActive&&liveReceiverChosen){
                 liveManuallyDismissed=true;
                 liveReceiverChosen=false;
                 leaveWebReceiver();
@@ -285,7 +288,7 @@ public final class TvRoomActivity extends Activity {
     }
     @Override public void onBackPressed(){
         if(webLiveFullscreen){
-            if(webReceiver!=null)webReceiver.evaluateJavascript("if(typeof liveExitFullscreen==='function')liveExitFullscreen();",null);
+            if(webReceiver!=null)webReceiver.evaluateJavascript("if(typeof exitCinema==='function')exitCinema();if(typeof liveExitFullscreen==='function')liveExitFullscreen();",null);
             setWebLiveFullscreen(false);return;
         }
         if(fullscreen){toggleFullscreen();return;}
@@ -474,7 +477,7 @@ public final class TvRoomActivity extends Activity {
         }catch(IllegalArgumentException invalid){message(invalid.getMessage());return;}
         generation++;int requestId=generation;
         leaveWebReceiver();
-        liveReceiverChosen=false;hostLiveActive=false;liveManuallyDismissed=false;
+        liveReceiverChosen=false;hostLiveActive=false;liveManuallyDismissed=false;webMovieOptOut=false;
         cookie=null;endpoint=target;activeSource=-1;synchronizing=false;
         if(player!=null){player.stop();player.clearMediaItems();}
         message("Validando PIN de la sala…");
@@ -606,6 +609,17 @@ public final class TvRoomActivity extends Activity {
     // navigation are exposed to web content. Only an active LIVE receiver can
     // expand its own viewport; leaving LIVE restores the previous native shell.
     private final class LiveViewportBridge {
+        @android.webkit.JavascriptInterface public void movieFullscreen(boolean enabled){
+            ui.post(()->{
+                if(isFinishing()||isDestroyed()||webReceiver==null)return;
+                if(enabled){
+                    if(!webReceiverActive||liveReceiverChosen||endpoint==null)return;
+                    String url=webReceiver.getUrl();
+                    if(url==null||!url.split("[?#]",2)[0].equals(endpoint.roomUrl()))return;
+                }
+                setWebLiveFullscreen(enabled);
+            });
+        }
         @android.webkit.JavascriptInterface public void fullscreen(boolean enabled){
             ui.post(()->{
                 if(isFinishing()||isDestroyed()||webReceiver==null)return;
@@ -726,14 +740,14 @@ public final class TvRoomActivity extends Activity {
         videoOverlay.setVisibility(View.GONE);
         webReceiver.setVisibility(View.VISIBLE);
         webReceiverActive=true;
-        webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":"◉ LIVE SHARE / YouTube");
+        webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":"◀ Usar reproductor Media3");
         // Permit muted screen-share frames to appear without a TV remote click;
         // do not allow automatic playback for ordinary films or YouTube.
         webReceiver.getSettings().setMediaPlaybackRequiresUserGesture(!liveReceiverChosen);
         webReceiver.loadUrl(endpoint.roomUrl()+"#pin="+pin+
             (liveReceiverChosen?"&view=live":""));
         webReceiver.requestFocus();
-        message("Receptor TV integrado: usa el mando para activar YouTube o LIVE.");
+        message("CINEMA PRO integrado: activa el vídeo y el sonido desde sus controles.");
     }
 
     private void leaveWebReceiver(){
@@ -746,6 +760,7 @@ public final class TvRoomActivity extends Activity {
             webReceiver.setVisibility(View.GONE);
         }
         playerView.setVisibility(View.VISIBLE);
+        activeSource=-1;
         if(videoOverlay!=null)videoOverlay.setVisibility(fullscreen?View.GONE:View.VISIBLE);
         if(webReceiverButton!=null)webReceiverButton.setText("◉ Ver LIVE SHARE / YouTube");
         lastWebSource=-1;
@@ -781,6 +796,17 @@ public final class TvRoomActivity extends Activity {
         source.setText((primaryScreen?"★ PANTALLA PRINCIPAL":"TV sincronizada")+
             " · "+format.toUpperCase(Locale.ROOT)+(guestControls?
             " · control compartido":" · mando del anfitrión"));
+        // Keep the actual LIVE receiver; never reload it because the VOD queue changes.
+        if(webReceiverActive&&liveReceiverChosen)return;
+        // Phones/tablets use the same Imperial player and conversation workspace
+        // as the browser. Keep native Media3 for TV, unsupported containers and
+        // the explicit compatibility fallback.
+        boolean phoneWeb=!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)&&!webMovieOptOut&&
+            (format.equals("mp4")||format.equals("webm")||format.equals("hls")||format.equals("dash"));
+        if(phoneWeb){
+            if(!webReceiverActive){liveReceiverChosen=false;openWebReceiver();}
+            if(webReceiverActive){lastWebSource=sourceId;activeSource=sourceId;return;}
+        }
         if(format.equals("youtube")){
             if(!webReceiverActive||lastWebSource!=sourceId){
                 liveReceiverChosen=false;

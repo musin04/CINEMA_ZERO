@@ -19,6 +19,14 @@ for(const text of ['body.theater-open .stage','.stage:fullscreen','playerVars:{p
 }
 assert(html.includes('strict-origin-when-cross-origin'),'YouTube Referer identity preserved');
 
+assert(html.includes('grid-area:picture!important;align-self:end'),'native media controls overlay picture');
+assert(html.includes(':not(:has(.youtube-mode))'),'YouTube iframe remains unobstructed');
+assert(html.includes('min-width:44px!important'),'player controls retain accessible target size');
+assert(html.includes('grid-template-areas:"head" "picture" "dock" "status"'),'compact layout keeps controls inside player frame without obscuring video');
+assert(html.includes('function updateCinemaTransport()'),'transport visibility follows actual playback');
+assert(html.includes('function paintCinemaProgress(position,duration)'),'timeline fill follows media position');
+
+
 function makeMock(format, options={}) {
  const elements = new Map();
  const listeners = {}, windowListeners={};
@@ -338,6 +346,9 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await tick();await tick();
  assert(y.element('activateCard').hidden,'real playback confirmation hides prompt');
  assert(y.presence.some(x=>x.status==='playing'),'presence contains verified playing status');
+ y.runIntervals();
+ assert(y.element('stage').classList.contains('cinema-pause-visible'),'authorized active player shows Pause icon');
+ assert.equal(y.element('seek').style['--cinema-progress'],'35.00%','timeline fill matches playback position');
  y.fireYouTubeState(3);
  const bufferingSeekCalls=y.getSeekCalls();
  y.element('sync').onclick();
@@ -354,6 +365,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(y.getMuted(),'local sound is muted without modifying room');
  y.element('pause').onclick();await tick();await tick();
  assert.equal(y.posts.at(-1).action,'pause','pause is shared when requested');
+ y.runIntervals();
+ assert(!y.element('stage').classList.contains('cinema-pause-visible'),'paused player shows Play icon');
  // A user may preload / authorize while the room is paused. This must
  // not broadcast Play, and it must leave the local player paused but ready.
  const yPaused=makeMock('youtube');
@@ -446,6 +459,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(guest.element('accessGate').hidden,'guest QR authorizes through PIN');
  assert(guest.element('ownerTools').hidden,'guest never receives owner UI');
  assert(guest.element('pause').disabled,'guest cannot pause host-only room');
+ assert(!guest.element('stage').classList.contains('cinema-pause-visible'),'restricted guest retains actionable Play icon');
  guest.element('pause').onclick();
  await tick();
  assert.equal(guest.posts.length,0,'guest cannot issue pause when host-only');

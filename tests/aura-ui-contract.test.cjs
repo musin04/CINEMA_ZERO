@@ -39,7 +39,7 @@ assert.match(main,/auraDesignSeen/);
 assert.match(main,/if\(Build\.VERSION\.SDK_INT>=35\)/);
 assert.match(main,/WindowInsets\.Type\.systemBars\(\)/);
 assert.match(main,/inviteHeadline=headline\("¡Sala creada!",25\)/);
-assert.match(main,/qrDrawer\.setVisibility\(View\.VISIBLE\)/);
+assert.match(main,/qrDrawer\.setVisibility\(expanded\?View\.VISIBLE:View\.GONE\)/);
 assert.match(main,/setTextIfChanged\(joinCodeText,!roomActive\|\|pin\.isEmpty\(\)\?/);
 assert.match(main,/CÓDIGO DE SALA/);
 assert.match(main,/setTextIfChanged\(inviteHeadline,roomActive\?/);
@@ -73,3 +73,15 @@ assert.ok(webRemote.includes('--bg:#0c0718')&&webRemote.includes('--accent:#b95b
 assert.ok(theme.includes('#B87AFF')&&theme.includes('#090912'),'Android system theme wrong');
 assert.ok(icon.includes('#B95BFA')&&banner.includes('#B95BFA'),'Launcher/TV brand mismatch');
 console.log('PASS AURA premium UI contracts: hero, cards, QR, true devices, recover, phone/TV/web, low-overhead art');
+
+assert.match(main,/sessionIntro\.setVisibility\(step==2\?View\.GONE:View\.VISIBLE\)/);
+assert.match(main,/headline\("Ponle nombre\\na tu sala",22\)/);
+assert.match(main,/styleRoomAction\(start,true,50\)/);
+assert.match(main,/pinLabels\.addView\(joinCodeText/);
+assert.match(main,/ClipData\.newPlainText\("Código de sala",pin\)/);
+assert.match(main,/setTextIfChanged\(joinCodeText,!roomActive\|\|pin\.isEmpty\(\)\?"—":pin\)/);
+assert.match(main,/inviteShareAction\.setEnabled\(currentRoomUrl!=null\)/);
+assert.match(main,/invitePlaybackAction\.setEnabled\(roomActive&&ownerRoomUrl!=null\)/);
+assert.match(main,/inviteMark\.setText\(visual==2\?"✓"/);
+assert.match(main,/inviteReturnAction\.setVisibility\(visual==0\|\|visual==3\?View\.VISIBLE:View\.GONE\)/);
+console.log('PASS reference room cards, real PIN and state-dependent actions');

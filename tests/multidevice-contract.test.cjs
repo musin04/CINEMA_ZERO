@@ -193,4 +193,22 @@ check(/streamLocal\(output,source\.file,headers\.get\("range"\),head,true\)/.tes
  /Access-Control-Allow-Origin/.test(server)&&
  /castTickets\.close\(\)/.test(server),
  'Cast receives HTTP Range/CORS while owner can revoke on room shutdown');
+
+// Native phone viewport must not trap the reference layout inside a 265dp preview.
+check(/addJavascriptInterface\(new LiveViewportBridge\(\),"CinemaLiveViewport"\)/.test(tv),
+ 'native LIVE receiver exposes a layout-only viewport bridge');
+check(/!webReceiverActive\|\|!liveReceiverChosen\|\|endpoint==null/.test(tv)&&
+ /url\.split\("\[\?#\]",2\)\[0\]\.equals\(endpoint\.roomUrl\(\)\)/.test(tv),
+ 'viewport expansion is limited to the current authorized LIVE receiver');
+check(/menuPane\.setVisibility\(View\.GONE\)/.test(tv)&&
+ /screen\.setLayoutParams\(wide\?new LinearLayout\.LayoutParams\(0,-1,1\):new LinearLayout\.LayoutParams\(-1,0,1\)\)/.test(tv),
+ 'phone and TV LIVE can occupy the entire native viewport');
+check(/screen\.setLayoutParams\(previousReceiverLayout\)/.test(tv)&&
+ /menuPane\.setVisibility\(previousMenuVisibility\)/.test(tv),
+ 'native chrome and layout restored after fullscreen');
+check(/onConfigurationChanged\(Configuration configuration\)/.test(tv)&&
+ /android:configChanges="orientation\|screenSize\|keyboardHidden\|screenLayout"/.test(manifest),
+ 'device rotation retains the active WebView instance');
+check(/liveNativeViewport\(true\)/.test(html)&&/liveNativeViewport\(false\)/.test(html),
+ 'web fullscreen state is propagated to embedded Android receiver');
 console.log('PASS multidevice-contract.test.cjs: '+count+' checks');

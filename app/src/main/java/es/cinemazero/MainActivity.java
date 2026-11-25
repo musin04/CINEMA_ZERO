@@ -2855,6 +2855,14 @@ public final class MainActivity extends Activity {
         copyButton.setEnabled(currentRoomUrl != null);
         boolean inviteLinkReady=roomActive&&currentRoomUrl!=null;
         boolean inviteOwnerReady=roomActive&&ownerRoomUrl!=null;
+        if(roomActive&&!inviteLinkReady){
+            if(inviteSubtitle!=null)setTextIfChanged(inviteSubtitle,"Sala creada. Activa Wi-Fi o el punto de acceso para invitar.");
+            if(inviteNextStep!=null){inviteNextStep.setVisibility(View.VISIBLE);
+                setTextIfChanged(inviteNextStep,"Esperando una dirección de red local.");}
+        }else if(inviteLinkReady&&!inviteOwnerReady&&inviteNextStep!=null){
+            inviteNextStep.setVisibility(View.VISIBLE);
+            setTextIfChanged(inviteNextStep,"El enlace de invitación está listo. El mando aún no está disponible.");
+        }
         if(inviteProgressRow!=null)inviteProgressRow.setVisibility(preparing||roomActive&&!inviteLinkReady?View.VISIBLE:View.GONE);
         if(invitePinCard!=null)invitePinCard.setVisibility(roomActive&&!pin.isEmpty()?View.VISIBLE:View.GONE);
         if(inviteShareAction!=null)inviteShareAction.setVisibility(inviteLinkReady?View.VISIBLE:View.GONE);

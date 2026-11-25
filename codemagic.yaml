@@ -93,6 +93,7 @@ workflows:
           node tests/beginner-flow-contract.test.cjs
           node tests/apk-distribution.test.cjs
           node tests/player-ui.test.cjs
+          node tests/player-responsive.test.cjs --if-available
           node tests/multidevice-contract.test.cjs
           node tests/navigation-ui.test.cjs
           node tests/internal-audio.test.cjs

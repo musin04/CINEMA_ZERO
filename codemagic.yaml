@@ -51,6 +51,7 @@ workflows:
           java -ea -cp .test-classes ConnectionRecoveryTest
           java -ea -cp .test-classes RoomHttpServerSmokeTest
           java -ea -cp .test-classes RoomRecoveryTest
+          java -ea -cp .test-classes RoomAdversarialTest
           java -ea -cp .test-classes RoomRecoveryPolicyTest
           java -ea -cp .test-classes OwnerControlRouteTest
           java -ea -cp .test-classes HlsRelayTest

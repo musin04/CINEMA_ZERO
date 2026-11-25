@@ -128,7 +128,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);
         b.setTextColor(TEXT);
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        b.setMinHeight(dp(54));b.setPadding(dp(12),dp(8),dp(12),dp(8));
+        b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));b.setMinWidth(0);b.setMinimumWidth(0);
+        b.setPadding(dp(10),dp(8),dp(10),dp(8));b.setGravity(Gravity.CENTER);
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55CF81FF),
             prominent?linear(0xffC56EFF,0xff8024D5,0xffBD6AFE,23):
                 linear(RAISED,0xff171024,BORDER,17),null));
@@ -137,7 +138,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     private LinearLayout group(LinearLayout parent){
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(17),dp(17),dp(17),dp(19));
+        card.setPadding(dp(13),dp(13),dp(13),dp(14));
         card.setBackground(linear(0xff271A38,0xff15111E,0xff614481,22));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin=dp(13);parent.addView(card,params);return card;
@@ -149,8 +150,13 @@ public final class RemoteControlActivity extends FragmentActivity {
     private void pair(LinearLayout parent,Button a,Button b){
         LinearLayout row=new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(54),1);
-        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(54),1);
+        // Match the tallest wrapped label, never clip text to a fixed height.
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-1,1);
+        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-1,1);
+        a.setMinHeight(dp(48));a.setMinimumHeight(dp(48));
+        b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
+        a.setTextSize(13);b.setTextSize(13);
+        row.setBaselineAligned(false);
         left.rightMargin=dp(5);right.leftMargin=dp(5);
         row.addView(a,left);row.addView(b,right);
         add(parent,row,10);
@@ -227,7 +233,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             });
         }
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(16),dp(18),dp(16),dp(32));scroll.addView(page);
+        page.setPadding(dp(12),dp(12),dp(12),dp(20));scroll.addView(page);
         setContentView(scroll);
         Button back=button("←  Sala privada",false);
         back.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
@@ -241,13 +247,16 @@ public final class RemoteControlActivity extends FragmentActivity {
         poster.setBackground(bg(BG,0xff604581,14));
         poster.setClipToOutline(true);
         poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        room.addView(poster,new LinearLayout.LayoutParams(-1,dp(154)));
+        room.addView(poster,new LinearLayout.LayoutParams(-1,dp(116)));
         LinearLayout meta=new LinearLayout(this);
         meta.setGravity(Gravity.CENTER_VERTICAL);
-        headline=text("Mi sala",20,TEXT,true);
+        headline=text("Mi sala",18,TEXT,true);
+        headline.setMaxLines(3);headline.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        headline.setPadding(0,dp(6),dp(8),dp(6));
         meta.addView(headline,new LinearLayout.LayoutParams(0,-2,1));
-        Button viewRoom=button("Ver sala ›",false);
-        meta.addView(viewRoom);viewRoom.setOnClickListener(v->openRoom("player"));
+        Button viewRoom=button("Ver sala ›",false);viewRoom.setTextSize(12);
+        viewRoom.setMaxWidth(dp(104));viewRoom.setMinHeight(dp(44));viewRoom.setMinimumHeight(dp(44));
+        meta.addView(viewRoom,new LinearLayout.LayoutParams(-2,-2));viewRoom.setOnClickListener(v->openRoom("player"));
         add(room,meta,4);
         positionText=text("00:00",14,MUTED,true);
         positionText.setGravity(Gravity.CENTER);add(room,positionText,7);
@@ -260,7 +269,11 @@ public final class RemoteControlActivity extends FragmentActivity {
         pauseButton.setVisibility(View.GONE);
         LinearLayout transport=new LinearLayout(this);
         transport.setGravity(Gravity.CENTER);
-        Button minus=button("⏮",false),plus=button("⏭",false);
+        Button minus=button("15",false),plus=button("15",false);
+        minus.setTextSize(12);plus.setTextSize(12);
+        minus.setPadding(0,0,0,0);plus.setPadding(0,0,0,0);
+        minus.setForeground(new android.graphics.drawable.InsetDrawable(getDrawable(R.drawable.cz_skip_back),dp(7)));
+        plus.setForeground(new android.graphics.drawable.InsetDrawable(getDrawable(R.drawable.cz_skip_forward),dp(7)));
         minus.setContentDescription("Retroceder quince segundos");
         plus.setContentDescription("Avanzar quince segundos");
         minus.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44C896FF),linear(0xff312541,0xff171420,0xff4E3B61,28),null));
@@ -268,12 +281,12 @@ public final class RemoteControlActivity extends FragmentActivity {
         transport.addView(minus,new LinearLayout.LayoutParams(dp(52),dp(52)));
         FrameLayout center=new FrameLayout(this);
         LinearLayout.LayoutParams centerParams=new LinearLayout.LayoutParams(dp(60),dp(60));
-        centerParams.setMargins(dp(14),0,dp(14),0);
+        centerParams.setMargins(dp(16),0,dp(16),0);
         transport.addView(center,centerParams);
         for(Button control:new Button[]{playButton,pauseButton}){
             control.setBackground(new RippleDrawable(ColorStateList.valueOf(0x66FFFFFF),
                 linear(0xffD38DFC,0xff8427D4,0xffDBA4FF,40),null));
-            control.setTextColor(TEXT);
+            control.setTextColor(TEXT);control.setPadding(0,0,0,0);control.setTextSize(22);
             center.addView(control,new FrameLayout.LayoutParams(-1,-1));
         }
         transport.addView(plus,new LinearLayout.LayoutParams(dp(52),dp(52)));
@@ -281,7 +294,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         playButton.setOnClickListener(v->action("control","play",0,""));
         pauseButton.setOnClickListener(v->action("control","pause",0,""));
         minus.setOnClickListener(v->seek(-15));plus.setOnClickListener(v->seek(15));
-        Button inviteRoom=button("▦ Invitar\nQR / PIN",true),devices=button("▣ Dispositivos",false);
+        Button inviteRoom=button("▦ Invitar",true),devices=button("▣ Dispositivos",false);
         pair(room,inviteRoom,devices);
         inviteRoom.setOnClickListener(v->{
             Intent invite=new Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -292,18 +305,26 @@ public final class RemoteControlActivity extends FragmentActivity {
         pair(room,castShortcut,queueShortcut);
         queueShortcut.setOnClickListener(v->openRoom("queue"));
         castShortcut.setOnClickListener(v->prepareCastOnDemand());
-        Button chatShortcut=button("▤ Chat · Conversación en la sala  ›",false);
+        Button chatShortcut=button("▤ Chat de la sala  ›",false);
         add(room,chatShortcut,9);chatShortcut.setOnClickListener(v->openRoom("party"));
-        guestPermissionInfo=text("Solo tú controlas la película. Si quieres, permite que tus invitados también puedan pulsar Play y Pausa.",12,MUTED,false);
-        add(room,guestPermissionInfo,6);
+        // Less-used owner actions stay available without taking over the screen.
+        LinearLayout ownerOptions=new LinearLayout(this);ownerOptions.setOrientation(LinearLayout.VERTICAL);
+        ownerOptions.setVisibility(View.GONE);
+        Button ownerMore=button("Opciones de reproducción  ⌄",false);add(room,ownerMore,4);
+        room.addView(ownerOptions,new LinearLayout.LayoutParams(-1,-2));
+        ownerMore.setOnClickListener(v->{boolean expand=ownerOptions.getVisibility()!=View.VISIBLE;
+            ownerOptions.setVisibility(expand?View.VISIBLE:View.GONE);
+            ownerMore.setText(expand?"Opciones de reproducción  ⌃":"Opciones de reproducción  ⌄");});
+        guestPermissionInfo=text("Solo el anfitrión controla la reproducción.",12,MUTED,false);
+        add(ownerOptions,guestPermissionInfo,6);
         guestPermissionButton=button("Permitir controles de invitados",false);
         guestPermissionButton.setEnabled(false);
         guestPermissionButton.setContentDescription("Permitir o restringir que otros dispositivos controlen la reproducción");
-        add(room,guestPermissionButton,9);
+        add(ownerOptions,guestPermissionButton,7);
         guestPermissionButton.setOnClickListener(v->toggleGuestPermission());
         Button replay=button("↺ Reproducir desde el principio",false);
-        add(room,replay,9);replay.setOnClickListener(v->action("control","replay",0,""));
-        nextButton=button("⏭ Siguiente vídeo de la cola",false);add(room,nextButton,7);
+        add(ownerOptions,replay,7);replay.setOnClickListener(v->action("control","replay",0,""));
+        nextButton=button("⏭ Siguiente vídeo de la cola",false);add(ownerOptions,nextButton,4);
         nextButton.setOnClickListener(v->action("queue","next",0,""));
         LinearLayout screens=group(page);
         screensPanel=screens;

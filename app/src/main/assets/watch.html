@@ -3182,23 +3182,28 @@ function liveResizeChat(){
  updateLiveLayout();ipLanRefresh();
  if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(updateLiveLayout);
 }
+function liveNativeViewport(enabled){
+ // The Android receiver has a native shell; ordinary browsers have no bridge.
+ try{window.CinemaLiveViewport?.fullscreen(enabled===true);}catch(e){}
+}
 function liveClearTheater(){
- ipLanClose();liveSection.classList.remove('ip-clean');liveVideo.controls=true;
+ liveNativeViewport(false);
+ ipLanClose();liveSection.classList.remove('ip-clean');liveVideo.controls=false;
  if(liveSection.classList.contains('live-chat-open'))cinemaCloseSocial(false);
  el('liveViewOptions').open=false;
  liveSection.classList.remove('live-expanded');
  document.body.classList.remove('live-lockscroll');
- liveVideo.controls=true;
+ liveVideo.controls=false;
 }
 async function liveEnterFullscreen(){
  liveClearTheater();
  if(document.fullscreenEnabled&&liveSection.requestFullscreen){
-  try{await liveSection.requestFullscreen();updateLiveLayout();ipLanRefresh();return}catch(e){}
+  try{await liveSection.requestFullscreen();liveNativeViewport(true);updateLiveLayout();ipLanRefresh();return}catch(e){}
  }
  // Native video-only fullscreen cannot show the chat; keep our own
  // immersive surface even on browsers without element fullscreen.
  liveSection.classList.add('live-expanded');
- document.body.classList.add('live-lockscroll');ipLanRefresh();
+ document.body.classList.add('live-lockscroll');liveNativeViewport(true);ipLanRefresh();
  if(currentScreen==='live'&&document.body.classList.contains('cinema-chat-docked'))cinemaOpenSocial('chat');
  updateLiveLayout();
 }

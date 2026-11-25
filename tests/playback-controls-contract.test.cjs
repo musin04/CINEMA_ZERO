@@ -48,7 +48,7 @@ assert.match(main,/\.sourcePicker\(\)\.setTitle\("¿Qué quieres ver juntos\?"\)
 assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
 assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Actividad","Perfil"\}/);
 assert.match(main,/PopupMenu menu=new PopupMenu\(this,anchor\)/);
-assert.match(main,/selectedLiveQuality=modes\.getSelectedItemPosition\(\)/);
+assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
 assert.ok(!main.includes('CinemaNotice'));
 for(const [name,source,count] of [['Main',main,11],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
  assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);

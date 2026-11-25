@@ -363,6 +363,18 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
 .stage.ip-clean #remotePicture .ip-top,.stage.ip-clean #remotePicture .ip-bottom{visibility:hidden}
 @media(orientation:portrait),(max-width:480px){.stage:is(:fullscreen,.theater):is(.chat-immersive,.ip-options-open){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(110px,.8fr)}}
 
+
+/* Ultimate remote conversation: keep the original receiver in a compact
+   sticky preview on phones; the chat retains its own scroll and composer. */
+#remoteStream.chat-open #remoteChat{background:radial-gradient(ellipse at top right,#512a43,transparent 64%),#211522!important;border:1px solid #a36386!important;border-radius:15px!important}
+#remoteStream.chat-open #remoteChatFeed{min-height:120px;max-height:44dvh}
+#remoteStream.chat-open #remoteChatForm{position:sticky;bottom:0;background:#211522;padding-top:5px}
+@media(max-width:849px) and (orientation:portrait){
+ #remoteStream.chat-open .stage:not(:fullscreen):not(.theater){position:sticky;top:8px;z-index:15;justify-self:end;width:min(100%,340px);max-width:100%;max-height:32dvh;box-shadow:0 8px 26px #0007;border:1px solid #a96b90;border-radius:15px}
+ #remoteStream.chat-open #remoteChatFeed{max-height:36dvh}
+}
+@media(min-width:850px){#remoteStream.chat-open #remoteChatFeed{max-height:58dvh}}
+
 </style>
 </head>
 <body>

@@ -68,7 +68,7 @@ function makeMock(format, options={}) {
   ]
  };
  if(options.social)shared.social={enabled:true,revision:0,events:[]};
- let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],socialActions=[],kickActions=[],sockets=[],ytOptions=null,
+ let posts=[],presence=[],loginCalls=[],permissionChanges=[],queueActions=[],socialActions=[],kickActions=[],displayActions=[],sockets=[],ytOptions=null,
   ytState=2,ytPosition=0,ytMuted=false,shouldBlock=false,seekCalls=0;
  let timeoutCalls=[],nextTimeoutId=0,intervalCallbacks=[],rtcPeers=[],livePosts=[];
  let pendingOfferResolves=[],activeLiveSession='projection-first';
@@ -219,6 +219,12 @@ function makeMock(format, options={}) {
    shared.revision++;
    return {ok:true,async json(){return {...shared}}};
   }
+  if(String(url).includes('/api/display/')){
+   assert.equal(request.headers['X-Cinema-Owner'],'secretowner','owner token required for TV selection');
+   const payload=Object.fromEntries(request.body.entries());displayActions.push(payload);
+   shared={...shared,revision:shared.revision+1,primaryDisplayId:payload.id};
+   return {ok:true,async json(){return {...shared}}};
+  }
   if(String(url).includes('/api/permissions/')){
    const payload=Object.fromEntries(request.body.entries());
    permissionChanges.push(payload);
@@ -264,7 +270,7 @@ function makeMock(format, options={}) {
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
    .replace('__SOURCE_ID__',options.queue?'11':'1');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
- return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,sockets,
+ return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,displayActions,sockets,
    rtcPeers,livePosts,
    setLiveSession(value){activeLiveSession=value},
    refreshLiveStatus(){return context.refreshLiveStatus()},
@@ -679,6 +685,28 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   'tablet can explicitly open the video player');
  assert(String(sidecar.element('movie').src||'').includes('/media/'),
   'video playback only initializes on explicit local request');
+ const imperialDevices=makeMock('mp4',{websocket:true});
+ await tick();await tick();
+ const tvState={...imperialDevices.getShared(),revision:2,participants:[
+  {id:'tvAndroidDevice12345',name:'Salón',state:'ready',owner:false,capabilities:'device=tv;engine=media3'},
+  {id:'mobileDevice12345',name:'Móvil',state:'ready',owner:false,capabilities:'device=phone'}
+ ]};
+ imperialDevices.setShared(tvState);imperialDevices.sockets[0].state(tvState);
+ await tick();await tick();
+ imperialDevices.element('cinemaDevices').onclick();
+ assert(imperialDevices.element('cinemaDevicePanel').open,'device settings open the actual receiver list');
+ assert.equal(imperialDevices.element('cinemaDeviceList').children.length,2,'only connected TV and current device are shown');
+ const tvSelect=imperialDevices.element('cinemaDeviceList').children[1].children.at(-1);
+ assert.equal(tvSelect.textContent,'Continuar aquí');
+ await tvSelect.onclick();await tick();await tick();
+ assert.equal(imperialDevices.displayActions.length,1,'owner selection uses the authenticated display route');
+ assert.equal(imperialDevices.displayActions[0].id,'tvAndroidDevice12345');
+ const imperialGuest=makeMock('mp4',{owner:false,websocket:true});
+ await tick();await tick();
+ imperialGuest.sockets[0].state(tvState);await tick();await tick();
+ imperialGuest.element('cinemaDevices').onclick();
+ assert.equal(imperialGuest.element('cinemaDeviceList').children[1].children.length,2,'guest sees TV state but no owner action');
+ assert.equal(imperialGuest.displayActions.length,0);
  const organized=makeMock('mp4',{live:true,websocket:true});
  await tick();await tick();
  assert(!organized.element('stage').classList.contains('cz-not-current'),

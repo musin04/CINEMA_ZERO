@@ -21,6 +21,8 @@ public final class RoomQueueTest {
             eq(room.queue.size()==1,"one initial video");
             eq(room.queue.current().file.equals(path.toFile()),"initial local video remains current");
             long first=room.queue.current().id;
+            String initialJson=room.queue.toJson();
+            for(int i=0;i<1000;i++)eq(room.queue.toJson()==initialJson,"unchanged queue JSON reused");
             long youtube=room.queue.add("Short test",
                 "https://www.youtube.com/shorts/M7lc1UVf-VE");
             long mp4=room.queue.add("Siguiente",
@@ -28,8 +30,11 @@ public final class RoomQueueTest {
             long hls=room.queue.add("HLS de prueba",
                 "https://cdn.example.com/master.m3u8");
             eq(room.queue.size()==4,"four tracks");
+            eq(room.queue.toJson()!=initialJson,"adding items invalidates queue JSON");
+            String beforeMove=room.queue.toJson();
             eq(room.queue.current().id==first,"adding a video never changes the current item");
             eq(room.queue.move(hls,-1),"host moves HLS up");
+            eq(room.queue.toJson()!=beforeMove,"reorder invalidates queue JSON");
             eq(room.queue.move(hls,-1),"host moves HLS to 2nd place");
             eq(room.queue.current().id==first,"reorder does not restart playing source");
             eq(room.queue.index()==0,"reorder tracks the current item");

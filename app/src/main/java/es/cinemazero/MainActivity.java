@@ -2073,14 +2073,37 @@ public final class MainActivity extends Activity {
         LinearLayout choices=new LinearLayout(this);
         choices.setOrientation(LinearLayout.VERTICAL);
         choices.setPadding(dp(18),dp(8),dp(18),dp(4));
-        Spinner modes=new Spinner(this);
-        String[] options={"Ahorro: 480p · 15 FPS · 700 kbps",
-            "Equilibrado: 720p · 24 FPS · 1.800 kbps",
-            "Calidad alta: 1080p · 30 FPS · 3.500 kbps"};
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,options);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        modes.setAdapter(adapter);modes.setSelection(selectedLiveQuality);
+        final int[] pendingQuality={Math.max(0,Math.min(2,selectedLiveQuality))};
+        RadioGroup modes=new RadioGroup(this);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        int[] qualityOrder={1,2,0};
+        String[] qualityLabels={"Ahorro\n480p · 15 FPS","Equilibrado\n720p · 24 FPS","Alta\n1080p · 30 FPS"};
+        int[] ids=new int[3];
+        RadioButton[] cards=new RadioButton[3];
+        for(int i=0;i<qualityOrder.length;i++){
+            final int quality=qualityOrder[i];
+            RadioButton choice=new RadioButton(this);
+            choice.setId(View.generateViewId());ids[quality]=choice.getId();cards[quality]=choice;
+            choice.setButtonDrawable((android.graphics.drawable.Drawable)null);
+            choice.setText(qualityLabels[quality]);choice.setTextSize(11);
+            choice.setTextColor(CZ_TEXT);choice.setGravity(Gravity.CENTER);
+            choice.setMinHeight(dp(64));choice.setPadding(dp(4),dp(8),dp(4),dp(8));
+            RadioGroup.LayoutParams qp=new RadioGroup.LayoutParams(0,-2,1);
+            if(i>0)qp.leftMargin=dp(5);
+            modes.addView(choice,qp);
+        }
+        modes.setOnCheckedChangeListener((group,checked)->{
+            for(int q=0;q<cards.length;q++){
+                boolean active=ids[q]==checked;
+                if(active)pendingQuality[0]=q;
+                cards[q].setBackground(gradient(active?new int[]{0xff6532A0,0xff352054}:
+                    new int[]{CZ_RAISED,CZ_SURFACE},10,active?CZ_ACCENT:CZ_BORDER_SOFT));
+            }
+        });
+        modes.check(ids[pendingQuality[0]]);
         choices.addView(modes);
+        TextView bitrateHint=text("480p: 700 kbps · 720p: 1.800 kbps · 1080p: 3.500 kbps",11,CZ_MUTED);
+        choices.addView(bitrateHint);
         CheckBox mic=new CheckBox(this);
         mic.setText("Incluir micrófono");
         mic.setChecked(selectedLiveMic);
@@ -2097,12 +2120,12 @@ public final class MainActivity extends Activity {
             if(checked)mic.setChecked(false);
         });
         new CinemaDialog.Builder(this)
-            .setTitle("LIVE SHARE · transmisión local")
+            .setTitle("Compartir pantalla")
             .setMessage("La pantalla podrá verse por invitados autorizados. Audio interno solo de apps que permitan ser capturadas y mediante canal WebRTC experimental (no se garantiza sincronía). Elige calidad y acepta la captura Android.")
             .setView(choices)
             .setNegativeButton("Cancelar",null)
-            .setPositiveButton("Solicitar captura",(dialog,which)->{
-                selectedLiveQuality=modes.getSelectedItemPosition();
+            .setPositiveButton("Iniciar transmisión",(dialog,which)->{
+                selectedLiveQuality=pendingQuality[0];
                 getSharedPreferences("live_preferences",MODE_PRIVATE).edit()
                     .putInt("quality",selectedLiveQuality).apply();
                 selectedLiveMic=mic.isChecked();

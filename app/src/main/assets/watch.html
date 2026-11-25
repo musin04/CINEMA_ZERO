@@ -1703,6 +1703,22 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 #stage #cinemaDock #back,#stage #cinemaDock #forward,
 #stage #cinemaCenterBack,#stage #cinemaCenterForward{font-size:12px!important;font-weight:700!important}
 #stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{width:37px!important;height:37px!important}
+
+/* Reserve actual heading space in short portrait windows and browser zoom. */
+@media(max-width:620px) and (orientation:portrait){
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-head,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-head{
+  position:relative!important;flex:0 0 auto!important;order:-1!important;
+  inset:auto!important;max-width:100%;width:100%;padding-top:max(12px,env(safe-area-inset-top))!important
+ }
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media{margin-top:auto!important}
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock{margin-bottom:auto!important}
+}
+#liveSection .live-view-options:not([open]) .live-secondary-actions,
+#liveSection .live-view-options:not([open]) .live-help{display:none!important}
+
 </style>
 </head>
 <body>

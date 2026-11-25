@@ -64,8 +64,8 @@ final class CinemaDialog {
         }
         private RippleDrawable interactive(int fill,int stroke,int radius){
             StateListDrawable states=new StateListDrawable();
-            states.addState(new int[]{android.R.attr.state_focused},shape(fill,ACCENT,radius));
-            states.addState(new int[]{android.R.attr.state_hovered},shape(0xff242631,stroke,radius));
+            states.addState(new int[]{android.R.attr.state_focused},shape(fill,fill==ACCENT||fill==DANGER?Color.WHITE:ACCENT,radius));
+            states.addState(new int[]{android.R.attr.state_hovered},shape(fill==ACCENT?0xffC4B5FD:fill==DANGER?0xffFECDD3:0xff242631,stroke,radius));
             states.addState(new int[]{},shape(fill,stroke,radius));
             return new RippleDrawable(ColorStateList.valueOf(0x30A78BFA),states,shape(Color.WHITE,0,radius));
         }
@@ -117,6 +117,11 @@ final class CinemaDialog {
             LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-2,-2);mp.leftMargin=dp(10);r.addView(mark,mp);
             mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             r.setContentDescription(rich?names[index]+". "+details[index]:items[index]);
+            if(!single)r.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+                @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
+                    super.onInitializeAccessibilityNodeInfo(host,info);info.setClassName("android.widget.Button");
+                }
+            });
             r.setSelected(single&&selected==index);
             if(single)r.setAccessibilityDelegate(new View.AccessibilityDelegate(){
                 @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
@@ -155,7 +160,7 @@ final class CinemaDialog {
             TextView eyebrow=text(sources?"VER JUNTOS":destructive?"CONFIRMACIÓN":warning?"ATENCIÓN":items!=null?"SELECCIONAR":custom!=null?"CONFIGURACIÓN":"CINEMA PRO",11,destructive||warning?DANGER:ACCENT,true);
             eyebrow.setLetterSpacing(.10f);headings.addView(eyebrow);
             TextView heading=text(sources?"¿Qué quieres ver?":title==null?"Información":title,22,TEXT,true);
-            heading.setAccessibilityHeading(true);add(headings,heading,7);
+            if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);add(headings,heading,7);
             header.addView(headings,new LinearLayout.LayoutParams(0,-2,1));
             Button close=button("×",false);close.setTextSize(22);close.setContentDescription("Cerrar diálogo");
             close.setPadding(0,0,0,0);close.setMinWidth(0);close.setMinimumWidth(0);

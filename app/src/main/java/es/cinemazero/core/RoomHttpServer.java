@@ -24,6 +24,9 @@ public final class RoomHttpServer implements AutoCloseable {
     private volatile boolean closed;
     private volatile ServerSocket listening;
     private Thread listener;
+    private static final long RECOVERY_WINDOW_NANOS=60_000_000_000L;
+    private static final int MAX_LISTENER_RECOVERIES=3;
+    private volatile int listenerRecoveries;
     private final byte[] hlsPlayer;
     private volatile byte[] dashPlayer=new byte[0];
     public void setDashPlayer(byte[] library){
@@ -71,9 +74,12 @@ public final class RoomHttpServer implements AutoCloseable {
     public synchronized void start() throws IOException {
         if (closed) throw new IOException("Room server already closed");
         if (running) return;
-        listening = new ServerSocket(requestedPort, 50, InetAddress.getByName("0.0.0.0"));
+        listening = bindListener(requestedPort);
+        final int boundPort=listening.getLocalPort();
         running = true;
         listener = new Thread(() -> {
+            long recoveryWindow=System.nanoTime();
+            int attempts=0;
             while (running) {
                 try {
                     Socket socket = listening.accept();
@@ -89,14 +95,26 @@ public final class RoomHttpServer implements AutoCloseable {
                         acceptedSockets.remove(socket);closeQuietly(socket);
                     }
                 } catch (IOException e) {
-                    if (running) {
-                        // A failed/closed listening socket cannot recover by
-                        // spinning on accept() indefinitely at 100% CPU.
-                        // Report the room unavailable so Android can recover it.
+                    if(!running)break;
+                    // A failed/closed listening socket cannot recover by
+                    // spinning on accept() indefinitely at 100% CPU.
+                    long now=System.nanoTime();
+                    if(now-recoveryWindow>=RECOVERY_WINDOW_NANOS){recoveryWindow=now;attempts=0;}
+                    boolean recovered=false;
+                    while(running&&attempts<MAX_LISTENER_RECOVERIES){
+                        int attempt=++attempts;
+                        try{
+                            Thread.sleep(250L<<(attempt-1));
+                            if(rebindListener(boundPort)){listenerRecoveries++;recovered=true;break;}
+                        }catch(InterruptedException stopped){Thread.currentThread().interrupt();break;}
+                        catch(IOException unavailable){/* bounded retry, same port only */}
+                    }
+                    if(recovered)continue;
+                    synchronized(this){
                         running=false;
                         try{listening.close();}catch(IOException ignored){}
-                        System.err.println("CinemaZero HTTP listener stopped: "+e.getClass().getSimpleName());
                     }
+                    System.err.println("CinemaZero HTTP listener recovery exhausted");
                     break;
                 }
             }
@@ -104,6 +122,22 @@ public final class RoomHttpServer implements AutoCloseable {
         listener.setDaemon(true);
         listener.start();
     }
+    private static ServerSocket bindListener(int port)throws IOException{
+        ServerSocket bound=new ServerSocket();
+        try{
+            bound.setReuseAddress(true);
+            bound.bind(new InetSocketAddress(InetAddress.getByName("0.0.0.0"),port),50);
+            return bound;
+        }catch(IOException|RuntimeException failure){try{bound.close();}catch(IOException ignored){}throw failure;}
+    }
+    private synchronized boolean rebindListener(int port)throws IOException{
+        if(closed||!running||Thread.currentThread()!=listener)return false;
+        if(listening!=null)listening.close();
+        listening=bindListener(port);
+        return true;
+    }
+    /** Local diagnostic only; no network telemetry. */
+    public int listenerRecoveryCount(){return listenerRecoveries;}
     /** Bounded readiness signal, never infer an open socket from stored preferences. */
     public boolean isServing() {
         ServerSocket bound=listening;
@@ -1135,6 +1169,7 @@ public final class RoomHttpServer implements AutoCloseable {
         running = false;
         liveSession=null;
         try { if (listening != null) listening.close(); } catch (IOException ignored) {}
+        if(listener!=null)listener.interrupt();
         // Interrupt alone cannot unblock socket reads or streaming writes.
         for(Socket socket:acceptedSockets)closeQuietly(socket);
         acceptedSockets.clear();

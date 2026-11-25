@@ -119,6 +119,9 @@ jobs:
         run: node tests/apk-distribution.test.cjs
       - name: Run simulated player behavior tests
         run: node tests/player-ui.test.cjs
+
+      - name: Verify actual Chromium responsive player geometry
+        run: node tests/player-responsive.test.cjs
       - name: Verify multi-device TV + tablet contracts
         run: node tests/multidevice-contract.test.cjs
       - name: Audit task-first navigation, Sala Viva and preserve previous controls

@@ -32,7 +32,8 @@ public final class SharedRoom {
     }
     public synchronized RoomQueue.Item currentSource(){return queue.current();}
     public synchronized Snapshot queueCommand(String action,String url,String title,long id){
-        long before=queue.epoch();
+        if(action==null)throw new IllegalArgumentException("Acción de cola inválida");
+        long before=queue.epoch(), beforeRevision=queue.revision();
         switch(action){
             case "add":queue.add(title,url);break;
             case "remove":queue.remove(id);break;
@@ -48,7 +49,8 @@ public final class SharedRoom {
             anchorTime=0;anchorNano=System.nanoTime();
             playing=true;ended=false;
         }
-        revision++;return snapshot();
+        if(queue.revision()!=beforeRevision)revision++;
+        return snapshot();
     }
     private boolean playing = false;
     private boolean ended = false; // terminal state, not inferred from an ever-growing clock
@@ -253,7 +255,26 @@ public final class SharedRoom {
         return command(action,time,-1,commandId);
     }
 
-    /** At-most-once per optional client request ID, even after network retry. */
+    /** Validate credentials and permissions at the same serialization point as playback. */
+    public synchronized Snapshot authorizedCommand(boolean owner,String cookie,String action,
+                                                    double time,long expectedRevision,String id){
+        if(!owner&&(!guestControlsAllowed||!access.authenticated(cookie)))
+            throw new SecurityException("Control no autorizado");
+        return command(action,time,expectedRevision,id);
+    }
+
+    private Snapshot rememberCommand(String id){
+        if(id!=null){
+            if(recentCommands.size()>=256){
+                String oldest=recentCommands.keySet().iterator().next();
+                recentCommands.remove(oldest);
+            }
+            recentCommands.put(id,revision);
+        }
+        return snapshot();
+    }
+
+    /** At-most-once per optional client request ID within the bounded retry history. */
     public synchronized Snapshot command(String action,double time,long expectedRevision,String id) {
         if(id!=null){
             if(!id.matches("[a-zA-Z0-9_-]{16,64}"))throw new IllegalArgumentException("ID inválido");
@@ -265,12 +286,12 @@ public final class SharedRoom {
         switch (action) {
             case "play":
                 // An ended room can only restart via an explicit "replay" action.
-                if (ended || playing) return snapshot();
+                if (ended || playing) return rememberCommand(id);
                 anchorNano = System.nanoTime();
                 playing = true;
                 break;
             case "pause":
-                if (ended || !playing) return snapshot();
+                if (ended || !playing) return rememberCommand(id);
                 anchorTime = positionNow();
                 playing = false;
                 break;
@@ -287,7 +308,7 @@ public final class SharedRoom {
                 ended = false;
                 break;
             case "end":
-                if (ended || expectedRevision != revision || time <= 0) return snapshot();
+                if (ended || expectedRevision != revision || time <= 0) return rememberCommand(id);
                 // Never loop back to the beginning implicitly. Advance at most
                 // once per matching source/revision if another item exists.
                 if(queue.autoNext()&&queue.next()){
@@ -303,14 +324,7 @@ public final class SharedRoom {
                 throw new IllegalArgumentException("Control desconocido");
         }
         revision++;
-        if(id!=null){
-            if(recentCommands.size()>=256){
-                String oldest=recentCommands.keySet().iterator().next();
-                recentCommands.remove(oldest);
-            }
-            recentCommands.put(id,revision);
-        }
-        return snapshot();
+        return rememberCommand(id);
     }
 
     private static String json(String value){

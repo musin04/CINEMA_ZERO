@@ -881,6 +881,11 @@ public final class MainActivity extends Activity {
             anchor.setSelected(false);anchor.setBackground(null);});
         addNavigationMenuRow(menu,popup,R.drawable.cz_art_privacy,"Configuración",()->{showTab(3);showOptionsCategory(-1);});
         addNavigationMenuRow(menu,popup,R.drawable.cz_pro_mark,"Cinema Pro",()->showTab(0));
+        LinearLayout productRow=(LinearLayout)menu.getChildAt(menu.getChildCount()-1);
+        TextView proBadge=text("PRO",10,CZ_TEXT);proBadge.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        proBadge.setGravity(Gravity.CENTER);proBadge.setPadding(dp(8),dp(4),dp(8),dp(4));
+        proBadge.setBackground(gradient(new int[]{0xffC17DFF,0xff8D3BDF},14,0));
+        proBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);productRow.addView(proBadge);
         addNavigationMenuRow(menu,popup,R.drawable.cz_art_diagnostics,"Ayuda y soporte",()->new CinemaDialog.Builder(this)
             .setTitle("Ayuda y soporte")
             .setMessage("Para ver juntos: elige un vídeo, crea la sala y comparte el enlace o QR. Los invitados de una sala local deben estar en la misma Wi-Fi. LIVE Share requiere permiso de captura de Android. Puedes consultar los diagnósticos desde Perfil.")
@@ -888,29 +893,45 @@ public final class MainActivity extends Activity {
         View divider=new View(this);divider.setBackgroundColor(0xff564064);
         LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));
         line.setMargins(dp(9),dp(6),dp(9),dp(6));menu.addView(divider,line);
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_room,"Mis salas",()->showTab(1));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_folder,"Elegir contenido",()->showSession(0));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_live,"Crear o detener sala",()->showSession(1));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_invite,"Invitar personas",()->showSession(2));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_activity,"Actividad",()->showTab(2));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_tv,"Abrir receptor Android TV",()->{
+        LinearLayout shortcuts=new LinearLayout(this);
+        shortcuts.setOrientation(LinearLayout.VERTICAL);shortcuts.setVisibility(View.GONE);
+        addNavigationMenuRow(menu,popup,R.drawable.cz_art_activity,"Accesos rápidos",()->{
+            boolean expanded=shortcuts.getVisibility()!=View.VISIBLE;
+            shortcuts.setVisibility(expanded?View.VISIBLE:View.GONE);
+            sizeNavigationPopup(anchor,menu,popup,width);
+            popup.update(width,popup.getHeight());
+        },false);
+        menu.addView(shortcuts,new LinearLayout.LayoutParams(-1,-2));
+        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_room,"Mis salas",()->showTab(1));
+        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_folder,"Elegir contenido",()->showSession(0));
+        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_live,"Crear o detener sala",()->showSession(1));
+        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_invite,"Invitar personas",()->showSession(2));
+        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_activity,"Actividad",()->showTab(2));
+        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_tv,"Abrir receptor Android TV",()->{
             Intent guest=new Intent(this,TvRoomActivity.class);
             if(currentRoomUrl!=null)guest.setData(Uri.parse(currentRoomUrl));
             startActivity(guest);
         });
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_wifi,"Wi-Fi / punto de acceso",()->{
+        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_wifi,"Wi-Fi / punto de acceso",()->{
             try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}
             catch(Exception e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}
         });
+        sizeNavigationPopup(anchor,menu,popup,width);
+        popup.showAsDropDown(anchor,dp(-5),dp(3),Gravity.END);
+    }
+    private void sizeNavigationPopup(View anchor,LinearLayout menu,PopupWindow popup,int width){
         android.graphics.Rect visible=new android.graphics.Rect();
         anchor.getWindowVisibleDisplayFrame(visible);
         int maxHeight=Math.max(dp(96),Math.min(dp(450),visible.height()-dp(112)));
         menu.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
         popup.setHeight(Math.min(menu.getMeasuredHeight(),maxHeight));
-        popup.showAsDropDown(anchor,dp(-5),dp(3),Gravity.END);
     }
     private void addNavigationMenuRow(LinearLayout parent,PopupWindow popup,int icon,String title,Runnable action){
+        addNavigationMenuRow(parent,popup,icon,title,action,true);
+    }
+    private void addNavigationMenuRow(LinearLayout parent,PopupWindow popup,int icon,String title,Runnable action,boolean dismiss){
+
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(12),dp(7),dp(10),dp(7));row.setMinimumHeight(dp(48));
         row.setBackground(new android.graphics.drawable.RippleDrawable(
@@ -921,7 +942,7 @@ public final class MainActivity extends Activity {
         TextView label=text(title,14,CZ_TEXT);label.setPadding(dp(12),0,0,0);
         row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         row.setContentDescription(title);row.setFocusable(true);row.setClickable(true);
-        row.setOnClickListener(v->{popup.dismiss();action.run();});
+        row.setOnClickListener(v->{if(dismiss)popup.dismiss();action.run();});
         parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
     private android.graphics.drawable.GradientDrawable gradient(int[] colors, int radius, int border) {

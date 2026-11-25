@@ -118,6 +118,9 @@ public final class MainActivity extends Activity {
     private int inviteVisualState=-1;
     private Button socialEntryButton;
     private Button homePrimaryButton;
+    private LinearLayout homeContinueCard;
+    private TextView homeContinueTitle,homeContinueState;
+    private TextView[] inviteProgressSteps;
     private LinearLayout[] sessionSteps,sourcePickerPanels,optionsPanels;
     private LinearLayout optionsHub,optionsDetailHost;
     private int currentOptionsCategory=-1;
@@ -1150,6 +1153,29 @@ public final class MainActivity extends Activity {
         LinearLayout feature=new LinearLayout(this);
         feature.setOrientation(LinearLayout.VERTICAL);
         feature.setPadding(0,0,0,dp(6));
+        // Reference home tabs route to real existing actions; no fictional catalog.
+        LinearLayout quickNav=new LinearLayout(this);
+        quickNav.setGravity(Gravity.CENTER_VERTICAL);
+        String[] homeLabels={"Inicio","Explorar","Salas","Mi lista"};
+        int[] homeIcons={R.drawable.cz_art_home,R.drawable.cz_art_folder,R.drawable.cz_art_room,R.drawable.cz_art_queue};
+        Runnable[] homeRoutes={()->showTab(0),()->showOneTapSources(),()->showSession(0),()->{
+            if(isActiveRoom())openEcosystem();else showSession(0);
+        }};
+        for(int i=0;i<homeLabels.length;i++){
+            final Runnable route=homeRoutes[i];
+            TextView navItem=text(homeLabels[i],11,i==0?CZ_TEXT:CZ_MUTED);
+            navItem.setGravity(Gravity.CENTER);navItem.setMinHeight(dp(52));navItem.setFocusable(true);
+            android.graphics.drawable.Drawable art=getDrawable(homeIcons[i]).mutate();
+            art.setTint(i==0?CZ_TEXT:CZ_MUTED);art.setBounds(0,0,dp(20),dp(20));
+            navItem.setCompoundDrawables(null,art,null,null);navItem.setCompoundDrawablePadding(dp(4));
+            navItem.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x44C896FF),
+                i==0?gradient(new int[]{0xff65338E,0xff27183F},13,0xff9564C5):rounded(0xff171321,0xff31273C,13),null));
+            navItem.setOnClickListener(v->route.run());
+            LinearLayout.LayoutParams navLayout=new LinearLayout.LayoutParams(0,-2,1);
+            if(i>0)navLayout.leftMargin=dp(5);quickNav.addView(navItem,navLayout);
+        }
+        feature.addView(quickNav,new LinearLayout.LayoutParams(-1,-2));gap(feature,10);
         ImageView scenery=new ImageView(this);
         scenery.setImageResource(R.drawable.cz_pro_home);
         scenery.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1167,7 +1193,7 @@ public final class MainActivity extends Activity {
         heroCopy.setOrientation(LinearLayout.VERTICAL);heroCopy.setPadding(dp(4),0,dp(4),dp(6));
         FrameLayout.LayoutParams heroCopyParams=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
         hero.addView(heroCopy,heroCopyParams);
-        int copyHeight=Math.max(heroHeight+64,Math.min(340,(getResources().getConfiguration().screenWidthDp-32)*3/4));
+        int copyHeight=Math.max(heroHeight+20,Math.min(245,(getResources().getConfiguration().screenWidthDp-32)*5/9));
         feature.addView(hero,new LinearLayout.LayoutParams(-1,dp(copyHeight)));
         TextView heroTitle=headline("Bienvenido a\nCinema Pro",30);
         android.text.SpannableString heroWordmark=new android.text.SpannableString("Bienvenido a\nCinema Pro");
@@ -1180,6 +1206,18 @@ public final class MainActivity extends Activity {
         TextView heroSubtitle=text("Reproduce, comparte y disfruta\ndel mejor contenido, juntos.",14,CZ_TEXT);
         heroSubtitle.setLineSpacing(dp(2),1.06f);
         heroCopy.addView(heroSubtitle);
+        // Actual playback continues from the owner engine, not demo progress bars.
+        homeContinueCard=new LinearLayout(this);homeContinueCard.setOrientation(LinearLayout.VERTICAL);
+        homeContinueCard.setPadding(dp(12),dp(10),dp(12),dp(12));
+        homeContinueCard.setBackground(gradient(new int[]{0xff271A3C,0xff16111F},16,0xff573B74));
+        homeContinueCard.setVisibility(View.GONE);
+        homeContinueCard.addView(headline("Continuar viendo",16));
+        homeContinueTitle=headline("Mi sala",15);homeContinueCard.addView(homeContinueTitle);
+        homeContinueState=text("Sala privada",12,CZ_MUTED);homeContinueCard.addView(homeContinueState);
+        Button resumeRoom=button("▶  Continuar reproducción");
+        addButton(homeContinueCard,resumeRoom,true);styleRoomAction(resumeRoom,true,48);
+        resumeRoom.setOnClickListener(v->openEcosystem());
+        gap(feature,10);feature.addView(homeContinueCard,new LinearLayout.LayoutParams(-1,-2));
         gap(feature,4);
         Button watchTogether=button("▶  Ver juntos");
         homePrimaryButton=watchTogether;
@@ -1191,6 +1229,20 @@ public final class MainActivity extends Activity {
             gradient(new int[]{0xffC16BFF,0xff8D26DF,0xff6823C4},16,0xffBD75FF),null));
         watchTogether.setOnClickListener(v->startOneTap());
         gap(feature,10);
+        LinearLayout homeSocial=panel(feature);homeSocial.setPadding(dp(13),dp(10),dp(13),dp(12));
+        homeSocial.setBackground(gradient(new int[]{0xff261937,0xff171221},17,0xff5B3D7E));
+        sectionLead(homeSocial,R.drawable.cz_art_room,"SALA PRIVADA","Ver juntos",
+            "Crea una sala o entra con una invitación.",CZ_ACCENT);
+        LinearLayout homeSocialRow=new LinearLayout(this);
+        Button createFromHome=button("+  Crear sala"),joinFromHome=button("▦  Unirse a sala");
+        styleRoomAction(createFromHome,true,48);styleRoomAction(joinFromHome,false,48);
+        LinearLayout.LayoutParams createCell=new LinearLayout.LayoutParams(0,-2,1);
+        createCell.rightMargin=dp(5);homeSocialRow.addView(createFromHome,createCell);
+        LinearLayout.LayoutParams joinCell=new LinearLayout.LayoutParams(0,-2,1);
+        joinCell.leftMargin=dp(5);homeSocialRow.addView(joinFromHome,joinCell);
+        homeSocial.addView(homeSocialRow);
+        createFromHome.setOnClickListener(v->showSession(0));
+        joinFromHome.setOnClickListener(v->startActivity(new Intent(this,TvRoomActivity.class)));
         beginnerHelp=text("",13,CZ_MUTED);
         beginnerHelp.setVisibility(View.GONE);
         feature.addView(beginnerHelp);
@@ -1458,6 +1510,17 @@ public final class MainActivity extends Activity {
         roomNameLayout.topMargin=dp(5);
         roomNameLayout.bottomMargin=dp(12);
         live.addView(roomNameInput,roomNameLayout);
+        TextView privacyTitle=kicker("PRIVACIDAD");live.addView(privacyTitle);
+        LinearLayout privateCard=new LinearLayout(this);privateCard.setGravity(Gravity.CENTER_VERTICAL);
+        privateCard.setPadding(dp(12),dp(9),dp(12),dp(9));
+        privateCard.setBackground(gradient(new int[]{0xff35204F,0xff20152F},14,0xffA16BE1));
+        privateCard.addView(iconArt(R.drawable.cz_art_privacy,CZ_ACCENT,42),new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout privateCopy=new LinearLayout(this);privateCopy.setOrientation(LinearLayout.VERTICAL);privateCopy.setPadding(dp(10),0,0,0);
+        privateCopy.addView(headline("Privada",15));privateCopy.addView(text("Solo con invitación y PIN",12,CZ_MUTED));
+        privateCard.addView(privateCopy,new LinearLayout.LayoutParams(0,-2,1));live.addView(privateCard);
+        gap(live,5);
+        Button advancedRoom=button("Opciones avanzadas  ›");addButton(live,advancedRoom,false);styleRoomAction(advancedRoom,false,44);
+        advancedRoom.setOnClickListener(v->{showTab(3);showOptionsCategory(3);});
         Button start=button("▶  Crear sala");
         addButton(live,start,true);createRoomAction=start;styleRoomAction(start,true,50);
         start.setOnClickListener(v->startRoom());
@@ -1859,6 +1922,17 @@ public final class MainActivity extends Activity {
         inviteSubtitle.setGravity(Gravity.CENTER);inviteSubtitle.setPadding(dp(4),0,dp(4),0);
         inviteSubtitle.setIncludeFontPadding(false);inviteSubtitle.setLineSpacing(dp(3),1f);
         invite.addView(inviteSubtitle);
+        // Progress derives only from observable request/service/link states.
+        LinearLayout inviteProgress=new LinearLayout(this);inviteProgress.setGravity(Gravity.CENTER);
+        inviteProgressSteps=new TextView[4];String[] labels={"Solicitud","Sala","Enlace","Lista"};
+        for(int i=0;i<labels.length;i++){
+            TextView progress=text("○\n"+labels[i],10,CZ_MUTED);
+            progress.setGravity(Gravity.CENTER);progress.setMinHeight(dp(42));
+            inviteProgress.addView(progress,new LinearLayout.LayoutParams(0,-2,1));inviteProgressSteps[i]=progress;
+            if(i<3){View connector=new View(this);connector.setBackgroundColor(0xff603C82);
+                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(10),dp(2));cp.gravity=Gravity.CENTER_VERTICAL;inviteProgress.addView(connector,cp);}
+        }
+        gap(invite,10);invite.addView(inviteProgress);
         inviteNextStep=text("",12,CZ_MUTED);
         inviteNextStep.setGravity(Gravity.CENTER);inviteNextStep.setVisibility(View.GONE);
         invite.addView(inviteNextStep);
@@ -2589,7 +2663,7 @@ public final class MainActivity extends Activity {
             }
         }
         shareOriginalOnce=false;
-        String raw = urlInput.getText().toString().trim();
+        String raw = sourcePickerMode==1?urlInput.getText().toString().trim():"";
         String kind, path, title;
         if (!raw.isEmpty()) {
             if (!raw.startsWith("https://")) { statusText.setText("Usa una URL directa HTTPS válida."); return; }
@@ -2727,6 +2801,12 @@ public final class MainActivity extends Activity {
             headerStatus.setVisibility(roomActive?View.VISIBLE:View.GONE);
             setTextIfChanged(headerStatus,live?"● En directo":"● Sala activa");
         }
+        if(homeContinueCard!=null){
+            homeContinueCard.setVisibility(roomActive?View.VISIBLE:View.GONE);
+            if(roomActive){String actualTitle=getSharedPreferences("session",MODE_PRIVATE).getString("resumeTitle","");
+                setTextIfChanged(homeContinueTitle,actualTitle.isEmpty()?"Mi sala":actualTitle);
+                setTextIfChanged(homeContinueState,live?"Pantalla compartida · sala activa":"Sala privada activa");}
+        }
         if(homePrimaryButton!=null)setTextIfChanged(homePrimaryButton,
             roomActive?"▶  Continuar mi sala":"▶  Ver juntos");
         if(homeStatus!=null)setTextIfChanged(homeStatus,roomActive?
@@ -2757,6 +2837,15 @@ public final class MainActivity extends Activity {
             "Sin enlace todavía. Comprueba que Wi-Fi/hotspot esté activo." :
             "Dirección privada:\n" + currentRoomUrl);
         copyButton.setEnabled(currentRoomUrl != null);
+        if(inviteProgressSteps!=null){
+            boolean[] complete={roomActive||preparing,roomActive,currentRoomUrl!=null,currentRoomUrl!=null&&ownerRoomUrl!=null};
+            String[] labels={"Solicitud","Sala","Enlace","Lista"};
+            for(int i=0;i<complete.length;i++){
+                boolean pending=preparing&&i==1;
+                setTextIfChanged(inviteProgressSteps[i],(complete[i]?"✓":pending?"◉":"○")+"\n"+labels[i]);
+                inviteProgressSteps[i].setTextColor(complete[i]?CZ_ACCENT:pending?CZ_LILAC:CZ_MUTED);
+            }
+        }
         if(inviteShareAction!=null)inviteShareAction.setEnabled(currentRoomUrl!=null);
         if(invitePlaybackAction!=null)invitePlaybackAction.setEnabled(roomActive&&ownerRoomUrl!=null);
         if(inviteManageAction!=null)inviteManageAction.setEnabled(roomActive&&ownerRoomUrl!=null);

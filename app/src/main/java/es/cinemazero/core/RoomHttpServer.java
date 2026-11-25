@@ -45,6 +45,15 @@ public final class RoomHttpServer implements AutoCloseable {
     private final Object liveLock=new Object();
     private final LiveStatusBackoff liveStatusBackoff=new LiveStatusBackoff(System::nanoTime);
     public void setLiveSession(LiveSession session){
+        // Stopping capture can run on Android's main thread. Never wait for a
+        // native SDP/status call just to invalidate the published host.
+        if(session==null){
+            synchronized(this){
+                liveSession=null;
+                room.access.clearLivePeers();
+            }
+            return;
+        }
         synchronized(liveLock){
             synchronized(this){
                 if(closed)return;
@@ -414,6 +423,9 @@ public final class RoomHttpServer implements AutoCloseable {
                         room.diagnostics.recovered(RoomDiagnostics.Code.LIVE_FAILURE,RoomDiagnostics.Code.LIVE_RECOVERED);
                     }
                     }
+                    if(closed||bridge!=liveSession){
+                        respondText(output,409,"Conflict","Generación LIVE anterior");return;
+                    }
                     // A native call can outlive the credential used to enter it.
                     // Do not return its result to an expired or revoked session.
                     if(!room.access.authenticated(headers.get("cookie"))){
@@ -438,6 +450,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         if(bridge==null&&!"leave".equals(form.get("action")))
                             throw new IllegalStateException("LIVE detenido");
                         String action=form.get("action"),id=form.get("id");
+                        try{
                         if("offer".equals(action)){
                             // Reject malformed SDP BEFORE allocating/recycling a host slot.
                             String data=form.get("data");
@@ -487,7 +500,13 @@ public final class RoomHttpServer implements AutoCloseable {
                             room.access.removeLivePeer(headers.get("cookie"),id);
                         }
                         else throw new IllegalArgumentException("Acción inválida");
+                        }finally{
+                            // A detached operation may have rebound a peer after invalidation.
+                            // Replacement hosts cannot acquire liveLock until this cleanup finishes.
+                            if(closed||bridge!=liveSession)room.access.clearLivePeers();
                         }
+                        }
+                        if(closed||bridge!=liveSession)throw new IllegalStateException("Generación LIVE anterior");
                         respondBytes(output,200,"OK","application/json",
                             "{\"ok\":true}".getBytes(StandardCharsets.UTF_8),false);
                     }catch(SecurityException denied){
@@ -1234,6 +1253,7 @@ public final class RoomHttpServer implements AutoCloseable {
         closed=true;
         running = false;
         liveSession=null;
+        room.access.clearLivePeers();
         try { if (listening != null) listening.close(); } catch (IOException ignored) {}
         if(listener!=null)listener.interrupt();
         // Interrupt alone cannot unblock socket reads or streaming writes.

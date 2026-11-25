@@ -17,6 +17,9 @@ public final class RoomHttpServer implements AutoCloseable {
         new SynchronousQueue<>(), new ThreadPoolExecutor.AbortPolicy());
     // Includes queued requests and blocked readers/writers, not only WebSockets.
     private final Set<Socket> acceptedSockets=ConcurrentHashMap.newKeySet();
+    // Bulkheads: slow media and native signaling must not consume every HTTP worker.
+    private final Semaphore mediaSlots=new Semaphore(8);
+    private final Semaphore liveSlots=new Semaphore(3);
     private volatile boolean running;
     private boolean closed;
     private volatile ServerSocket listening;
@@ -103,11 +106,13 @@ public final class RoomHttpServer implements AutoCloseable {
     public String path() { return "/room/" + room.token; }
 
     private void handle(Socket socket) {
+        Semaphore admitted=null;
         try (Socket s = socket) {
             s.setSoTimeout(15000);
             RequestInput deadlineInput=new RequestInput(s);
             InputStream input = new BufferedInputStream(deadlineInput);
-            OutputStream output = s.getOutputStream();
+            ResponseOutput output = new ResponseOutput(s.getOutputStream());
+            try{
             String request = readLine(input, 8192);
             if (request == null || request.isEmpty()) return;
             String[] parts = request.split(" ");
@@ -142,6 +147,17 @@ public final class RoomHttpServer implements AutoCloseable {
             }
             String path = rawPath.split("\\?", 2)[0];
             boolean head = "HEAD".equals(method);
+            Semaphore lane=null;
+            if(path.equals("/media/"+room.token)||path.equals("/cast/"+room.token)||
+                path.startsWith("/cast/"+room.token+"/")||path.startsWith("/hls/"+room.token+"/")||
+                path.startsWith("/dash/"+room.token+"/"))lane=mediaSlots;
+            else if(path.equals("/api/live/"+room.token)||path.equals("/api/kick/"+room.token))lane=liveSlots;
+            if(lane!=null){
+                if(!lane.tryAcquire()){
+                    head(output,503,"Service Unavailable","text/plain",0L,Collections.singletonMap("Retry-After","1"));return;
+                }
+                admitted=lane;
+            }
             // An unrecognized path must be 404 regardless of session cookies:
             // otherwise the auth gate would reveal whether arbitrary endpoints exist.
             boolean known=path.equals("/room/"+room.token)||
@@ -709,10 +725,28 @@ public final class RoomHttpServer implements AutoCloseable {
                 respondText(output, 404, "Not Found", "Sala no encontrada");
             }
             output.flush();
-        } catch (IOException ignored) {
-            // A participant can close the video at any moment. The server remains active.
-        } catch (RuntimeException ignored) {
-            // Do not kill the HTTP thread pool if a malformed request arrives.
+            }catch(IOException failure){
+                // Never append an HTTP error to bytes of an already started response.
+                if(!output.committed)respondText(output,admitted==mediaSlots?502:400,
+                    admitted==mediaSlots?"Bad Gateway":"Bad Request","Petición interrumpida");
+            }catch(RuntimeException failure){
+                if(!output.committed)respondText(output,503,"Service Unavailable","Operación temporalmente no disponible");
+            }
+        } catch(IOException disconnected){
+            // Socket closure is local to this request.
+        } finally{
+            if(admitted!=null)admitted.release();
+        }
+    }
+
+    /** Commit exactly one HTTP response; a failure afterwards only closes its socket. */
+    private static final class ResponseOutput extends FilterOutputStream {
+        boolean committed;
+        ResponseOutput(OutputStream out){super(out);}
+        @Override public void write(int value)throws IOException{committed=true;out.write(value);}
+        @Override public void write(byte[] data,int offset,int length)throws IOException{
+            if(length>0)committed=true;
+            out.write(data,offset,length);
         }
     }
 
@@ -1001,6 +1035,8 @@ public final class RoomHttpServer implements AutoCloseable {
         if (!headOnly) out.write(data);
     }
     private void head(OutputStream out, int status, String reason, String type, long size, Map<String,String> extra) throws IOException {
+        if(out instanceof ResponseOutput&&((ResponseOutput)out).committed)
+            throw new IOException("Respuesta HTTP ya iniciada");
         StringBuilder b = new StringBuilder();
         b.append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n")
          .append("Content-Type: ").append(type.replace("\r", "").replace("\n", "")).append("\r\n")

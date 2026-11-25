@@ -66,7 +66,7 @@ public final class TvRoomActivity extends Activity {
     private PlayerView playerView;
     private Button connectButton,playButton,pauseButton,fullButton,webReceiverButton;
     private WebView webReceiver;
-    private boolean webReceiverActive=false,liveReceiverChosen=false,webMovieOptOut=false;
+    private boolean webReceiverActive=false,liveReceiverChosen=false,webMovieOptOut=false,webMovieCompatible=false;
     private boolean hostLiveActive=false,liveManuallyDismissed=false;
     private long lastWebSource=-1;
     private ExoPlayer player;
@@ -100,9 +100,9 @@ public final class TvRoomActivity extends Activity {
         v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setTextColor(Color.WHITE);
         v.setFocusable(true);v.setMinHeight(dp(56));v.setPadding(dp(15),dp(9),dp(15),dp(9));
         StateListDrawable states=new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_focused},bg(0xff553174,0xffB95BFA,12));
+        states.addState(new int[]{android.R.attr.state_focused},bg(0xff79345c,0xfff088ba,12));
         states.addState(new int[]{android.R.attr.state_pressed},bg(0xff273C54,0xffC0D8EA,12));
-        states.addState(new int[]{},bg(0xff28193C,0xff493262,12));
+        states.addState(new int[]{},bg(0xff392337,0xff966285,12));
         v.setBackground(states);
         v.setOnFocusChangeListener((view,focused)->{
             view.animate().scaleX(focused?1.025f:1f).scaleY(focused?1.025f:1f).setDuration(95).start();
@@ -141,7 +141,7 @@ public final class TvRoomActivity extends Activity {
     }
     private void buildLayout(){
         LinearLayout outer=new LinearLayout(this);receiverRoot=outer;
-        outer.setBackgroundColor(0xff090912);
+        outer.setBackgroundColor(0xff100910);
         outer.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         outer.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
         setContentView(outer);
@@ -151,7 +151,7 @@ public final class TvRoomActivity extends Activity {
         menu.setClipToPadding(false);
         sidebar=new LinearLayout(this);sidebar.setOrientation(LinearLayout.VERTICAL);
         sidebar.setPadding(dp(16),dp(17),dp(16),dp(17));
-        sidebar.setBackground(bg(0xff151520,0xff44335E,16));
+        sidebar.setBackground(bg(0xff221522,0xff956082,16));
         menu.addView(sidebar);
 
         add(sidebar,txt("CINEMA PRO  /  TV",22,true),10);
@@ -193,7 +193,7 @@ public final class TvRoomActivity extends Activity {
         webReceiverButton=button("◉ Ver LIVE SHARE / YouTube");
         add(sidebar,webReceiverButton,7);
         webReceiverButton.setOnClickListener(v->{
-            if(webReceiverActive&&!liveReceiverChosen&&!webMovieOptOut&&!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
+            if(webReceiverActive&&!liveReceiverChosen&&webMovieCompatible&&!webMovieOptOut){
                 webMovieOptOut=true;
                 leaveWebReceiver();activeSource=-1;pollRoom(true);
             }else if(webReceiverActive&&liveReceiverChosen){
@@ -216,7 +216,7 @@ public final class TvRoomActivity extends Activity {
         playButton.setEnabled(false);pauseButton.setEnabled(false);
 
         screen=new FrameLayout(this);
-        screen.setBackground(bg(0xff000000,0xff4D336A,19));
+        screen.setBackground(bg(0xff000000,0xffa36386,19));
         screen.setClipToOutline(true);
         playerView=new PlayerView(this);
         screen.addView(playerView,new FrameLayout.LayoutParams(-1,-1));
@@ -499,7 +499,7 @@ public final class TvRoomActivity extends Activity {
         }catch(IllegalArgumentException invalid){message(invalid.getMessage());return;}
         generation++;int requestId=generation;
         leaveWebReceiver();
-        liveReceiverChosen=false;hostLiveActive=false;liveManuallyDismissed=false;webMovieOptOut=false;
+        liveReceiverChosen=false;hostLiveActive=false;liveManuallyDismissed=false;webMovieOptOut=false;webMovieCompatible=false;
         cookie=null;endpoint=target;activeSource=-1;synchronizing=false;
         if(player!=null){player.stop();player.clearMediaItems();}
         message("Validando PIN de la sala…");
@@ -589,7 +589,10 @@ public final class TvRoomActivity extends Activity {
                             openWebReceiver(); // PIN protected, muted receiver auto-opens LIVE.
                         }else if(!nowLive&&hostLiveActive&&liveReceiverChosen){
                             liveReceiverChosen=false;
-                            leaveWebReceiver();
+                            if(webReceiverActive&&webMovieCompatible&&!webMovieOptOut){
+                                webReceiver.getSettings().setMediaPlaybackRequiresUserGesture(true);
+                                webReceiverButton.setText("◀ Usar reproductor Media3");
+                            }else leaveWebReceiver();
                         }
                         if(!nowLive)liveManuallyDismissed=false;
                         hostLiveActive=nowLive;
@@ -711,6 +714,14 @@ public final class TvRoomActivity extends Activity {
         if(!TvRoomLink.validPin(pin)){
             message("PIN de seis cifras necesario para el receptor web.");return;
         }
+        if(webReceiverActive&&webReceiver!=null&&!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
+            String loaded=webReceiver.getUrl();
+            if(loaded!=null&&loaded.split("[?#]",2)[0].equals(endpoint.roomUrl())){
+                webReceiver.getSettings().setMediaPlaybackRequiresUserGesture(!liveReceiverChosen);
+                webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":webMovieCompatible?"◀ Usar reproductor Media3":"◉ Ver LIVE SHARE / YouTube");
+                return; // Browser owns the media transitions and preserves chat draft.
+            }
+        }
         if(webReceiver==null){
             webReceiver=new WebView(this);
             webReceiver.setBackgroundColor(Color.BLACK);
@@ -763,7 +774,7 @@ public final class TvRoomActivity extends Activity {
         webReceiver.setVisibility(View.VISIBLE);
         webReceiverActive=true;
         setPhoneWebWorkspace(true);
-        webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":"◀ Usar reproductor Media3");
+        webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":webMovieCompatible?"◀ Usar reproductor Media3":"◉ Ver LIVE SHARE / YouTube");
         // Permit muted screen-share frames to appear without a TV remote click;
         // do not allow automatic playback for ordinary films or YouTube.
         webReceiver.getSettings().setMediaPlaybackRequiresUserGesture(!liveReceiverChosen);
@@ -821,12 +832,13 @@ public final class TvRoomActivity extends Activity {
             " · "+format.toUpperCase(Locale.ROOT)+(guestControls?
             " · control compartido":" · mando del anfitrión"));
         // Keep the actual LIVE receiver; never reload it because the VOD queue changes.
-        if(webReceiverActive&&liveReceiverChosen)return;
         // Phones/tablets use the same Imperial player and conversation workspace
         // as the browser. Keep native Media3 for TV, unsupported containers and
         // the explicit compatibility fallback.
-        boolean phoneWeb=!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)&&!webMovieOptOut&&
+        webMovieCompatible=!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)&&
             (format.equals("mp4")||format.equals("webm")||format.equals("hls")||format.equals("dash"));
+        boolean phoneWeb=webMovieCompatible&&!webMovieOptOut;
+        if(webReceiverActive&&liveReceiverChosen)return;
         if(phoneWeb){
             if(!webReceiverActive){liveReceiverChosen=false;openWebReceiver();}
             if(webReceiverActive){lastWebSource=sourceId;activeSource=sourceId;return;}

@@ -1283,10 +1283,23 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
  body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock{padding-inline:9px!important}
  body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{padding-top:22px!important}
 }
+/* When the phone cannot fit all 44px controls in one line, the dock remains
+   inside the player frame but below the picture, so it never hides the film. */
+@media(max-width:520px){
+ body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):has(#quality:not([hidden])){
+  grid-template-areas:"head" "picture" "dock" "status"
+ }
+ body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):has(#quality:not([hidden])) #cinemaDock{
+  grid-area:dock!important;align-self:stretch;background:#101019!important;padding:8px 9px!important
+ }
+}
 @media(max-width:370px){
- #stage #cinemaDock .controls .btn{width:40px!important;min-width:40px!important}
- #stage #cinemaDock #play,#stage #cinemaDock #pause{width:44px!important;min-width:44px!important}
- #stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{inset:5px 3px}
+ body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)){
+  grid-template-areas:"head" "picture" "dock" "status"
+ }
+ body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{
+  grid-area:dock!important;align-self:stretch;background:#101019!important;padding:8px 9px!important
+ }
 }
 @media(orientation:landscape) and (max-height:530px){
  body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock,

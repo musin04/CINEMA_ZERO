@@ -21,7 +21,7 @@ for(const token of [
 ])assert.ok(main.includes(token),'Missing AURA design token: '+token);
 assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
 assert.match(main,/wordmark\.setSpan\(/);
-assert.match(main,/headline\("El cine, mejor juntos.",30\)/);
+assert.match(main,/headline\("Bienvenido a\\nCinema Pro",30\)/);
 assert.match(main,/homePrimaryButton=watchTogether/);
 assert.match(main,/watchTogether\.setOnClickListener\(v->startOneTap\(\)\)/);
 for(const card of [

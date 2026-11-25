@@ -31,7 +31,21 @@ public final class SharedRoom {
         return snapshot();
     }
     public synchronized RoomQueue.Item currentSource(){return queue.current();}
+    private final java.util.LinkedHashMap<String,String> queueReceipts=new java.util.LinkedHashMap<>();
     public synchronized Snapshot queueCommand(String action,String url,String title,long id){
+        return queueCommand(action,url,title,id,null);
+    }
+    /** Retry receipts are independent of playback commands and committed only on success. */
+    public synchronized Snapshot queueCommand(String action,String url,String title,long id,String requestId){
+        if(requestId!=null&&!requestId.matches("[a-zA-Z0-9_-]{16,64}"))
+            throw new IllegalArgumentException("ID de cola inválido");
+        String fingerprint=RoomQueue.quote(String.valueOf(action))+":"+RoomQueue.quote(String.valueOf(url))+":"+
+            RoomQueue.quote(String.valueOf(title))+":"+id;
+        if(requestId!=null&&queueReceipts.containsKey(requestId)){
+            if(!queueReceipts.get(requestId).equals(fingerprint))
+                throw new IllegalArgumentException("ID de cola reutilizado con otros datos");
+            return snapshot();
+        }
         if(action==null)throw new IllegalArgumentException("Acción de cola inválida");
         long before=queue.epoch(), beforeRevision=queue.revision();
         switch(action){
@@ -50,6 +64,10 @@ public final class SharedRoom {
             playback=Playback.PLAYING;
         }
         if(queue.revision()!=beforeRevision)revision++;
+        if(requestId!=null){
+            if(queueReceipts.size()>=256)queueReceipts.remove(queueReceipts.keySet().iterator().next());
+            queueReceipts.put(requestId,fingerprint);
+        }
         return snapshot();
     }
     // A single closed state space makes playing AND ended unrepresentable.
@@ -143,6 +161,15 @@ public final class SharedRoom {
     /** Capabilities indicate container/decoder candidates, never guaranteed codec success. */
     public synchronized Snapshot heartbeat(String client,String state,String name,
                                            boolean owner,String capabilities) {
+        return heartbeatInternal(client,state,name,owner,capabilities,null,false);
+    }
+    /** Validate all business fields and capacity before binding an authenticated identity. */
+    public synchronized Snapshot authenticatedHeartbeat(String cookie,String client,String state,String name,
+                                                        boolean owner,String capabilities){
+        return heartbeatInternal(client,state,name,owner,capabilities,cookie,true);
+    }
+    private Snapshot heartbeatInternal(String client,String state,String name,boolean owner,
+                                       String capabilities,String cookie,boolean requireSession){
         if(capabilities==null||capabilities.isEmpty())capabilities="unknown";
         if(capabilities.length()>160||!capabilities.matches("[a-zA-Z0-9_,:;=.\\-]+"))
             throw new IllegalArgumentException("Capacidades inválidas");
@@ -161,6 +188,7 @@ public final class SharedRoom {
         if (!clients.containsKey(client) && clients.size() >= 32) {
             throw new IllegalArgumentException("Sala con demasiados clientes");
         }
+        if(requireSession)access.bindPresence(cookie,client);
         ClientPresence previous=clients.get(client);
         if(previous==null){
             if(!owner)social.presence("join",name);

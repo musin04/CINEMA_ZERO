@@ -132,6 +132,11 @@ workflows:
           mkdir -p dist-codemagic
           SHORT_SHA="$(git rev-parse --short HEAD)"
           cp "$APK" "dist-codemagic/CINEMA-PRO-3.2.11-${SHORT_SHA}-ARM64.apk"
-          shasum -a 256 dist-codemagic/*.apk
+          (cd dist-codemagic && shasum -a 256 *.apk > SHA256SUMS.txt)
+          CERT="$("$TOOLS/apksigner" verify --print-certs "$APK" | awk '/Signer #1 certificate SHA-256 digest:/{print $NF;exit}')"
+          test -n "$CERT"
+          printf 'version=3.2.11\nversionCode=45\ncommit=%s\nabi=arm64-v8a\nbuild=debug (testing only)\nsigner_sha256=%s\n' "$(git rev-parse HEAD)" "$CERT" > dist-codemagic/BUILD-INFO.txt
     artifacts:
       - dist-codemagic/*.apk
+      - dist-codemagic/SHA256SUMS.txt
+      - dist-codemagic/BUILD-INFO.txt

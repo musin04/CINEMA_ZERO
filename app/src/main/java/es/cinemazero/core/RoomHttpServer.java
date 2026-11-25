@@ -11,9 +11,10 @@ public final class RoomHttpServer implements AutoCloseable {
     private final SharedRoom room;
     private final int requestedPort;
     private final String htmlTemplate;
-    // Up to eight WebSockets and at least four HTTP workers remain available.
+    // Grow under load before rejecting. A large FIFO queue would stall fresh
+    // control requests behind long-lived streams while idle worker capacity exists.
     private final ExecutorService pool = new ThreadPoolExecutor(12, 24, 30, TimeUnit.SECONDS,
-        new ArrayBlockingQueue<>(40), new ThreadPoolExecutor.AbortPolicy());
+        new SynchronousQueue<>(), new ThreadPoolExecutor.AbortPolicy());
     // Includes queued requests and blocked readers/writers, not only WebSockets.
     private final Set<Socket> acceptedSockets=ConcurrentHashMap.newKeySet();
     private volatile boolean running;
@@ -104,12 +105,13 @@ public final class RoomHttpServer implements AutoCloseable {
     private void handle(Socket socket) {
         try (Socket s = socket) {
             s.setSoTimeout(15000);
-            InputStream input = new BufferedInputStream(s.getInputStream());
+            RequestInput deadlineInput=new RequestInput(s);
+            InputStream input = new BufferedInputStream(deadlineInput);
             OutputStream output = s.getOutputStream();
             String request = readLine(input, 8192);
             if (request == null || request.isEmpty()) return;
             String[] parts = request.split(" ");
-            if (parts.length != 3 || !(parts[2].startsWith("HTTP/1."))) {
+            if (parts.length != 3 || !("HTTP/1.0".equals(parts[2])||"HTTP/1.1".equals(parts[2]))) {
                 respondText(output, 400, "Bad Request", "Solicitud incorrecta"); return;
             }
             String method = parts[0];
@@ -119,12 +121,24 @@ public final class RoomHttpServer implements AutoCloseable {
                 respondText(output, 405, "Method Not Allowed", "Método no permitido"); return;
             }
             Map<String, String> headers = new HashMap<>();
-            int count = 0;
+            int count = 0,totalHeaderChars=0;
             String h;
             while ((h = readLine(input, 8192)) != null && !h.isEmpty()) {
-                if (++count > 48) { respondText(output, 431, "Request Header Fields Too Large", "Cabeceras excesivas"); return; }
+                totalHeaderChars+=h.length();
+                if (++count > 48||totalHeaderChars>32768) { respondText(output, 431, "Request Header Fields Too Large", "Cabeceras excesivas"); return; }
                 int colon = h.indexOf(':');
-                if (colon > 0) headers.put(h.substring(0, colon).trim().toLowerCase(Locale.ROOT), h.substring(colon + 1).trim());
+                if(colon<=0||!h.substring(0,colon).matches("[!#$%&\'*+.^_`|~0-9A-Za-z-]+")){
+                    respondText(output,400,"Bad Request","Cabecera inválida");return;
+                }
+                String key=h.substring(0,colon).toLowerCase(Locale.ROOT);
+                String value=h.substring(colon+1).trim();
+                if(headers.putIfAbsent(key,value)!=null){
+                    respondText(output,400,"Bad Request","Cabecera duplicada");return;
+                }
+            }
+            if(h==null||headers.containsKey("transfer-encoding")||
+                ("HTTP/1.1".equals(parts[2])&&headers.getOrDefault("host","").isEmpty())){
+                respondText(output,400,"Bad Request","Petición incompleta o no compatible");return;
             }
             String path = rawPath.split("\\?", 2)[0];
             boolean head = "HEAD".equals(method);
@@ -273,6 +287,7 @@ public final class RoomHttpServer implements AutoCloseable {
                    !originMatches(headers.get("origin"),headers.get("host"))){
                     respondText(output,403,"Forbidden","Origen WebSocket no autorizado");return;
                 }
+                deadlineInput.finishHttp();
                 sockets.handle(s,input,output,headers);
                 return;
             } else if (path.equals("/api/live/"+room.token) && (method.equals("GET")||head||method.equals("POST"))) {
@@ -1014,11 +1029,27 @@ public final class RoomHttpServer implements AutoCloseable {
                 && host.equalsIgnoreCase(uri.getRawAuthority());
         } catch (RuntimeException e) { return false; }
     }
+    /** Absolute request read deadline: trickled bytes cannot reset the budget. */
+    private static final class RequestInput extends FilterInputStream {
+        private final Socket socket;
+        private final long started=System.nanoTime();
+        private boolean http=true;
+        RequestInput(Socket socket)throws IOException{super(socket.getInputStream());this.socket=socket;}
+        void finishHttp(){http=false;}
+        private void beforeRead()throws IOException{
+            if(!http)return;
+            long remaining=15_000_000_000L-(System.nanoTime()-started);
+            if(remaining<=0)throw new SocketTimeoutException("Tiempo de petición agotado");
+            socket.setSoTimeout((int)Math.max(1,(remaining+999_999L)/1_000_000L));
+        }
+        @Override public int read()throws IOException{beforeRead();return in.read();}
+        @Override public int read(byte[] b,int off,int len)throws IOException{beforeRead();return in.read(b,off,len);}
+    }
     private static String readLine(InputStream in, int limit) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream(128);
         for (int i = 0; i < limit; i++) {
             int c = in.read();
-            if (c == -1) return b.size() == 0 ? null : b.toString("UTF-8");
+            if (c == -1) return null; // Never interpret an unterminated line as a complete request.
             if (c == '\n') {
                 byte[] data = b.toByteArray();
                 int size = data.length;

@@ -45,6 +45,7 @@ workflows:
           #!/usr/bin/env bash
           set -euo pipefail
           cd "$CM_BUILD_DIR"
+          node quality/verify.cjs --audit
           mkdir -p .test-classes
           javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/*.java
           java -ea -cp .test-classes PlaybackControlPolicyTest

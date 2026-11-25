@@ -281,7 +281,8 @@ public final class RoomHttpServer implements AutoCloseable {
                     Map<String,String> query=parseForm(rawPath.contains("?")?
                         rawPath.substring(rawPath.indexOf('?')+1):"");
                     if(head&&"poll".equals(query.get("op"))){
-                        respondText(output,405,"Method Not Allowed","La consulta de candidatos requiere GET");return;
+                        respondBytes(output,405,"Method Not Allowed","text/plain; charset=utf-8",
+                            "La consulta de candidatos requiere GET".getBytes(StandardCharsets.UTF_8),true);return;
                     }
                     String json;
                     synchronized(this){
@@ -383,16 +384,21 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 Map<String,String> form=readFormBody(input,headers,160);
                 String client=form==null?null:form.get("id");
-                SharedRoom.Snapshot result;
+                SharedRoom.Snapshot result=null;
                 synchronized(this){
-                if(client==null||!room.isGuest(client)||!room.access.hasParticipant(client)){
-                    respondText(output,404,"Not Found","Invitado no conectado o no expulsable");return;
+                    java.util.Set<String> peers=Collections.emptySet();
+                    synchronized(room){
+                        if(client!=null&&room.isGuest(client)&&room.access.hasParticipant(client)){
+                            // Presence and credential revocation must be atomic with heartbeats.
+                            peers=room.access.revokeParticipant(client);
+                            result=room.kickParticipant(client);
+                        }
+                    }
+                    LiveSession live=liveSession;
+                    if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){}}
                 }
-                // Remove active HTTP/WS credentials and LIVE WebRTC peer streams.
-                java.util.Set<String> peers=room.access.revokeParticipant(client);
-                LiveSession live=liveSession;
-                if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){}}
-                result=room.kickParticipant(client);
+                if(result==null){
+                    respondText(output,404,"Not Found","Invitado no conectado o no expulsable");return;
                 }
                 respondBytes(output,200,"OK","application/json; charset=utf-8",
                     result.toJson().getBytes(StandardCharsets.UTF_8),false);
@@ -475,8 +481,10 @@ public final class RoomHttpServer implements AutoCloseable {
                     if("send".equals(action)){
                         String participant=data.get("id");
                         // Exact PIN cookie identity. An arbitrary user-supplied ID is not enough.
-                        String session=room.access.requireParticipant(headers.get("cookie"),participant);
-                        state=room.socialEvent(session,participant,data.get("kind"),data.get("text"));
+                        synchronized(room){
+                            String session=room.access.requireParticipant(headers.get("cookie"),participant);
+                            state=room.socialEvent(session,participant,data.get("kind"),data.get("text"));
+                        }
                     }else if("clear".equals(action)||"enable".equals(action)||"disable".equals(action)){
                         if(!room.access.isOwner(headers.get("x-cinema-owner")))
                             throw new SecurityException("Solo el anfitrión puede moderar la sala");
@@ -527,10 +535,13 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 Map<String,String> query=parseForm(new String(body,StandardCharsets.UTF_8));
                 try {
-                    room.access.bindPresence(headers.get("cookie"),query.get("id"));
-                    SharedRoom.Snapshot info=room.heartbeat(query.get("id"),query.get("status"),
-                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),
-                        query.get("caps"));
+                    SharedRoom.Snapshot info;
+                    synchronized(room){
+                        room.access.bindPresence(headers.get("cookie"),query.get("id"));
+                        info=room.heartbeat(query.get("id"),query.get("status"),
+                            query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),
+                            query.get("caps"));
+                    }
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         info.toJson().getBytes(StandardCharsets.UTF_8),false);
                 } catch (IllegalArgumentException invalid) {

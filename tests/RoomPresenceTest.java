@@ -49,6 +49,29 @@ public final class RoomPresenceTest {
             room.social.clear();
             eq(room.social.snapshot().json.contains("\"events\":[]"),
                "host can clear all chat and activity notices");
+            SharedRoom transactional=new SharedRoom("Presence transaction",source.toFile(),null);
+            String alice="cz_session="+transactional.access.join(transactional.access.pin,"alice");
+            String bob="cz_session="+transactional.access.join(transactional.access.pin,"bob");
+            String identity="transactional_guest_01";
+            long socialBefore=transactional.snapshot().socialRevision;
+            try{
+                transactional.authenticatedHeartbeat(alice,identity,"invalid","Alice",false,"device=browser");
+                throw new AssertionError("invalid state accepted");
+            }catch(IllegalArgumentException expected){checks++;}
+            eq(!transactional.access.hasParticipant(identity),"failed heartbeat must not reserve identity");
+            eq(transactional.snapshot().connected==0&&transactional.snapshot().socialRevision==socialBefore,
+                "failed heartbeat must not publish presence");
+            transactional.authenticatedHeartbeat(bob,identity,"ready","Bob",false,"device=browser");
+            eq(transactional.snapshot().connected==1,"another valid session can claim unused identity");
+            for(int i=1;i<32;i++)
+                transactional.heartbeat("capacity_guest_"+i,"ready","Guest",false);
+            String overflow="transaction_overflow";
+            try{
+                transactional.authenticatedHeartbeat(alice,overflow,"ready","Alice",false,"device=browser");
+                throw new AssertionError("capacity exceeded");
+            }catch(IllegalArgumentException expected){checks++;}
+            eq(!transactional.access.hasParticipant(overflow)&&transactional.snapshot().connected==32,
+                "capacity rejection leaves no partial access binding");
         }finally{Files.deleteIfExists(source);}
         System.out.println("PASS RoomPresenceTest: "+checks+" checks");
     }

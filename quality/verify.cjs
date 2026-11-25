@@ -28,8 +28,9 @@ function validateContracts(manifest,ci,manual,exists){
   'tests/formal-room-model.test.cjs','tests/room-differential.test.cjs','tests/room-convergence.test.cjs',
   'tests/adaptive-resource-policy.test.cjs','tests/player-responsive.test.cjs','tests/live-lifecycle-contract.test.cjs'];
  for(const name of essential)if(!keys.includes(name))throw Error('Essential guarantee removed: '+name);
- if(!Array.isArray(manifest.physicalEvidence)||manifest.physicalEvidence.length!==7||
-    new Set(manifest.physicalEvidence).size!==7)throw Error('Physical evidence inventory invalid');
+ const physical=['android-device-matrix','two-hour-playback','network-reconnection','energy-cpu-memory-baseline','usability','signed-upgrade','chromecast-real'];
+ if(!Array.isArray(manifest.physicalEvidence)||[...manifest.physicalEvidence].sort().join(',')!==physical.sort().join(','))
+  throw Error('Physical evidence inventory invalid');
  const extract=(source,kind)=>kind==='java'?[...source.matchAll(/^\s+java -ea -cp \.test-classes (\w+)$/gm)].map(m=>m[1]):
   [...source.matchAll(/(?:run: |^\s+)node (tests\/[^\s]+\.cjs|remote\/test\/[^\s]+\.mjs)(?: --if-available)?$/gm)].map(m=>m[1]);
  for(const [label,source] of [['GitHub',ci],['Codemagic',manual]]){
@@ -41,13 +42,37 @@ function validateContracts(manifest,ci,manual,exists){
  }
  return entries;
 }
+function selfTest(manifest,ci,manual,exists){
+ const copy=()=>JSON.parse(JSON.stringify(manifest));
+ const tests=[];
+ tests.push(['removed CI test',copy(),ci.replace(/^\s+java -ea -cp \.test-classes RoomQueueTest$/m,''),manual,exists]);
+ tests.push(['removed source',copy(),ci,manual,p=>p!=='tests/RoomQueueTest.java'&&exists(p)]);
+ const duplicate=copy();duplicate.groups[0].java.push(duplicate.groups[0].java[0]);
+ tests.push(['duplicate contract',duplicate,ci,manual,exists]);
+ const group=copy();group.groups.pop();tests.push(['removed category',group,ci,manual,exists]);
+ tests.push(['manual drift',copy(),ci,manual.replace(/^\s+node tests\/room-convergence\.test\.cjs$/m,''),exists]);
+ const both=copy();for(const g of both.groups)g.java=g.java.filter(n=>n!=='RoomQueueTest');
+ const remove=s=>s.replace(/^\s+java -ea -cp \.test-classes RoomQueueTest$/m,'');
+ tests.push(['coordinated essential removal',both,remove(ci),remove(manual),exists]);
+ const physical=copy();physical.physicalEvidence[0]='unrelated';
+ tests.push(['physical evidence substitution',physical,ci,manual,exists]);
+ for(const [label,...args] of tests){
+  let rejected=false;try{validateContracts(...args)}catch(e){rejected=true}
+  if(!rejected)throw Error('Quality verifier missed mutation: '+label);
+ }
+ return tests.length;
+}
 function run(){
  const read=p=>fs.readFileSync(path.join(root,p),'utf8');
  const reportPath=path.join(root,'.quality-report.json');
  if(!process.argv.includes('--audit'))fs.rmSync(reportPath,{force:true});
  const raw=read('quality/contracts.json');
  const manifest=JSON.parse(raw);
- const entries=validateContracts(manifest,read('.github/workflows/apk.yml'),read('codemagic.yaml'),p=>fs.existsSync(path.join(root,p)));
+ const ci=read('.github/workflows/apk.yml'),manual=read('codemagic.yaml');
+ const exists=p=>fs.existsSync(path.join(root,p));
+ const entries=validateContracts(manifest,ci,manual,exists);
+ const mutations=selfTest(manifest,ci,manual,exists);
+ console.log('PASS quality verifier self-test: '+mutations+' mutations rejected');
  if(process.argv.includes('--audit')){console.log('PASS contract inventory: '+entries.length);return;}
  const mode=process.argv.includes('--release')?'release':'candidate';
  const command=(exe,args,timeout=180000)=>{
@@ -87,4 +112,4 @@ function run(){
  }finally{fs.rmSync(classes,{recursive:true,force:true});}
 }
 if(require.main===module)run();
-module.exports={validateContracts};
+module.exports={validateContracts,selfTest};

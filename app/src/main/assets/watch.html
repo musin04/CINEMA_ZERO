@@ -3210,7 +3210,8 @@ function ipLanRefresh(){
  const ready=!!vid.srcObject&&!ipLanPaused&&!!livePc&&livePc.connectionState==='connected';
  ipLanN('OnAir').textContent=ipLanPaused?'PAUSA LOCAL':ready?'EN DIRECTO':'CONECTANDO';
  ipLanN('OnAir').setAttribute('data-live',String(ready));ipLanN('Signal').setAttribute('data-live',String(ready));
- const pause=ipLanN('Pause'),mute=ipLanN('Mute'),paused=ipLanPaused,muted=vid.muted||ipLanLevel===0;
+ const pause=ipLanN('Pause'),mute=ipLanN('Mute'),paused=ipLanPaused,muted=vid.muted||ipLanMuted||ipLanLevel===0;
+ const mini=el('ultimateLiveSound');if(mini){mini.textContent=muted?'Activar sonido':'Silenciar';mini.setAttribute('aria-pressed',String(muted));}
  if(pause.getAttribute?.('data-state')!==String(paused)){pause.setAttribute('data-state',String(paused));pause.setAttribute('aria-label',paused?'Volver al directo':'Pausar imagen local');pause.innerHTML=paused?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path fill=\"currentColor\" stroke=\"none\" d=\"m7 4 13 8-13 8Z\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path stroke-width=\"3\" d=\"M9 5v14m6-14v14\"/></svg>";}
  if(mute.getAttribute?.('data-state')!==String(muted)){mute.setAttribute('data-state',String(muted));mute.setAttribute('aria-label',muted?'Activar sonido':'Silenciar');mute.innerHTML=muted?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h4l5-4v14l-5-4H3Z M16 9l5 6m0-6-5 6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h4l5-4v14l-5-4H3Z M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14\"/></svg>";}
  ipLanN('Quality').textContent=vid.videoWidth&&vid.videoHeight?vid.videoWidth+' × '+vid.videoHeight:'—';
@@ -3231,6 +3232,15 @@ function ipLanSyncMedia(kind){
   if(ipLanPaused&&!vid.paused){liveLastFrameAt=Date.now();liveJoinStartedAt=Date.now();}
   ipLanPaused=vid.paused;
  }
+ ipLanAudio(liveAudioCtx);ipLanRefresh();
+}
+function ipLanActivateSound(){
+ const vid=liveVideo;
+ if(ipLanLevel===0||vid.volume===0){
+  ipLanLevel=1;vid.volume=1;ipLanN('Volume').value='100';ipLanN('VolumeValue').textContent='100%';
+ }
+ ipLanMuted=false;vid.muted=false;
+ enableLiveAudio(); // Must run synchronously inside the receiver's gesture.
  ipLanAudio(liveAudioCtx);ipLanRefresh();
 }
 function ipLanAudio(ctx){
@@ -3271,7 +3281,13 @@ function ipLanBind(){
  const close=()=>{ipLanClose();resize();ipLanN('Settings').focus?.({preventScroll:true});};
  on('Settings',()=>root.classList.contains('ip-options-open')?close():ipLanOpen());on('Close',close);
  on('Pause',async()=>{if(!vid.srcObject)return;if(ipLanPaused){ipLanPaused=false;liveLastFrameAt=Date.now();liveJoinStartedAt=Date.now();try{await vid.play();}catch{ipLanPaused=true;}}else{ipLanPaused=true;vid.pause();}ipLanAudio(liveAudioCtx);ipLanRefresh();});
- on('Mute',async()=>{if(vid.muted||ipLanLevel===0){if(ipLanLevel===0){ipLanLevel=1;vid.volume=1;ipLanN('Volume').value='100';ipLanN('VolumeValue').textContent='100%';}ipLanMuted=false;vid.muted=false;enableLiveAudio();if(!ipLanPaused)try{await vid.play();}catch{}}else{ipLanMuted=true;vid.muted=true;}ipLanAudio(liveAudioCtx);ipLanRefresh();});
+ on('Mute',async()=>{
+  if(vid.muted||ipLanMuted||ipLanLevel===0||vid.volume===0){
+   ipLanActivateSound();
+   if(vid.srcObject&&!ipLanPaused)try{await vid.play();}catch{el('liveState').textContent='El navegador bloqueó el sonido. Toca de nuevo Activar sonido.';}
+  }else{ipLanMuted=true;vid.muted=true;}
+  ipLanAudio(liveAudioCtx);ipLanRefresh();
+ });
  on('Exit',()=>liveIsImmersive()?liveExitFullscreen():liveEnterFullscreen());on('MenuFull',liveExitFullscreen);
  const chat=()=>{close();cinemaOpenSocial('chat');};on('MenuChat',chat);on('React',chat);
  on('Advanced',()=>{const extra=ipLanN('Extra');extra.hidden=!extra.hidden;});
@@ -3506,6 +3522,8 @@ async function refreshLiveStatus(){
    liveAutoAttempts=Math.min(8,liveAutoAttempts+1);
    joinLive(true);
   }
+  ipLanN('Mute').setAttribute('title',info.audio==='off'?'El anfitrión no comparte audio':liveVideo.muted?'Activar sonido':'Silenciar');
+  if(info.audio==='off')ipLanN('Note').textContent=info.audioError?'Audio no disponible: '+String(info.audioError).slice(0,120):'El anfitrión comparte solo imagen. Debe reiniciar LIVE con sonido.';
   el('liveInfo').textContent=(info.width||'—')+' × '+(info.height||'—')+
    ' · '+(info.fps||'—')+' FPS objetivo · '+(info.bitrate?Math.round(info.bitrate/1000):'—')+
    ' kbps máximo · Audio: '+(info.audio==='microphone'?'micrófono':
@@ -3583,7 +3601,10 @@ function enableLiveAudio(){
  }
  try{
   const Ctor=window.AudioContext||window.webkitAudioContext;
-  if(Ctor){liveAudioCtx=new Ctor({sampleRate:48000});liveAudioCtx.resume().catch(()=>{});}
+  if(Ctor){
+   try{liveAudioCtx=new Ctor({sampleRate:48000});}catch(e){liveAudioCtx=new Ctor();}
+   liveAudioCtx.resume().catch(()=>{});
+  }
  }catch(e){liveAudioCtx=null}
 }
 async function joinLive(automatic=false){
@@ -3594,11 +3615,10 @@ async function joinLive(automatic=false){
     leaveLive(true);
     return joinLive(false);
    }
-   enableLiveAudio();
-   liveVideo.muted=false;ipLanMuted=false;ipLanPaused=false;ipLanAudio(liveAudioCtx);ipLanRefresh();
+   ipLanPaused=false;ipLanActivateSound();
    // Android WebView/audio autoplay policies require a receiver gesture.
    if(liveAudioCtx&&liveAudioCtx.state!=='running')liveAudioCtx.resume().catch(()=>{});
-   try{await liveVideo.play();liveState('● Imagen activa · sonido desbloqueado en este dispositivo')}
+   try{await liveVideo.play();liveState(liveInfo?.audio==='off'?'Imagen activa · el anfitrión transmite sin audio. Debe reiniciar LIVE con audio del dispositivo o micrófono.':'Imagen activa · sonido habilitado en este receptor')}
    catch(e){liveState('Toca de nuevo Activar sonido; el navegador bloqueó el audio')}
    el('liveJoin').textContent='🔊 Activar sonido';
   }
@@ -3649,8 +3669,16 @@ async function joinLive(automatic=false){
  }catch(e){}
  pc.ontrack=event=>{
   if(!current())return;
-  if(event.streams&&event.streams[0])liveVideo.srcObject=event.streams[0];
-  else{
+  // Preserve both tracks even when a browser delivers audio and video in
+  // different MediaStreams. Replacing srcObject with an audio-only stream
+  // would otherwise remove the already visible picture (and vice versa).
+  const incoming=event.streams?.[0],existing=liveVideo.srcObject;
+  if(incoming){
+   if(existing&&existing!==incoming&&typeof existing.addTrack==='function'&&typeof incoming.getTracks==='function'){
+    const known=typeof existing.getTracks==='function'?existing.getTracks():[];
+    for(const track of incoming.getTracks())if(!known.some(t=>t.id===track.id))existing.addTrack(track);
+   }else liveVideo.srcObject=incoming;
+  }else{
    let stream=liveVideo.srcObject;
    if(!stream&&typeof window.MediaStream==='function')stream=new window.MediaStream();
    if(stream&&stream.addTrack){stream.addTrack(event.track);liveVideo.srcObject=stream}
@@ -4617,8 +4645,10 @@ el('sync').onclick=()=>poll(true);
 el('sound').onclick=()=>{
  if(!mediaReady)return;
  muted=!muted;
- if(isYouTube){try{if(muted)yt.mute();else yt.unMute()}catch(e){}}
- else video.muted=muted;
+ if(isYouTube){try{if(muted)yt.mute();else{if(yt.getVolume?.()===0)yt.setVolume?.(100);yt.unMute()}}catch(e){}}
+ else{if(!muted&&video.volume===0)video.volume=1;video.muted=muted;}
+ const mini=el('ultimateVideoSound');if(mini){mini.textContent=muted?'Activar sonido':'Silenciar';mini.setAttribute('aria-pressed',String(muted));}
+ if(!muted&&lastState?.playing&&!lastState?.ended&&!joined)activateHere();
  el('sound').textContent=muted?'♫ Silenciado':'♫ Sonido';
  el('sound').setAttribute('aria-pressed',muted?'true':'false');
  el('sound').setAttribute('aria-label',muted?'Activar sonido':'Silenciar sonido');

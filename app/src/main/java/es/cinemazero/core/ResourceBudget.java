@@ -20,6 +20,8 @@ public final class ResourceBudget {
         if(thermal>=4)requested=3;
         if(requested>tier){tier=requested;healthy=0;}
         else if(requested<tier){
+            // Missing system telemetry alone must not unlock a previously reduced budget.
+            if(thermal<0&&battery<0){healthy=0;return current();}
             if(++healthy>=6){tier--;healthy=0;}
         }else healthy=0;
         return current();

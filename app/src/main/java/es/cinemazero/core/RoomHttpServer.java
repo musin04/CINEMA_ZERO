@@ -522,10 +522,16 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(q==null){respondText(output,400,"Bad Request","Cola incorrecta");return;}
                 try{
                     long id=q.containsKey("id")?Long.parseLong(q.get("id")):0;
-                    SharedRoom.Snapshot result=room.queueCommand(q.get("action"),
-                        q.get("url"),q.get("title"),id);
+                    SharedRoom.Snapshot result;
+                    synchronized(room){
+                        if(!room.access.authenticated(headers.get("cookie")))
+                            throw new SecurityException("Sesión expirada");
+                        result=room.queueCommand(q.get("action"),q.get("url"),q.get("title"),id,q.get("commandId"));
+                    }
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         result.toJson().getBytes(StandardCharsets.UTF_8),false);
+                }catch(SecurityException denied){
+                    respondText(output,401,"Unauthorized","Sesión expirada");
                 }catch(IllegalArgumentException invalid){
                     respondText(output,400,"Bad Request","Elemento de la cola inválido: "+invalid.getMessage());
                 }
@@ -648,12 +654,8 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(query==null){respondText(output,400,"Bad Request","Formulario inválido");return;}
                 try {
                     SharedRoom.Snapshot info;
-                    synchronized(room){
-                        room.access.bindPresence(headers.get("cookie"),query.get("id"));
-                        info=room.heartbeat(query.get("id"),query.get("status"),
-                            query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),
-                            query.get("caps"));
-                    }
+                    info=room.authenticatedHeartbeat(headers.get("cookie"),query.get("id"),query.get("status"),
+                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),query.get("caps"));
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         info.toJson().getBytes(StandardCharsets.UTF_8),false);
                 } catch (IllegalArgumentException invalid) {

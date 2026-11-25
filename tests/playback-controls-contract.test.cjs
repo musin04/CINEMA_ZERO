@@ -59,10 +59,10 @@ assert.match(main,/uploadSurface\.setStroke\(dp\(1\),0xff9369BD,dp\(5\),dp\(4\)\
 assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
 assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,42);
 assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,10);
-for(const [name,source,count] of [['Main',main,11],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
+for(const [name,source,count] of [['Main',main,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
  assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);
  assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name);
 }
 assert.match(popup,/0xffB87AFF/);
 assert.match(popup,/0xff151520/);
-console.log('PASS Cinema Pro original navigation, identity and popup-only migration');
+console.log('PASS Cinema Pro navigation, room card, menu and original playback permissions');

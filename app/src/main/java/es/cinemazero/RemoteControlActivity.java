@@ -169,7 +169,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             if(!ownerSecret.matches("[0-9a-f]{64}"))
                 throw new IllegalArgumentException("No hay credenciales de anfitrión");
         }catch(Exception bad){
-            Toast.makeText(this,"Inicia la sala desde este móvil para usar el mando.",Toast.LENGTH_LONG).show();
+            CinemaNotice.makeText(this,"Inicia la sala desde este móvil para usar el mando.",Toast.LENGTH_LONG).show();
             finish();return;
         }
         try {
@@ -207,7 +207,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 getSystemService(CLIPBOARD_SERVICE);
             if(clipboard!=null)clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
                 "CINEMA ZERO · diagnóstico del mando",detail));
-            Toast.makeText(this,"Diagnóstico copiado",Toast.LENGTH_SHORT).show();
+            CinemaNotice.makeText(this,"Diagnóstico copiado",Toast.LENGTH_SHORT).show();
         });
         Button back=button("← Volver a Salas",true);
         add(fallback,back,10);
@@ -318,7 +318,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             startService(new Intent(this,ShareService.class)
                 .setAction(ShareService.ACTION_TV_DISCOVERY)
                 .putExtra(ShareService.EXTRA_TV_VISIBLE,true));
-            Toast.makeText(this,"Activa CINEMA ZERO en Android TV y busca tu sala.",Toast.LENGTH_LONG).show();
+            CinemaNotice.makeText(this,"Activa CINEMA ZERO en Android TV y busca tu sala.",Toast.LENGTH_LONG).show();
         });
         add(screens,text("La TV debe entrar con el PIN y aparecer como conectada. Seleccionarla no modifica la posición ni vuelve a enviar el vídeo.",12,MUTED,false),0);
         LinearLayout cast=group(page);
@@ -407,7 +407,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(endpoint.roomUrl()+
                 "#pin="+endpoint.pin+"&owner="+ownerSecret+"&view="+view)));
         }catch(android.content.ActivityNotFoundException unavailable){
-            Toast.makeText(this,"Abre la invitación en un navegador compatible.",Toast.LENGTH_LONG).show();
+            CinemaNotice.makeText(this,"Abre la invitación en un navegador compatible.",Toast.LENGTH_LONG).show();
         }
     }
     /** Google Cast is a manually requested secondary feature, not a startup dependency. */
@@ -422,7 +422,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             }catch(RuntimeException|LinkageError unavailable){
                 android.util.Log.w("CinemaOwner","Google Cast button unavailable",unavailable);
                 if(castState!=null)castState.setText("Chromecast no disponible en este dispositivo.");
-                Toast.makeText(this,"Chromecast no disponible; la sala sigue funcionando.",
+                CinemaNotice.makeText(this,"Chromecast no disponible; la sala sigue funcionando.",
                     Toast.LENGTH_LONG).show();
                 return;
             }
@@ -947,7 +947,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     private void toggleGuestPermission(){
         if(!active||!uiReady||isFinishing()||isDestroyed()||guestPermissionInFlight)return;
         if(lastState==null||cookie.isEmpty()){
-            Toast.makeText(this,"Conecta primero el mando a tu sala.",Toast.LENGTH_LONG).show();
+            CinemaNotice.makeText(this,"Conecta primero el mando a tu sala.",Toast.LENGTH_LONG).show();
             return;
         }
         boolean currentlyAllowed=lastState.optBoolean("guestControls",false);
@@ -958,7 +958,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             .setNegativeButton("Cancelar",null)
             .setPositiveButton("Permitir",(dialog,which)->setGuestPermission(true)).show();}
         catch(RuntimeException unable){
-            Toast.makeText(this,"No se pudo abrir el permiso. Vuelve al mando y reintenta.",Toast.LENGTH_LONG).show();
+            CinemaNotice.makeText(this,"No se pudo abrir el permiso. Vuelve al mando y reintenta.",Toast.LENGTH_LONG).show();
         }
     }
     private void setGuestPermission(boolean allow){
@@ -993,12 +993,12 @@ public final class RemoteControlActivity extends FragmentActivity {
         }
     }
     private void seek(int delta){
-        if(lastState==null){Toast.makeText(this,"Esperando conexión",Toast.LENGTH_SHORT).show();return;}
+        if(lastState==null){CinemaNotice.makeText(this,"Esperando conexión",Toast.LENGTH_SHORT).show();return;}
         action("control","seek",Math.max(0,lastState.optDouble("position",0)+delta),"");
     }
     private void action(String route,String verb,double position,String id){
         if(lastState==null||cookie.isEmpty()){
-            Toast.makeText(this,"Conecta primero el mando",Toast.LENGTH_SHORT).show();return;
+            CinemaNotice.makeText(this,"Conecta primero el mando",Toast.LENGTH_SHORT).show();return;
         }
         if("play".equals(verb)&&lastState.optBoolean("ended",false))verb="replay";
         final String operation=verb;
@@ -1019,7 +1019,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     private void handoff(String id){
         if(lastState==null||lastState.optBoolean("ended",false)){
-            Toast.makeText(this,"La película ha finalizado. Pulsa Repetir para comenzar.",Toast.LENGTH_LONG).show();
+            CinemaNotice.makeText(this,"La película ha finalizado. Pulsa Repetir para comenzar.",Toast.LENGTH_LONG).show();
             return;
         }
         final boolean wasPaused=!lastState.optBoolean("playing",false);

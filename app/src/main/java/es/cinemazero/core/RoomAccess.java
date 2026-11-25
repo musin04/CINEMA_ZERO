@@ -4,7 +4,6 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -79,7 +78,8 @@ public final class RoomAccess {
         if(failures!=null&&failures.count>=6)throw new SecurityException("Demasiados intentos");
         if(!equalConstantTime(pin,candidate)){
             if(failures==null){
-                if(failedByAddress.size()>=64)failedByAddress.clear();
+                // Saturation must never forgive failures already accumulated by another address.
+                if(failedByAddress.size()>=64)throw new SecurityException("Demasiados intentos");
                 failures=new Failures(now);failedByAddress.put(address,failures);
             }
             failures.count++;
@@ -99,15 +99,16 @@ public final class RoomAccess {
     }
     private String sessionToken(String rawCookie){
         if(rawCookie==null||rawCookie.length()>2048)return null;
+        String token=null;
         for(String part:rawCookie.split(";")){
             String value=part.trim();
             if(value.startsWith("cz_session=")){
-                String token=value.substring("cz_session=".length());
-                Long expiry=sessions.get(token);
-                if(expiry!=null&&expiry>elapsedMillis.getAsLong())return token;
+                if(token!=null)return null; // ambiguous cookies are never authenticated
+                token=value.substring("cz_session=".length());
             }
         }
-        return null;
+        Long expiry=token==null?null:sessions.get(token);
+        return expiry!=null&&expiry>elapsedMillis.getAsLong()?token:null;
     }
     /** A guest cannot impersonate another participant ID using a different PIN session. */
     public synchronized void bindPresence(String rawCookie,String client){
@@ -193,22 +194,16 @@ public final class RoomAccess {
         return token;
     }
     public synchronized boolean hasParticipant(String id){
+        prune(elapsedMillis.getAsLong());
         return participantSessions.containsKey(id);
     }
     public synchronized boolean authenticated(String rawCookie){
         if(rawCookie==null||rawCookie.length()>2048)return false;
         long now=elapsedMillis.getAsLong();prune(now);
-        for(String part:rawCookie.split(";")){
-            String value=part.trim();
-            if(value.startsWith("cz_session=")){
-                String id=value.substring("cz_session=".length());
-                Long expires=sessions.get(id);
-                if(expires==null||expires<=now)return false;
-                sessions.put(id,now+TTL);
-                return true;
-            }
-        }
-        return false;
+        String id=sessionToken(rawCookie);
+        if(id==null)return false;
+        sessions.put(id,now+TTL);
+        return true;
     }
     public boolean isOwner(String candidate){
         return equalConstantTime(ownerSecret,candidate);

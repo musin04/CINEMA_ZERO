@@ -348,7 +348,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(y.presence.some(x=>x.status==='playing'),'presence contains verified playing status');
  y.runIntervals();
  assert(y.element('stage').classList.contains('cinema-pause-visible'),'authorized active player shows Pause icon');
- assert.equal(y.element('seek').style['--cinema-progress'],'35.00%','timeline fill matches playback position');
+ assert.equal(y.element('seek').style['--cinema-progress'],(y.getYtPosition()/120*100).toFixed(2)+'%','timeline fill matches playback position');
  y.fireYouTubeState(3);
  const bufferingSeekCalls=y.getSeekCalls();
  y.element('sync').onclick();

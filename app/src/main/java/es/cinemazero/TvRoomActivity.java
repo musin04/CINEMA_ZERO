@@ -58,7 +58,7 @@ public final class TvRoomActivity extends Activity {
     private ScrollView menuPane;
     private FrameLayout screen;
     private LinearLayout receiverRoot;
-    private boolean webLiveFullscreen;
+    private boolean webLiveFullscreen,phoneWebWorkspace;
     private ViewGroup.LayoutParams previousReceiverLayout;
     private int previousMenuVisibility,previousSystemUi,previousBarsBehavior;
     private boolean previousStatusBarVisible=true,previousNavigationBarVisible=true;
@@ -193,7 +193,7 @@ public final class TvRoomActivity extends Activity {
         webReceiverButton=button("◉ Ver LIVE SHARE / YouTube");
         add(sidebar,webReceiverButton,7);
         webReceiverButton.setOnClickListener(v->{
-            if(webReceiverActive&&!liveReceiverChosen&&!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
+            if(webReceiverActive&&!liveReceiverChosen&&!webMovieOptOut&&!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
                 webMovieOptOut=true;
                 leaveWebReceiver();activeSource=-1;pollRoom(true);
             }else if(webReceiverActive&&liveReceiverChosen){
@@ -264,6 +264,10 @@ public final class TvRoomActivity extends Activity {
         menuPane.setLayoutParams(normalMenu);
         if(wide)screen.bringToFront();else menuPane.bringToFront();
         int[] padding={dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12)};
+        if(phoneWebWorkspace){
+            normalScreen=wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1);
+            padding=new int[]{0,0,0,0};
+        }
         if(webLiveFullscreen){
             previousReceiverLayout=normalScreen;previousReceiverPadding=padding;
             screen.setLayoutParams(wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
@@ -273,7 +277,24 @@ public final class TvRoomActivity extends Activity {
         }
         receiverRoot.requestLayout();
     }
+    private void setPhoneWebWorkspace(boolean enabled){
+        if(receiverRoot==null||screen==null||getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK))return;
+        if(webLiveFullscreen)setWebLiveFullscreen(false);
+        phoneWebWorkspace=enabled;
+        menuPane.setVisibility(enabled?View.GONE:View.VISIBLE);
+        screen.setClipToOutline(!enabled);
+        LinearLayout.LayoutParams params=wide?new LinearLayout.LayoutParams(0,-1,1):
+            enabled?new LinearLayout.LayoutParams(-1,0,1):new LinearLayout.LayoutParams(-1,dp(265));
+        if(!wide&&!enabled)params.bottomMargin=dp(12);
+        screen.setLayoutParams(params);
+        if(enabled)receiverRoot.setPadding(0,0,0,0);
+        else receiverRoot.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
+        receiverRoot.requestLayout();
+    }
     private void toggleFullscreen(){
+        if(webReceiverActive&&!getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
+            setPhoneWebWorkspace(!phoneWebWorkspace);return;
+        }
         fullscreen=!fullscreen;
         // On TV, hide the sidebar and expand picture; use Back to restore it.
         View menu=menuPane;
@@ -291,6 +312,7 @@ public final class TvRoomActivity extends Activity {
             if(webReceiver!=null)webReceiver.evaluateJavascript("if(typeof exitCinema==='function')exitCinema();if(typeof liveExitFullscreen==='function')liveExitFullscreen();",null);
             setWebLiveFullscreen(false);return;
         }
+        if(phoneWebWorkspace){setPhoneWebWorkspace(false);return;}
         if(fullscreen){toggleFullscreen();return;}
         super.onBackPressed();
     }
@@ -665,7 +687,7 @@ public final class TvRoomActivity extends Activity {
             if(previousReceiverPadding!=null)receiverRoot.setPadding(previousReceiverPadding[0],
                 previousReceiverPadding[1],previousReceiverPadding[2],previousReceiverPadding[3]);
             menuPane.setVisibility(previousMenuVisibility);
-            screen.setClipToOutline(true);
+            screen.setClipToOutline(!phoneWebWorkspace);
             decor.setSystemUiVisibility(previousSystemUi);
             if(Build.VERSION.SDK_INT>=30){
                 WindowInsetsController controller=getWindow().getInsetsController();
@@ -740,6 +762,7 @@ public final class TvRoomActivity extends Activity {
         videoOverlay.setVisibility(View.GONE);
         webReceiver.setVisibility(View.VISIBLE);
         webReceiverActive=true;
+        setPhoneWebWorkspace(true);
         webReceiverButton.setText(liveReceiverChosen?"◀ Volver a Media3":"◀ Usar reproductor Media3");
         // Permit muted screen-share frames to appear without a TV remote click;
         // do not allow automatic playback for ordinary films or YouTube.
@@ -752,6 +775,7 @@ public final class TvRoomActivity extends Activity {
 
     private void leaveWebReceiver(){
         setWebLiveFullscreen(false);
+        if(phoneWebWorkspace)setPhoneWebWorkspace(false);
         if(!webReceiverActive)return;
         webReceiverActive=false;
         if(webReceiver!=null){

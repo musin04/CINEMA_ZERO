@@ -22,6 +22,12 @@ const geometry=function(kind){
  const separate=(a,b)=>{const x=rect(a),y=rect(b);return x.right<=y.left+1||y.right<=x.left+1||x.bottom<=y.top+1||y.bottom<=x.top+1;};
  const visible=x=>x&&root.contains(x)&&!x.hidden&&getComputedStyle(x).display!=='none'&&rect(x).width>0;
  const controls=()=>{for(const x of [chatButton,p('Settings'),p('Pause'),p('Mute'),p('Exit')]){check(within(x,picture),x.id+' inside picture');check(rect(x).width>=43&&rect(x).height>=43,x.id+' touch target');}};
+ const mode=local?'live-expanded':'theater';
+ root.classList.remove(mode);
+ check(getComputedStyle(p('Top')).display==='flex','reference toolbar is visible in ordinary LIVE view');
+ check(getComputedStyle(p('Pause')).display!=='none','custom playback controls visible outside fullscreen');
+ check(!video.controls,'native controls never replace Imperial controls');
+ root.classList.add(mode);
  check(within(picture,root),'picture in surface');check(!video.controls,'native video controls suppressed');controls();
  const original=video;
  chatButton.click();

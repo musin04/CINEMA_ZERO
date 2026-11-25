@@ -57,6 +57,11 @@ public final class TvRoomActivity extends Activity {
     private LinearLayout roomList,sidebar,videoOverlay;
     private ScrollView menuPane;
     private FrameLayout screen;
+    private LinearLayout receiverRoot;
+    private boolean webLiveFullscreen;
+    private ViewGroup.LayoutParams previousReceiverLayout;
+    private int previousMenuVisibility,previousSystemUi;
+    private int[] previousReceiverPadding;
     private PlayerView playerView;
     private Button connectButton,playButton,pauseButton,fullButton,webReceiverButton;
     private WebView webReceiver;
@@ -134,7 +139,7 @@ public final class TvRoomActivity extends Activity {
         }
     }
     private void buildLayout(){
-        LinearLayout outer=new LinearLayout(this);
+        LinearLayout outer=new LinearLayout(this);receiverRoot=outer;
         outer.setBackgroundColor(0xff090912);
         outer.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         outer.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
@@ -254,6 +259,10 @@ public final class TvRoomActivity extends Activity {
         }
     }
     @Override public void onBackPressed(){
+        if(webLiveFullscreen){
+            if(webReceiver!=null)webReceiver.evaluateJavascript("if(typeof liveExitFullscreen==='function')liveExitFullscreen();",null);
+            setWebLiveFullscreen(false);return;
+        }
         if(fullscreen){toggleFullscreen();return;}
         super.onBackPressed();
     }
@@ -568,6 +577,50 @@ public final class TvRoomActivity extends Activity {
      * media, bypass protected content, or claim native Media3/WebRTC decoding.
      * The PIN is only in a URL fragment and is stripped by watch.html on load.
      */
+    // Layout-only bridge. No credentials, device APIs, playback commands or
+    // navigation are exposed to web content. Only an active LIVE receiver can
+    // expand its own viewport; leaving LIVE restores the previous native shell.
+    private final class LiveViewportBridge {
+        @android.webkit.JavascriptInterface public void fullscreen(boolean enabled){
+            ui.post(()->{
+                if(isFinishing()||isDestroyed()||webReceiver==null)return;
+                if(enabled){
+                    if(!webReceiverActive||!liveReceiverChosen||endpoint==null)return;
+                    String url=webReceiver.getUrl();
+                    if(url==null||!url.split("[?#]",2)[0].equals(endpoint.roomUrl()))return;
+                }
+                setWebLiveFullscreen(enabled);
+            });
+        }
+    }
+    private void setWebLiveFullscreen(boolean enabled){
+        if(webLiveFullscreen==enabled||receiverRoot==null||screen==null)return;
+        webLiveFullscreen=enabled;
+        View decor=getWindow().getDecorView();
+        if(enabled){
+            previousReceiverLayout=screen.getLayoutParams();
+            previousMenuVisibility=menuPane.getVisibility();
+            previousSystemUi=decor.getSystemUiVisibility();
+            previousReceiverPadding=new int[]{receiverRoot.getPaddingLeft(),receiverRoot.getPaddingTop(),
+                receiverRoot.getPaddingRight(),receiverRoot.getPaddingBottom()};
+            receiverRoot.setPadding(0,0,0,0);
+            menuPane.setVisibility(View.GONE);
+            screen.setClipToOutline(false);
+            screen.setLayoutParams(wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
+            decor.setSystemUiVisibility(previousSystemUi|View.SYSTEM_UI_FLAG_FULLSCREEN|
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }else{
+            if(previousReceiverLayout!=null)screen.setLayoutParams(previousReceiverLayout);
+            if(previousReceiverPadding!=null)receiverRoot.setPadding(previousReceiverPadding[0],
+                previousReceiverPadding[1],previousReceiverPadding[2],previousReceiverPadding[3]);
+            menuPane.setVisibility(previousMenuVisibility);
+            screen.setClipToOutline(true);
+            decor.setSystemUiVisibility(previousSystemUi);
+            previousReceiverLayout=null;previousReceiverPadding=null;
+        }
+        screen.requestLayout();
+    }
     private void openWebReceiver(){
         if(endpoint==null||cookie==null){
             message("Primero entra en la sala mediante el PIN.");return;
@@ -579,6 +632,7 @@ public final class TvRoomActivity extends Activity {
         if(webReceiver==null){
             webReceiver=new WebView(this);
             webReceiver.setBackgroundColor(Color.BLACK);
+            webReceiver.addJavascriptInterface(new LiveViewportBridge(),"CinemaLiveViewport");
             webReceiver.setFocusable(true);
             webReceiver.setFocusableInTouchMode(true);
             WebSettings settings=webReceiver.getSettings();
@@ -602,7 +656,7 @@ public final class TvRoomActivity extends Activity {
                 @Override public void onPageFinished(WebView view,String url){
                     if(webReceiverActive&&endpoint!=null&&url.startsWith(endpoint.roomUrl())){
                         // Use the existing ten-foot focus style and D-pad navigation.
-                        view.evaluateJavascript("if(typeof setTvMode==='function')setTvMode(true);",null);
+                        if(wide)view.evaluateJavascript("if(typeof setTvMode==='function')setTvMode(true);",null);
                     }
                 }
                 @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
@@ -637,6 +691,7 @@ public final class TvRoomActivity extends Activity {
     }
 
     private void leaveWebReceiver(){
+        setWebLiveFullscreen(false);
         if(!webReceiverActive)return;
         webReceiverActive=false;
         if(webReceiver!=null){
@@ -788,6 +843,7 @@ public final class TvRoomActivity extends Activity {
         if(webReceiver!=null){
             leaveWebReceiver();
             screen.removeView(webReceiver);
+            webReceiver.removeJavascriptInterface("CinemaLiveViewport");
             webReceiver.destroy();
             webReceiver=null;
         }

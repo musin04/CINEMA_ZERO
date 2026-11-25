@@ -458,12 +458,12 @@ public final class MainActivity extends Activity {
             int bright=state==3?0xffFF9EAF:0xffF0B9FF;
             int middle=state==3?0xffC04A71:0xffB25BFA;
             paint.setStyle(android.graphics.Paint.Style.FILL);
-            paint.setShader(new android.graphics.RadialGradient(0,0,84,
+            paint.setShader(new android.graphics.RadialGradient(0,0,73,
                 new int[]{0x884A236C,0x553F2263,0x2C4E286F,0x003F2263},
                 new float[]{0f,.5f,.82f,1f},android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawCircle(0,0,84,paint);
+            canvas.drawCircle(0,0,73,paint);
             paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.STROKE);
-            paint.setColor(0x424F2B70);paint.setStrokeWidth(.8f);canvas.drawCircle(0,0,82,paint);
+            paint.setColor(0x424F2B70);paint.setStrokeWidth(.8f);canvas.drawCircle(0,0,72,paint);
             paint.setStyle(android.graphics.Paint.Style.FILL);
             paint.setShader(new android.graphics.RadialGradient(0,0,66,
                 new int[]{0x004B286B,0x0A7B34D3,0xB29F40FF,0x4C8C32E7,0x004C246B},
@@ -2673,7 +2673,7 @@ public final class MainActivity extends Activity {
         boolean roomActive="EMITIENDO".equals(status)&&ShareService.isRoomServing(token);
         boolean interrupted="EMITIENDO".equals(status)&&!roomActive;
         live=roomActive&&live;
-        boolean servicePreparing=ShareService.isPreparingRoom()||status.startsWith("Preparando sala");
+        boolean servicePreparing=ShareService.isPreparingRoom();
         boolean startPending=inviteStartRequestedAt>0&&SystemClock.elapsedRealtime()-inviteStartRequestedAt<2500L;
         if(roomActive||servicePreparing||status.startsWith("ERROR"))inviteStartRequestedAt=0;
         boolean preparing=!roomActive&&(servicePreparing||interrupted||startPending&&!status.startsWith("ERROR"));

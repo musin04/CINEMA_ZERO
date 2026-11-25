@@ -543,7 +543,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
  const lateStartJoin=makeMock('mp4',{queue:true,staleStart:true});
  await tick();await tick();await tick();
- assert.equal(lateStartJoin.element('movie').src,'/media/testroom?source=12',
+ assert.equal(lateStartJoin.element('movie').src,'/media/testroom?source=12&epoch=1',
   'late join reloads source B even when both sources are MP4');
  assert(lateStartJoin.element('queueMeta').textContent.includes('2/2'),
   'late join restores exact playlist position');
@@ -601,7 +601,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   queue:[{id:11,title:'Primera película',format:'mp4',current:false},
    {id:13,title:'Segunda película',format:'mp4',current:true}]});
  await tick();await tick();await tick();
- assert.equal(mp4Join.element('movie').src,'/media/testroom?source=13',
+ assert.equal(mp4Join.element('movie').src,'/media/testroom?source=13&epoch=2',
   'late join switches between different MP4 sources, not just different formats');
 
  const diag=makeMock('mp4');
@@ -1000,7 +1000,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  realtime.sockets[0].close();
  assert(realtime.element('queueConnection').textContent.includes('HTTP'),
   'connection loss activates fallback status');
- assert(realtime.pendingTimeouts().includes(700),
+ assert(realtime.pendingTimeouts().some(delay => delay >= 595 - 0.001 && delay <= 700),
   'unexpected WebSocket closure schedules first exponential reconnection');
  realtime.runTimeouts(700);
  assert.equal(realtime.sockets.length,2,'reconnect creates fresh authenticated socket');

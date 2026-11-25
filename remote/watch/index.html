@@ -375,6 +375,27 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
 }
 @media(min-width:850px){#remoteStream.chat-open #remoteChatFeed{max-height:58dvh}}
 
+
+/* The remote chat uses the visible viewport as a fixed watch surface. */
+body:has(#remoteStream.chat-open){overflow:hidden!important}
+#remoteStream.chat-open{position:fixed!important;inset:var(--chat-top,0px) 0 auto!important;height:var(--chat-height,100dvh);width:100%;max-width:none!important;box-sizing:border-box;z-index:1000;overflow:hidden;background:#09060c;padding:5px;gap:5px!important;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,42%) minmax(0,1fr);align-items:stretch}
+#remoteStream.chat-open>.stage:not(:fullscreen):not(.theater){position:relative!important;inset:auto!important;width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important}
+#remoteStream.chat-open #remotePicture{height:100%!important;min-height:0!important;width:100%!important;aspect-ratio:auto!important}
+#remoteStream.chat-open #video{width:100%;height:100%;object-fit:contain}
+#remoteStream.chat-open #remoteChat:not([hidden]),.stage.chat-immersive>#remoteChat:not([hidden]){display:flex;flex-direction:column;min-height:0!important;height:100%;max-height:none!important;overflow:hidden!important;box-sizing:border-box}
+#remoteStream #remoteChat .control-heading,#remoteStream #remoteChatForm,#remoteStream #remoteChat .ip-reactions,#remoteStream #remoteChatStatus{flex:none}
+#remoteStream #remoteChatFeed{flex:1 1 0;min-height:0!important;max-height:none!important;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;touch-action:pan-y}
+#remoteStream #remoteChatForm{order:3;position:static!important;margin-top:4px;padding:0}
+#remoteStream #remoteChat .ip-reactions{order:1}
+#remoteStream #remoteChatStatus{order:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#remoteStream #remoteChatText,#remoteStream #remoteChatSend{min-height:44px!important}
+.stage:is(:fullscreen,.theater).chat-immersive{height:var(--chat-height,100dvh)!important;max-height:var(--chat-height,100dvh)!important;overflow:hidden!important;grid-template-rows:minmax(0,42%) minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.stage.chat-immersive>#remoteChat{grid-area:2/1}
+html[data-stream-axis=wide] #remoteStream.chat-open,html[data-stream-axis=wide] .stage:is(:fullscreen,.theater).chat-immersive{grid-template-columns:minmax(0,1fr) minmax(180px,32%)!important;grid-template-rows:minmax(0,1fr)!important}
+html[data-stream-axis=wide] .stage.chat-immersive>#remoteChat{grid-area:1/2}
+@media(orientation:landscape) and (min-width:481px){html:not([data-stream-axis]) .stage:is(:fullscreen,.theater).chat-immersive{grid-template-columns:minmax(0,1fr) minmax(180px,32%);grid-template-rows:minmax(0,1fr)}html:not([data-stream-axis]) .stage.chat-immersive>#remoteChat{grid-area:1/2}}
+@media(max-height:380px){#remoteStream #remoteChat .ip-reactions,#remoteStream #remoteChatStatus{display:none!important}}
+
 </style>
 </head>
 <body>

@@ -387,6 +387,9 @@ public final class RoomHttpServer implements AutoCloseable {
                     String json;
                     synchronized(liveLock){
                     if(closed)throw new IllegalStateException("Servidor cerrado");
+                    if(!room.access.authenticated(headers.get("cookie"))){
+                        respondText(output,401,"Unauthorized","Sesión expirada");return;
+                    }
                     bridge=liveSession;
                     if("poll".equals(query.get("op"))){
                         if(!validLiveId(query.get("id"))){
@@ -399,6 +402,11 @@ public final class RoomHttpServer implements AutoCloseable {
                         }
                         json=bridge==null?"{\"active\":false}":bridge.poll(query.get("id"));
                     }else json=bridge==null?"{\"active\":false,\"audio\":\"off\"}":liveStatusBackoff.read(bridge);
+                    }
+                    // A native call can outlive the credential used to enter it.
+                    // Do not return its result to an expired or revoked session.
+                    if(!room.access.authenticated(headers.get("cookie"))){
+                        respondText(output,401,"Unauthorized","Sesión expirada");return;
                     }
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         json.getBytes(StandardCharsets.UTF_8),head);
@@ -693,6 +701,10 @@ public final class RoomHttpServer implements AutoCloseable {
                     boolean cast=q.containsKey("castRevision")||q.containsKey("castSource")||
                                  q.containsKey("castEpoch");
                     SharedRoom.Snapshot result;
+                    synchronized(room){
+                    if(!room.access.authenticated(headers.get("cookie"))){
+                        respondText(output,401,"Unauthorized","Sesión expirada");return;
+                    }
                     if(cast){
                         if(!owner){respondText(output,403,"Forbidden","Solo anfitrión controla Cast");return;}
                         if(!q.containsKey("castRevision")||!q.containsKey("castSource")||
@@ -708,6 +720,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         }
                     }else result=room.authorizedCommand(owner,headers.get("cookie"),
                         q.get("action"),t,expected,q.get("commandId"));
+                    }
                     respondBytes(output, 200, "OK", "application/json; charset=utf-8", result.toJson().getBytes(StandardCharsets.UTF_8), false);
                 } catch (SecurityException denied) {
                     respondText(output, 403, "Forbidden", "Control no autorizado");

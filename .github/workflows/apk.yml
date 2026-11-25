@@ -29,43 +29,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: JVM integration tests (no SDK required)
-        run: |
-          mkdir -p .test-classes
-          javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/*.java
-          java -ea -cp .test-classes PlaybackControlPolicyTest
-          java -ea -cp .test-classes ConnectionRecoveryTest
-          java -ea -cp .test-classes RoomHttpServerSmokeTest
-          java -ea -cp .test-classes RoomRecoveryTest
-          java -ea -cp .test-classes RoomCheckpointTest
-          java -ea -cp .test-classes ResourceBudgetTest
-          java -ea -cp .test-classes RoomDiagnosticsTest
-          java -ea -cp .test-classes RoomAdversarialTest
-          java -ea -cp .test-classes RoomRecoveryPolicyTest
-          java -ea -cp .test-classes OwnerControlRouteTest
-          java -ea -cp .test-classes HlsRelayTest
-          java -ea -cp .test-classes YouTubeSourceTest
-          java -ea -cp .test-classes FormatSupportTest
-          java -ea -cp .test-classes SubtitleCuesTest
-          java -ea -cp .test-classes RoomAccessTest
-          java -ea -cp .test-classes RoomQueueTest
-          java -ea -cp .test-classes RoomWebSocketTest
-          java -ea -cp .test-classes RoomSocialTest
-          java -ea -cp .test-classes RoomPresenceTest
-          java -ea -cp .test-classes RoomSocialHttpTest
-          java -ea -cp .test-classes LiveSignalingHttpTest
-          java -ea -cp .test-classes TvRoomLinkTest
-          java -ea -cp .test-classes DashRelayTest
-          java -ea -cp .test-classes DashHttpTest
-          java -ea -cp .test-classes KickGuestTest
-          java -ea -cp .test-classes NexusSyncTest
-          java -ea -cp .test-classes EcosystemHandoffTest
-          java -ea -cp .test-classes CastTicketsTest
-          java -ea -cp .test-classes CastHttpTest
-          java -ea -cp .test-classes CastReceiverEventsTest
-          java -ea -cp .test-classes CastReceiverControlTest
-          java -ea -cp .test-classes CastManifestUrlsTest
-          java -ea -cp .test-classes CastAdaptiveHttpTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
@@ -80,75 +43,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify quality contract inventory
-        run: node quality/verify.cjs --audit
-      - name: Validate player JavaScript syntax
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          markup = Path('app/src/main/assets/watch.html').read_text(encoding='utf8')
-          embedded = re.findall(r'<script>(.*?)</script>', markup, re.S)
-          assert len(embedded) == 1, 'Expected one inline player script'
-          Path('/tmp/cinema-player.js').write_text(embedded[0],encoding='utf8')
-          PY
-          node --check /tmp/cinema-player.js
-      - name: Check TV and guest playback permission regressions
-        run: |
-          node tests/playback-controls-contract.test.cjs
-          node tests/formal-room-model.test.cjs
-          node tests/room-differential.test.cjs
-          node tests/adversarial-schedule-model.test.cjs
-          node tests/room-convergence.test.cjs
-          node tests/adaptive-resource-policy.test.cjs
-      - name: Check ONE TAP UI and automatic recovery safeguards
-        run: node tests/one-tap-contract.test.cjs
-      - name: Audit AURA premium design and retained functional controls
-        run: node tests/aura-ui-contract.test.cjs
-      - name: Verify LIVE receiver visibility and cross-device security regressions
-        run: node tests/live-receiver-contract.test.cjs
-
-      - name: Forensic LIVE lifecycle, refresh and full-display contracts
-        run: node tests/live-lifecycle-contract.test.cjs
-      - name: Validate LAN room recovery and stale link guards
-        run: node tests/room-resilience-contract.test.cjs
-      - name: Guard Android owner remote from Cast startup crashes
-        run: node tests/owner-remote-crash-contract.test.cjs
-      - name: Verify native owner loopback and repeated room navigation
-        run: node tests/owner-control-loopback-contract.test.cjs
-      - name: Forensic native teardown and background-thread lifecycle regression
-        run: node tests/forensic-lifecycle-contract.test.cjs
-      - name: Guard early Android crashes and late service restarts
-        run: node tests/startup-guard-contract.test.cjs
-      - name: Preserve task and LIVE across app background and tab reload
-        run: |
-          node tests/background-resume-contract.test.cjs
-          node tests/deep-lifecycle-contract.test.cjs
-      - name: Verify beginner-first onboarding and live recovery
-        run: node tests/beginner-flow-contract.test.cjs
-      - name: Validate APK distribution and size safeguards
-        run: node tests/apk-distribution.test.cjs
-      - name: Run simulated player behavior tests
-        run: node tests/player-ui.test.cjs
-
-      - name: Verify actual Chromium responsive player geometry
-        run: node tests/player-responsive.test.cjs
-      - name: Verify multi-device TV + tablet contracts
-        run: node tests/multidevice-contract.test.cjs
-      - name: Audit task-first navigation, Sala Viva and preserve previous controls
-        run: node tests/navigation-ui.test.cjs
-      - name: Exercise encrypted LIVE PCM browser decoder
-        run: node tests/internal-audio.test.cjs
-      - name: Verify inter-network signaling and TURN time-limited credentials
-        shell: bash
-        run: |
-          node --check remote/server.mjs
-          node --check remote/watch/viewer.js
-          node remote/test/integration.test.mjs
-          node remote/test/cloudflare.test.mjs
-          node remote/test/viewer.test.mjs
-          node remote/test/viewer-resilience.test.mjs
+      - name: Run shared quality contracts
+        run: node quality/verify.cjs --candidate
       - name: Validate optional VPS Docker deployment syntax
         shell: bash
         run: |

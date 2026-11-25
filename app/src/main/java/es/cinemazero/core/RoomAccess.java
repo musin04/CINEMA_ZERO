@@ -16,6 +16,7 @@ public final class RoomAccess {
     private final Map<String,String> participantSessions=new HashMap<>();
     private final Map<String,String> sessionAddresses=new HashMap<>();
     private final Map<String,Long> blockedAddresses=new HashMap<>();
+    private long blockedOverflowUntil=Long.MIN_VALUE;
     private final Map<String,java.util.LinkedHashSet<String>> livePeers=new HashMap<>();
     private final Map<String,Failures> failedByAddress=new HashMap<>();
     private final java.util.function.LongSupplier elapsedMillis;
@@ -78,6 +79,7 @@ public final class RoomAccess {
         if(failures!=null&&failures.count>=6)throw new SecurityException("Demasiados intentos");
         String existing=sessionToken(existingCookie);
         boolean known=existing!=null&&address.equals(sessionAddresses.get(existing));
+        if(now<blockedOverflowUntil&&!known)throw new SecurityException("Invitado expulsado temporalmente");
         // Fail closed for untracked addresses while the bounded throttle is full.
         // Already authenticated clients can still renew their own session.
         if(failures==null&&failedByAddress.size()>=64&&!known)
@@ -172,13 +174,15 @@ public final class RoomAccess {
     }
     /** Invalidate a participant's current PIN cookie and every LIVE peer bound to it. */
     public synchronized java.util.Set<String> revokeParticipant(String client){
+        long now=elapsedMillis.getAsLong();prune(now);
         String token=participantSessions.remove(client);
         if(token==null)return java.util.Collections.emptySet();
         sessions.remove(token);
         String address=sessionAddresses.remove(token);
         if(address!=null){
-            if(blockedAddresses.size()>=64)blockedAddresses.clear();
-            blockedAddresses.put(address,elapsedMillis.getAsLong()+10*60*1000L);
+            long until=now+10*60*1000L;
+            if(blockedAddresses.size()<64||blockedAddresses.containsKey(address))blockedAddresses.put(address,until);
+            else blockedOverflowUntil=Math.max(blockedOverflowUntil,until);
         }
         participantSessions.values().removeIf(value->token.equals(value));
         java.util.Set<String> peers=livePeers.remove(token);

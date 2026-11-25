@@ -14,6 +14,7 @@ import android.hardware.display.DisplayManager;
 import android.util.Log;
 import es.cinemazero.core.LiveSession;
 import es.cinemazero.core.RoomQueue;
+import es.cinemazero.core.ResourceBudget;
 import org.webrtc.*;
 import java.util.*;
 import java.util.Base64;
@@ -40,6 +41,9 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private String internalAudioError="";
     private volatile int width,height;
     private final int fps,bitrate,maxShortEdge;
+    private final ResourceBudget budget;
+    private int targetFps,targetBitrate,budgetTier;
+    private final java.util.concurrent.atomic.AtomicBoolean budgetPending=new java.util.concurrent.atomic.AtomicBoolean();
     private final Handler resizeHandler=new Handler(Looper.getMainLooper());
     // Reconfiguring a WebRTC Surface/VirtualDisplay can block for GL work.
     // Never perform it synchronously from the Android UI/display callback.
@@ -49,6 +53,59 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             thread.setDaemon(true);
             return thread;
         });
+    private final Runnable budgetTick=new Runnable(){
+        @Override public void run(){
+            if(closed||!active)return;
+            if(budgetPending.compareAndSet(false,true)){
+                try{resizeWorker.execute(()->{
+                    try{sampleBudget();}
+                    catch(RuntimeException|LinkageError unavailable){Log.w("CinemaLive","Resource sample unavailable",unavailable);}
+                    finally{budgetPending.set(false);}
+                });}catch(java.util.concurrent.RejectedExecutionException stopped){budgetPending.set(false);}
+            }
+            if(!closed&&active)resizeHandler.postDelayed(this,5000);
+        }
+    };
+    private void sampleBudget(){
+        int thermal=-1,battery=-1;boolean powerSave=false,lowMemory=false;
+        try{
+            android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
+            if(power!=null){powerSave=power.isPowerSaveMode();if(Build.VERSION.SDK_INT>=29)thermal=power.getCurrentThermalStatus();}
+        }catch(RuntimeException ignored){}
+        try{
+            android.os.BatteryManager manager=(android.os.BatteryManager)context.getSystemService(Context.BATTERY_SERVICE);
+            if(manager!=null){int capacity=manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                if(capacity>=0&&capacity<=100)battery=capacity;}
+        }catch(RuntimeException ignored){}
+        try{
+            android.app.ActivityManager manager=(android.app.ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
+            if(manager!=null){android.app.ActivityManager.MemoryInfo info=new android.app.ActivityManager.MemoryInfo();
+                manager.getMemoryInfo(info);lowMemory=info.lowMemory;}
+        }catch(RuntimeException ignored){}
+        synchronized(this){
+            if(closed||!active)return;
+            ResourceBudget.Decision next=budget.sample(thermal,battery,powerSave,lowMemory,viewers.size());
+            budgetTier=next.tier;
+            if(targetFps!=next.fps){
+                try{videoSource.adaptOutputFormat(width,height,next.fps);targetFps=next.fps;}
+                catch(RuntimeException|LinkageError unsupported){Log.w("CinemaLive","FPS budget unavailable",unsupported);}
+            }
+            targetBitrate=next.bitrate;
+            for(Viewer viewer:viewers.values()){
+                if(viewer.appliedBitrate!=targetBitrate&&applyBitrate(viewer.videoSender,targetBitrate))
+                    viewer.appliedBitrate=targetBitrate;
+            }
+        }
+    }
+    private static boolean applyBitrate(RtpSender sender,int limit){
+        if(sender==null)return false;
+        try{
+            RtpParameters parameters=sender.getParameters();
+            if(parameters==null||parameters.encodings==null||parameters.encodings.isEmpty())return false;
+            for(RtpParameters.Encoding encoding:parameters.encodings)encoding.maxBitrateBps=limit;
+            return sender.setParameters(parameters);
+        }catch(RuntimeException|LinkageError unavailable){return false;}
+    }
     private void queueResize(int requestedWidth,int requestedHeight){
         if(closed||requestedWidth<=0||requestedHeight<=0)return;
         try{resizeWorker.execute(()->resizeCapture(requestedWidth,requestedHeight));}
@@ -89,6 +146,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private static final class Viewer {
         final String id;
         final PeerConnection peer;
+        RtpSender videoSender;int appliedBitrate;
         volatile DataChannel internalPcm;
         boolean retired;
         final ArrayDeque<IceCandidate> pending=new ArrayDeque<>();
@@ -112,6 +170,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         int[] bits={700000,1800000,3500000};
         int profile=Math.max(0,Math.min(quality,2));
         fps=rates[profile];bitrate=bits[profile];maxShortEdge=max[profile];
+        budget=new ResourceBudget(fps,bitrate);targetFps=fps;targetBitrate=bitrate;
         WindowManager wm=(WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
         Point size=new Point();
         wm.getDefaultDisplay().getRealSize(size);
@@ -136,6 +195,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         try{
             capturer.changeCaptureFormat(output[0],output[1],fps);
             width=output[0];height=output[1];
+            videoSource.adaptOutputFormat(width,height,targetFps);
         }catch(RuntimeException unsupported){
             Log.w("CinemaLive","Could not resize active screen capture",unsupported);
         }
@@ -208,6 +268,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                 }
             }
             active=true;
+            resizeHandler.post(budgetTick);
         }catch(Exception|LinkageError fail){
             close();
             throw fail;
@@ -261,7 +322,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     @Override public synchronized String statusJson(){
         evictStale();
         return "{\"active\":"+active+",\"session\":"+RoomQueue.quote(sessionId)+",\"width\":"+width+",\"height\":"+height+
-            ",\"fps\":"+fps+",\"bitrate\":"+bitrate+",\"viewers\":"+viewers.size()+
+            ",\"fps\":"+targetFps+",\"bitrate\":"+targetBitrate+",\"budgetTier\":"+budgetTier+",\"viewers\":"+viewers.size()+
             ",\"maxViewers\":"+MAX_VIEWERS+",\"audio\":"+
             RoomQueue.quote(microphone?"microphone":internalAudioReady?"internal":"off")+
             ",\"audioError\":"+RoomQueue.quote(internalAudioError)+"}";
@@ -332,11 +393,8 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         try{
         RtpSender videoSender=connection.addTrack(videoTrack,Collections.singletonList("cinema-live"));
         if(videoSender==null){leave(id);throw new IllegalStateException("Sin emisor de vídeo");}
-        RtpParameters parameters=videoSender.getParameters();
-        if(parameters!=null&&parameters.encodings!=null&&!parameters.encodings.isEmpty()){
-            parameters.encodings.get(0).maxBitrateBps=bitrate;
-            videoSender.setParameters(parameters);
-        }
+        viewer.videoSender=videoSender;
+        if(applyBitrate(videoSender,targetBitrate))viewer.appliedBitrate=targetBitrate;
         if(audioTrack!=null)connection.addTrack(audioTrack,Collections.singletonList("cinema-live"));
         // Signaling callbacks may arrive after Android stops MediaProjection,
         // after a viewer leaves, or after another offer replaces this peer.
@@ -445,6 +503,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             oldViewers=new ArrayList<>(viewers.values());
             viewers.clear();
         }
+        resizeHandler.removeCallbacks(budgetTick);
         resizeWorker.shutdownNow();
         if(displayManager!=null){
             safeNativeRelease("display listener",()->displayManager.unregisterDisplayListener(displayListener));

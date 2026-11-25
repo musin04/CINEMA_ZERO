@@ -126,12 +126,17 @@ public class RoomAccessTest {
         // Saturating the address table must not reset a locked address.
         clock.set(0);
         RoomAccess saturated=new RoomAccess(null,null,clock::get);
+        String cleanCookie="cz_session="+saturated.join(saturated.pin,"legitimate");
         for(int i=0;i<6;i++)try{saturated.join("bad","locked");}catch(SecurityException expected){}
         for(int i=0;i<100;i++)try{saturated.join("bad","noise-"+i);}catch(SecurityException expected){}
         denied=false;try{saturated.join(saturated.pin,"locked");}catch(SecurityException expected){denied=true;}
         eq(denied,"saturation never resets an existing PIN throttle");
-        String cleanCookie="cz_session="+saturated.join(saturated.pin,"legitimate");
-        eq(saturated.authenticated(cleanCookie),"valid new guest not blocked by noise");
+        eq(saturated.authenticated(cleanCookie),"existing session not blocked by noise");
+        eq(cleanCookie.equals("cz_session="+saturated.join(saturated.pin,"legitimate",cleanCookie)),"authenticated refresh survives saturation");
+        denied=false;try{saturated.join(saturated.pin,"untracked");}catch(SecurityException expected){denied=true;}
+        eq(denied,"untracked address cannot bypass saturated throttle even with correct PIN");
+        clock.set(60_000L);
+        eq(saturated.join(saturated.pin,"untracked")!=null,"new joins recover when throttle entries expire");
         for(String ambiguous:new String[]{cleanCookie+"; "+cleanCookie,
             "cz_session=invalid; "+cleanCookie,cleanCookie+"; cz_session=invalid"}){
             eq(!saturated.authenticated(ambiguous),"ambiguous credentials rejected");

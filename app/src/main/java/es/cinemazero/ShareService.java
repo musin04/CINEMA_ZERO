@@ -7,6 +7,7 @@ import android.os.*;
 import es.cinemazero.core.RoomHttpServer;
 import es.cinemazero.core.SharedRoom;
 import es.cinemazero.core.RoomRecoveryPolicy;
+import es.cinemazero.core.RoomCheckpointStore;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
@@ -240,6 +241,8 @@ public final class ShareService extends Service {
                 } else if ("url".equals(kind)) {
                     newRoom = new SharedRoom(title,null,path,previousToken,previousPin,previousOwner);
                 } else throw new IOException("Fuente de vídeo inválida");
+                // App-private, excluded from Android backup. Restore before accepting requests.
+                newRoom.attachCheckpoint(new RoomCheckpointStore(checkpointFile(newRoom.token)),recovering);
                 String template;
                 try (InputStream input = getAssets().open("watch.html")) {
                     ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -286,7 +289,8 @@ public final class ShareService extends Service {
                 synchronized (this) { roomServer=server;activeRoom=newRoom; }
                 // Store only app-private recovery data. Cookies are deliberately not persisted.
                 // Rejoining clients reauthenticate with their existing private invitation PIN.
-                getSharedPreferences("session",MODE_PRIVATE).edit()
+                String replacedToken=previous.getString("resumeToken","");
+                boolean savedResume=getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putBoolean("resumeRoom",true)
                     // A successful socket bind during an automatic recovery is
                     // NOT proof of process stability. Preserve the retry budget
@@ -302,7 +306,10 @@ public final class ShareService extends Service {
                     .putString("resumeToken",newRoom.token)
                     .putString("resumePin",newRoom.access.pin)
                     .putString("resumeOwnerSecret",newRoom.access.ownerSecret)
-                    .putLong("tvDiscoverUntil",0).apply();
+                    .putLong("tvDiscoverUntil",0).commit();
+                if(!savedResume)throw new IOException("No se pudo confirmar la recuperación de la sala");
+                if(!replacedToken.equals(newRoom.token)&&replacedToken.matches("[0-9a-f]{40}"))
+                    checkpointFile(replacedToken).delete();
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
                 demoAttachedToActiveRoom=true;
                 // ONE TAP opt-in: advertise this routing token for five minutes.
@@ -577,8 +584,14 @@ public final class ShareService extends Service {
             }catch(IOException ignored){}
         }
     }
+    private File checkpointFile(String token){
+        if(token==null||!token.matches("[0-9a-f]{40}"))throw new IllegalArgumentException("Sala inválida");
+        return new File(new File(getNoBackupFilesDir(),"room-checkpoints"),token+".bin");
+    }
     private void stopSharing() {
+        String token=getSharedPreferences("session",MODE_PRIVATE).getString("resumeToken","");
         stopEngineOnly();
+        if(token.matches("[0-9a-f]{40}"))checkpointFile(token).delete();
         getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
         state("DETENIDO", "");
         stopForeground(STOP_FOREGROUND_REMOVE);

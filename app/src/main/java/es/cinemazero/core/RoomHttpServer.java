@@ -258,7 +258,7 @@ public final class RoomHttpServer implements AutoCloseable {
             if (path.equals("/room/" + room.token) && !method.equals("POST")) {
                 // Render one atomic active source snapshot, including its unique
                 // item ID, so late-join requests never fetch a different movie.
-                RoomQueue.View view=room.queue.view();
+                RoomQueue.View view=room.queueView();
                 RoomQueue.Item active=view.source;
                 String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
                     .replace("__ROOM_TITLE__", escapeHtml(room.title))
@@ -315,7 +315,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 RoomQueue.Item source;
                 long sourceEpoch;
-                synchronized(room){source=room.currentSource();sourceEpoch=room.queue.epoch();}
+                synchronized(room){source=room.currentSource();sourceEpoch=room.queueView().epoch;}
                 if(!castTickets.valid(bearer,source.id,sourceEpoch,System.currentTimeMillis())
                     ||!Long.toString(source.id).equals(requestedSource)
                     ||!( "mp4".equals(source.format)||"webm".equals(source.format)||
@@ -566,7 +566,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 }else if("issue".equals(action)){
                     RoomQueue.Item selected;
                     long epoch;
-                    synchronized(room){selected=room.currentSource();epoch=room.queue.epoch();}
+                    synchronized(room){selected=room.currentSource();epoch=room.queueView().epoch;}
                     // Adaptive streams use a bearer on every rewritten child link.
                     // HLS encryption/DRM and unsupported DASH MPDs fail closed.
                     if(!("mp4".equals(selected.format)||"webm".equals(selected.format)||
@@ -757,7 +757,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 long epoch;
                 synchronized(room){
                     active=room.currentSource();
-                    epoch=room.queue.epoch();
+                    epoch=room.queueView().epoch;
                 }
                 if(!matchesRequestedSource(rawPath,active.id,epoch)){
                     respondText(output,410,"Gone","Este vídeo ya no es el activo");return;
@@ -773,7 +773,7 @@ public final class RoomHttpServer implements AutoCloseable {
                        (method.equals("GET")||head)) {
                 RoomQueue.Item active;
                 long epoch;
-                synchronized(room){active=room.currentSource();epoch=room.queue.epoch();}
+                synchronized(room){active=room.currentSource();epoch=room.queueView().epoch;}
                 if(!matchesRequestedSource(rawPath,active.id,epoch)){
                     respondText(output,410,"Gone","La fuente DASH ha cambiado");return;
                 }
@@ -785,7 +785,11 @@ public final class RoomHttpServer implements AutoCloseable {
                        (method.equals("GET")||head)) {
                 try{
                     String signed=rawPath.substring(("/dash/"+room.token+"/item/").length());
-                    URI segment=new DashRelay(room.token,relaySigningSecret,room.queue.epoch()).parseItem(signed);
+                    RoomQueue.View view=room.queueView();
+                    if(!"dash".equals(view.source.format)){
+                        respondText(output,410,"Gone","La fuente DASH ha cambiado");return;
+                    }
+                    URI segment=new DashRelay(room.token,relaySigningSecret,view.epoch).parseItem(signed);
                     streamRemote(output,segment.toString(),headers.get("range"),head);
                 }catch(IOException invalid){
                     respondText(output,403,"Forbidden","Segmento DASH no autorizado o incompatible");
@@ -799,7 +803,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 long epoch;
                 synchronized(room){
                     active=room.currentSource();
-                    epoch=room.queue.epoch();
+                    epoch=room.queueView().epoch;
                 }
                 if(!"hls".equals(active.format)){
                     respondText(output,410,"Gone","La fuente HLS ha cambiado");return;
@@ -817,7 +821,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         if(!"hls".equals(room.currentSource().format)){
                             respondText(output,410,"Gone","La fuente HLS ha cambiado");return;
                         }
-                        epoch=room.queue.epoch();
+                        epoch=room.queueView().epoch;
                     }
                     URI target = webHlsSigner(epoch).parseItem(signed);
                     relayHls(output, target, headers.get("range"), head,

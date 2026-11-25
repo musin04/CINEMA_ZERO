@@ -269,11 +269,11 @@ public final class RemoteControlActivity extends FragmentActivity {
         pauseButton.setVisibility(View.GONE);
         LinearLayout transport=new LinearLayout(this);
         transport.setGravity(Gravity.CENTER);
-        Button minus=button("15",false),plus=button("15",false);
+        Button minus=button("",false),plus=button("",false);
         minus.setTextSize(12);plus.setTextSize(12);
         minus.setPadding(0,0,0,0);plus.setPadding(0,0,0,0);
-        minus.setForeground(new android.graphics.drawable.InsetDrawable(getDrawable(R.drawable.cz_skip_back),dp(7)));
-        plus.setForeground(new android.graphics.drawable.InsetDrawable(getDrawable(R.drawable.cz_skip_forward),dp(7)));
+        minus.setForeground(new SkipGlyph(this,R.drawable.cz_skip_back,15));
+        plus.setForeground(new SkipGlyph(this,R.drawable.cz_skip_forward,15));
         minus.setContentDescription("Retroceder quince segundos");
         plus.setContentDescription("Avanzar quince segundos");
         minus.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44C896FF),linear(0xff312541,0xff171420,0xff4E3B61,28),null));

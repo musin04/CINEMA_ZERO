@@ -24,7 +24,7 @@ assert.match(tv,/explainGuestPermission\(\)/);
 assert.match(tv,/KEYCODE_MEDIA_PLAY/);
 assert.ok(!tv.includes('playButton.setEnabled(guestControls);'), 'Do not reintroduce disabled Play bug');
 assert.match(remote,/guestPermissionButton\.setOnClickListener\(v->toggleGuestPermission\(\)\)/);
-assert.match(remote,/new android\.app\.AlertDialog\.Builder\(this\)/);
+assert.match(remote,/new CinemaDialog\.Builder\(this\)/);
 assert.match(remote,/post\("\/api\/permissions",form\)/);
 assert.match(remote,/form\.put\("allow",allow\?"true":"false"\)/);
 assert.match(remote,/guestPermissionButton\.setEnabled\(false\)/);
@@ -41,3 +41,19 @@ assert.ok(!web.includes("el('play').disabled=!can&&!shared.playing;"),
 assert.match(policy,/if\(!authenticated\|\|!sourceAvailable\)return Action\.JOIN_FIRST/);
 assert.match(policy,/if\(!roomPlaying\)return Action\.OWNER_REQUIRED/);
 console.log('Playback controls PASS: host toggle + local TV activation + intact permissions');
+
+const popup=file('app/src/main/java/es/cinemazero/CinemaDialog.java');
+const native=file('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
+assert.match(main,/\.sourcePicker\(\)\.setTitle\("¿Qué quieres ver juntos\?"\)/);
+assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
+assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Actividad","Perfil"\}/);
+assert.match(main,/PopupMenu menu=new PopupMenu\(this,anchor\)/);
+assert.match(main,/selectedLiveQuality=modes\.getSelectedItemPosition\(\)/);
+assert.ok(!main.includes('CinemaNotice'));
+for(const [name,source,count] of [['Main',main,11],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
+ assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);
+ assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name);
+}
+assert.match(popup,/0xffB87AFF/);
+assert.match(popup,/0xff151520/);
+console.log('PASS Cinema Pro original navigation, identity and popup-only migration');

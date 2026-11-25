@@ -312,6 +312,28 @@ public final class RoomQueueTest {
                 "model retry mutant: tag-play, pause, tag-play");
             eq(retryModel.command("replay",0,-1,tag).revision==afterPause.revision,
                 "reused command ID cannot smuggle a new action");
+            // Queue operations must commit only once after a lost response.
+            SharedRoom txQueue=new SharedRoom("Queue transaction",path.toFile(),null);
+            String txId="queue_transaction_01";
+            long txRevision=txQueue.snapshot().revision;
+            rejected(()->txQueue.queueCommand("add","http://example.com/movie.mp4","Bad",0,txId),
+                "invalid source leaves receipt unused");
+            eq(txQueue.queue.size()==1&&txQueue.snapshot().revision==txRevision,
+                "failed queue transaction has no partial mutation");
+            SharedRoom.Snapshot txCommitted=txQueue.queueCommand("add","https://cdn.example.com/movie.mp4","Good",0,txId);
+            SharedRoom.Snapshot txRetried=txQueue.queueCommand("add","https://cdn.example.com/movie.mp4","Good",0,txId);
+            eq(txQueue.queue.size()==2&&txRetried.revision==txCommitted.revision,
+                "same transaction cannot add duplicate entries");
+            rejected(()->txQueue.queueCommand("next",null,null,0,txId),
+                "receipt cannot be reused for a different operation");
+            eq(txQueue.snapshot().revision==txCommitted.revision,"conflicting receipt leaves queue unchanged");
+            String txNext="queue_transaction_02";
+            SharedRoom.Snapshot txMoved=txQueue.queueCommand("next",null,null,0,txNext);
+            txQueue.queueCommand("previous",null,null,0);
+            long txAfterBack=txQueue.snapshot().revision;
+            eq(txQueue.queueCommand("next",null,null,0,txNext).revision==txAfterBack&&txQueue.queue.index()==0,
+                "late retry must not redo navigation after a later command");
+            eq(txMoved.sourceEpoch==2,"initial transaction advanced exactly one source");
             System.out.println("PASS RoomQueueTest: "+checks+" checks");
         }finally{Files.deleteIfExists(path);}
     }

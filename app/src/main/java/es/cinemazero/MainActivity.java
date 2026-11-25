@@ -805,10 +805,10 @@ public final class MainActivity extends Activity {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setGravity(Gravity.CENTER);
         row.setPadding(dp(3),dp(9),dp(3),dp(8));
-        row.setMinimumHeight(dp(84));
+        row.setMinimumHeight(dp(82));
         row.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x44C896FF),
-            gradient(new int[]{CZ_RAISED,CZ_SURFACE},13,CZ_BORDER_SOFT),null));
+            gradient(new int[]{0xff222031,0xff15151F},13,0xff40314F),null));
         ImageView image=new ImageView(this);image.setImageResource(icon);
         image.setImageTintList(android.content.res.ColorStateList.valueOf(CZ_ACCENT));
         row.addView(image,new LinearLayout.LayoutParams(dp(26),dp(26)));
@@ -959,7 +959,7 @@ public final class MainActivity extends Activity {
         // Brand chrome: violet play mark + wordmark + compact crown/menu.
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(18),dp(9),dp(12),dp(8));
+        header.setPadding(dp(18),dp(8),dp(12),dp(5));
         header.setBackgroundColor(CZ_BG);
         ImageView brandMark=new ImageView(this);
         brandMark.setImageResource(R.drawable.cz_pro_mark);
@@ -999,26 +999,47 @@ public final class MainActivity extends Activity {
         scenery.setScaleType(ImageView.ScaleType.CENTER_CROP);
         scenery.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         int heroHeight=Math.min(240,Math.max(130,(getResources().getConfiguration().screenWidthDp-32)/2));
-        feature.addView(scenery,new LinearLayout.LayoutParams(-1,dp(heroHeight)));
-        TextView heroTitle=headline("El cine, mejor juntos.",30);
+        FrameLayout hero=new FrameLayout(this);
+        hero.setClipToOutline(true);hero.setBackground(rounded(CZ_BG,0,14));
+        hero.addView(scenery,new FrameLayout.LayoutParams(-1,-1));
+        View fade=new View(this);
+        fade.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x00090912,0x16090912,0xdd090912,0xff090912}));
+        hero.addView(fade,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout heroCopy=new LinearLayout(this);
+        heroCopy.setOrientation(LinearLayout.VERTICAL);heroCopy.setPadding(dp(4),0,dp(4),dp(6));
+        FrameLayout.LayoutParams heroCopyParams=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
+        hero.addView(heroCopy,heroCopyParams);
+        int copyHeight=Math.max(heroHeight+64,Math.min(340,(getResources().getConfiguration().screenWidthDp-32)*3/4));
+        feature.addView(hero,new LinearLayout.LayoutParams(-1,dp(copyHeight)));
+        TextView heroTitle=headline("Bienvenido a\nCinema Pro",30);
+        android.text.SpannableString heroWordmark=new android.text.SpannableString("Bienvenido a\nCinema Pro");
+        heroWordmark.setSpan(new android.text.style.ForegroundColorSpan(0xffD38BFF),13,23,
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        heroTitle.setText(heroWordmark);
         heroTitle.setLetterSpacing(-.03f);
         if(Build.VERSION.SDK_INT>=28)heroTitle.setAccessibilityHeading(true);
-        feature.addView(heroTitle);
-        TextView heroSubtitle=text("Reproduce tus vídeos, enlaces o comparte tu pantalla con quien quieras, en una sala privada.",14,CZ_MUTED);
+        heroCopy.addView(heroTitle);
+        TextView heroSubtitle=text("Reproduce, comparte y disfruta\ndel mejor contenido, juntos.",14,CZ_TEXT);
         heroSubtitle.setLineSpacing(dp(2),1.06f);
-        feature.addView(heroSubtitle);
-        gap(feature,14);
+        heroCopy.addView(heroSubtitle);
+        gap(feature,4);
         Button watchTogether=button("▶  Ver juntos");
         homePrimaryButton=watchTogether;
         watchTogether.setContentDescription("Ver juntos. Elegir vídeo y crear sala automáticamente.");
         addButton(feature,watchTogether,true);
+        watchTogether.setMinHeight(dp(54));
+        watchTogether.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x44FFFFFF),
+            gradient(new int[]{0xffC16BFF,0xff8D26DF,0xff6823C4},16,0xffBD75FF),null));
         watchTogether.setOnClickListener(v->startOneTap());
         gap(feature,10);
         beginnerHelp=text("",13,CZ_MUTED);
         beginnerHelp.setVisibility(View.GONE);
         feature.addView(beginnerHelp);
-        gap(feature,19);
-        TextView sourceHeading=headline("Reproducir en una sala",16);
+        gap(feature,8);
+        TextView sourceHeading=headline("Reproducción rápida",16);
         if(Build.VERSION.SDK_INT>=28)sourceHeading.setAccessibilityHeading(true);
         feature.addView(sourceHeading);
         gap(feature,6);
@@ -1483,10 +1504,10 @@ public final class MainActivity extends Activity {
         // LUMEN HOME: one prominent current state, one primary CTA, four illustrated journeys.
         LinearLayout overview=panel(body);
         overview.setPadding(dp(13),dp(9),dp(13),dp(10));
-        TextView dashboardEyebrow=kicker("ESTADO DE TU CINE");
+        TextView dashboardEyebrow=headline("Estados de tu sala",16);
         dashboardEyebrow.setTextColor(CZ_MUTED);
         overview.addView(dashboardEyebrow);
-        homeStatus=text("● Todo listo para ver juntos",13,CZ_SUCCESS);
+        homeStatus=text("Sin sala activa",13,CZ_TEXT);
         homeStatus.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         homeStatus.setPadding(dp(3),dp(4),dp(3),dp(4));
         overview.addView(homeStatus);
@@ -1734,7 +1755,7 @@ public final class MainActivity extends Activity {
         LinearLayout bottom=new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.setPadding(dp(7),dp(5),dp(7),dp(8));
-        bottom.setBackgroundColor(CZ_HEADER);
+        bottom.setBackgroundColor(0xff0D0B16);
         View navigationDivider=new View(this);
         navigationDivider.setBackgroundColor(CZ_BORDER_SOFT);
         shell.addView(navigationDivider,new LinearLayout.LayoutParams(-1,dp(1)));

@@ -374,6 +374,8 @@ public final class MainActivity extends Activity {
     }
     private Button button(String title) {
         Button b = new Button(this); b.setText(title); b.setAllCaps(false);
+        b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
+        b.setGravity(Gravity.CENTER);b.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
         return b;
     }
 
@@ -2803,14 +2805,6 @@ public final class MainActivity extends Activity {
         }
         if(inviteHeadline!=null)setTextIfChanged(inviteHeadline,roomActive?"¡Sala creada!":
             preparing?"Preparando tu sala":status.startsWith("ERROR")?"No se pudo crear la sala":"Crea tu sala privada");
-        if(inviteSubtitle!=null)setTextIfChanged(inviteSubtitle,roomActive?
-            live?"Tu pantalla se está compartiendo. Invita a tus amigos.":"Comparte la invitación y empieza a ver juntos.":
-            preparing?"Tu sala se está activando. En unos segundos estará lista para invitar a otros.":
-            status.startsWith("ERROR")?"Revisa la conexión y vuelve a crear tu sala.":"El código y la invitación aparecerán cuando esté lista.");
-        if(inviteNextStep!=null){
-            inviteNextStep.setVisibility(visual==3?View.VISIBLE:View.GONE);
-            if(visual==3)setTextIfChanged(inviteNextStep,status);
-        }
         if(inviteReturnAction!=null){inviteReturnAction.setVisibility(visual==0||visual==3?View.VISIBLE:View.GONE);
             setTextIfChanged(inviteReturnAction,visual==3?"Volver a intentar":"Crear sala");}
         if(headerStatus!=null){
@@ -2855,13 +2849,20 @@ public final class MainActivity extends Activity {
         copyButton.setEnabled(currentRoomUrl != null);
         boolean inviteLinkReady=roomActive&&currentRoomUrl!=null;
         boolean inviteOwnerReady=roomActive&&ownerRoomUrl!=null;
-        if(roomActive&&!inviteLinkReady){
-            if(inviteSubtitle!=null)setTextIfChanged(inviteSubtitle,"Sala creada. Activa Wi-Fi o el punto de acceso para invitar.");
-            if(inviteNextStep!=null){inviteNextStep.setVisibility(View.VISIBLE);
-                setTextIfChanged(inviteNextStep,"Esperando una dirección de red local.");}
-        }else if(inviteLinkReady&&!inviteOwnerReady&&inviteNextStep!=null){
-            inviteNextStep.setVisibility(View.VISIBLE);
-            setTextIfChanged(inviteNextStep,"El enlace de invitación está listo. El mando aún no está disponible.");
+        // Resolve a single final presentation per refresh. Avoid toggling text
+        // and visibility twice every second while the network is recovering.
+        String inviteDescription=roomActive?
+            (!inviteLinkReady?"Sala creada. Activa Wi-Fi o el punto de acceso para invitar.":
+                live?"Tu pantalla se está compartiendo. Invita a tus amigos.":"Comparte la invitación y empieza a ver juntos."):
+            preparing?"Tu sala se está activando. En unos segundos estará lista para invitar a otros.":
+            status.startsWith("ERROR")?"Revisa la conexión y vuelve a crear tu sala.":"El código y la invitación aparecerán cuando esté lista.";
+        if(inviteSubtitle!=null)setTextIfChanged(inviteSubtitle,inviteDescription);
+        String readinessMessage=visual==3?status:
+            roomActive&&!inviteLinkReady?"Esperando una dirección de red local.":
+            inviteLinkReady&&!inviteOwnerReady?"El enlace de invitación está listo. El mando aún no está disponible.":"";
+        if(inviteNextStep!=null){
+            setTextIfChanged(inviteNextStep,readinessMessage);
+            inviteNextStep.setVisibility(readinessMessage.isEmpty()?View.GONE:View.VISIBLE);
         }
         if(inviteProgressRow!=null)inviteProgressRow.setVisibility(preparing||roomActive&&!inviteLinkReady?View.VISIBLE:View.GONE);
         if(invitePinCard!=null)invitePinCard.setVisibility(roomActive&&!pin.isEmpty()?View.VISIBLE:View.GONE);

@@ -37,7 +37,9 @@ assert.ok(host.includes('selectedLiveMic=false;')&&host.includes('selectedLiveIn
 assert.ok(host.includes('requestProjection();'),'mandatory Android user consent retained');
 assert.ok(host.includes('if(alreadyLive){'),'do not restart a working projection');
 assert.ok(host.includes('guidedLiveDeadline=0L;'),'bounded pending state');
-assert.ok(host.includes('Abrir mando para reproducir'),'keep playback action discoverable');
+assert.ok(host.includes('openOwnerPlayback=button("▶  Abrir mando de reproducción")'),'keep reference playback action discoverable');
+assert.ok(host.includes('openOwnerPlayback.setOnClickListener(v->{'),'playback action has a listener');
+assert.ok(host.includes('invitePlaybackAction.setEnabled(roomActive&&ownerRoomUrl!=null)'),'playback remains gated on an active authenticated room');
 assert.ok(host.includes('Compartir invitación'),'keep room invite in simple flow');
 assert.ok(host.includes('Permitir controles de invitados') || remote.includes('Permitir controles de invitados'));
 assert.ok(remote.includes('←  Sala privada'));

@@ -2,13 +2,14 @@
 // Exhaustive finite-state model, not a proof of unmodeled Java/Android behavior.
 // P=paused, R=playing, E=ended; pending 0=none, 1=current revision, 2=stale.
 // One retained command ID, three queue positions, one guest. No wall clock or network.
-function verifyCinemaModel(){
+function verifyCinemaModel(collect=false){
+    const cases=[];
     const actions=["play","pause","seek","replay","capture-end","deliver-end","next","previous","auto-on","auto-off","grant","revoke","join","expire","guest-play","tag-play","tag-replay"];
     const initial={mode:"P",index:0,auto:true,pending:0,seen:false,guest:false,allowed:false};
     const key=s=>JSON.stringify(s);
-    const step=(s,a,mutant="")=>{
+    const step=(s,a,mutant="",metrics=null)=>{
         const n={...s};
-        const change=()=>{if(n.pending===1)n.pending=2;};
+        const change=()=>{if(metrics)metrics.revision++;if(n.pending===1)n.pending=2;};
         const play=()=>{if(n.mode==="P"||(mutant==="terminal"&&n.mode==="E")){n.mode="R";change();}};
         const replay=()=>{n.mode="R";change();};
         switch(a){
@@ -62,6 +63,7 @@ function verifyCinemaModel(){
             const {state,trace}=queue[cursor];maxDepth=Math.max(maxDepth,trace.length);
             for(const a of actions){
                 const n=step(state,a,mutant);edges++;
+                if(collect&&!mutant)cases.push([...trace,a]);
                 const failure=properties(state,a,n);
                 if(failure)return {failure,trace:[...trace,a],states:seen.size,edges};
                 const id=key(n);
@@ -78,6 +80,23 @@ function verifyCinemaModel(){
         if(!result.failure)throw new Error("Undetected mutant "+mutant);
         mutations[mutant]=result;
     }
-    return {baseline,mutations,actions:actions.length};
+    const report={baseline,mutations,actions:actions.length};
+    if(!collect)return report;
+    const expected=cases.map(trace=>{
+        let state=initial;
+        return trace.map(action=>{
+            const metrics={revision:0};
+            const next=step(state,action,"",metrics);
+            const sourceDelta=Number(next.index!==state.index);
+            const queueDelta=Number(sourceDelta!==0||next.auto!==state.auto);
+            const denied=Number(action==="guest-play"&&(!state.guest||!state.allowed));
+            const projection=[next.mode,next.index,+next.auto,next.pending,+next.guest,+next.allowed,
+                metrics.revision,sourceDelta,queueDelta,next.index+1,denied].join(",");
+            state=next;
+            return projection;
+        });
+    });
+    return {report,cases,expected};
 }
-console.log(JSON.stringify(verifyCinemaModel(),null,2));
+if(require.main===module)console.log(JSON.stringify(verifyCinemaModel(),null,2));
+module.exports={verifyCinemaModel};

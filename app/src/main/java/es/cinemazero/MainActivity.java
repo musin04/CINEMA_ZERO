@@ -2649,6 +2649,7 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        if(navigationMenu!=null)navigationMenu.dismiss();
         if(Build.VERSION.SDK_INT>=33&&platformBackCallback!=null){
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(platformBackCallback);
             platformBackCallback=null;

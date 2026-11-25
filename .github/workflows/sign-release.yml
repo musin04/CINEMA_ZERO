@@ -34,6 +34,23 @@ jobs:
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enforce all automated contracts before accessing signing secrets
+        run: node quality/verify.cjs --release
+      - name: Bundle offline playback libraries before signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          VENDOR="$(mktemp -d)"
+          trap 'rm -rf "$VENDOR"' EXIT
+          npm install --prefix "$VENDOR" --no-audit --no-fund --no-save --ignore-scripts hls.js@1.7.3 dashjs@5.3.0
+          cp "$VENDOR/node_modules/hls.js/dist/hls.min.js" app/src/main/assets/hls.min.js
+          cp "$VENDOR/node_modules/dashjs/dist/modern/umd/dash.all.min.js" app/src/main/assets/dash.min.js
+          test -s app/src/main/assets/hls.min.js
+          test -s app/src/main/assets/dash.min.js
+          test "$(wc -c < app/src/main/assets/dash.min.js)" -le 4000000
       - name: Validate legitimate signing secrets
         shell: bash
         env:
@@ -63,6 +80,12 @@ jobs:
           test -s app/build/outputs/apk/release/app-release.apk
           APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
           "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk
+          AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
+          if "$AAPT" dump badging app/build/outputs/apk/release/app-release.apk | grep -q application-debuggable; then
+            echo "::error::Refusing a debuggable production APK"; exit 1
+          fi
+          unzip -Z -1 app/build/outputs/apk/release/app-release.apk | grep -Fx assets/hls.min.js
+          unzip -Z -1 app/build/outputs/apk/release/app-release.apk | grep -Fx assets/dash.min.js
           sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/SHA256SUMS.txt
       - name: Upload signed APK privately for owner verification
         uses: actions/upload-artifact@v4
@@ -71,7 +94,9 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/apk/release/SHA256SUMS.txt
+            .quality-report.json
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
       - name: Erase temporary keystore
         if: always()

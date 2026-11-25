@@ -1,0 +1,190 @@
+'use strict';
+// Run the actual shipped DOM and CSS in Chromium, not a layout mock.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {spawn}=require('node:child_process'),assert=require('node:assert/strict');
+const optionalBrowser=process.argv.includes('--if-available');
+const chrome=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+ '/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].filter(Boolean).find(p=>fs.existsSync(p));
+if(!chrome){
+ if(optionalBrowser){console.log('SKIP responsive geometry: Chromium is not installed');process.exit(0)}
+ throw Error('Chromium is required for responsive geometry');
+}
+const source=fs.readFileSync('app/src/main/assets/watch.html','utf8')
+ .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
+ .replace(/__ROOM_TITLE__/g,'Pantalla compartida');
+const fixture=JSON.stringify(source).replace(/</g,'\\u003c');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-layout-'));
+const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><script>'+
+ 'const fixture='+fixture+';('+function(){
+ const widths=[280,320,360,393,430,620,768,844,1024,1440];
+ const result=document.getElementById('result'),failures=[],checks=[];
+ const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+ const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+ async function check(width,playing,longTitle){
+  const iframe=document.createElement('iframe');
+  iframe.style.cssText='display:block;border:0;width:'+width+'px;height:850px';
+  const loaded=new Promise(resolve=>iframe.onload=resolve);
+  iframe.srcdoc=fixture;document.body.appendChild(iframe);await loaded;
+  const doc=iframe.contentDocument,win=iframe.contentWindow,e=id=>doc.getElementById(id);
+  const guard=(ok,message)=>{if(!ok)failures.push(width+'px '+(playing?'playing':'paused')+' '+message)};
+  const stage=e('stage'),controls=e('cinemaDock').querySelector('.controls');
+  for(const id of ['accessGate','activateCard','overlay','liveStandby','liveSection','companionIntro','infoDashboard','infoBack','statsSection','diagPanel','diagLauncher','infoDetails'])e(id).hidden=true;
+  for(const id of ['socialSection','queueSection','roomPeople'])e(id).classList.add('cz-not-current');
+  e('cinemaSourceTitle').textContent=longTitle?'Una película con un título extraordinariamente largo que no debe recortarse ni solaparse con los botones':'Pantalla compartida';
+  e('cinemaPeopleCount').textContent='12';
+  e('cinemaResolution').hidden=false;e('cinemaResolution').textContent='1080p';
+  e('statusText').textContent='Vídeo terminado. Puedes repetirlo cuando quieras. No se inicia solo.';
+  stage.classList.toggle('cinema-pause-visible',playing);
+  const rect=node=>node.getBoundingClientRect();
+  const shown=node=>win.getComputedStyle(node).display!=='none'&&node.getClientRects().length>0;
+  const shell=rect(stage),head=rect(stage.querySelector('.stage-head')),dock=rect(controls),screen=rect(e('screen'));
+  const actions=['cinemaDevices','cinemaPeople','cinemaChat','cinemaSettings'].map(e);
+  const main=['back',playing?'pause':'play','forward','sound','sync','full'].map(e);
+  const title=rect(e('cinemaSourceTitle')),privacy=rect(stage.querySelector('.privacy-chip'));
+  guard(win.innerWidth===width,'fixture viewport incorrect: '+win.innerWidth);
+  guard(inside(head,shell)&&inside(dock,shell)&&inside(screen,shell),'header, screen or transport exceeds player card');
+  guard(!overlap(title,privacy),'title overlaps privacy badge');
+  guard(!shown(doc.querySelector('.hero')),'duplicate page title still visible');
+  guard(!shown(e('cinemaTheaterSettings')),'immersive settings leaks into normal transport');
+  guard(!shown(e(playing?'play':'pause')),'both play/pause visible');
+  for(const button of actions){
+   const b=rect(button);
+   guard(shown(button)&&inside(b,head)&&b.width>=43&&b.height>=43,'invalid action '+button.id);
+   guard(!overlap(b,title)&&!overlap(b,privacy),'action overlaps title/privacy: '+button.id);
+  }
+  for(const button of main){
+   const b=rect(button);
+   guard(shown(button)&&inside(b,dock)&&b.width>=43&&b.height>=43,'invalid transport '+button.id);
+  }
+  // The number and arrow must be a single vector, centered on the same axis.
+  for(const id of ['back','forward']){
+   const button=e(id);
+   for(const seconds of ['5','10','30']){
+    button.setAttribute('data-seconds',seconds);
+    const pseudo=win.getComputedStyle(button,'::before');
+    const mask=pseudo.maskImage||pseudo.webkitMaskImage;
+    const decoded=decodeURIComponent(mask);
+    guard(decoded.includes('viewBox="0 0 36 36"')&&decoded.includes('stroke-width="1.85"')&&decoded.includes('A13 13'),'skip vector missing integrated digits '+id+' '+seconds);
+    guard(pseudo.width==='36px'&&pseudo.height==='36px','skip vector must remain square '+id);
+    guard(Math.abs(parseFloat(pseudo.left)-button.clientWidth/2)<=1&&Math.abs(parseFloat(pseudo.top)-button.clientHeight/2)<=1,'skip vector not centered '+id);
+    guard(win.getComputedStyle(button).fontSize==='0px','separate numeral can interfere '+id);
+   }
+   button.setAttribute('data-seconds','10');
+  }
+  const both=[...actions,...main];
+  for(let i=0;i<both.length;i++)for(let j=i+1;j<both.length;j++)guard(!overlap(rect(both[i]),rect(both[j])),'overlapping touch targets '+both[i].id+' / '+both[j].id);
+  if(dock.width>=284&&width>300){
+   const center=rect(main[0]).top+rect(main[0]).height/2;
+   for(const button of main){const b=rect(button);guard(Math.abs(b.top+b.height/2-center)<=2,'transport wraps unexpectedly: '+button.id)}
+  }
+  guard(shell.left>=-1&&shell.right<=width+1,'card extends beyond viewport');
+  checks.push(width+'px '+(playing?'playing':'paused')+(longTitle?' long title':''));
+  if(playing){
+   // Test both the CSS fullscreen fallback and LIVE portrait capture from
+   // the same real document, not a separate approximation of the markup.
+   if(width>=768)iframe.style.height='420px';
+   doc.body.classList.add('theater-open');stage.classList.add('controls-visible');
+   stage.style.setProperty('--cinema-source-aspect','1.777778');
+   const theater=rect(stage),theaterHead=rect(stage.querySelector('.stage-head'));
+   const theaterDock=rect(controls),theaterScreen=rect(e('screen'));
+   const rail=rect(e('controlReveal'));
+   const headerTitle=rect(e('cinemaSourceTitle'));
+   const headerPrivacy=rect(stage.querySelector('.privacy-chip'));
+   const centered=['cinemaCenterBack','cinemaCenterPlay','cinemaCenterForward'].map(e);
+   const secondary=['sound','sync','fitMode','dockPin','dockLock','theaterExit'].map(e);
+   guard(inside(theaterHead,theater),'fullscreen header outside viewport');
+   for(const button of actions){
+    const r=rect(button);
+    guard(shown(button)&&inside(r,theaterHead),'fullscreen header action clipped: '+button.id);
+    guard(!overlap(r,headerTitle)&&!overlap(r,headerPrivacy)&&!overlap(r,rail),'fullscreen action overlaps title or rail: '+button.id);
+   }
+   for(const button of centered)guard(shown(button)&&inside(rect(button),theaterScreen),'fullscreen center action clipped: '+button.id);
+   for(const button of secondary)guard(shown(button)&&inside(rect(button),theaterDock),'fullscreen secondary action clipped: '+button.id);
+   for(const id of ['back','play','pause','forward','cinemaTheaterSettings'])guard(!shown(e(id)),'duplicated fullscreen action '+id);
+   if(width<=620){
+    const media=rect(stage.querySelector('.stage-media')),toolbar=rect(e('cinemaDock'));
+    guard(Math.abs(media.bottom-toolbar.top)<=4,'portrait video and timeline detached');
+   }
+   checks.push(width+'px theater');
+   doc.body.classList.remove('theater-open');stage.classList.remove('controls-visible');
+   stage.classList.add('cz-not-current');e('roomMain').classList.remove('pro-player');
+   e('watchShortcuts').classList.add('cz-not-current');
+   const live=e('liveSection');live.hidden=false;live.classList.remove('cz-not-current');
+   const frame=e('liveFrame');frame.hidden=false;e('liveVideo').hidden=false;e('liveLeave').hidden=false;
+   frame.style.aspectRatio='720/1608';frame.style.setProperty('--live-aspect',String(720/1608));
+   const options=e('liveViewOptions');options.open=false;
+   const box=rect(live),picture=rect(frame);
+   guard(inside(picture,box),'portrait LIVE frame outside card');
+   guard(Math.abs(picture.width/picture.height-720/1608)<.03,'LIVE portrait aspect distorted');
+   guard(picture.height<=Math.min(win.innerHeight*.52,500)+2,'LIVE portrait consumes too much height');
+   for(const id of ['liveJoin','liveFullscreen','liveLeave']){
+    const b=rect(e(id));guard(shown(e(id))&&inside(b,box)&&b.width>=43&&b.height>=43,'invalid LIVE main action '+id);
+   }
+   options.open=true;
+   const expanded=rect(live);
+   const liveActions=['liveLandscape','liveRotate','liveFit','livePip','liveRetry'].map(e);
+   for(const button of liveActions){const b=rect(button);guard(shown(button)&&inside(b,expanded)&&b.width>=43&&b.height>=43,'LIVE options clipped: '+button.id)}
+   for(let i=0;i<liveActions.length;i++)for(let j=i+1;j<liveActions.length;j++)guard(!overlap(rect(liveActions[i]),rect(liveActions[j])),'LIVE controls overlap');
+   checks.push(width+'px live portrait');
+  }
+  iframe.remove();
+ }
+ (async()=>{
+  for(const width of widths){await check(width,false,false);await check(width,true,true)}
+  result.textContent=failures.length?'FAIL '+failures.join(' | '):'PASS '+checks.length+' responsive layouts: '+checks.join(', ');
+ })().catch(error=>{result.textContent='FAIL '+String(error.stack||error)});
+}.toString()+')();</script>';
+// A headless browser can finish the page but hang while shutting down on macOS.
+// Redirect output to files instead of inherited pipes, bound the whole process
+// group, and distinguish infrastructure failures from real layout assertions.
+function runBrowser(args,timeout,stdout,stderr){
+ return new Promise(resolve=>{
+  let child,timer,settled=false;
+  const group=process.platform!=='win32';
+  const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);resolve(result)};
+  try{
+   child=spawn(chrome,args,{detached:group,stdio:['ignore',stdout,stderr],windowsHide:true});
+  }catch(error){finish({error});return}
+  child.once('error',error=>finish({error}));
+  child.once('exit',(code,signal)=>finish({code,signal}));
+  timer=setTimeout(()=>{
+   try{if(group&&child.pid)process.kill(-child.pid,'SIGKILL');else child.kill('SIGKILL')}catch(error){
+    if(error.code!=='ESRCH')console.warn('Chrome cleanup:',error.message);
+   }
+   finish({timedOut:true});
+  },timeout);
+ });
+}
+async function main(){
+ const file=path.join(temp,'geometry.html'),outFile=path.join(temp,'chrome.stdout'),errFile=path.join(temp,'chrome.stderr');
+ fs.writeFileSync(file,html);
+ const stdout=fs.openSync(outFile,'w'),stderr=fs.openSync(errFile,'w');
+ let run;
+ try{
+  run=await runBrowser(['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
+   '--no-first-run','--disable-background-networking','--user-data-dir='+path.join(temp,'profile'),
+   '--virtual-time-budget=15000','--dump-dom','file://'+file],
+   process.platform==='darwin'?60000:45000,stdout,stderr);
+ }finally{fs.closeSync(stdout);fs.closeSync(stderr)}
+ const output=fs.readFileSync(outFile,'utf8');
+ const diagnostics=fs.readFileSync(errFile,'utf8').slice(-1500);
+ const marker=output.match(/<pre id="result">([^<]+)<\/pre>/);
+ // Never turn a failed or incomplete layout assertion into a passing test.
+ if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
+ if(marker&&marker[1].startsWith('PASS ')){
+  assert(/^PASS 40 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  console.log(marker[1]);
+  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 40 passing layouts.');
+  return;
+ }
+ if(optionalBrowser&&(run.timedOut||run.error||run.signal)){
+  console.warn('SKIP responsive geometry: browser infrastructure unavailable; visual result NOT verified on this runner. Strict Linux CI remains required.');
+  if(run.error)console.warn(run.error.message);
+  if(run.timedOut)console.warn('Headless Chrome exceeded its process deadline.');
+  if(diagnostics)console.warn(diagnostics);
+  return;
+ }
+ throw Error('Chromium did not complete the responsive matrix: '+JSON.stringify(run)+' '+(marker?marker[1]:'no result')+' '+diagnostics);
+}
+main().catch(error=>{console.error(error);process.exitCode=1})
+ .finally(()=>fs.rmSync(temp,{recursive:true,force:true}));

@@ -1,3 +1,13 @@
+# CINEMA PRO 3.2.11 — Imperial (candidato de madurez)
+
+Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, Cast compatible y LIVE Share. Esta rama contiene el rediseño Imperial y las correcciones de estabilidad y rendimiento. No se considera una publicación final hasta validar los dispositivos físicos y la firma.
+
+**Instalación de prueba:** [Codemagic](https://codemagic.io/apps) → CINEMA_ZERO → `feat/cinema-pro-reference-fidelity-3211` → CINEMA PRO - Android ARM64. Descarga la APK y consulta BUILD-INFO.txt y SHA256SUMS.txt. No desinstales una versión previa por un conflicto de firma sin respaldar datos.
+
+[Guía de aceptación y publicación](docs/PRODUCTION_READINESS.md) · [Código en revisión](https://github.com/musin04/CINEMA_ZERO/pull/50)
+
+---
+
 # CINEMA ZERO 3.1.1 — REPARACIÓN DE REPRODUCCIÓN
 
 **Corrección del botón «▶ Reproducir» desactivado.** Android TV ahora permite activar el vídeo local cuando la sala ya está reproduciendo y explica cómo obtener permiso cuando está pausada. Los invitados web ven instrucciones en vez de un botón gris. Desde **Salas → Abrir mando para reproducir**, el anfitrión puede iniciar la película y permitir/restringir controles de invitados con confirmación. Conserva por defecto las restricciones de acceso, PIN, LIVE Share, Cast y todo el diseño AURA 3.1.

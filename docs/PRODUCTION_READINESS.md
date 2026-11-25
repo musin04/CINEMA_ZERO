@@ -1,0 +1,39 @@
+# CINEMA PRO — criterios de madurez y publicación
+
+Esta revisión conserva el diseño Imperial y los protocolos de sala. No implica una certificación de producción ni garantiza cero fallos.
+
+## Puertas de aceptación
+| Área | Prueba | Criterio de aceptación |
+| --- | --- | --- |
+| Diseño web | Chromium, 280–1440 CSS px, retrato y cine, LIVE vertical, 5/10/30 segundos | Sin recortes, superposiciones ni pérdida de controles |
+| Diseño Android | Móvil estrecho y grande, fuente del sistema normal y ampliada, orientación vertical/horizontal | Texto legible, acciones accesibles, sin desplazamiento horizontal involuntario |
+| Experiencia | 5 personas nuevas, sin explicación previa | Crear sala local, invitar, ver y salir; anotar tiempo y errores, no sustituir observaciones por estimaciones |
+| Estabilidad | Reproducir dos horas, 20 recargas de navegador, 10 cambios de orientación y 10 reconexiones de Wi-Fi | Sin bloqueo, sala recuperable, sin reproducir contenido distinto ni exposición de credenciales |
+| Recursos | Comparar el mismo vídeo, calidad, dispositivo y red durante 30 min antes/después | Registrar batería, memoria, CPU y fotogramas perdidos; investigar regresiones superiores al 10% y anotar condiciones térmicas |
+| Compatibilidad | Android API 26, 30, 33, 34, 35 y 36; ARM64 y ARM32; Chrome Android/escritorio, Firefox, Safari; Android TV y Chromecast reales | Registrar por separado vídeo local, HLS, DASH, LIVE, audio, QR/PIN, teclado y mando. No declarar formatos no probados compatibles |
+| Distribución | APK con firma verificada, SHA-256, versión, commit y huella del certificado | Instalar y actualizar sobre una versión anterior con la misma firma; conservar datos; no publicar Debug como Release |
+
+## Prueba local en el Realme
+1. Instalar el candidato ARM64 de Codemagic solo si la firma coincide con la versión instalada. Si no coincide, no desinstalar sin respaldar los datos.
+2. Conectar un segundo dispositivo a la misma Wi-Fi. Abrir Inicio → Ver juntos, elegir un vídeo propio, crear la sala y abrir la invitación en el invitado.
+3. Reproducir, pausar, saltar 5/10/30 segundos, abrir chat y cola; rotar y volver de pantalla completa. Comprobar que el invitado sin permiso no controla la sala.
+4. Iniciar LIVE, cambiar orientación de la fuente, detener y volver a iniciar. Recargar el navegador y verificar el estado real.
+5. Repetir los pasos tras pasar la app a segundo plano. Probar red interrumpida y recuperación.
+6. Enviar capturas, modelo, versión Android, commit y pasos de reproducción de cualquier fallo. No compartir PIN, URL privada ni secreto del anfitrión en registros públicos.
+
+## Publicación
+- Codemagic manual: CINEMA PRO - Android ARM64, rama de revisión; descarga .apk, SHA256SUMS.txt y BUILD-INFO.txt. Es un candidato Debug.
+- La firma Release existente requiere un almacén de claves del propietario en el entorno protegido production-signing. Nunca guardar ni enviar la clave privada por chat o repositorio.
+- Antes de publicar, consolidar la rama revisada en main tras superar las puertas de aceptación, incrementar versionCode de forma coordinada con las pruebas y workflows, y conservar la firma para actualizaciones.
+- Publicación remota, TURN, Cast y los resultados en dispositivos físicos requieren verificación aparte. La matriz no afirma que estos ensayos se hayan realizado.
+- Uso local HTTP: red Wi-Fi de confianza; no exponer el puerto a Internet. Las sesiones privadas no equivalen a cifrado de extremo a extremo.
+
+## Cambios de madurez de esta revisión
+- Cierre de sockets HTTP aceptados, incluso pendientes o bloqueados, cuando termina la sala.
+- Regresión de tres ciclos de cierre con 18 clientes reales por ciclo.
+- Iluminación ambiental sin lectura repetida de fotogramas estáticos u ocultos; reinicio de muestreo solo al cambiar la fuente.
+- Diagnóstico visual limitado a una actualización por segundo; eliminación de escrituras de texto redundantes.
+- Estado de invitación calculado una sola vez por refresco, objetivos táctiles y navegación de teclado.
+- Identificación y comprobación de integridad de APK, inclusión de reproductores offline en Release firmado.
+
+Estado de pruebas físicas: **pendiente**. Registrar resultados reales antes de la publicación.

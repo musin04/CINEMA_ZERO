@@ -11,19 +11,28 @@ public final class RoomHttpServer implements AutoCloseable {
     private final SharedRoom room;
     private final int requestedPort;
     private final String htmlTemplate;
-    // Up to eight WebSockets and at least four HTTP workers remain available.
+    // Grow under load before rejecting. A large FIFO queue would stall fresh
+    // control requests behind long-lived streams while idle worker capacity exists.
     private final ExecutorService pool = new ThreadPoolExecutor(12, 24, 30, TimeUnit.SECONDS,
-        new ArrayBlockingQueue<>(40), new ThreadPoolExecutor.AbortPolicy());
+        new SynchronousQueue<>(), new ThreadPoolExecutor.AbortPolicy());
+    // Includes queued requests and blocked readers/writers, not only WebSockets.
+    private final Set<Socket> acceptedSockets=ConcurrentHashMap.newKeySet();
+    // Bulkheads: slow media and native signaling must not consume every HTTP worker.
+    private final Semaphore mediaSlots=new Semaphore(8);
+    private final Semaphore liveSlots=new Semaphore(3);
     private volatile boolean running;
+    private volatile boolean closed;
     private volatile ServerSocket listening;
     private Thread listener;
+    private static final long RECOVERY_WINDOW_NANOS=60_000_000_000L;
+    private static final int MAX_LISTENER_RECOVERIES=3;
+    private volatile int listenerRecoveries;
     private final byte[] hlsPlayer;
     private volatile byte[] dashPlayer=new byte[0];
     public void setDashPlayer(byte[] library){
         if(library==null||library.length>4_000_000)throw new IllegalArgumentException("DASH.js demasiado grande");
         dashPlayer=library.clone();
     }
-    private final HlsRelay hlsRelay;
     private final String relaySigningSecret=generateRelaySecret();
     private static String generateRelaySecret(){
         byte[] bytes=new byte[32];new java.security.SecureRandom().nextBytes(bytes);
@@ -32,9 +41,50 @@ public final class RoomHttpServer implements AutoCloseable {
     private final RoomSocketBridge sockets;
     private final CastTickets castTickets=new CastTickets();
     private volatile LiveSession liveSession;
-    public synchronized void setLiveSession(LiveSession session){
-        this.liveSession=session;
-        if(session==null)room.access.clearLivePeers();
+    // Native calls may stall; the server lifecycle monitor must remain independent.
+    private final Object liveLock=new Object();
+    private final LiveStatusBackoff liveStatusBackoff=new LiveStatusBackoff(System::nanoTime);
+    public void setLiveSession(LiveSession session){
+        // Stopping capture can run on Android's main thread. Never wait for a
+        // native SDP/status call just to invalidate the published host.
+        if(session==null){
+            synchronized(this){
+                liveSession=null;
+                room.access.clearLivePeers();
+            }
+            return;
+        }
+        synchronized(liveLock){
+            synchronized(this){
+                if(closed)return;
+                if(this.liveSession!=session){
+                    room.access.clearLivePeers();
+                    liveStatusBackoff.reset();
+                }
+                this.liveSession=session;
+            }
+        }
+    }
+    /** Status-only circuit breaker: does not retry mutating SDP/ICE operations. */
+    public static final class LiveStatusBackoff {
+        private final java.util.function.LongSupplier clock;
+        private int failures;
+        private long failedAt,delay;
+        public LiveStatusBackoff(java.util.function.LongSupplier clock){this.clock=Objects.requireNonNull(clock);}
+        public synchronized void reset(){failures=0;failedAt=0;delay=0;}
+        public synchronized String read(LiveSession bridge){
+            if(failures>0&&clock.getAsLong()-failedAt<delay)
+                throw new IllegalStateException("LIVE en recuperación");
+            try{
+                String status=Objects.requireNonNull(bridge.statusJson());
+                reset();return status;
+            }catch(RuntimeException failure){
+                failures=Math.min(6,failures+1);
+                failedAt=clock.getAsLong();
+                delay=500_000_000L<<(failures-1); // 0.5 to 16 seconds
+                throw failure;
+            }
+        }
     }
     private boolean isHls(){return "hls".equals(room.currentSource().format);}
     private boolean isDash(){return "dash".equals(room.currentSource().format);}
@@ -46,7 +96,6 @@ public final class RoomHttpServer implements AutoCloseable {
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = new byte[0];
         this.sockets = new RoomSocketBridge(room);
-        this.hlsRelay = new HlsRelay(room.token,relaySigningSecret);
     }
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate, byte[] hlsPlayer) {
         this.room = Objects.requireNonNull(room);
@@ -54,28 +103,56 @@ public final class RoomHttpServer implements AutoCloseable {
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = Objects.requireNonNull(hlsPlayer);
         this.sockets = new RoomSocketBridge(room);
-        this.hlsRelay = new HlsRelay(room.token);
     }
 
     public synchronized void start() throws IOException {
+        if (closed) throw new IOException("Room server already closed");
         if (running) return;
-        listening = new ServerSocket(requestedPort, 50, InetAddress.getByName("0.0.0.0"));
+        listening = bindListener(requestedPort);
+        final int boundPort=listening.getLocalPort();
         running = true;
         listener = new Thread(() -> {
+            long recoveryWindow=System.nanoTime();
+            int attempts=0;
             while (running) {
                 try {
                     Socket socket = listening.accept();
-                    try { pool.execute(() -> handle(socket)); }
-                    catch (RejectedExecutionException busy) { closeQuietly(socket); }
+                    acceptedSockets.add(socket);
+                    // close() may have run between accept and registration.
+                    if(!running){acceptedSockets.remove(socket);closeQuietly(socket);break;}
+                    try {
+                        pool.execute(() -> {
+                            try {handle(socket);}
+                            finally {acceptedSockets.remove(socket);closeQuietly(socket);}
+                        });
+                    } catch (RejectedExecutionException busy) {
+                        room.diagnostics.record(RoomDiagnostics.Code.HTTP_SATURATED);
+                        acceptedSockets.remove(socket);closeQuietly(socket);
+                    }
                 } catch (IOException e) {
-                    if (running) {
-                        // A failed/closed listening socket cannot recover by
-                        // spinning on accept() indefinitely at 100% CPU.
-                        // Report the room unavailable so Android can recover it.
+                    if(!running)break;
+                    room.diagnostics.record(RoomDiagnostics.Code.LISTENER_FAILED);
+                    // A failed/closed listening socket cannot recover by
+                    // spinning on accept() indefinitely at 100% CPU.
+                    long now=System.nanoTime();
+                    if(now-recoveryWindow>=RECOVERY_WINDOW_NANOS){recoveryWindow=now;attempts=0;}
+                    boolean recovered=false;
+                    while(running&&attempts<MAX_LISTENER_RECOVERIES){
+                        int attempt=++attempts;
+                        try{
+                            Thread.sleep(250L<<(attempt-1));
+                            if(rebindListener(boundPort)){listenerRecoveries++;room.diagnostics.record(RoomDiagnostics.Code.LISTENER_RECOVERED);recovered=true;break;}
+                        }catch(InterruptedException stopped){Thread.currentThread().interrupt();break;}
+                        catch(IOException unavailable){/* bounded retry, same port only */}
+                    }
+                    if(recovered)continue;
+                    if(!running)break;
+                    synchronized(this){
                         running=false;
                         try{listening.close();}catch(IOException ignored){}
-                        System.err.println("CinemaZero HTTP listener stopped: "+e.getClass().getSimpleName());
                     }
+                    room.diagnostics.record(RoomDiagnostics.Code.LISTENER_EXHAUSTED);
+                    System.err.println("CinemaZero HTTP listener recovery exhausted");
                     break;
                 }
             }
@@ -83,6 +160,22 @@ public final class RoomHttpServer implements AutoCloseable {
         listener.setDaemon(true);
         listener.start();
     }
+    private static ServerSocket bindListener(int port)throws IOException{
+        ServerSocket bound=new ServerSocket();
+        try{
+            bound.setReuseAddress(true);
+            bound.bind(new InetSocketAddress(InetAddress.getByName("0.0.0.0"),port),50);
+            return bound;
+        }catch(IOException|RuntimeException failure){try{bound.close();}catch(IOException ignored){}throw failure;}
+    }
+    private synchronized boolean rebindListener(int port)throws IOException{
+        if(closed||!running||Thread.currentThread()!=listener)return false;
+        if(listening!=null)listening.close();
+        listening=bindListener(port);
+        return true;
+    }
+    /** Local diagnostic only; no network telemetry. */
+    public int listenerRecoveryCount(){return listenerRecoveries;}
     /** Bounded readiness signal, never infer an open socket from stored preferences. */
     public boolean isServing() {
         ServerSocket bound=listening;
@@ -92,14 +185,17 @@ public final class RoomHttpServer implements AutoCloseable {
     public String path() { return "/room/" + room.token; }
 
     private void handle(Socket socket) {
+        Semaphore admitted=null;
         try (Socket s = socket) {
             s.setSoTimeout(15000);
-            InputStream input = new BufferedInputStream(s.getInputStream());
-            OutputStream output = s.getOutputStream();
+            RequestInput deadlineInput=new RequestInput(s);
+            InputStream input = new BufferedInputStream(deadlineInput);
+            ResponseOutput output = new ResponseOutput(s.getOutputStream());
+            try{
             String request = readLine(input, 8192);
             if (request == null || request.isEmpty()) return;
             String[] parts = request.split(" ");
-            if (parts.length != 3 || !(parts[2].startsWith("HTTP/1."))) {
+            if (parts.length != 3 || !("HTTP/1.0".equals(parts[2])||"HTTP/1.1".equals(parts[2]))) {
                 respondText(output, 400, "Bad Request", "Solicitud incorrecta"); return;
             }
             String method = parts[0];
@@ -109,20 +205,45 @@ public final class RoomHttpServer implements AutoCloseable {
                 respondText(output, 405, "Method Not Allowed", "Método no permitido"); return;
             }
             Map<String, String> headers = new HashMap<>();
-            int count = 0;
+            int count = 0,totalHeaderChars=0;
             String h;
             while ((h = readLine(input, 8192)) != null && !h.isEmpty()) {
-                if (++count > 48) { respondText(output, 431, "Request Header Fields Too Large", "Cabeceras excesivas"); return; }
+                totalHeaderChars+=h.length();
+                if (++count > 48||totalHeaderChars>32768) { respondText(output, 431, "Request Header Fields Too Large", "Cabeceras excesivas"); return; }
                 int colon = h.indexOf(':');
-                if (colon > 0) headers.put(h.substring(0, colon).trim().toLowerCase(Locale.ROOT), h.substring(colon + 1).trim());
+                if(colon<=0||!h.substring(0,colon).matches("[!#$%&\'*+.^_`|~0-9A-Za-z-]+")){
+                    respondText(output,400,"Bad Request","Cabecera inválida");return;
+                }
+                String key=h.substring(0,colon).toLowerCase(Locale.ROOT);
+                String value=h.substring(colon+1).trim();
+                if(headers.putIfAbsent(key,value)!=null){
+                    respondText(output,400,"Bad Request","Cabecera duplicada");return;
+                }
+            }
+            if(h==null||headers.containsKey("transfer-encoding")||
+                ("HTTP/1.1".equals(parts[2])&&headers.getOrDefault("host","").isEmpty())){
+                respondText(output,400,"Bad Request","Petición incompleta o no compatible");return;
             }
             String path = rawPath.split("\\?", 2)[0];
             boolean head = "HEAD".equals(method);
+            Semaphore lane=null;
+            if(path.equals("/media/"+room.token)||path.equals("/cast/"+room.token)||
+                path.startsWith("/cast/"+room.token+"/")||path.startsWith("/hls/"+room.token+"/")||
+                path.startsWith("/dash/"+room.token+"/"))lane=mediaSlots;
+            else if(path.equals("/api/live/"+room.token)||path.equals("/api/kick/"+room.token))lane=liveSlots;
+            if(lane!=null){
+                if(!lane.tryAcquire()){
+                    room.diagnostics.record(lane==liveSlots?RoomDiagnostics.Code.LIVE_SATURATED:RoomDiagnostics.Code.MEDIA_SATURATED);
+                    head(output,503,"Service Unavailable","text/plain",0L,Collections.singletonMap("Retry-After","1"));return;
+                }
+                admitted=lane;
+            }
             // An unrecognized path must be 404 regardless of session cookies:
             // otherwise the auth gate would reveal whether arbitrary endpoints exist.
             boolean known=path.equals("/room/"+room.token)||
                 path.equals("/api/join/"+room.token)||
                 path.equals("/api/state/"+room.token)||
+                path.equals("/api/diagnostics/"+room.token)||
                 path.equals("/api/presence/"+room.token)||
                 path.equals("/api/control/"+room.token)||
                 path.equals("/api/permissions/"+room.token)||
@@ -146,12 +267,14 @@ public final class RoomHttpServer implements AutoCloseable {
             if (path.equals("/room/" + room.token) && !method.equals("POST")) {
                 // Render one atomic active source snapshot, including its unique
                 // item ID, so late-join requests never fetch a different movie.
-                RoomQueue.Item active=room.currentSource();
+                RoomQueue.View view=room.queueView();
+                RoomQueue.Item active=view.source;
                 String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
                     .replace("__ROOM_TITLE__", escapeHtml(room.title))
                     .replace("__ROOM_FORMAT__", active.format)
                     .replace("__YOUTUBE_ID__",active.youtubeId==null?"":active.youtubeId)
-                    .replace("__SOURCE_ID__",Long.toString(active.id));
+                    .replace("__SOURCE_ID__",Long.toString(active.id))
+                    .replace("__SOURCE_EPOCH__",Long.toString(view.epoch));
                 respondBytes(output, 200, "OK", "text/html; charset=utf-8", body.getBytes(StandardCharsets.UTF_8), head);
             } else if (path.equals("/api/join/" + room.token) && method.equals("POST")) {
                 if (!sameOriginControl(headers)) {
@@ -196,11 +319,12 @@ public final class RoomHttpServer implements AutoCloseable {
                 }else{
                     Map<String,String> args=parseForm(rawPath.contains("?")?
                         rawPath.substring(rawPath.indexOf('?')+1):"");
+                    if(args==null){respondText(output,400,"Bad Request","Consulta Cast inválida");return;}
                     bearer=args.get("ticket");requestedSource=args.get("source");
                 }
                 RoomQueue.Item source;
                 long sourceEpoch;
-                synchronized(room){source=room.currentSource();sourceEpoch=room.queue.epoch();}
+                synchronized(room){source=room.currentSource();sourceEpoch=room.queueView().epoch;}
                 if(!castTickets.valid(bearer,source.id,sourceEpoch,System.currentTimeMillis())
                     ||!Long.toString(source.id).equals(requestedSource)
                     ||!( "mp4".equals(source.format)||"webm".equals(source.format)||
@@ -263,6 +387,7 @@ public final class RoomHttpServer implements AutoCloseable {
                    !originMatches(headers.get("origin"),headers.get("host"))){
                     respondText(output,403,"Forbidden","Origen WebSocket no autorizado");return;
                 }
+                deadlineInput.finishHttp();
                 sockets.handle(s,input,output,headers);
                 return;
             } else if (path.equals("/api/live/"+room.token) && (method.equals("GET")||head||method.equals("POST"))) {
@@ -270,7 +395,18 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(method.equals("GET")||head){
                     Map<String,String> query=parseForm(rawPath.contains("?")?
                         rawPath.substring(rawPath.indexOf('?')+1):"");
+                    if(query==null){respondText(output,400,"Bad Request","Consulta LIVE inválida");return;}
+                    if(head&&"poll".equals(query.get("op"))){
+                        respondBytes(output,405,"Method Not Allowed","text/plain; charset=utf-8",
+                            "La consulta de candidatos requiere GET".getBytes(StandardCharsets.UTF_8),true);return;
+                    }
                     String json;
+                    synchronized(liveLock){
+                    if(closed)throw new IllegalStateException("Servidor cerrado");
+                    if(!room.access.authenticated(headers.get("cookie"))){
+                        respondText(output,401,"Unauthorized","Sesión expirada");return;
+                    }
+                    bridge=liveSession;
                     if("poll".equals(query.get("op"))){
                         if(!validLiveId(query.get("id"))){
                             respondText(output,400,"Bad Request","Participante inválido");return;
@@ -281,7 +417,20 @@ public final class RoomHttpServer implements AutoCloseable {
                             respondText(output,403,"Forbidden","Este directo pertenece a otra sesión");return;
                         }
                         json=bridge==null?"{\"active\":false}":bridge.poll(query.get("id"));
-                    }else json=bridge==null?"{\"active\":false,\"audio\":\"off\"}":bridge.statusJson();
+                    }else if(bridge==null)json="{\"active\":false,\"audio\":\"off\"}";
+                    else{
+                        json=liveStatusBackoff.read(bridge);
+                        room.diagnostics.recovered(RoomDiagnostics.Code.LIVE_FAILURE,RoomDiagnostics.Code.LIVE_RECOVERED);
+                    }
+                    }
+                    if(closed||bridge!=liveSession){
+                        respondText(output,409,"Conflict","Generación LIVE anterior");return;
+                    }
+                    // A native call can outlive the credential used to enter it.
+                    // Do not return its result to an expired or revoked session.
+                    if(!room.access.authenticated(headers.get("cookie"))){
+                        respondText(output,401,"Unauthorized","Sesión expirada");return;
+                    }
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         json.getBytes(StandardCharsets.UTF_8),head);
                 }else{
@@ -292,11 +441,16 @@ public final class RoomHttpServer implements AutoCloseable {
                     if(form==null||!validLiveId(form.get("id"))){
                         respondText(output,400,"Bad Request","Señalización inválida");return;
                     }
-                    if(bridge==null&&!"leave".equals(form.get("action"))){
-                        respondText(output,409,"Conflict","El anfitrión no está compartiendo pantalla");return;
-                    }
                     try{
+                        synchronized(liveLock){
+                        if(closed)throw new IllegalStateException("Servidor cerrado");
+                        // Body reads may block while the host stops/replaces capture.
+                        // Never allocate a receiver in the new generation using an old request.
+                        if(bridge!=liveSession)throw new IllegalStateException("Generación LIVE anterior");
+                        if(bridge==null&&!"leave".equals(form.get("action")))
+                            throw new IllegalStateException("LIVE detenido");
                         String action=form.get("action"),id=form.get("id");
+                        try{
                         if("offer".equals(action)){
                             // Reject malformed SDP BEFORE allocating/recycling a host slot.
                             String data=form.get("data");
@@ -329,6 +483,7 @@ public final class RoomHttpServer implements AutoCloseable {
                                 bridge.offer(id,sdp);
                             }catch(RuntimeException failure){
                                 room.access.removeLivePeer(headers.get("cookie"),id);
+                                try{bridge.leave(id);}catch(RuntimeException ignored){}
                                 throw failure;
                             }
                         }else if("ice".equals(action)){
@@ -345,6 +500,13 @@ public final class RoomHttpServer implements AutoCloseable {
                             room.access.removeLivePeer(headers.get("cookie"),id);
                         }
                         else throw new IllegalArgumentException("Acción inválida");
+                        }finally{
+                            // A detached operation may have rebound a peer after invalidation.
+                            // Replacement hosts cannot acquire liveLock until this cleanup finishes.
+                            if(closed||bridge!=liveSession)room.access.clearLivePeers();
+                        }
+                        }
+                        if(closed||bridge!=liveSession)throw new IllegalStateException("Generación LIVE anterior");
                         respondBytes(output,200,"OK","application/json",
                             "{\"ok\":true}".getBytes(StandardCharsets.UTF_8),false);
                     }catch(SecurityException denied){
@@ -362,14 +524,23 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 Map<String,String> form=readFormBody(input,headers,160);
                 String client=form==null?null:form.get("id");
-                if(client==null||!room.isGuest(client)||!room.access.hasParticipant(client)){
+                SharedRoom.Snapshot result=null;
+                synchronized(liveLock){
+                    if(closed)throw new IllegalStateException("Servidor cerrado");
+                    java.util.Set<String> peers=Collections.emptySet();
+                    synchronized(room){
+                        if(client!=null&&room.isGuest(client)&&room.access.hasParticipant(client)){
+                            // Presence and credential revocation must be atomic with heartbeats.
+                            peers=room.access.revokeParticipant(client);
+                            result=room.kickParticipant(client);
+                        }
+                    }
+                    LiveSession live=liveSession;
+                    if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){}}
+                }
+                if(result==null){
                     respondText(output,404,"Not Found","Invitado no conectado o no expulsable");return;
                 }
-                // Remove active HTTP/WS credentials and LIVE WebRTC peer streams.
-                java.util.Set<String> peers=room.access.revokeParticipant(client);
-                LiveSession live=liveSession;
-                if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){}}
-                SharedRoom.Snapshot result=room.kickParticipant(client);
                 respondBytes(output,200,"OK","application/json; charset=utf-8",
                     result.toJson().getBytes(StandardCharsets.UTF_8),false);
             } else if (path.equals("/api/queue/"+room.token) && method.equals("POST")) {
@@ -381,10 +552,20 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(q==null){respondText(output,400,"Bad Request","Cola incorrecta");return;}
                 try{
                     long id=q.containsKey("id")?Long.parseLong(q.get("id")):0;
-                    SharedRoom.Snapshot result=room.queueCommand(q.get("action"),
-                        q.get("url"),q.get("title"),id);
+                    SharedRoom.Snapshot result;
+                    synchronized(room){
+                        if(!room.access.authenticated(headers.get("cookie")))
+                            throw new SecurityException("Sesión expirada");
+                        long expected=q.containsKey("queueRevision")?Long.parseLong(q.get("queueRevision")):-1;
+                        if(q.containsKey("queueRevision")&&expected<0)throw new IllegalArgumentException("Revisión inválida");
+                        result=room.queueCommand(q.get("action"),q.get("url"),q.get("title"),id,q.get("commandId"),expected);
+                    }
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         result.toJson().getBytes(StandardCharsets.UTF_8),false);
+                }catch(SecurityException denied){
+                    respondText(output,401,"Unauthorized","Sesión expirada");
+                }catch(IllegalStateException conflict){
+                    respondText(output,409,"Conflict","La cola cambió; vuelve a intentarlo");
                 }catch(IllegalArgumentException invalid){
                     respondText(output,400,"Bad Request","Elemento de la cola inválido: "+invalid.getMessage());
                 }
@@ -404,7 +585,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 }else if("issue".equals(action)){
                     RoomQueue.Item selected;
                     long epoch;
-                    synchronized(room){selected=room.currentSource();epoch=room.queue.epoch();}
+                    synchronized(room){selected=room.currentSource();epoch=room.queueView().epoch;}
                     // Adaptive streams use a bearer on every rewritten child link.
                     // HLS encryption/DRM and unsupported DASH MPDs fail closed.
                     if(!("mp4".equals(selected.format)||"webm".equals(selected.format)||
@@ -451,8 +632,10 @@ public final class RoomHttpServer implements AutoCloseable {
                     if("send".equals(action)){
                         String participant=data.get("id");
                         // Exact PIN cookie identity. An arbitrary user-supplied ID is not enough.
-                        String session=room.access.requireParticipant(headers.get("cookie"),participant);
-                        state=room.socialEvent(session,participant,data.get("kind"),data.get("text"));
+                        synchronized(room){
+                            String session=room.access.requireParticipant(headers.get("cookie"),participant);
+                            state=room.socialEvent(session,participant,data.get("kind"),data.get("text"));
+                        }
                     }else if("clear".equals(action)||"enable".equals(action)||"disable".equals(action)){
                         if(!room.access.isOwner(headers.get("x-cinema-owner")))
                             throw new SecurityException("Solo el anfitrión puede moderar la sala");
@@ -478,6 +661,12 @@ public final class RoomHttpServer implements AutoCloseable {
                 room.setGuestControls("true".equals(q.get("allow")),true);
                 respondBytes(output,200,"OK","application/json; charset=utf-8",
                     room.snapshot().toJson().getBytes(StandardCharsets.UTF_8),false);
+            } else if(path.equals("/api/diagnostics/"+room.token)&&(method.equals("GET")||head)){
+                if(!room.access.isOwner(headers.get("x-cinema-owner"))){
+                    respondBytes(output,403,"Forbidden","text/plain",new byte[0],head);return;
+                }
+                respondBytes(output,200,"OK","application/json; charset=utf-8",
+                    room.diagnostics.toJson().getBytes(StandardCharsets.UTF_8),head);
             } else if (path.equals("/api/state/" + room.token) && !method.equals("POST")) {
                 respondBytes(output, 200, "OK", "application/json; charset=utf-8",
                     room.snapshot().toJson().getBytes(StandardCharsets.UTF_8), head);
@@ -502,11 +691,11 @@ public final class RoomHttpServer implements AutoCloseable {
                     received+=n;
                 }
                 Map<String,String> query=parseForm(new String(body,StandardCharsets.UTF_8));
+                if(query==null){respondText(output,400,"Bad Request","Formulario inválido");return;}
                 try {
-                    room.access.bindPresence(headers.get("cookie"),query.get("id"));
-                    SharedRoom.Snapshot info=room.heartbeat(query.get("id"),query.get("status"),
-                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),
-                        query.get("caps"));
+                    SharedRoom.Snapshot info;
+                    info=room.authenticatedHeartbeat(headers.get("cookie"),query.get("id"),query.get("status"),
+                        query.get("name"),room.access.isOwner(headers.get("x-cinema-owner")),query.get("caps"));
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         info.toJson().getBytes(StandardCharsets.UTF_8),false);
                 } catch (IllegalArgumentException invalid) {
@@ -541,6 +730,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     read += n;
                 }
                 Map<String, String> q = parseForm(new String(body, StandardCharsets.UTF_8));
+                if(q==null){respondText(output,400,"Bad Request","Formulario inválido");return;}
                 try {
                     double t = Double.parseDouble(q.getOrDefault("time", "0"));
                     long expected = -1L;
@@ -553,6 +743,10 @@ public final class RoomHttpServer implements AutoCloseable {
                     boolean cast=q.containsKey("castRevision")||q.containsKey("castSource")||
                                  q.containsKey("castEpoch");
                     SharedRoom.Snapshot result;
+                    synchronized(room){
+                    if(!room.access.authenticated(headers.get("cookie"))){
+                        respondText(output,401,"Unauthorized","Sesión expirada");return;
+                    }
                     if(cast){
                         if(!owner){respondText(output,403,"Forbidden","Solo anfitrión controla Cast");return;}
                         if(!q.containsKey("castRevision")||!q.containsKey("castSource")||
@@ -566,8 +760,12 @@ public final class RoomHttpServer implements AutoCloseable {
                         if(result==null){
                             respondText(output,409,"Conflict","Evento Cast desactualizado");return;
                         }
-                    }else result=room.command(q.get("action"),t,expected,q.get("commandId"));
+                    }else result=room.authorizedCommand(owner,headers.get("cookie"),
+                        q.get("action"),t,expected,q.get("commandId"));
+                    }
                     respondBytes(output, 200, "OK", "application/json; charset=utf-8", result.toJson().getBytes(StandardCharsets.UTF_8), false);
+                } catch (SecurityException denied) {
+                    respondText(output, 403, "Forbidden", "Control no autorizado");
                 } catch (IllegalArgumentException e) {
                     respondText(output, 400, "Bad Request", "Control incorrecto");
                 }
@@ -578,7 +776,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 long epoch;
                 synchronized(room){
                     active=room.currentSource();
-                    epoch=room.queue.epoch();
+                    epoch=room.queueView().epoch;
                 }
                 if(!matchesRequestedSource(rawPath,active.id,epoch)){
                     respondText(output,410,"Gone","Este vídeo ya no es el activo");return;
@@ -594,7 +792,7 @@ public final class RoomHttpServer implements AutoCloseable {
                        (method.equals("GET")||head)) {
                 RoomQueue.Item active;
                 long epoch;
-                synchronized(room){active=room.currentSource();epoch=room.queue.epoch();}
+                synchronized(room){active=room.currentSource();epoch=room.queueView().epoch;}
                 if(!matchesRequestedSource(rawPath,active.id,epoch)){
                     respondText(output,410,"Gone","La fuente DASH ha cambiado");return;
                 }
@@ -606,7 +804,11 @@ public final class RoomHttpServer implements AutoCloseable {
                        (method.equals("GET")||head)) {
                 try{
                     String signed=rawPath.substring(("/dash/"+room.token+"/item/").length());
-                    URI segment=new DashRelay(room.token,relaySigningSecret,room.queue.epoch()).parseItem(signed);
+                    RoomQueue.View view=room.queueView();
+                    if(!"dash".equals(view.source.format)){
+                        respondText(output,410,"Gone","La fuente DASH ha cambiado");return;
+                    }
+                    URI segment=new DashRelay(room.token,relaySigningSecret,view.epoch).parseItem(signed);
                     streamRemote(output,segment.toString(),headers.get("range"),head);
                 }catch(IOException invalid){
                     respondText(output,403,"Forbidden","Segmento DASH no autorizado o incompatible");
@@ -620,7 +822,7 @@ public final class RoomHttpServer implements AutoCloseable {
                 long epoch;
                 synchronized(room){
                     active=room.currentSource();
-                    epoch=room.queue.epoch();
+                    epoch=room.queueView().epoch;
                 }
                 if(!"hls".equals(active.format)){
                     respondText(output,410,"Gone","La fuente HLS ha cambiado");return;
@@ -628,13 +830,21 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(!matchesRequestedSource(rawPath,active.id,epoch)){
                     respondText(output,410,"Gone","Este HLS ya no es el activo");return;
                 }
-                relayHls(output, HlsRelay.validateUri(active.url), headers.get("range"), head, true);
+                relayHls(output, HlsRelay.validateUri(active.url), headers.get("range"), head, true, null, epoch);
             } else if (isHls() && (method.equals("GET") || head) &&
                        path.startsWith("/hls/" + room.token + "/item/")) {
                 String signed = path.substring(("/hls/" + room.token + "/item/").length());
                 try {
-                    URI target = hlsRelay.parseItem(signed);
-                    relayHls(output, target, headers.get("range"), head, HlsRelay.isPlaylist(target.toString()));
+                    long epoch;
+                    synchronized(room){
+                        if(!"hls".equals(room.currentSource().format)){
+                            respondText(output,410,"Gone","La fuente HLS ha cambiado");return;
+                        }
+                        epoch=room.queueView().epoch;
+                    }
+                    URI target = webHlsSigner(epoch).parseItem(signed);
+                    relayHls(output, target, headers.get("range"), head,
+                        HlsRelay.isPlaylist(target.toString()),null,epoch);
                 } catch (IOException invalid) {
                     respondText(output, 403, "Forbidden", "Segmento HLS no autorizado");
                 }
@@ -644,10 +854,29 @@ public final class RoomHttpServer implements AutoCloseable {
                 respondText(output, 404, "Not Found", "Sala no encontrada");
             }
             output.flush();
-        } catch (IOException ignored) {
-            // A participant can close the video at any moment. The server remains active.
-        } catch (RuntimeException ignored) {
-            // Do not kill the HTTP thread pool if a malformed request arrives.
+            }catch(IOException failure){
+                // Never append an HTTP error to bytes of an already started response.
+                if(!output.committed)respondText(output,admitted==mediaSlots?502:400,
+                    admitted==mediaSlots?"Bad Gateway":"Bad Request","Petición interrumpida");
+            }catch(RuntimeException failure){
+                room.diagnostics.record(admitted==liveSlots?RoomDiagnostics.Code.LIVE_FAILURE:RoomDiagnostics.Code.REQUEST_FAILURE);
+                if(!output.committed)respondText(output,503,"Service Unavailable","Operación temporalmente no disponible");
+            }
+        } catch(IOException disconnected){
+            // Socket closure is local to this request.
+        } finally{
+            if(admitted!=null)admitted.release();
+        }
+    }
+
+    /** Commit exactly one HTTP response; a failure afterwards only closes its socket. */
+    private static final class ResponseOutput extends FilterOutputStream {
+        boolean committed;
+        ResponseOutput(OutputStream out){super(out);}
+        @Override public void write(int value)throws IOException{committed=true;out.write(value);}
+        @Override public void write(byte[] data,int offset,int length)throws IOException{
+            if(length>0)committed=true;
+            out.write(data,offset,length);
         }
     }
 
@@ -722,12 +951,12 @@ public final class RoomHttpServer implements AutoCloseable {
         }finally{if(remote!=null)remote.disconnect();}
     }
 
-    private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
-                          boolean playlist)throws IOException{
-        relayHls(out,uri,range,headOnly,playlist,null,-1L);
+    // Bind browser URLs to the current source epoch, separately from Cast tickets.
+    private HlsRelay webHlsSigner(long epoch){
+        return new HlsRelay(room.token,relaySigningSecret+":web:"+epoch);
     }
     private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
-                          boolean playlist,String castItemBase,long castEpoch)throws IOException{
+                          boolean playlist,String castItemBase,long sourceEpoch)throws IOException{
         HttpURLConnection remote = null;
         try {
             remote = HlsRelay.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
@@ -754,10 +983,10 @@ public final class RoomHttpServer implements AutoCloseable {
                 String rewritten;
                 try {
                     URI effective = HlsRelay.validateUri(remote.getURL().toString());
-                    // Cast URL HMAC includes the movie epoch. A signed link from
-                    // another movie cannot be replayed with a fresh Cast ticket.
-                    HlsRelay signer=castItemBase==null?hlsRelay:
-                        new HlsRelay(room.token,relaySigningSecret+":"+castEpoch);
+                    // Preserve the source epoch captured before remote I/O, even
+                    // if the queue changes while the manifest is downloading.
+                    HlsRelay signer=castItemBase==null?webHlsSigner(sourceEpoch):
+                        new HlsRelay(room.token,relaySigningSecret+":"+sourceEpoch);
                     rewritten=signer.rewritePlaylist(
                         new String(input,StandardCharsets.UTF_8),effective);
                 } catch (IOException error) {
@@ -936,6 +1165,8 @@ public final class RoomHttpServer implements AutoCloseable {
         if (!headOnly) out.write(data);
     }
     private void head(OutputStream out, int status, String reason, String type, long size, Map<String,String> extra) throws IOException {
+        if(out instanceof ResponseOutput&&((ResponseOutput)out).committed)
+            throw new IOException("Respuesta HTTP ya iniciada");
         StringBuilder b = new StringBuilder();
         b.append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n")
          .append("Content-Type: ").append(type.replace("\r", "").replace("\n", "")).append("\r\n")
@@ -954,12 +1185,11 @@ public final class RoomHttpServer implements AutoCloseable {
     private static boolean matchesRequestedSource(String rawPath,long id,long epoch){
         int index=rawPath.indexOf('?');
         if(index<0)return true; // Backward-compatible with previous room clients.
-        for(String pair:rawPath.substring(index+1).split("&")){
-            if(!pair.startsWith("source="))continue;
-            String expected=pair.substring("source=".length());
-            return expected.equals(Long.toString(id)) || ("initial".equals(expected)&&epoch==1);
-        }
-        return true;
+        Map<String,String> args=parseForm(rawPath.substring(index+1));
+        if(args==null)return false;
+        String expected=args.get("source"),generation=args.get("epoch");
+        return (expected==null||expected.equals(Long.toString(id))||("initial".equals(expected)&&epoch==1))&&
+            (generation==null||generation.equals(Long.toString(epoch)));
     }
     private static boolean originMatches(String origin, String host) {
         try {
@@ -968,11 +1198,27 @@ public final class RoomHttpServer implements AutoCloseable {
                 && host.equalsIgnoreCase(uri.getRawAuthority());
         } catch (RuntimeException e) { return false; }
     }
+    /** Absolute request read deadline: trickled bytes cannot reset the budget. */
+    private static final class RequestInput extends FilterInputStream {
+        private final Socket socket;
+        private final long started=System.nanoTime();
+        private boolean http=true;
+        RequestInput(Socket socket)throws IOException{super(socket.getInputStream());this.socket=socket;}
+        void finishHttp(){http=false;}
+        private void beforeRead()throws IOException{
+            if(!http)return;
+            long remaining=15_000_000_000L-(System.nanoTime()-started);
+            if(remaining<=0)throw new SocketTimeoutException("Tiempo de petición agotado");
+            socket.setSoTimeout((int)Math.max(1,(remaining+999_999L)/1_000_000L));
+        }
+        @Override public int read()throws IOException{beforeRead();return in.read();}
+        @Override public int read(byte[] b,int off,int len)throws IOException{beforeRead();return in.read(b,off,len);}
+    }
     private static String readLine(InputStream in, int limit) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream(128);
         for (int i = 0; i < limit; i++) {
             int c = in.read();
-            if (c == -1) return b.size() == 0 ? null : b.toString("UTF-8");
+            if (c == -1) return null; // Never interpret an unterminated line as a complete request.
             if (c == '\n') {
                 byte[] data = b.toByteArray();
                 int size = data.length;
@@ -985,9 +1231,14 @@ public final class RoomHttpServer implements AutoCloseable {
     }
     private static Map<String, String> parseForm(String body) {
         Map<String, String> result = new HashMap<>();
-        for (String part : body.split("&")) {
+        if(body.isEmpty())return result;
+        for (String part : body.split("&",-1)) {
             String[] kv = part.split("=", 2);
-            try { result.put(URLDecoder.decode(kv[0], "UTF-8"), kv.length == 2 ? URLDecoder.decode(kv[1], "UTF-8") : ""); }
+            try {
+                String key=URLDecoder.decode(kv[0],"UTF-8");
+                String value=kv.length==2?URLDecoder.decode(kv[1],"UTF-8"):"";
+                if(key.isEmpty()||result.size()>=32||result.putIfAbsent(key,value)!=null)return null;
+            } catch (IllegalArgumentException malformed) { return null; }
             catch (UnsupportedEncodingException e) { throw new IllegalStateException(e); }
         }
         return result;
@@ -998,8 +1249,16 @@ public final class RoomHttpServer implements AutoCloseable {
     }
     private static void closeQuietly(Socket s) { try { s.close(); } catch (IOException ignored) {} }
     @Override public synchronized void close() {
+        if(closed)return;
+        closed=true;
         running = false;
+        liveSession=null;
+        room.access.clearLivePeers();
         try { if (listening != null) listening.close(); } catch (IOException ignored) {}
+        if(listener!=null)listener.interrupt();
+        // Interrupt alone cannot unblock socket reads or streaming writes.
+        for(Socket socket:acceptedSockets)closeQuietly(socket);
+        acceptedSockets.clear();
         sockets.close();
         castTickets.close();
         pool.shutdownNow();

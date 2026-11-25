@@ -78,14 +78,21 @@ public final class NativePlayerActivity extends Activity {
     private int subtitleSizeSp=24;
     private float subtitleBottomFraction=.12f;
     private String subtitleSourceName="";
+    private boolean resumed;
+    private long displayedPositionSeconds=Long.MIN_VALUE,displayedDurationSeconds=Long.MIN_VALUE;
     private final Runnable refreshSubtitles=new Runnable() {
         @Override public void run(){
+            if(!resumed||!showExternal||externalCues==null||player==null)return;
             updateSubtitleOverlay();
             ui.postDelayed(this,125);
         }
     };
     private final Runnable refresh=new Runnable(){
-        @Override public void run(){updateProgress();ui.postDelayed(this,350);}
+        @Override public void run(){
+            if(!resumed||!controlsVisible||player==null)return;
+            updateProgress();
+            ui.postDelayed(this,350);
+        }
     };
     private final Runnable autoHide=()->{if(!locked&&player!=null&&player.isPlaying())setControlsVisible(false);};
 
@@ -101,11 +108,21 @@ public final class NativePlayerActivity extends Activity {
     private Button button(String value) {
         Button b=new Button(this);b.setText(value);b.setTextColor(0xffF8F1FF);
         b.setTextSize(12);b.setAllCaps(false);b.setPadding(dp(10),0,dp(10),0);
-        b.setBackground(panel(0xe824163C,12));b.setMinHeight(dp(45));
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff312541,0xff181420});
+        surface.setCornerRadius(dp(15));surface.setStroke(dp(1),0xff59416C);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x55C896FF),surface,null));
+        b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setStateListAnimator(null);
         return b;
     }
+    private void updateSkipGlyphs(){
+        skipBack.setForeground(new SkipGlyph(this,R.drawable.cz_skip_back,jumpSeconds));
+        skipAhead.setForeground(new SkipGlyph(this,R.drawable.cz_skip_forward,jumpSeconds));
+        skipBack.setContentDescription("Retroceder "+jumpSeconds+" segundos");
+        skipAhead.setContentDescription("Avanzar "+jumpSeconds+" segundos");
+    }
     private void addControl(LinearLayout group,Button b) {
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);
         p.setMargins(dp(3),0,dp(3),0);group.addView(b,p);
     }
     private static String stamp(long ms){
@@ -122,8 +139,8 @@ public final class NativePlayerActivity extends Activity {
         FormatSupport.Kind kind=FormatSupport.detect(uriText);
         if(!FormatSupport.nativePreviewCandidate(kind)){finish();return;}
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        enterSystemImmersive();
         buildInterface(getIntent().getStringExtra(EXTRA_TITLE),kind);
+        enterSystemImmersive();
         player=new ExoPlayer.Builder(this).build();
         player.setRepeatMode(Player.REPEAT_MODE_OFF);
         // Never surprise the viewer with automatic subtitles; explicitly
@@ -165,13 +182,11 @@ public final class NativePlayerActivity extends Activity {
             if(previous>0)player.seekTo(previous);
         }
         // Explicit user interaction is required for playback; no autoplay.
-        ui.post(refresh);
-        ui.post(refreshSubtitles);
     }
     private void enterSystemImmersive(){
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
-            android.view.WindowInsetsController c=getWindow().getInsetsController();
+            android.view.WindowInsetsController c=getWindow().getDecorView().getWindowInsetsController();
             if(c!=null){c.hide(android.view.WindowInsets.Type.statusBars()|android.view.WindowInsets.Type.navigationBars());
                 c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}
         }else{
@@ -196,12 +211,17 @@ public final class NativePlayerActivity extends Activity {
         captionParams.leftMargin=dp(22);captionParams.rightMargin=dp(22);
         captionParams.bottomMargin=dp(110);
         root.addView(subtitleOverlay,captionParams);
-        video.setOnClickListener(v->{if(!locked){if(controlsVisible)setControlsVisible(false);else showControls();}});
+        // PlayerView can ignore touch when its built-in controller is disabled.
+        root.setOnClickListener(v->{
+            if(locked)return;
+            if(controlsVisible)setControlsVisible(false);
+            else showControls();
+        });
         header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(18),dp(18),dp(18),dp(12));
         header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{0xe80C0718,0x000C0718}));
-        TextView brand=text("CINEMA ZERO  ·  AURA PLAYER",11,0xffDDC1F4,true);
+        TextView brand=text("CINEMA PRO",12,0xffDDC1F4,true);
         header.addView(brand);
         title=text(selected==null||selected.isEmpty()?"Vista previa":selected,20,Color.WHITE,true);
         title.setMaxLines(2);header.addView(title);
@@ -212,7 +232,7 @@ public final class NativePlayerActivity extends Activity {
         controls=new LinearLayout(this);controls.setOrientation(LinearLayout.VERTICAL);
         controls.setPadding(dp(12),dp(14),dp(12),dp(16));
         controls.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{0xf20C0718,0xe01B112E,0x001B112E}));
+            new int[]{0xf5090710,0xe51A1026,0x001A1026}));
         LinearLayout progress=new LinearLayout(this);
         progress.setGravity(Gravity.CENTER_VERTICAL);
         clock=text("00:00 / --:--",12,0xffB95BFA,true);
@@ -228,12 +248,18 @@ public final class NativePlayerActivity extends Activity {
             }
             @Override public void onStopTrackingTouch(SeekBar bar){
                 if(player!=null&&player.getDuration()>0)player.seekTo((long)(player.getDuration()*bar.getProgress()/1000d));
-                dragging=false;scheduleHide();
+                dragging=false;
+                displayedPositionSeconds=Long.MIN_VALUE;
+                updateProgress();scheduleHide();
             }
         });
-        skipBack=button("−10s");
-        play=button("▶ Play");play.setTextColor(0xffB95BFA);
-        skipAhead=button("+10s");
+        skipBack=button("");
+        play=button("▶ Play");play.setTextColor(0xffF8F1FF);
+        GradientDrawable primary=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xffD48AFC,0xff9A39E6,0xff6820C4});
+        primary.setCornerRadius(dp(28));primary.setStroke(dp(1),0xffE2AFFF);
+        play.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x66FFFFFF),primary,null));
+        skipAhead=button("");
+        updateSkipGlyphs();
         Button jump=button("Saltos 10s");
         Button speed=button("1×");
         Button quality=button("Calidad Auto");
@@ -249,11 +275,11 @@ public final class NativePlayerActivity extends Activity {
             strip.setFillViewport(true);
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
             for(Button action:new Button[]{skipBack,play,skipAhead,jump,speed,quality,fit,audioButton,subtitlesButton}){
-                LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(dp(116),dp(43));
+                LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(dp(116),dp(48));
                 item.setMargins(dp(3),0,dp(3),0);row.addView(action,item);
             }
-            strip.addView(row,new android.widget.HorizontalScrollView.LayoutParams(-2,dp(43)));
-            controls.addView(strip,new LinearLayout.LayoutParams(-1,dp(45)));
+            strip.addView(row,new android.widget.HorizontalScrollView.LayoutParams(-2,dp(48)));
+            controls.addView(strip,new LinearLayout.LayoutParams(-1,dp(50)));
         }else{
             LinearLayout transport=new LinearLayout(this);transport.setGravity(Gravity.CENTER);
             addControl(transport,skipBack);addControl(transport,play);addControl(transport,skipAhead);
@@ -297,12 +323,12 @@ public final class NativePlayerActivity extends Activity {
             else player.play();
             scheduleHide();
         });
-        jump.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Intervalo de salto")
+        jump.setOnClickListener(v->new CinemaDialog.Builder(this).setTitle("Intervalo de salto")
             .setSingleChoiceItems(new String[]{"5 segundos","10 segundos","30 segundos"},jumpSeconds==5?0:jumpSeconds==10?1:2,
                 (dialog,which)->{jumpSeconds=new int[]{5,10,30}[which];
-                    skipBack.setText("−"+jumpSeconds+"s");skipAhead.setText("+"+jumpSeconds+"s");
+                    updateSkipGlyphs();
                     jump.setText("Saltos "+jumpSeconds+"s");dialog.dismiss();scheduleHide();}).show());
-        speed.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Velocidad")
+        speed.setOnClickListener(v->new CinemaDialog.Builder(this).setTitle("Velocidad")
             .setSingleChoiceItems(new String[]{"0,75×","1×","1,25×","1,5×","2×"},1,
                 (dialog,which)->{float value=new float[]{.75f,1f,1.25f,1.5f,2f}[which];
                     if(player!=null)player.setPlaybackSpeed(value);
@@ -358,7 +384,7 @@ public final class NativePlayerActivity extends Activity {
         String[] labels=new String[options.size()+1];
         labels[0]=type==C.TRACK_TYPE_VIDEO?"Automática (adaptativa)":"Audio automático";
         for(int i=0;i<options.size();i++)labels[i+1]=options.get(i).label;
-        new AlertDialog.Builder(this)
+        new CinemaDialog.Builder(this)
             .setTitle(type==C.TRACK_TYPE_VIDEO?"Calidad de imagen":"Idioma / pista de audio")
             .setItems(labels,(dialog,index)->{
                 TrackSelectionParameters.Builder params=player.getTrackSelectionParameters().buildUpon();
@@ -385,10 +411,11 @@ public final class NativePlayerActivity extends Activity {
             "Tamaño de letra",
             "Posición vertical"
         };
-        new AlertDialog.Builder(this).setTitle("Subtítulos · CINEMA ZERO")
+        new CinemaDialog.Builder(this).setTitle("Subtítulos · CINEMA ZERO")
             .setItems(choices,(dialog,which)->{
                 if(which==0){
                     showExternal=false;
+                    ui.removeCallbacks(refreshSubtitles);
                     player.setTrackSelectionParameters(player.getTrackSelectionParameters()
                         .buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build());
@@ -408,13 +435,13 @@ public final class NativePlayerActivity extends Activity {
         labels[0]="Auto / según idioma";
         for(int i=0;i<options.size();i++)labels[i+1]=options.get(i).label;
         if(options.isEmpty()){
-            new AlertDialog.Builder(this).setMessage("Este vídeo no ofrece pistas internas. Puedes cargar un archivo SRT o WebVTT.")
+            new CinemaDialog.Builder(this).setMessage("Este vídeo no ofrece pistas internas. Puedes cargar un archivo SRT o WebVTT.")
                 .setPositiveButton("Aceptar",null).show();
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Pistas de subtítulos")
+        new CinemaDialog.Builder(this).setTitle("Pistas de subtítulos")
             .setItems(labels,(dialog,index)->{
-                showExternal=false;subtitleOverlay.setVisibility(View.GONE);
+                showExternal=false;ui.removeCallbacks(refreshSubtitles);subtitleOverlay.setVisibility(View.GONE);
                 TrackSelectionParameters.Builder params=player.getTrackSelectionParameters().buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false)
                     .clearOverridesOfType(C.TRACK_TYPE_TEXT);
@@ -462,7 +489,12 @@ public final class NativePlayerActivity extends Activity {
                         .clearOverridesOfType(C.TRACK_TYPE_TEXT).build());
                     subtitlesButton.setText("SRT / VTT ("+parsed.size()+")");
                     status.setText("Subtítulos externos: "+filename);
+                    updateSubtitlePlacement();
                     updateSubtitleOverlay();
+                    if(resumed){
+                        ui.removeCallbacks(refreshSubtitles);
+                        ui.postDelayed(refreshSubtitles,125);
+                    }
                     showControls();
                 });
             }catch(Exception error){
@@ -483,7 +515,7 @@ public final class NativePlayerActivity extends Activity {
             status.setText("La sincronización manual es para subtítulos externos SRT/VTT");
             return;
         }
-        new AlertDialog.Builder(this).setTitle("Sincronizar subtítulos")
+        new CinemaDialog.Builder(this).setTitle("Sincronizar subtítulos")
             .setMessage("Tiempo actual: "+subtitleOffsetMs+" ms. Positivo retrasa el subtítulo.")
             .setItems(new String[]{"Adelantar 250 ms","Retrasar 250 ms","Restablecer sincronía"},(d,n)->{
                 if(n==0)subtitleOffsetMs=Math.max(-10000,subtitleOffsetMs-250);
@@ -496,7 +528,7 @@ public final class NativePlayerActivity extends Activity {
     private void showSubtitleSize(){
         int[] sizes={16,20,24,28,32,38};
         String[] labels={"16 sp · compactos","20 sp","24 sp · normal","28 sp","32 sp","38 sp · grandes"};
-        new AlertDialog.Builder(this).setTitle("Tamaño de subtítulos").setItems(labels,(d,i)->{
+        new CinemaDialog.Builder(this).setTitle("Tamaño de subtítulos").setItems(labels,(d,i)->{
             subtitleSizeSp=sizes[i];
             subtitleOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP,subtitleSizeSp);
             applyEmbeddedSubtitleStyle();
@@ -506,7 +538,7 @@ public final class NativePlayerActivity extends Activity {
     private void showSubtitlePosition(){
         final float[] margins={.07f,.12f,.19f,.26f};
         String[] labels={"Muy abajo · 7%","Normal · 12%","Más arriba · 19%","Alto · 26%"};
-        new AlertDialog.Builder(this).setTitle("Posición de subtítulos").setItems(labels,(d,i)->{
+        new CinemaDialog.Builder(this).setTitle("Posición de subtítulos").setItems(labels,(d,i)->{
             subtitleBottomFraction=margins[i];
             applyEmbeddedSubtitleStyle();updateSubtitlePlacement();
         }).show();
@@ -523,7 +555,9 @@ public final class NativePlayerActivity extends Activity {
         FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)subtitleOverlay.getLayoutParams();
         int height=root.getHeight();
         int margin=height>0?Math.round(height*subtitleBottomFraction):dp(72);
-        p.bottomMargin=Math.max(dp(24),margin)+(controlsVisible?dp(18):0);
+        int bottomMargin=Math.max(dp(24),margin)+(controlsVisible?dp(18):0);
+        if(p.bottomMargin==bottomMargin)return;
+        p.bottomMargin=bottomMargin;
         subtitleOverlay.setLayoutParams(p);
     }
     private void updateSubtitleOverlay(){
@@ -537,7 +571,7 @@ public final class NativePlayerActivity extends Activity {
             if(subtitleOverlay.getVisibility()!=View.GONE)subtitleOverlay.setVisibility(View.GONE);
         }else{
             if(!cue.contentEquals(subtitleOverlay.getText()))subtitleOverlay.setText(cue);
-            subtitleOverlay.setVisibility(View.VISIBLE);
+            if(subtitleOverlay.getVisibility()!=View.VISIBLE)subtitleOverlay.setVisibility(View.VISIBLE);
         }
     }
 
@@ -548,18 +582,31 @@ public final class NativePlayerActivity extends Activity {
         player.seekTo(target);scheduleHide();
     }
     private void updateProgress(){
-        if(player==null)return;
+        if(player==null||!controlsVisible||dragging)return;
         long duration=player.getDuration(),current=player.getCurrentPosition();
-        clock.setText(stamp(current)+" / "+stamp(duration));
-        if(!dragging&&duration>0){
-            seekBar.setEnabled(true);seekBar.setProgress((int)Math.min(1000,1000L*current/duration));
-        }else if(duration<=0){seekBar.setEnabled(false);}
+        long currentSeconds=current<0?-1:current/1000,durationSeconds=duration<0?-1:duration/1000;
+        if(currentSeconds!=displayedPositionSeconds||durationSeconds!=displayedDurationSeconds){
+            clock.setText(stamp(current)+" / "+stamp(duration));
+            displayedPositionSeconds=currentSeconds;
+            displayedDurationSeconds=durationSeconds;
+        }
+        boolean seekable=duration>0;
+        if(seekBar.isEnabled()!=seekable)seekBar.setEnabled(seekable);
+        if(seekable){
+            int progress=(int)Math.min(1000,1000L*current/duration);
+            if(seekBar.getProgress()!=progress)seekBar.setProgress(progress);
+        }
     }
     private void setControlsVisible(boolean visible){
         if(locked&&visible)return;
-        controlsVisible=visible;controls.setVisibility(visible?View.VISIBLE:View.GONE);
-        header.setVisibility(visible?View.VISIBLE:View.GONE);
-        updateSubtitlePlacement();
+        if(controlsVisible!=visible){
+            controlsVisible=visible;
+            controls.setVisibility(visible?View.VISIBLE:View.GONE);
+            header.setVisibility(visible?View.VISIBLE:View.GONE);
+            updateSubtitlePlacement();
+            ui.removeCallbacks(refresh);
+            if(visible&&resumed)refresh.run();
+        }
         ui.removeCallbacks(autoHide);
     }
     private void showControls(){setControlsVisible(true);scheduleHide();}
@@ -571,8 +618,23 @@ public final class NativePlayerActivity extends Activity {
         if(player!=null)out.putLong("video_position",Math.max(0,player.getCurrentPosition()));
         super.onSaveInstanceState(out);
     }
-    @Override protected void onPause(){super.onPause();if(player!=null)player.pause();}
-    @Override protected void onResume(){super.onResume();enterSystemImmersive();}
+    @Override protected void onPause(){
+        resumed=false;
+        if(player!=null)player.pause();
+        ui.removeCallbacks(refresh);
+        ui.removeCallbacks(refreshSubtitles);
+        ui.removeCallbacks(autoHide);
+        super.onPause();
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        resumed=true;
+        enterSystemImmersive();
+        if(player!=null){
+            if(controlsVisible)ui.post(refresh);
+            if(showExternal&&externalCues!=null)ui.post(refreshSubtitles);
+        }
+    }
     @Override protected void onDestroy(){
         ui.removeCallbacks(refresh);ui.removeCallbacks(refreshSubtitles);ui.removeCallbacks(autoHide);
         subtitleTasks.shutdownNow();

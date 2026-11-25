@@ -7,6 +7,7 @@ import android.os.*;
 import es.cinemazero.core.RoomHttpServer;
 import es.cinemazero.core.SharedRoom;
 import es.cinemazero.core.RoomRecoveryPolicy;
+import es.cinemazero.core.RoomCheckpointStore;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
@@ -99,8 +100,13 @@ public final class ShareService extends Service {
             state("CERRANDO SALA…","");
             try{
                 tasks.execute(()->{
-                    stopSharing();
-                    mainHandler.post(()->stopSelf(startId));
+                    try{stopSharing();}
+                    catch(RuntimeException|LinkageError error){
+                        android.util.Log.e("CinemaLive","Room close failed",error);
+                        state("ERROR: No se pudo completar el cierre de la sala","");
+                    }finally{
+                        mainHandler.post(()->stopSelf(startId));
+                    }
                 });
             }catch(java.util.concurrent.RejectedExecutionException stopped){
                 stopSelf(startId);
@@ -235,6 +241,8 @@ public final class ShareService extends Service {
                 } else if ("url".equals(kind)) {
                     newRoom = new SharedRoom(title,null,path,previousToken,previousPin,previousOwner);
                 } else throw new IOException("Fuente de vídeo inválida");
+                // App-private, excluded from Android backup. Restore before accepting requests.
+                newRoom.attachCheckpoint(new RoomCheckpointStore(checkpointFile(newRoom.token)),recovering);
                 String template;
                 try (InputStream input = getAssets().open("watch.html")) {
                     ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -281,7 +289,8 @@ public final class ShareService extends Service {
                 synchronized (this) { roomServer=server;activeRoom=newRoom; }
                 // Store only app-private recovery data. Cookies are deliberately not persisted.
                 // Rejoining clients reauthenticate with their existing private invitation PIN.
-                getSharedPreferences("session",MODE_PRIVATE).edit()
+                String replacedToken=previous.getString("resumeToken","");
+                boolean savedResume=getSharedPreferences("session",MODE_PRIVATE).edit()
                     .putBoolean("resumeRoom",true)
                     // A successful socket bind during an automatic recovery is
                     // NOT proof of process stability. Preserve the retry budget
@@ -297,7 +306,10 @@ public final class ShareService extends Service {
                     .putString("resumeToken",newRoom.token)
                     .putString("resumePin",newRoom.access.pin)
                     .putString("resumeOwnerSecret",newRoom.access.ownerSecret)
-                    .putLong("tvDiscoverUntil",0).apply();
+                    .putLong("tvDiscoverUntil",0).commit();
+                if(!savedResume)throw new IOException("No se pudo confirmar la recuperación de la sala");
+                if(!replacedToken.equals(newRoom.token)&&replacedToken.matches("[0-9a-f]{40}"))
+                    checkpointFile(replacedToken).delete();
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
                 demoAttachedToActiveRoom=true;
                 // ONE TAP opt-in: advertise this routing token for five minutes.
@@ -410,13 +422,17 @@ public final class ShareService extends Service {
                     }
                 });
             host.start();
+            final boolean current;
             synchronized(this){
-                if(roomServer!=server||requestEpoch!=liveGeneration.get()){
-                    host.close();
-                    if(roomServer!=null)startVisibleNotification(false);
-                    return;
+                current=roomServer==server&&requestEpoch==liveGeneration.get();
+                if(current){
+                    liveHost=host;server.setLiveSession(host);
                 }
-                liveHost=host;server.setLiveSession(host);
+            }
+            if(!current){
+                host.close();
+                if(roomServer!=null)startVisibleNotification(false);
+                return;
             }
             getSharedPreferences("session",MODE_PRIVATE).edit()
                 .putBoolean("live",true).remove("liveError").apply();
@@ -476,10 +492,10 @@ public final class ShareService extends Service {
             }
         }
         Runnable cleanup=()->{
-            if(oldRemote!=null)try{oldRemote.close();}
-            catch(RuntimeException failure){android.util.Log.w("CinemaLive","Remote cleanup failed",failure);}
-            if(oldHost!=null)try{oldHost.close();}
-            catch(RuntimeException failure){android.util.Log.w("CinemaLive","WebRTC cleanup failed",failure);}
+            try{releaseLive(oldRemote,oldHost);}
+            catch(RuntimeException|LinkageError failure){
+                android.util.Log.w("CinemaLive","WebRTC cleanup failed",failure);
+            }
         };
         if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper()){
             try{tasks.execute(cleanup);}
@@ -493,6 +509,15 @@ public final class ShareService extends Service {
                 emergency.start();
             }
         }else cleanup.run();
+    }
+    private void releaseLive(RemoteLiveBridge remote,LiveRtcHost host){
+        try{
+            if(remote!=null)remote.close();
+        }catch(RuntimeException|LinkageError failure){
+            android.util.Log.w("CinemaLive","Remote cleanup failed",failure);
+        }finally{
+            if(host!=null)host.close();
+        }
     }
     /**
      * Never broadcast the random room routing token by default.
@@ -525,13 +550,33 @@ public final class ShareService extends Service {
         getSharedPreferences("session",MODE_PRIVATE).edit()
             .putLong("tvDiscoverUntil",0).apply();
     }
-    private synchronized void stopEngineOnly() {
+    private void stopEngineOnly() {
         liveGeneration.incrementAndGet();
-        stopLive(false);
-        if(roomAdvertiser!=null){roomAdvertiser.close();roomAdvertiser=null;}
-        if (roomServer != null) { roomServer.close(); roomServer = null; }
-        File oldDemo=activeRoom==null?null:activeRoom.localFile;
-        activeRoom=null;
+        final RoomHttpServer server;
+        final RoomAdvertiser advertiser;
+        final RemoteLiveBridge remote;
+        final LiveRtcHost host;
+        final File oldDemo;
+        synchronized(this){
+            server=roomServer; roomServer=null;
+            advertiser=roomAdvertiser; roomAdvertiser=null;
+            remote=remoteBridge; remoteBridge=null;
+            host=liveHost; liveHost=null;
+            oldDemo=activeRoom==null?null:activeRoom.localFile;
+            activeRoom=null;
+        }
+        // The UI checks room availability under the same monitor. Release it
+        // before closing sockets or waiting for WebRTC/EGL.
+        getSharedPreferences("session",MODE_PRIVATE).edit()
+            .putBoolean("live",false).putLong("tvDiscoverUntil",0).apply();
+        mainHandler.removeCallbacks(hideTvRunnable);
+        try{
+            if(server!=null)server.close();
+        }finally{
+            try{
+                if(advertiser!=null)advertiser.close();
+            }finally{releaseLive(remote,host);}
+        }
         if(oldDemo!=null&&oldDemo.getName().startsWith("cinema-video-live-")){
             try{
                 if(oldDemo.getCanonicalFile().getParentFile().equals(getCacheDir().getCanonicalFile()))
@@ -539,8 +584,14 @@ public final class ShareService extends Service {
             }catch(IOException ignored){}
         }
     }
+    private File checkpointFile(String token){
+        if(token==null||!token.matches("[0-9a-f]{40}"))throw new IllegalArgumentException("Sala inválida");
+        return new File(new File(getNoBackupFilesDir(),"room-checkpoints"),token+".bin");
+    }
     private void stopSharing() {
+        String token=getSharedPreferences("session",MODE_PRIVATE).getString("resumeToken","");
         stopEngineOnly();
+        if(token.matches("[0-9a-f]{40}"))checkpointFile(token).delete();
         getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
         state("DETENIDO", "");
         stopForeground(STOP_FOREGROUND_REMOVE);

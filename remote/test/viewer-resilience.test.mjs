@@ -127,4 +127,25 @@ assert.equal(joinAttempts,3,'a delayed automatic recovery reopened an explicitly
 assert.equal(store.has(key),false,'explicit exit did not clear the PIN');
 assert.equal(store.has(peerKey),false,'explicit exit did not clear the peer token');
 assert.equal(elements.get('stage').hidden,true,'explicit exit did not hide the stream');
+// Manual reconnect used to await the old leave, then reopen after explicit exit.
+elements.get('pin').value='123456';
+await vm.runInContext('connect(false)',context);
+const manual=elements.get('reconnect').listeners.get('click')();
+elements.get('disconnect').listeners.get('click')();
+await manual;await flush();
+assert.equal(vm.runInContext('peer',context),null,'manual reconnect survived explicit exit');
+
+// Audio activation may complete after exit or after another join.
+let resumeAudio;
+context.window.AudioContext=class{
+  resume(){return new Promise(resolve=>{resumeAudio=resolve;});}
+  close(){return Promise.resolve();}
+};
+const beforeAudio=peers.length;
+const slowAudio=vm.runInContext('connect(false)',context);
+await flush();
+assert.equal(typeof resumeAudio,'function');
+elements.get('disconnect').listeners.get('click')();
+resumeAudio();await slowAudio;
+assert.equal(peers.length,beforeAudio,'old audio resume allocated an orphan WebRTC peer');
 console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation and explicit exit');

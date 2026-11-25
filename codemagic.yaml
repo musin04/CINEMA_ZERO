@@ -1,0 +1,88 @@
+# Manual build, independent of GitHub Actions and its storage quota.
+# No automatic triggers, publishing, paid machine or release credentials.
+workflows:
+  cinema-arm64:
+    name: CINEMA PRO - Android ARM64
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      java: 17
+      node: 22
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+        - $HOME/.cinema-build-tools
+    scripts:
+      - name: Prepare Android SDK and verified Gradle
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          export ANDROID_HOME="${ANDROID_SDK_ROOT:?Android SDK is missing}"
+          printf "sdk.dir=%s\n" "$ANDROID_HOME" > local.properties
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
+          TOOL_DIR="$HOME/.cinema-build-tools"
+          mkdir -p "$TOOL_DIR"
+          cd "$TOOL_DIR"
+          if [ ! -x gradle-8.11.1/bin/gradle ]; then
+            curl --fail --location --retry 3 -o gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+            curl --fail --location --retry 3 -o gradle.sha256 https://services.gradle.org/distributions/gradle-8.11.1-bin.zip.sha256
+            EXPECTED="$(tr -d '[:space:]' < gradle.sha256)"
+            printf "%s  gradle.zip\n" "$EXPECTED" | shasum -a 256 -c -
+            unzip -q gradle.zip
+            rm gradle.zip gradle.sha256
+          fi
+          "$TOOL_DIR/gradle-8.11.1/bin/gradle" --version
+      - name: Run JVM and JavaScript regressions
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          node quality/verify.cjs --candidate
+      - name: Bundle offline HLS and DASH players
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          VENDOR="$(mktemp -d)"
+          npm install --prefix "$VENDOR" --no-audit --no-fund --no-save --ignore-scripts hls.js@1.7.3 dashjs@5.3.0
+          cp "$VENDOR/node_modules/hls.js/dist/hls.min.js" app/src/main/assets/hls.min.js
+          cp "$VENDOR/node_modules/dashjs/dist/modern/umd/dash.all.min.js" app/src/main/assets/dash.min.js
+          test -s app/src/main/assets/hls.min.js
+          test -s app/src/main/assets/dash.min.js
+          test "$(wc -c < app/src/main/assets/dash.min.js)" -le 4000000
+          rm -rf "$VENDOR"
+      - name: Build and verify installable ARM64 APK
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          "$HOME/.cinema-build-tools/gradle-8.11.1/bin/gradle" --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
+          APK=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          test -s "$APK"
+          TOOLS="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          "$TOOLS/apksigner" verify --print-certs "$APK"
+          "$TOOLS/aapt" dump badging "$APK" > /tmp/cinema-badging.txt
+          grep -q "versionCode='45'" /tmp/cinema-badging.txt
+          grep -q "versionName='3.2.11'" /tmp/cinema-badging.txt
+          ARCHS="$(unzip -Z -1 "$APK" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
+          test "$ARCHS" = arm64-v8a
+          mkdir -p dist-codemagic
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          cp "$APK" "dist-codemagic/CINEMA-PRO-3.2.11-${SHORT_SHA}-ARM64.apk"
+          (cd dist-codemagic && shasum -a 256 *.apk > SHA256SUMS.txt)
+          CERT="$("$TOOLS/apksigner" verify --print-certs "$APK" | awk '/Signer #1 certificate SHA-256 digest:/{print $NF;exit}')"
+          test -n "$CERT"
+          printf 'version=3.2.11\nversionCode=45\ncommit=%s\nabi=arm64-v8a\nbuild=debug (testing only)\nsigner_sha256=%s\n' "$(git rev-parse HEAD)" "$CERT" > dist-codemagic/BUILD-INFO.txt
+    artifacts:
+      - dist-codemagic/*.apk
+      - dist-codemagic/SHA256SUMS.txt
+      - dist-codemagic/BUILD-INFO.txt
+      - .quality-report.json

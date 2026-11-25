@@ -30,6 +30,15 @@ public final class RoomSocial {
     private final Map<String,Long> lastReaction=new LinkedHashMap<>();
     private long revision=0, nextEventId=0;
     private boolean enabled=true;
+    private State cachedState;
+    private final java.util.function.LongSupplier elapsedMillis,wallMillis;
+    public RoomSocial(){this(()->System.nanoTime()/1_000_000L,System::currentTimeMillis);}
+    /** Separate display timestamps from elapsed time for deterministic simulations. */
+    public RoomSocial(java.util.function.LongSupplier elapsedMillis,
+                      java.util.function.LongSupplier wallMillis){
+        this.elapsedMillis=java.util.Objects.requireNonNull(elapsedMillis);
+        this.wallMillis=java.util.Objects.requireNonNull(wallMillis);
+    }
 
     public static final class ThrottledException extends RuntimeException {
         public ThrottledException(){super("Envía mensajes y reacciones más despacio");}
@@ -40,9 +49,9 @@ public final class RoomSocial {
         State(long revision,String json){this.revision=revision;this.json=json;}
     }
     private static final class Event {
-        final long id,at;final String kind,name,text;
-        Event(long id,long at,String kind,String name,String text){
-            this.id=id;this.at=at;this.kind=kind;this.name=name;this.text=text;
+        final long id,at,elapsedAt;final String kind,name,text;
+        Event(long id,long at,long elapsedAt,String kind,String name,String text){
+            this.id=id;this.at=at;this.elapsedAt=elapsedAt;this.kind=kind;this.name=name;this.text=text;
         }
         String toJson(){
             return "{\"id\":"+id+",\"at\":"+at+",\"kind\":"+json(kind)+
@@ -80,8 +89,11 @@ public final class RoomSocial {
         history.put(session,now);
     }
     private void expireReactions(long now){
-        while(!reactions.isEmpty()&&now-reactions.peekFirst().at>REACTION_TTL_MS)
-            reactions.removeFirst();
+        boolean expired=false;
+        while(!reactions.isEmpty()&&now-reactions.peekFirst().elapsedAt>=REACTION_TTL_MS){
+            reactions.removeFirst();expired=true;
+        }
+        if(expired)revision++;
     }
     /**
      * The authenticated session key (not client-selected name/id) is the rate-limit identity.
@@ -104,10 +116,10 @@ public final class RoomSocial {
         if(name.isEmpty())name="Invitado";
         if(name.codePointCount(0,name.length())>28)
             name=name.substring(0,name.offsetByCodePoints(0,28));
-        long now=System.currentTimeMillis();
+        long now=elapsedMillis.getAsLong();
         checkRate("chat".equals(kind)?lastChat:lastReaction,session,now,
             "chat".equals(kind)?CHAT_COOLDOWN_MS:REACTION_COOLDOWN_MS);
-        Event event=new Event(++nextEventId,now,kind,name,text);
+        Event event=new Event(++nextEventId,wallMillis.getAsLong(),now,kind,name,text);
         Deque<Event> timeline="chat".equals(kind)?messages:reactions;
         timeline.addLast(event);
         while(timeline.size()>("chat".equals(kind)?MAX_CHAT:MAX_REACTIONS))
@@ -124,7 +136,7 @@ public final class RoomSocial {
         if(name.codePointCount(0,name.length())>28)
             name=name.substring(0,name.offsetByCodePoints(0,28));
         String text="join".equals(kind)?"ha entrado en la sala":"ha salido de la sala";
-        activity.addLast(new Event(++nextEventId,System.currentTimeMillis(),kind,name,text));
+        activity.addLast(new Event(++nextEventId,wallMillis.getAsLong(),elapsedMillis.getAsLong(),kind,name,text));
         while(activity.size()>MAX_ACTIVITY)activity.removeFirst();
         revision++;
     }
@@ -136,7 +148,8 @@ public final class RoomSocial {
     }
     public synchronized boolean enabled(){return enabled;}
     public synchronized State snapshot(){
-        expireReactions(System.currentTimeMillis());
+        expireReactions(elapsedMillis.getAsLong());
+        if(cachedState!=null&&cachedState.revision==revision)return cachedState;
         List<Event> combined=new ArrayList<>(messages.size()+reactions.size()+activity.size());
         combined.addAll(messages);combined.addAll(reactions);combined.addAll(activity);
         combined.sort((a,b)->Long.compare(a.id,b.id));
@@ -147,6 +160,7 @@ public final class RoomSocial {
             json.append(item.toJson());
         }
         json.append("]}");
-        return new State(revision,json.toString());
+        cachedState=new State(revision,json.toString());
+        return cachedState;
     }
 }

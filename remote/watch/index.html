@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b1220">
-<title>CINEMA ZERO · LIVE remoto</title>
+<title>CINEMA PRO · LIVE remoto</title>
 <style>
 :root{
  color-scheme:dark;--bg:#0c1117;--surface:#171f29;--raised:#202a35;
@@ -157,11 +157,33 @@ button:focus-visible,input:focus-visible,summary:focus-visible{
  .remote-option-text button{min-height:40px}
 }
 
+
+/* Imperial remote LIVE: same cinema identity, without invented VOD transport. */
+:root{--surface:#181323;--raised:#292036;--line:#463458;--text:#f7f1ff;--muted:#c0b4d0}
+body{background:radial-gradient(ellipse at 86% 0%,#341a4c,transparent 46%),#090811}
+.remote-header{border-color:#3e2d50}.banner{color:#d39bff;letter-spacing:.04em;font-size:13px}
+.header-chip{background:#12322c;border-color:#376857;color:#9be9c8;border-radius:20px}
+.stage{border:1px solid #79509b;border-radius:18px;box-shadow:0 10px 32px #0005}
+.stage:fullscreen,.stage.theater{border:0;border-radius:0}
+.panel,#gate{background:linear-gradient(145deg,#261a39,#15111f 65%);border-color:#654884;border-radius:20px;box-shadow:0 9px 28px #0004}
+input{background:#14111e;border-color:#75519a;color:#fff}
+button{background:linear-gradient(145deg,#ce87fb,#8f2dde);border-color:#d295ff;color:#160b24;border-radius:13px;box-shadow:none}
+button:hover{background:#d09afb;border-color:#e4b7ff}
+button.secondary,.options-menu summary{background:linear-gradient(150deg,#2c243a,#1c1729);color:#f6eeff;border-color:#514064}
+button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{background:#3a2853}
+.options-menu{border-top-color:#433653}
+.remote-option-card{background:linear-gradient(140deg,#261c36,#181320);border-color:#4c365f;min-height:110px}
+.remote-option-icon{background:linear-gradient(140deg,#4d2a72,#2a1a40);border-color:#734c96;color:#e4b6ff}
+.remote-option-text strong{color:#f8f2ff}.remote-option-text small,.live-data{color:#c3b4d4}
+.status{background:#14101de8;border-color:#514064;border-radius:12px}
+.stage .close-screen{background:#1d152be8;border-color:#654684}
+.remote-option-text button{min-height:44px}
+@media(max-width:520px){main{padding:10px}.panel{padding:13px}.remote-option-card{min-height:100px}}
 </style>
 </head>
 <body>
 <main>
-<header class="remote-header"><div><div class="banner">CINEMA ZERO · AURA 3.1</div><h1>Tu cine, a cualquier distancia.</h1><p>Vídeo privado desde cualquier red compatible · acceso protegido por PIN.</p></div><div class="header-chip">● WEBRTC</div></header>
+<header class="remote-header"><div><div class="banner">CINEMA PRO</div><h1>Directo privado</h1><p>Accede con el PIN de la sala.</p></div><div class="header-chip">● WEBRTC</div></header>
 <section class="panel" id="gate">
 <h2 class="gate-heading">Tu invitación empieza aquí.</h2>
 <label for="pin">Código de acceso de seis cifras</label>

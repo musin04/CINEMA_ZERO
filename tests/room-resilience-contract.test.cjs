@@ -37,5 +37,5 @@ assert.match(service,/Intent\.FLAG_ACTIVITY_NEW_TASK\|Intent\.FLAG_ACTIVITY_RESE
 assert.doesNotMatch(service,/Intent\.FLAG_ACTIVITY_CLEAR_TOP/);
 assert.match(net,/name\.startsWith\("wlan"\)/);
 assert.match(net,/if\(priority==10\)continue/);
-assert.match(read('app/build.gradle'),/versionName '3\.2\.10'/);
+assert.match(read('app/build.gradle'),/versionName '3\.2\.11'/);
 console.log('PASS room-resilience-contract: real socket, sticky recovery, LAN browser checks, no stale invite and single task');

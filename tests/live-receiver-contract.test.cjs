@@ -34,5 +34,6 @@ assert.match(access,/public synchronized void requireLivePeer/);
 assert.match(access,/Este receptor LIVE pertenece a otra sesión/);
 const guarded=(http.match(/room\.access\.requireLivePeer\(headers\.get\("cookie"\),/g)||[]).length;
 assert.equal(guarded,4,'poll, previous-tab reclaim, ICE and leave must each be bound to the same PIN session');
-assert.match(ci,/node tests\/live-receiver-contract\.test\.cjs/);
+assert.match(ci,/node quality\/verify\.cjs --candidate/);
+assert.ok(read('quality/contracts.json').includes('tests/live-receiver-contract.test.cjs'));
 console.log('LIVE 3.2.8 contracts PASS: visibility, muted video, TV takeover, owner controls, session isolation');

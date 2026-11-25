@@ -63,7 +63,7 @@ function maybeRecover(){
   lastRecoveryAt=now;recovering=true;
   Promise.resolve().then(async()=>{
     if(suppressAutoResume||tabPin()!==pin)return;
-    if(peer)await disconnect(true,false,true);
+    if(peer)disconnect(true,false,true);
     // Exit may have been tapped while the old peer was closing.
     if(suppressAutoResume||tabPin()!==pin)return;
     element('pin').value=pin;
@@ -309,7 +309,12 @@ async function connect(auto=false){
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
     if(AudioContextClass&&!auto){
       try{audioCtx=new AudioContextClass({sampleRate:48000});await audioCtx.resume();}
-      catch{audioCtx=null;}
+      catch{
+        if(epoch===connectionEpoch&&audioCtx){
+          audioCtx.close().catch(()=>{});audioCtx=null;
+        }
+      }
+      if(epoch!==connectionEpoch)return;
     }
     const connection=new RTCPeerConnection({iceServers:registration.iceServers||[]});
     peer=connection;
@@ -351,6 +356,7 @@ async function connect(auto=false){
     };
     const pendingLocal=[];
     const offer=await connection.createOffer();
+    if(epoch!==connectionEpoch)return;
     await connection.setLocalDescription(offer);
     if(epoch!==connectionEpoch)return;
     await api('guest/offer',{method:'POST',body:{sdp:offer.sdp}});
@@ -449,8 +455,7 @@ element('disconnect').addEventListener('click',()=>{
   disconnect(true,true);message('Has salido del directo.');
 });
 element('reconnect').addEventListener('click',async()=>{
-  await disconnect(true,false,true);
-  if(!closed)return;
+  disconnect(true,false,true);
   await connect(false);
 });
 element('activate').addEventListener('click',async()=>{

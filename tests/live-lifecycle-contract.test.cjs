@@ -20,12 +20,14 @@ assert.match(main,/putInt\("quality",selectedLiveQuality\)/);
 assert.match(main,/Detener LIVE · conservar mi sala/);
 assert.match(main,/Cerrar sala definitivamente/);
 assert.match(main,/setPositiveButton\("Cerrar sala"/);
-assert.match(main,/liveStateCard\.setText\(live\?/);
+assert.match(main,/setTextIfChanged\(liveStateCard,live\?/);
 assert.match(service,/live\?ACTION_LIVE_STOP:ACTION_STOP/);
 assert.match(service,/live\?"Detener LIVE":"Cerrar sala"/);
 // Critical: native WebRTC cleanup is not performed on the Android UI thread.
 assert.match(service,/tasks\.execute\(cleanup\)/);
-assert.match(service,/tasks\.execute\(\(\)->\{\s*stopSharing\(\)/);
+assert.match(service,/tasks\.execute\(\(\)->\{\s*try\{stopSharing\(\)/);
+assert.doesNotMatch(service,/synchronized void stopEngineOnly\(/);
+assert.match(service,/synchronized\(this\)\{\s*server=roomServer; roomServer=null;[\s\S]*?activeRoom=null;\s*\}[\s\S]*?if\(server!=null\)server\.close\(\);/);
 assert.match(service,/roomServer\.setLiveSession\(null\)/);
 // The LAN server cannot mint a new PIN session on every page refresh.
 assert.match(access,/return join\(candidate,address,null\)/);

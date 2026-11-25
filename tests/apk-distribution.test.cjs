@@ -7,8 +7,8 @@ const gradle=read('app/build.gradle');
 const ci=read('.github/workflows/apk.yml');
 const publisher=read('.github/workflows/release-apk.yml');
 const sign=read('.github/workflows/sign-release.yml');
-assert.match(gradle,/versionCode\s+44/);
-assert.match(gradle,/versionName '3\.2\.10'/);
+assert.match(gradle,/versionCode\s+45/);
+assert.match(gradle,/versionName '3\.2\.11'/);
 assert.match(gradle,/providers\.gradleProperty\('cinemaAbiSplits'\)/);
 assert.match(gradle,/universalApk true/);
 for(const arch of ['arm64-v8a','armeabi-v7a','x86','x86_64']) {
@@ -23,6 +23,7 @@ assert.match(ci,/APK_BYTES universal=/);
 assert.match(ci,/app-universal-debug\.apk/);
 assert.match(ci,/app-arm64-v8a-debug\.apk/);
 assert.match(ci,/app-armeabi-v7a-debug\.apk/);
+assert.match(ci,/app-x86_64-debug\.apk/);
 assert.match(ci,/apksigner|APKSIGNER/);
 assert.match(ci,/assembleRelease/);
 assert.match(ci,/NEXUS-RELEASE-UNSIGNED-DO-NOT-INSTALL/);

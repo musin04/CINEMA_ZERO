@@ -21,7 +21,7 @@ public final class RoomHttpServer implements AutoCloseable {
     private final Semaphore mediaSlots=new Semaphore(8);
     private final Semaphore liveSlots=new Semaphore(3);
     private volatile boolean running;
-    private boolean closed;
+    private volatile boolean closed;
     private volatile ServerSocket listening;
     private Thread listener;
     private final byte[] hlsPlayer;
@@ -38,9 +38,16 @@ public final class RoomHttpServer implements AutoCloseable {
     private final RoomSocketBridge sockets;
     private final CastTickets castTickets=new CastTickets();
     private volatile LiveSession liveSession;
-    public synchronized void setLiveSession(LiveSession session){
-        if(this.liveSession!=session)room.access.clearLivePeers();
-        this.liveSession=session;
+    // Native calls may stall; the server lifecycle monitor must remain independent.
+    private final Object liveLock=new Object();
+    public void setLiveSession(LiveSession session){
+        synchronized(liveLock){
+            synchronized(this){
+                if(closed)return;
+                if(this.liveSession!=session)room.access.clearLivePeers();
+                this.liveSession=session;
+            }
+        }
     }
     private boolean isHls(){return "hls".equals(room.currentSource().format);}
     private boolean isDash(){return "dash".equals(room.currentSource().format);}
@@ -318,7 +325,8 @@ public final class RoomHttpServer implements AutoCloseable {
                             "La consulta de candidatos requiere GET".getBytes(StandardCharsets.UTF_8),true);return;
                     }
                     String json;
-                    synchronized(this){
+                    synchronized(liveLock){
+                    if(closed)throw new IllegalStateException("Servidor cerrado");
                     bridge=liveSession;
                     if("poll".equals(query.get("op"))){
                         if(!validLiveId(query.get("id"))){
@@ -343,7 +351,8 @@ public final class RoomHttpServer implements AutoCloseable {
                         respondText(output,400,"Bad Request","Señalización inválida");return;
                     }
                     try{
-                        synchronized(this){
+                        synchronized(liveLock){
+                        if(closed)throw new IllegalStateException("Servidor cerrado");
                         // Body reads may block while the host stops/replaces capture.
                         // Never allocate a receiver in the new generation using an old request.
                         if(bridge!=liveSession)throw new IllegalStateException("Generación LIVE anterior");
@@ -418,7 +427,8 @@ public final class RoomHttpServer implements AutoCloseable {
                 Map<String,String> form=readFormBody(input,headers,160);
                 String client=form==null?null:form.get("id");
                 SharedRoom.Snapshot result=null;
-                synchronized(this){
+                synchronized(liveLock){
+                    if(closed)throw new IllegalStateException("Servidor cerrado");
                     java.util.Set<String> peers=Collections.emptySet();
                     synchronized(room){
                         if(client!=null&&room.isGuest(client)&&room.access.hasParticipant(client)){
@@ -1123,6 +1133,7 @@ public final class RoomHttpServer implements AutoCloseable {
         if(closed)return;
         closed=true;
         running = false;
+        liveSession=null;
         try { if (listening != null) listening.close(); } catch (IOException ignored) {}
         // Interrupt alone cannot unblock socket reads or streaming writes.
         for(Socket socket:acceptedSockets)closeQuietly(socket);

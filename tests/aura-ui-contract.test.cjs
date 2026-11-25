@@ -78,3 +78,35 @@ assert.ok(webRemote.includes('--bg:#0c0718')&&webRemote.includes('--accent:#b95b
 assert.ok(theme.includes('#B95BFA')&&theme.includes('#0C0718'),'Android system theme wrong');
 assert.ok(icon.includes('#B95BFA')&&banner.includes('#B95BFA'),'Launcher/TV brand mismatch');
 console.log('PASS AURA premium UI contracts: hero, cards, QR, true devices, recover, phone/TV/web, low-overhead art');
+
+const dialog=read('app/src/main/java/es/cinemazero/CinemaDialog.java');
+const notice=read('app/src/main/java/es/cinemazero/CinemaNotice.java');
+for(const [name,source,count] of [['Main',main,13],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
+ assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name+' custom dialog coverage');
+ assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name+' stock dialog remained');
+}
+assert.match(main,/\.sourcePicker\(\)\.setTitle\("¿Qué quieres ver juntos\?"\)/);
+assert.match(main,/if\(which==3\)\{startGuidedScreenShare\(\);return;\}/);
+assert.match(main,/\.destructive\(\)\.setTitle\("¿Cerrar toda la sala\?"\)/);
+assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
+assert.match(main,/setGuestPermission|Compartir mi pantalla/);
+assert.match(remote,/setGuestPermission\(true\)/);
+assert.match(dialog,/DialogInterface\.BUTTON_POSITIVE/);
+assert.match(dialog,/dialog\.dismiss\(\);if\(listener!=null\)listener\.onClick\(dialog,which\)/);
+assert.match(dialog,/screenWidthDp<600/);
+assert.match(dialog,/SOFT_INPUT_ADJUST_RESIZE/);
+assert.match(dialog,/SDK_INT>=28/);
+assert.match(dialog,/ACCESSIBILITY_NO/);
+assert.match(dialog,/setCheckable\(true\)/);
+assert.match(dialog,/0xff090A0D/);
+assert.match(dialog,/0xffA78BFA/);
+assert.match(notice,/hasWindowFocus\(\)/);
+assert.match(notice,/getRecommendedTimeoutMillis/);
+assert.match(notice,/areAnimatorsEnabled/);
+assert.match(notice,/root\.removeView\(previous\)/);
+assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,42);
+assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,9);
+for(const motion of ['sheet_in','sheet_out','dialog_in','dialog_out']){
+ assert.match(read('app/src/main/res/anim/obsidian_'+motion+'.xml'),/android:duration="(?:220|160|180)"/);
+}
+console.log('PASS Obsidian dialog and foreground notice source contracts');

@@ -2154,6 +2154,17 @@ const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');
 const connection=el('connection'),status=el('status'),statusText=el('statusText');
 let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,dash=null,yt=null;
+let acceptedStateGeneration=0,acceptedStateSequence=0;
+function acceptRoomOrder(shared){
+ const g=shared.stateGeneration,q=shared.stateSequence;
+ if(!Number.isSafeInteger(g)||!Number.isSafeInteger(q)||g<1||q<1)return acceptedStateGeneration===0;
+ if(g<acceptedStateGeneration||(g===acceptedStateGeneration&&q<=acceptedStateSequence))return false;
+ if(g>acceptedStateGeneration&&acceptedStateGeneration!==0){
+  lastRevision=-1;socialRevisionSeen=-1;socialEventSeen=0;unreadSocial=0;
+  localEnded=false;localEndRevision=-1;endReportedRevision=-1;
+ }
+ acceptedStateGeneration=g;acceptedStateSequence=q;return true;
+}
 let mediaReady=false,mediaError=null,playingAt=0,muted=false,lastPlayCommandAt=0;
 let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
@@ -2212,13 +2223,13 @@ function roomControlsAllowed(){
 function renderSocial(shared){
  if(!shared||!shared.social||!Array.isArray(shared.social.events))return;
  const state=shared.social,revision=Number(state.revision),enabled=state.enabled!==false;
+ if(!Number.isSafeInteger(revision)||socialRevisionSeen>=revision)return;
  el('socialLiveChip').textContent=enabled?'● Disponible':'○ En pausa';
  el('socialModeration').hidden=!isHost;
  el('socialToggle').textContent=enabled?'Pausar chat y reacciones':'Activar chat y reacciones';
  el('socialText').disabled=!enabled;
  el('socialSend').disabled=!enabled;
  for(const id of Object.keys(socialReactions))el(id).disabled=!enabled;
- if(socialRevisionSeen>=revision)return;
  const events=state.events.filter(item=>item&&Number.isSafeInteger(item.id));
  const chats=events.filter(item=>['chat','join','leave'].includes(item.kind)).slice(-96);
  const feed=el('socialFeed');
@@ -2296,7 +2307,7 @@ async function sendSocial(kind,value){
    if(response.status===403)throw Error('Chat pausado o tu sesión todavía no está lista.');
    throw Error('No se pudo enviar ('+response.status+').');
   }
-  renderSocial(await response.json());
+  await apply(await response.json());
   if(kind==='chat')el('socialText').value='';
   el('socialStatus').textContent=kind==='chat'?'Mensaje compartido':'Reacción enviada';
  }catch(error){
@@ -2316,8 +2327,7 @@ async function moderateSocial(action){
   });
   if(!response.ok)throw Error('No autorizado ('+response.status+')');
   const state=await response.json();
-  renderSocial(state);
-  if(lastState)lastState.social=state.social;
+  await apply(state);
   el('socialStatus').textContent=action==='clear'?'Mensajes vaciados':
    action==='enable'?'Conversación activada':'Conversación en pausa';
  }catch(error){el('socialStatus').textContent=String(error.message||error)}
@@ -3693,13 +3703,14 @@ function renderCompanion(shared){
  toggle.setAttribute('aria-label',playing?'Pausar sala':'Reproducir sala');
 }
 async function apply(shared,force=false){
- if(!shared||!Number.isFinite(shared.position))return;
+ if(!shared||!Number.isFinite(shared.position)||!acceptRoomOrder(shared))return;
+ // Check order before any visual or decoder side effects.
+ if(Number.isSafeInteger(shared.revision)&&shared.revision<lastRevision)return;
  renderCompanion(shared);
  // Chat may advance without changing the authoritative playback revision.
  renderSocial(shared);
  // Ignore responses from older polling requests or before END was committed.
- // Never replace the known authoritative state with an earlier revision.
- if(Number.isSafeInteger(shared.revision)&&shared.revision<lastRevision)return;
+ // The logical observation sequence also orders updates within a playback revision.
  if(localEnded&&!shared.ended&&shared.revision<=localEndRevision &&
     (!shared.source||shared.source.id===activeSourceId))return;
  const changedEpoch=lastState&&Number.isSafeInteger(lastState.sourceEpoch)&&

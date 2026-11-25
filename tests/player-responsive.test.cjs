@@ -107,6 +107,19 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
    }
    checks.push(width+'px theater');
    doc.body.classList.remove('theater-open');stage.classList.remove('controls-visible');
+   // Conversation mini-player: real CSS and shipped DOM, not a duplicate movie.
+   const room=e('roomMain'),side=e('roomSide');
+   room.classList.remove('pro-player');room.classList.add('ultimate-party');
+   stage.classList.add('ultimate-mini');side.setAttribute('data-pane','chat');
+   e('socialSection').classList.remove('cz-not-current');e('watchShortcuts').classList.add('cz-not-current');
+   const mini=rect(stage),miniScreen=rect(e('screen')),chat=rect(side);
+   guard(shown(stage)&&shown(e('screen'))&&inside(miniScreen,mini),'movie mini-player picture clipped');
+   guard(shown(e('socialSection'))&&shown(e('ultimateVideoExpand'))&&shown(e('ultimateVideoSound')),'conversation or mini actions not visible');
+   guard(!overlap(mini,chat),'movie mini-player overlaps chat');
+   guard(inside(rect(e('ultimateVideoExpand')),mini)&&inside(rect(e('ultimateVideoSound')),mini),'movie mini-player actions clipped');
+   guard(inside(rect(e('socialForm')),chat),'conversation composer outside chat');
+   checks.push(width+'px movie mini');
+   stage.classList.remove('ultimate-mini');room.classList.remove('ultimate-party');e('socialSection').classList.add('cz-not-current');
    stage.classList.add('cz-not-current');e('roomMain').classList.remove('pro-player');
    e('watchShortcuts').classList.add('cz-not-current');
    const live=e('liveSection');live.hidden=false;live.classList.remove('cz-not-current');
@@ -126,6 +139,15 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
    for(const button of liveActions){const b=rect(button);guard(shown(button)&&inside(b,expanded)&&b.width>=43&&b.height>=43,'LIVE options clipped: '+button.id)}
    for(let i=0;i<liveActions.length;i++)for(let j=i+1;j<liveActions.length;j++)guard(!overlap(rect(liveActions[i]),rect(liveActions[j])),'LIVE controls overlap');
    checks.push(width+'px live portrait');
+   room.classList.add('ultimate-party');live.classList.add('ultimate-mini');e('socialSection').classList.remove('cz-not-current');
+   options.open=false;
+   const miniLive=rect(live),miniLivePicture=rect(frame),liveChat=rect(side);
+   guard(shown(frame)&&inside(miniLivePicture,miniLive),'LIVE mini-player picture clipped');
+   guard(Math.abs(miniLivePicture.width/miniLivePicture.height-720/1608)<.03,'LIVE mini-player portrait aspect distorted');
+   guard(!overlap(miniLive,liveChat),'LIVE mini-player overlaps chat');
+   guard(shown(e('ultimateLiveExpand'))&&inside(rect(e('ultimateLiveExpand')),miniLive),'LIVE mini-player expand clipped');
+   guard(shown(e('socialSection'))&&inside(rect(e('socialForm')),liveChat),'LIVE conversation composer outside chat');
+   checks.push(width+'px live mini');
   }
   iframe.remove();
  }
@@ -172,9 +194,9 @@ async function main(){
  // Never turn a failed or incomplete layout assertion into a passing test.
  if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
  if(marker&&marker[1].startsWith('PASS ')){
-  assert(/^PASS 40 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  assert(/^PASS 60 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
   console.log(marker[1]);
-  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 40 passing layouts.');
+  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 60 passing layouts.');
   return;
  }
  if(optionalBrowser&&(run.timedOut||run.error||run.signal)){

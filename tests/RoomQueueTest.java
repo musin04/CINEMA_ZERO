@@ -271,11 +271,11 @@ public final class RoomQueueTest {
             noLoop.queueCommand("add","https://cdn.example.com/second.mp4","Second",0);
             noLoop.queueCommand("add","https://cdn.example.com/third.mp4","Third",0);
             noLoop.queueCommand("next",null,null,0);
-            SharedRoom.Snapshot last=noLoop.queueCommand("next",null,null,0);
-            SharedRoom.Snapshot terminal=noLoop.command("end",10,last.revision);
-            eq(terminal.ended&&!terminal.playing&&terminal.queueIndex==2&&terminal.sourceEpoch==last.sourceEpoch,
+            SharedRoom.Snapshot modelLast=noLoop.queueCommand("next",null,null,0);
+            SharedRoom.Snapshot modelTerminal=noLoop.command("end",10,modelLast.revision);
+            eq(modelTerminal.ended&&!modelTerminal.playing&&modelTerminal.queueIndex==2&&modelTerminal.sourceEpoch==modelLast.sourceEpoch,
                 "model loop mutant: next, next, capture-end, deliver-end");
-            eq(noLoop.command("end",10,last.revision).revision==terminal.revision,
+            eq(noLoop.command("end",10,modelLast.revision).revision==modelTerminal.revision,
                 "duplicate stale end cannot advance the queue");
 
             SharedRoom terminalRoom=new SharedRoom("Terminal",path.toFile(),null);
@@ -283,7 +283,7 @@ public final class RoomQueueTest {
             SharedRoom.Snapshot stopped=terminalRoom.command("end",10,terminalRoom.snapshot().revision);
             SharedRoom.Snapshot unsolicited=terminalRoom.command("play",0);
             eq(unsolicited.ended&&!unsolicited.playing&&unsolicited.revision==stopped.revision,
-                "model terminal mutant: auto-off, capture-end, deliver-end, play");
+                "model modelTerminal mutant: auto-off, capture-end, deliver-end, play");
 
             SharedRoom authRoom=new SharedRoom("Authorization",path.toFile(),null);
             for(boolean allowed:new boolean[]{false,true}){

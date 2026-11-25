@@ -396,6 +396,8 @@ html[data-stream-axis=wide] .stage.chat-immersive>#remoteChat{grid-area:1/2}
 @media(orientation:landscape) and (min-width:481px){html:not([data-stream-axis]) .stage:is(:fullscreen,.theater).chat-immersive{grid-template-columns:minmax(0,1fr) minmax(180px,32%);grid-template-rows:minmax(0,1fr)}html:not([data-stream-axis]) .stage.chat-immersive>#remoteChat{grid-area:1/2}}
 @media(max-height:380px){#remoteStream #remoteChat .ip-reactions,#remoteStream #remoteChatStatus{display:none!important}}
 
+html[data-stream-compact=true] #remoteStream #remoteChat :is(.ip-reactions,#remoteChatStatus){display:none!important}
+html[data-stream-compact=true][data-stream-axis=tall] #remoteStream.chat-open,html[data-stream-compact=true][data-stream-axis=tall] .stage:is(:fullscreen,.theater).chat-immersive{grid-template-rows:minmax(0,34%) minmax(0,1fr)!important}
 </style>
 </head>
 <body>

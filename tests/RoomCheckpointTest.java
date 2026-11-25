@@ -44,6 +44,13 @@ public final class RoomCheckpointTest {
             SharedRoom restored=new SharedRoom("Original",movie.toFile(),null,first.token,first.access.pin,first.access.ownerSecret);
             restored.attachCheckpoint(new RoomCheckpointStore(target.toFile()),true);
             SharedRoom.Snapshot recovered=restored.snapshot();
+            check(recovered.stateGeneration==committed.stateGeneration+1,"restart advances durable observation generation");
+            SharedRoom.Snapshot observedAgain=restored.snapshot();
+            check(observedAgain.revision==recovered.revision&&observedAgain.stateSequence>recovered.stateSequence,
+                "observations are ordered even without playback mutations");
+            check(observedAgain.toJson().contains("\"stateGeneration\":"+observedAgain.stateGeneration)&&
+                observedAgain.toJson().contains("\"stateSequence\":"+observedAgain.stateSequence),
+                "all transports receive logical observation order");
             check(recovered.queueIndex==1&&restored.queue.size()==2&&restored.currentSource().id==2,"queue restored exactly");
             check(recovered.position==42&&!recovered.playing,"confirmed playhead restored paused");
             check(recovered.revision==committed.revision+1&&recovered.sourceEpoch==committed.sourceEpoch+1,

@@ -948,6 +948,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await ownerBefore.refreshLiveStatus();await tick();await tick();
  assert.equal(ownerBefore.rtcPeers.length,1,
   'host selecting LIVE must automatically create a receiver');
+ const ownerReceiver=ownerBefore.rtcPeers[0];
+ ownerReceiver.ontrack({streams:[{id:'owner-live-frame'}]});
+ await ownerBefore.element('liveFullscreen').onclick();
+ ownerBefore.element('liveFullChat').onclick();
+ assert(ownerBefore.element('liveSection').classList.contains('live-chat-open'),
+  'owner can dock chat after explicitly selecting LIVE');
+ ownerBefore.element('liveFullChat').onclick();
+ assert(!ownerBefore.element('liveSection').classList.contains('live-chat-open'),
+  'owner can close chat without leaving the live receiver');
+ assert.equal(ownerBefore.rtcPeers[0],ownerReceiver,'owner chat retains the receiver');
+ await ownerBefore.element('liveFullscreen').onclick();
  ownerBefore.windowListen.pagehide();
  assert.equal(ownerBefore.rtcPeers[0].connectionState,'closed',
   'refresh cleans up only the previous tab receiver');

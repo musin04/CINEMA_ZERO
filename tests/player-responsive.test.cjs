@@ -56,6 +56,21 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
    const b=rect(button);
    guard(shown(button)&&inside(b,dock)&&b.width>=43&&b.height>=43,'invalid transport '+button.id);
   }
+  // The number and arrow must be a single vector, centered on the same axis.
+  for(const id of ['back','forward']){
+   const button=e(id);
+   for(const seconds of ['5','10','30']){
+    button.setAttribute('data-seconds',seconds);
+    const pseudo=win.getComputedStyle(button,'::before');
+    const mask=pseudo.maskImage||pseudo.webkitMaskImage;
+    const decoded=decodeURIComponent(mask);
+    guard(decoded.includes('viewBox="0 0 36 36"')&&decoded.includes('stroke-width="1.85"')&&decoded.includes('A13 13'),'skip vector missing integrated digits '+id+' '+seconds);
+    guard(pseudo.width==='36px'&&pseudo.height==='36px','skip vector must remain square '+id);
+    guard(Math.abs(parseFloat(pseudo.left)-button.clientWidth/2)<=1&&Math.abs(parseFloat(pseudo.top)-button.clientHeight/2)<=1,'skip vector not centered '+id);
+    guard(win.getComputedStyle(button).fontSize==='0px','separate numeral can interfere '+id);
+   }
+   button.setAttribute('data-seconds','10');
+  }
   const both=[...actions,...main];
   for(let i=0;i<both.length;i++)for(let j=i+1;j<both.length;j++)guard(!overlap(rect(both[i]),rect(both[j])),'overlapping touch targets '+both[i].id+' / '+both[j].id);
   if(dock.width>=284&&width>300){

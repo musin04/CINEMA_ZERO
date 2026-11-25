@@ -16,7 +16,7 @@ function renderRemoteChat(messages){
   const safe=messages.slice(-64).filter(x=>x&&Number.isSafeInteger(x.seq)&&typeof x.name==='string'&&typeof x.text==='string');
   const latest=safe.length?safe[safe.length-1].seq:0;
   if(latest<lastChatSeq)return;
-  const unread=latest>lastChatSeq&&lastChatSeq>0;
+  const unread=latest>lastChatSeq;
   lastChatSeq=latest;
   if(unread&&element('remoteChat')?.hidden)element('remoteFullChat')?.setAttribute('data-unread','true');
   const fingerprint=JSON.stringify(safe);

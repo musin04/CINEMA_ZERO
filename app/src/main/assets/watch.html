@@ -2996,7 +2996,7 @@ el('liveRetry').onclick=async()=>{
 liveVideo.onresize=updateLiveLayout;
 if(window.addEventListener)window.addEventListener('resize',updateLiveLayout);
 document.addEventListener('fullscreenchange',()=>{
- if(document.fullscreenElement!==liveSection)liveClearTheater();
+ if(document.fullscreenElement!==liveSection&&!liveSection.classList.contains('live-expanded'))liveClearTheater();
  else if(currentScreen==='live'&&document.body.classList.contains('cinema-chat-docked')&&!liveSection.classList.contains('live-chat-open'))cinemaOpenSocial('chat');
  updateLiveLayout();
 });

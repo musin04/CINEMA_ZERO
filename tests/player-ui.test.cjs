@@ -45,6 +45,8 @@ function makeMock(format, options={}) {
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
    add(x){(this.children||=[]).push(x)},
+   appendChild(node){node.parentNode=this;return node},
+   insertBefore(node){node.parentNode=this;return node},
    play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true},
    canPlayType(){return 'maybe'},paused:true,currentTime:0,duration:120,
    requestFullscreen(){this.calledNative=true;return Promise.resolve()},
@@ -269,6 +271,8 @@ function makeMock(format, options={}) {
    .replace('__ROOM_FORMAT__',format)
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
    .replace('__SOURCE_ID__',options.queue?'11':'1');
+ element('cinemaSocialAnchor').parentNode=element('roomMain');
+ element('roomSide').parentNode=element('roomMain');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,displayActions,sockets,
    rtcPeers,livePosts,
@@ -852,12 +856,27 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await liveRtc.element('liveFullscreen').onclick();
  assert(liveRtc.element('liveSection').classList.contains('live-expanded'),
   'LAN insecure origin must use fullscreen CSS fallback');
+ const beforeChatPeer=liveRtc.rtcPeers[0],beforeChatPosts=liveRtc.livePosts.length;
+ liveRtc.element('socialText').value='Borrador';
+ liveRtc.element('liveFullChat').onclick();
+ assert(liveRtc.element('liveSection').classList.contains('live-chat-open'),'immersive chat dock opens');
+ assert(liveRtc.element('liveSection').classList.contains('live-expanded'),'chat must not leave fullscreen');
+ assert.equal(liveRtc.element('roomSide').parentNode,liveRtc.element('liveSection'),'chat is within fullscreen root');
+ liveRtc.element('liveFullChat').onclick();
+ assert(!liveRtc.element('liveSection').classList.contains('live-chat-open'),'close restores full video width');
+ assert.equal(liveRtc.element('roomSide').parentNode,liveRtc.element('roomMain'),'original chat panel restored');
+ assert.equal(liveRtc.element('socialText').value,'Borrador','draft is retained');
+ assert.equal(liveRtc.rtcPeers[0],beforeChatPeer,'no peer replacement on chat toggle');
+ assert.equal(liveRtc.livePosts.length,beforeChatPosts,'no signaling on chat toggle');
+ liveRtc.element('liveFullChat').onclick();
  await liveRtc.element('liveLandscape').onclick();
  assert(liveRtc.element('liveState').textContent.includes('Bloqueo horizontal no compatible'),
   'LAN browser should explain unsupported orientation lock');
  await liveRtc.element('liveFullscreen').onclick();
  assert(!liveRtc.element('liveSection').classList.contains('live-expanded'),
   'LAN fullscreen fallback must exit');
+ assert(!liveRtc.element('liveSection').classList.contains('live-chat-open'),'fullscreen exit clears immersive chat');
+ assert.equal(liveRtc.element('roomSide').parentNode,liveRtc.element('roomMain'),'fullscreen exit restores panel');
  liveRtc.element('liveLeave').onclick();
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');

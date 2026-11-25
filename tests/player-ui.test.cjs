@@ -834,6 +834,16 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  ultimateMovie.element('ultimateVideoExpand').onclick();
  assert.equal(ultimateMovie.element('movie'),retainedMovie,'no replacement movie element');
  assert(!ultimateMovie.element('stage').classList.contains('ultimate-mini'),'expand restores complete player');
+ ultimateMovie.element('full').onclick();
+ ultimateMovie.element('cinemaChat').onclick();
+ assert(ultimateMovie.element('stage').classList.contains('movie-chat-open'),'movie fullscreen chat uses separate panel');
+ assert(ultimateMovie.element('body').classList.contains('theater-open'),'opening chat retains movie cinema mode');
+ assert.equal(ultimateMovie.element('roomSide').parentNode,ultimateMovie.element('stage'),'movie chat remains within fullscreen root');
+ assert.equal(ultimateMovie.element('movie'),retainedMovie,'movie chat never replaces media');
+ ultimateMovie.element('cinemaSideClose').onclick();
+ assert(!ultimateMovie.element('stage').classList.contains('movie-chat-open'),'closing movie chat restores full screen');
+ assert(ultimateMovie.element('body').classList.contains('theater-open'),'closing chat preserves movie cinema mode');
+ ultimateMovie.element('theaterExit').onclick();
  const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true,owner:false});
  await tick();await tick();liveRtc.runIntervals();await tick();
  assert.equal(liveRtc.element('czTabLive').getAttribute('aria-selected'),'true',

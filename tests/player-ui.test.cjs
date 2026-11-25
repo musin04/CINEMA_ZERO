@@ -104,7 +104,9 @@ function makeMock(format, options={}) {
   exitFullscreen(){this.fullscreenElement=null;return Promise.resolve()}
  };
  const saved=options.sessionData||new Map();
+ const nativeViewport=[];
  const window={
+  CinemaLiveViewport:{fullscreen(enabled){nativeViewport.push(enabled)}},
   location:{origin:'http://192.168.43.1:8765',host:'192.168.43.1:8765',pathname:'/room/testroom',
    hash:options.noPin?'':(options.owner===false?'#pin=123456':'#pin=123456&owner=secretowner')+
      (options.companion?'&view=companion':'')},
@@ -275,7 +277,7 @@ function makeMock(format, options={}) {
  element('roomSide').parentNode=element('roomMain');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,displayActions,sockets,
-   rtcPeers,livePosts,
+   rtcPeers,livePosts,nativeViewport,
    setLiveSession(value){activeLiveSession=value},
    refreshLiveStatus(){return context.refreshLiveStatus()},
    pendingOfferCount(){return pendingOfferResolves.length},
@@ -859,6 +861,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await liveRtc.element('liveFullscreen').onclick();
  assert(liveRtc.element('liveSection').classList.contains('live-expanded'),
   'LAN insecure origin must use fullscreen CSS fallback');
+ assert.equal(liveRtc.nativeViewport.at(-1),true,'embedded receiver expands Android viewport');
+ assert.equal(liveRtc.element('liveVideo').controls,false,'only Imperial video controls are visible');
  const beforeChatPeer=liveRtc.rtcPeers[0],beforeChatPosts=liveRtc.livePosts.length;
  liveRtc.element('socialText').value='Borrador';
  liveRtc.element('liveFullChat').onclick();
@@ -878,6 +882,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await liveRtc.element('liveFullscreen').onclick();
  assert(!liveRtc.element('liveSection').classList.contains('live-expanded'),
   'LAN fullscreen fallback must exit');
+ assert.equal(liveRtc.nativeViewport.at(-1),false,'embedded receiver restores native layout');
+ assert.equal(liveRtc.element('liveVideo').controls,false,'Imperial controls remain active outside fullscreen');
  assert(!liveRtc.element('liveSection').classList.contains('live-chat-open'),'fullscreen exit clears immersive chat');
  assert.equal(liveRtc.element('roomSide').parentNode,liveRtc.element('roomMain'),'fullscreen exit restores panel');
  liveRtc.element('liveLeave').onclick();

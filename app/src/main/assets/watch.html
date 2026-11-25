@@ -1512,6 +1512,26 @@ body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex:1;min-
 body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{flex:0 0 auto}
 @media(prefers-reduced-motion:reduce){#stage .cinema-tool,#stage #cinemaDock .btn{transition:none!important}}
 
+
+#stage .stage-actions .cinema-action-label{display:none}
+#stage .stage-actions #cinemaPeople .cinema-action-label{display:inline}
+@media(max-width:620px){
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;width:100%
+ }
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions .cinema-tool{
+  flex-direction:column;width:100%!important;min-width:0!important;height:48px!important;
+  min-height:48px!important;gap:3px!important;padding:4px 2px!important;
+  border-radius:10px!important;background:#2c2338!important
+ }
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions .cinema-action-label{
+  display:block;font-size:10px!important;line-height:1.15;white-space:nowrap;letter-spacing:0;font-weight:600;color:#e6dcef
+ }
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions #cinemaPeopleCount{font-size:10px!important;color:#d9a8ff}
+}
+@media(max-width:300px){
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -1554,7 +1574,7 @@ body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{flex:0 
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
  <div class="stage-head">
   <div class="stage-title"><h1 class="stage-name" id="cinemaSourceTitle">__ROOM_TITLE__</h1><div class="stage-sub"><span class="privacy-chip">Privada</span><span id="stageDevices">Conectando</span><span id="modeChip" class="mode-chip">LOCAL</span><span id="cinemaResolution" class="mode-chip" hidden></span></div></div>
-  <div class="stage-actions"><button type="button" class="cinema-tool" id="cinemaDevices" aria-label="Enviar a dispositivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/><path d="M3 13a8 8 0 0 1 8 8M3 17a4 4 0 0 1 4 4"/></svg></button><button type="button" class="cinema-tool" id="cinemaPeople" aria-label="Participantes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span id="cinemaPeopleCount">—</span></button><button type="button" class="cinema-tool" id="cinemaChat" aria-label="Chat de la sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4Z M7 9h10m-10 4h7"/></svg></button><button class="cinema-tool" id="cinemaSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg></button><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
+  <div class="stage-actions"><button type="button" class="cinema-tool" id="cinemaDevices" aria-label="Enviar a dispositivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/><path d="M3 13a8 8 0 0 1 8 8M3 17a4 4 0 0 1 4 4"/></svg><span class="cinema-action-label">Enviar</span></button><button type="button" class="cinema-tool" id="cinemaPeople" aria-label="Participantes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span class="cinema-action-label">Personas <span id="cinemaPeopleCount">—</span></span></button><button type="button" class="cinema-tool" id="cinemaChat" aria-label="Chat de la sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4Z M7 9h10m-10 4h7"/></svg><span class="cinema-action-label">Chat</span></button><button class="cinema-tool" id="cinemaSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg><span class="cinema-action-label">Ajustes</span></button><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
  </div>
  <div class="stage-media">
   <div class="screen" id="screen">

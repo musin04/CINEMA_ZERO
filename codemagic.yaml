@@ -1,0 +1,136 @@
+# Manual build, independent of GitHub Actions and its storage quota.
+# No automatic triggers, publishing, paid machine or release credentials.
+workflows:
+  cinema-arm64:
+    name: CINEMA PRO - Android ARM64
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      java: 17
+      node: 22
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+        - $HOME/.cinema-build-tools
+    scripts:
+      - name: Prepare Android SDK and verified Gradle
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          export ANDROID_HOME="${ANDROID_SDK_ROOT:?Android SDK is missing}"
+          printf "sdk.dir=%s\n" "$ANDROID_HOME" > local.properties
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          test -x "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
+          TOOL_DIR="$HOME/.cinema-build-tools"
+          mkdir -p "$TOOL_DIR"
+          cd "$TOOL_DIR"
+          if [ ! -x gradle-8.11.1/bin/gradle ]; then
+            curl --fail --location --retry 3 -o gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+            curl --fail --location --retry 3 -o gradle.sha256 https://services.gradle.org/distributions/gradle-8.11.1-bin.zip.sha256
+            EXPECTED="$(tr -d '[:space:]' < gradle.sha256)"
+            printf "%s  gradle.zip\n" "$EXPECTED" | shasum -a 256 -c -
+            unzip -q gradle.zip
+            rm gradle.zip gradle.sha256
+          fi
+          "$TOOL_DIR/gradle-8.11.1/bin/gradle" --version
+      - name: Run JVM and JavaScript regressions
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          mkdir -p .test-classes
+          javac -encoding UTF-8 -d .test-classes app/src/main/java/es/cinemazero/core/*.java tests/*.java
+          java -ea -cp .test-classes PlaybackControlPolicyTest
+          java -ea -cp .test-classes ConnectionRecoveryTest
+          java -ea -cp .test-classes RoomHttpServerSmokeTest
+          java -ea -cp .test-classes RoomRecoveryTest
+          java -ea -cp .test-classes RoomRecoveryPolicyTest
+          java -ea -cp .test-classes OwnerControlRouteTest
+          java -ea -cp .test-classes HlsRelayTest
+          java -ea -cp .test-classes YouTubeSourceTest
+          java -ea -cp .test-classes FormatSupportTest
+          java -ea -cp .test-classes SubtitleCuesTest
+          java -ea -cp .test-classes RoomAccessTest
+          java -ea -cp .test-classes RoomQueueTest
+          java -ea -cp .test-classes RoomWebSocketTest
+          java -ea -cp .test-classes RoomSocialTest
+          java -ea -cp .test-classes RoomPresenceTest
+          java -ea -cp .test-classes RoomSocialHttpTest
+          java -ea -cp .test-classes LiveSignalingHttpTest
+          java -ea -cp .test-classes TvRoomLinkTest
+          java -ea -cp .test-classes DashRelayTest
+          java -ea -cp .test-classes DashHttpTest
+          java -ea -cp .test-classes KickGuestTest
+          java -ea -cp .test-classes NexusSyncTest
+          java -ea -cp .test-classes EcosystemHandoffTest
+          java -ea -cp .test-classes CastTicketsTest
+          java -ea -cp .test-classes CastHttpTest
+          java -ea -cp .test-classes CastReceiverEventsTest
+          java -ea -cp .test-classes CastReceiverControlTest
+          java -ea -cp .test-classes CastManifestUrlsTest
+          java -ea -cp .test-classes CastAdaptiveHttpTest
+          node --check remote/server.mjs
+          node --check remote/watch/viewer.js
+          node tests/playback-controls-contract.test.cjs
+          node tests/one-tap-contract.test.cjs
+          node tests/aura-ui-contract.test.cjs
+          node tests/live-receiver-contract.test.cjs
+          node tests/live-lifecycle-contract.test.cjs
+          node tests/room-resilience-contract.test.cjs
+          node tests/owner-remote-crash-contract.test.cjs
+          node tests/owner-control-loopback-contract.test.cjs
+          node tests/forensic-lifecycle-contract.test.cjs
+          node tests/startup-guard-contract.test.cjs
+          node tests/background-resume-contract.test.cjs
+          node tests/deep-lifecycle-contract.test.cjs
+          node tests/beginner-flow-contract.test.cjs
+          node tests/apk-distribution.test.cjs
+          node tests/player-ui.test.cjs
+          node tests/multidevice-contract.test.cjs
+          node tests/navigation-ui.test.cjs
+          node tests/internal-audio.test.cjs
+          node remote/test/integration.test.mjs
+          node remote/test/cloudflare.test.mjs
+          node remote/test/viewer.test.mjs
+          node remote/test/viewer-resilience.test.mjs
+      - name: Bundle offline HLS and DASH players
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          VENDOR="$(mktemp -d)"
+          npm install --prefix "$VENDOR" --no-audit --no-fund --no-save --ignore-scripts hls.js@1.7.3 dashjs@5.3.0
+          cp "$VENDOR/node_modules/hls.js/dist/hls.min.js" app/src/main/assets/hls.min.js
+          cp "$VENDOR/node_modules/dashjs/dist/modern/umd/dash.all.min.js" app/src/main/assets/dash.min.js
+          test -s app/src/main/assets/hls.min.js
+          test -s app/src/main/assets/dash.min.js
+          test "$(wc -c < app/src/main/assets/dash.min.js)" -le 4000000
+          rm -rf "$VENDOR"
+      - name: Build and verify installable ARM64 APK
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          "$HOME/.cinema-build-tools/gradle-8.11.1/bin/gradle" --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
+          APK=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          test -s "$APK"
+          TOOLS="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          "$TOOLS/apksigner" verify --print-certs "$APK"
+          "$TOOLS/aapt" dump badging "$APK" > /tmp/cinema-badging.txt
+          grep -q "versionCode='45'" /tmp/cinema-badging.txt
+          grep -q "versionName='3.2.11'" /tmp/cinema-badging.txt
+          ARCHS="$(unzip -Z -1 "$APK" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
+          test "$ARCHS" = arm64-v8a
+          mkdir -p dist-codemagic
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          cp "$APK" "dist-codemagic/CINEMA-PRO-3.2.11-${SHORT_SHA}-ARM64.apk"
+          shasum -a 256 dist-codemagic/*.apk
+    artifacts:
+      - dist-codemagic/*.apk

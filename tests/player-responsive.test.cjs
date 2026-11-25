@@ -1,0 +1,82 @@
+'use strict';
+// Run the actual shipped DOM and CSS in Chromium, not a layout mock.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {spawnSync}=require('node:child_process'),assert=require('node:assert/strict');
+const chrome=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+ '/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].filter(Boolean).find(p=>fs.existsSync(p));
+if(!chrome){
+ if(process.argv.includes('--if-available')){console.log('SKIP responsive geometry: Chromium is not installed');process.exit(0)}
+ throw Error('Chromium is required for responsive geometry');
+}
+const source=fs.readFileSync('app/src/main/assets/watch.html','utf8')
+ .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
+ .replace(/__ROOM_TITLE__/g,'Pantalla compartida');
+const fixture=JSON.stringify(source).replace(/</g,'\\u003c');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-layout-'));
+const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><script>'+
+ 'const fixture='+fixture+';('+function(){
+ const widths=[280,320,360,393,430,620,768,844,1024,1440];
+ const result=document.getElementById('result'),failures=[],checks=[];
+ const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+ const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+ async function check(width,playing,longTitle){
+  const iframe=document.createElement('iframe');
+  iframe.style.cssText='display:block;border:0;width:'+width+'px;height:850px';
+  const loaded=new Promise(resolve=>iframe.onload=resolve);
+  iframe.srcdoc=fixture;document.body.appendChild(iframe);await loaded;
+  const doc=iframe.contentDocument,win=iframe.contentWindow,e=id=>doc.getElementById(id);
+  const guard=(ok,message)=>{if(!ok)failures.push(width+'px '+(playing?'playing':'paused')+' '+message)};
+  const stage=e('stage'),controls=e('cinemaDock').querySelector('.controls');
+  for(const id of ['accessGate','activateCard','overlay','liveStandby','liveSection','companionIntro','infoDashboard','infoBack','statsSection','diagPanel','diagLauncher','infoDetails'])e(id).hidden=true;
+  for(const id of ['socialSection','queueSection','roomPeople'])e(id).classList.add('cz-not-current');
+  e('cinemaSourceTitle').textContent=longTitle?'Una película con un título extraordinariamente largo que no debe recortarse ni solaparse con los botones':'Pantalla compartida';
+  e('cinemaPeopleCount').textContent='12';
+  e('cinemaResolution').hidden=false;e('cinemaResolution').textContent='1080p';
+  e('statusText').textContent='Vídeo terminado. Puedes repetirlo cuando quieras. No se inicia solo.';
+  stage.classList.toggle('cinema-pause-visible',playing);
+  const rect=node=>node.getBoundingClientRect();
+  const shown=node=>win.getComputedStyle(node).display!=='none'&&node.getClientRects().length>0;
+  const shell=rect(stage),head=rect(stage.querySelector('.stage-head')),dock=rect(controls),screen=rect(e('screen'));
+  const actions=['cinemaDevices','cinemaPeople','cinemaChat','cinemaSettings'].map(e);
+  const main=['back',playing?'pause':'play','forward','sound','sync','full'].map(e);
+  const title=rect(e('cinemaSourceTitle')),privacy=rect(stage.querySelector('.privacy-chip'));
+  guard(win.innerWidth===width,'fixture viewport incorrect: '+win.innerWidth);
+  guard(inside(head,shell)&&inside(dock,shell)&&inside(screen,shell),'header, screen or transport exceeds player card');
+  guard(!overlap(title,privacy),'title overlaps privacy badge');
+  guard(!shown(doc.querySelector('.hero')),'duplicate page title still visible');
+  guard(!shown(e('cinemaTheaterSettings')),'immersive settings leaks into normal transport');
+  guard(!shown(e(playing?'play':'pause')),'both play/pause visible');
+  for(const button of actions){
+   const b=rect(button);
+   guard(shown(button)&&inside(b,head)&&b.width>=43&&b.height>=43,'invalid action '+button.id);
+   guard(!overlap(b,title)&&!overlap(b,privacy),'action overlaps title/privacy: '+button.id);
+  }
+  for(const button of main){
+   const b=rect(button);
+   guard(shown(button)&&inside(b,dock)&&b.width>=43&&b.height>=43,'invalid transport '+button.id);
+  }
+  const both=[...actions,...main];
+  for(let i=0;i<both.length;i++)for(let j=i+1;j<both.length;j++)guard(!overlap(rect(both[i]),rect(both[j])),'overlapping touch targets '+both[i].id+' / '+both[j].id);
+  if(dock.width>=284&&width>300){
+   const center=rect(main[0]).top+rect(main[0]).height/2;
+   for(const button of main){const b=rect(button);guard(Math.abs(b.top+b.height/2-center)<=2,'transport wraps unexpectedly: '+button.id)}
+  }
+  guard(shell.left>=-1&&shell.right<=width+1,'card extends beyond viewport');
+  checks.push(width+'px '+(playing?'playing':'paused')+(longTitle?' long title':''));
+  iframe.remove();
+ }
+ (async()=>{
+  for(const width of widths){await check(width,false,false);await check(width,true,true)}
+  result.textContent=failures.length?'FAIL '+failures.join(' | '):'PASS '+checks.length+' responsive layouts: '+checks.join(', ');
+ })().catch(error=>{result.textContent='FAIL '+String(error.stack||error)});
+}.toString()+')();</script>';
+try{
+ const file=path.join(temp,'geometry.html');fs.writeFileSync(file,html);
+ const run=spawnSync(chrome,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
+ '--no-first-run','--disable-background-networking','--user-data-dir='+path.join(temp,'profile'),
+ '--virtual-time-budget=15000','--dump-dom','file://'+file],{encoding:'utf8',timeout:45000,maxBuffer:12*1024*1024});
+ if(run.error)throw run.error;
+ const marker=String(run.stdout||'').match(/<pre id="result">([^<]+)<\/pre>/);
+ assert(marker,'browser returned no layout result: '+String(run.stderr||'').slice(-1000));
+ console.log(marker[1]);assert(marker[1].startsWith('PASS '),marker[1]);
+}finally{fs.rmSync(temp,{recursive:true,force:true})}

@@ -3239,7 +3239,7 @@ function ipLanActivateSound(){
  if(ipLanLevel===0||vid.volume===0){
   ipLanLevel=1;vid.volume=1;ipLanN('Volume').value='100';ipLanN('VolumeValue').textContent='100%';
  }
- ipLanMuted=false;vid.muted=false;
+ ipLanMuted=false;liveVideo.muted=false;
  enableLiveAudio(); // Must run synchronously inside the receiver's gesture.
  ipLanAudio(liveAudioCtx);ipLanRefresh();
 }

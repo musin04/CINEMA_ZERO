@@ -51,6 +51,34 @@ public final class RoomRecoveryTest {
                 } finally {probe.disconnect();}
             } finally {server.close();}
             check(!server.isServing(),"Closed socket must not show an active room");
+            // Hold more clients than the core HTTP worker count, so the
+            // close path must release both active and queued sockets.
+            for(int cycle=0;cycle<3;cycle++){
+                RoomHttpServer candidate=new RoomHttpServer(restored,0,"<html>OK</html>");
+                java.util.List<java.net.Socket> clients=new java.util.ArrayList<>();
+                try{
+                    candidate.start();
+                    for(int i=0;i<18;i++){
+                        java.net.Socket client=new java.net.Socket();
+                        clients.add(client);
+                        client.connect(new java.net.InetSocketAddress("127.0.0.1",candidate.port()),2000);
+                        client.setSoTimeout(2000);
+                        client.getOutputStream().write("GET /".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                        client.getOutputStream().flush();
+                    }
+                    candidate.close();
+                    for(java.net.Socket client:clients){
+                        try{check(client.getInputStream().read()==-1,"Closed room must terminate incomplete HTTP requests");}
+                        catch(java.net.SocketException reset){/* TCP reset is also an actual termination. */}
+                    }
+                    check(!candidate.isServing(),"Closed room cannot remain visible");
+                    try{candidate.start();throw new AssertionError("Closed server must not restart its disposed executor");}
+                    catch(java.io.IOException expected){/* a new server is required */}
+                }finally{
+                    candidate.close();
+                    for(java.net.Socket client:clients)client.close();
+                }
+            }
             rejects(()->new SharedRoom("X",source,null,"bad",
                 first.access.pin,first.access.ownerSecret),"routing token");
             rejects(()->new SharedRoom("X",source,null,first.token,

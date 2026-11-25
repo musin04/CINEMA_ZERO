@@ -805,7 +805,7 @@ public final class MainActivity extends Activity {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setGravity(Gravity.CENTER);
         row.setPadding(dp(3),dp(9),dp(3),dp(8));
-        row.setMinimumHeight(dp(82));
+        row.setMinimumHeight(dp(84));
         row.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x44C896FF),
             gradient(new int[]{0xff222031,0xff15151F},13,0xff40314F),null));

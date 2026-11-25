@@ -94,6 +94,7 @@ jobs:
           node tests/playback-controls-contract.test.cjs
           node tests/formal-room-model.test.cjs
           node tests/room-differential.test.cjs
+          node tests/adversarial-schedule-model.test.cjs
       - name: Check ONE TAP UI and automatic recovery safeguards
         run: node tests/one-tap-contract.test.cjs
       - name: Audit AURA premium design and retained functional controls

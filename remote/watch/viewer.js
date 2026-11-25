@@ -16,7 +16,9 @@ function renderRemoteChat(messages){
   const safe=messages.slice(-64).filter(x=>x&&Number.isSafeInteger(x.seq)&&typeof x.name==='string'&&typeof x.text==='string');
   const latest=safe.length?safe[safe.length-1].seq:0;
   if(latest<lastChatSeq)return;
+  const unread=latest>lastChatSeq&&lastChatSeq>0;
   lastChatSeq=latest;
+  if(unread&&element('remoteChat')?.hidden)element('remoteFullChat')?.setAttribute('data-unread','true');
   const fingerprint=JSON.stringify(safe);
   if(fingerprint===chatFingerprint)return;
   chatFingerprint=fingerprint;
@@ -29,11 +31,35 @@ function renderRemoteChat(messages){
   feed.replaceChildren(...rows);
   if(nearBottom)feed.scrollTop=feed.scrollHeight;
 }
+function remoteIsImmersive(){
+  return document.fullscreenElement===stage||stage.classList.contains('theater');
+}
+function syncRemoteChatPlacement(){
+  const panel=element('remoteChat'),container=element('remoteStream');
+  if(!panel||!container)return;
+  const immersive=remoteIsImmersive(),open=!panel.hidden;
+  if(immersive&&open){
+    if(panel.parentNode!==stage)stage.appendChild(panel);
+    stage.classList.add('chat-immersive');
+  }else{
+    stage.classList.remove('chat-immersive');
+    if(panel.parentNode===stage)container.appendChild(panel);
+  }
+  container.classList.toggle('chat-open',open&&!immersive);
+  updateVideoLayout();
+  if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(updateVideoLayout);
+}
 function showRemoteChat(open){
-  const panel=element('remoteChat'),toggle=element('remoteChatToggle'),container=element('remoteStream');
-  if(!panel||!toggle||!container)return;
-  panel.hidden=!open;container.classList.toggle('chat-open',open);
+  const panel=element('remoteChat'),toggle=element('remoteChatToggle'),full=element('remoteFullChat');
+  if(!panel||!toggle)return;
+  panel.hidden=!open;
   toggle.setAttribute('aria-expanded',String(open));
+  if(full){
+    full.setAttribute('aria-expanded',String(open));
+    full.setAttribute('aria-label',open?'Cerrar chat lateral':'Abrir chat lateral');
+    if(open)full.setAttribute('data-unread','false');
+  }
+  syncRemoteChatPlacement();
 }
 async function sendRemoteChat(event){
   event.preventDefault();
@@ -124,8 +150,9 @@ function updateVideoLayout(){
   stage.classList.toggle('manual-rotate',rotation!==0);
   if(stage.style){
     stage.style.aspectRatio=swapped?height+'/'+width:width+'/'+height;
-    const box=typeof stage.getBoundingClientRect==='function'?
-      stage.getBoundingClientRect():{width:0,height:0};
+    const picture=element('remotePicture')||stage;
+    const box=typeof picture.getBoundingClientRect==='function'?
+      picture.getBoundingClientRect():{width:0,height:0};
     if(box.width>0&&box.height>0&&typeof stage.style.setProperty==='function'){
       stage.style.setProperty('--rotation',rotation+'deg');
       stage.style.setProperty('--rotated-width',(swapped?box.height:box.width)+'px');
@@ -144,23 +171,20 @@ function clearTheater(){
 async function enterFullscreen(){
   clearTheater();
   if(stage.requestFullscreen){
-    try{await stage.requestFullscreen();updateVideoLayout();return true;}catch{}
+    try{await stage.requestFullscreen();syncRemoteChatPlacement();updateVideoLayout();return true;}catch{}
   }
-  // Safari may only provide fullscreen on the native HTMLVideoElement.
-  if(typeof video.webkitEnterFullscreen==='function'){
-    try{video.webkitEnterFullscreen();return true;}catch{}
-  }
+  // Native video-only fullscreen would remove the chat; use the custom surface.
   // Non-secure LAN / restricted browsers: CSS-only fullscreen fallback.
   stage.classList.add('theater');
   if(document.body&&document.body.classList)document.body.classList.add('remote-theater');
-  updateVideoLayout();
+  syncRemoteChatPlacement();updateVideoLayout();
   return false;
 }
 async function exitFullscreen(){
   if(document.fullscreenElement===stage&&document.exitFullscreen){
     try{await document.exitFullscreen();}catch{}
   }
-  clearTheater();updateVideoLayout();
+  clearTheater();syncRemoteChatPlacement();updateVideoLayout();
 }
 async function requestLandscape(){
   if(document.fullscreenElement!==stage&&!stage.classList.contains('theater'))
@@ -448,6 +472,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   if(!preserveScreen){showRemoteChat(false);lastChatSeq=0;renderRemoteChat([]);if(element('remoteChatText'))element('remoteChatText').value='';}
   element('join').disabled=false;
   if(!preserveScreen){
+    if(remoteIsImmersive())exitFullscreen();
     element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;
   }
   return leaving;
@@ -460,10 +485,10 @@ history.replaceState(null,'',location.pathname);
 element('join').addEventListener('click',()=>connect(false));
 element('remoteChatToggle')?.addEventListener('click',async()=>{
   if(!viewerToken)return;
-  if(document.fullscreenElement===stage||stage.classList.contains('theater'))await exitFullscreen();
   showRemoteChat(element('remoteChat').hidden);
 });
 element('remoteChatClose')?.addEventListener('click',()=>showRemoteChat(false));
+element('remoteFullChat')?.addEventListener('click',()=>{if(viewerToken)showRemoteChat(element('remoteChat').hidden);});
 element('remoteChatForm')?.addEventListener('submit',sendRemoteChat);
 if(restoredPin&&element('pin').value===restoredPin){
   // Display the receiver immediately instead of flashing the PIN / logo UI
@@ -498,7 +523,7 @@ if(typeof window.addEventListener==='function')
 if(typeof document.addEventListener==='function')
   document.addEventListener('fullscreenchange',()=>{
     if(document.fullscreenElement!==stage)clearTheater();
-    updateVideoLayout();
+    syncRemoteChatPlacement();updateVideoLayout();
   });
 updateVideoLayout();
 element('disconnect').addEventListener('click',()=>{

@@ -195,6 +195,25 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
  #remoteStream.chat-open .stage:not(:fullscreen):not(.theater){max-height:70dvh}
  #remoteChatFeed{max-height:45dvh}
 }
+/* Immersive chat belongs to the fullscreen surface, not the video itself. */
+#remotePicture{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:#000}
+#remoteFullChat{display:none;position:absolute;z-index:5;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:44px;height:44px;padding:0;place-items:center;border-radius:13px;border:1px solid #ae80d1;background:#1a1225e8;color:#f3dbff;box-shadow:0 3px 14px #0006}
+#remoteFullChat svg{width:22px;height:22px}
+#remoteFullChat[aria-expanded=true]{background:#6943a0;color:white;border-color:#dcb5ff}
+#remoteFullChat[data-unread=true]::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#da9cff;border:1px solid #20142e}
+.stage:is(:fullscreen,.theater) #remoteFullChat{display:grid}
+.stage:is(:fullscreen,.theater).chat-immersive{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,clamp(180px,34vw,340px));grid-template-rows:minmax(0,1fr);gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));align-items:stretch}
+.stage.chat-immersive>#remoteChat:not([hidden]){display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;max-height:none;overflow:hidden;padding:9px;border-radius:13px}
+.stage.chat-immersive #remoteChat .control-heading{flex:none;gap:4px;margin-bottom:4px}
+.stage.chat-immersive #remoteChat .control-heading strong{font-size:13px}
+.stage.chat-immersive #remoteChatClose{min-width:44px;padding:6px}
+.stage.chat-immersive #remoteChatFeed{flex:1;min-height:30px;max-height:none;overflow:auto}
+.stage.chat-immersive #remoteChatForm{flex:none}
+.stage.chat-immersive #remoteChatSend{min-width:44px;padding:6px}
+.stage.chat-immersive #remoteChatStatus{flex:none;margin-top:4px;font-size:10px}
+@media(orientation:portrait),(max-width:480px){
+ .stage:is(:fullscreen,.theater).chat-immersive{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(100px,.8fr)}
+}
 </style>
 </head>
 <body>
@@ -207,7 +226,7 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
 <button id="join">Entrar y conectar</button></div>
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>
 </section>
-<div id="remoteStream"><div class="stage" id="stage" hidden><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
+<div id="remoteStream"><div class="stage" id="stage" hidden><div id="remotePicture"><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button id="remoteFullChat" type="button" aria-controls="remoteChat" aria-expanded="false" aria-label="Abrir chat lateral" title="Chat en directo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H9l-5 2 1.5-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8.5 10h7m-7 3.5h4"/></svg></button><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div></div>
 <aside id="remoteChat" class="panel" hidden aria-label="Chat privado en directo"><div class="control-heading"><strong>Chat en directo</strong><button id="remoteChatClose" class="secondary" type="button">Cerrar</button></div><div id="remoteChatFeed" role="log" aria-live="polite"></div><form id="remoteChatForm"><input id="remoteChatText" aria-label="Mensaje" maxlength="160" autocomplete="off" placeholder="Escribe un mensaje…"><button id="remoteChatSend" type="submit">Enviar</button></form><small id="remoteChatStatus" role="status">Solo invitados de esta sala.</small></aside></div>
 <section class="panel control-panel" id="actions" hidden>
 <div class="control-heading"><div><strong>Controles del directo</strong><small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small></div><span class="header-chip">En vivo</span></div>

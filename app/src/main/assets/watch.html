@@ -1793,6 +1793,41 @@ body.cinema-chat-docked #stage:not(:fullscreen) .screen{max-height:44dvh!importa
  body.cinema-chat-docked #roomMain>#stage,body.cinema-chat-docked #roomMain>#liveSection{order:-2}
  body.cinema-chat-docked #watchShortcuts{order:1}
 }
+/* LIVE cinema: keep the actual video in the fullscreen element and dock only
+   the original authenticated chat panel. No video overlay or duplicated input. */
+#liveFullChat{display:none;position:absolute;z-index:8;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:44px;height:44px;min-width:44px;padding:0;border:1px solid #b78bd97a;border-radius:13px;background:#171121e8;color:#f5dcff;place-items:center;box-shadow:0 3px 14px #0006;touch-action:manipulation}
+#liveFullChat svg{width:22px;height:22px}
+#liveFullChat[aria-expanded=true]{background:#6943a0;color:#fff;border-color:#dcb5ff}
+#liveFullChat[data-unread=true]::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#da9cff;border:1px solid #20142e}
+#liveSection:is(:fullscreen,.live-expanded) #liveFullChat{display:grid}
+#liveSection:is(:fullscreen,.live-expanded) #liveChat{display:none!important}
+#liveSection:is(:fullscreen,.live-expanded).live-chat-open{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(180px,clamp(180px,34vw,340px));grid-template-rows:auto minmax(0,1fr) auto auto;align-items:stretch;overflow:hidden!important;gap:8px!important}
+#liveSection:is(:fullscreen,.live-expanded).live-chat-open>.queue-heading{grid-area:1/1}
+#liveSection:is(:fullscreen,.live-expanded).live-chat-open>#liveFrame{grid-area:2/1;min-height:0!important;min-width:0;height:100%;width:100%;border-radius:12px}
+#liveSection:is(:fullscreen,.live-expanded).live-chat-open>.live-primary-actions{grid-area:3/1}
+#liveSection:is(:fullscreen,.live-expanded).live-chat-open>.live-meta{grid-area:4/1;min-width:0}
+body.cinema-social-open #liveSection.live-chat-open>#roomSide{grid-area:1/2/5/3;position:static!important;inset:auto!important;display:flex!important;flex-direction:column;min-height:0;min-width:0;width:100%!important;max-height:none!important;overflow:hidden!important;border-radius:14px!important;padding:8px!important;box-shadow:none!important;z-index:auto}
+#liveSection.live-chat-open #roomSide .cinema-side-heading{flex:none;padding:0 3px 5px}
+#liveSection.live-chat-open #roomSide .room-side-tabs{display:none!important}
+body.cinema-social-open #liveSection.live-chat-open #roomSide[data-pane=chat]>#socialSection{display:flex!important;flex:1;min-height:0;flex-direction:column;overflow:auto;margin:0!important;padding:0!important}
+#liveSection.live-chat-open #roomSide #socialFeed{flex:1;min-height:35px!important;max-height:none!important;overflow:auto;overscroll-behavior:contain}
+#liveSection.live-chat-open #roomSide .social-compose{flex:none;gap:3px;margin:4px 0}
+#liveSection.live-chat-open #roomSide .social-compose label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#liveSection.live-chat-open #roomSide .social-compose input{font-size:16px;min-width:0;padding:8px;min-height:44px}
+#liveSection.live-chat-open #roomSide .social-compose button{min-width:44px;padding:6px}
+#liveSection.live-chat-open #roomSide .social-title{display:none!important}
+#liveSection.live-chat-open #roomSide .social-quick{flex:none;margin:4px 0;gap:4px}
+#liveSection.live-chat-open #roomSide .social-react{min-width:36px!important;min-height:36px!important;padding:3px!important}
+#liveSection.live-chat-open #roomSide #socialStatus{flex:none;font-size:10px;margin:3px 0;overflow-wrap:anywhere}
+@media(orientation:landscape) and (max-height:520px){
+ #liveSection:is(:fullscreen,.live-expanded).live-chat-open{grid-template-rows:0 minmax(0,1fr) auto auto}
+ #liveSection.live-chat-open .live-meta{max-height:24dvh;overflow:auto}
+ #liveSection.live-chat-open #roomSide .social-quick{flex-wrap:nowrap;overflow-x:auto}
+}
+@media(orientation:portrait),(max-width:480px){
+ #liveSection:is(:fullscreen,.live-expanded).live-chat-open{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto minmax(100px,.8fr);overflow:auto!important}
+ body.cinema-social-open #liveSection.live-chat-open>#roomSide{grid-area:5/1;min-height:100px}
+}
 </style>
 </head>
 <body>
@@ -1928,7 +1963,7 @@ body.cinema-chat-docked #stage:not(:fullscreen) .screen{max-height:44dvh!importa
  <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
  <span id="liveState" class="queue-connection">Disponible por Wi-Fi</span></div>
- <div id="liveFrame" class="live-frame" hidden><video id="liveVideo" class="live-video" playsinline autoplay controls hidden aria-label="Pantalla compartida en directo"></video></div>
+ <div id="liveFrame" class="live-frame" hidden><video id="liveVideo" class="live-video" playsinline autoplay controls hidden aria-label="Pantalla compartida en directo"></video><button id="liveFullChat" type="button" aria-label="Abrir chat lateral" title="Chat en directo" aria-controls="roomSide" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H9l-5 2 1.5-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8.5 10h7m-7 3.5h4"/></svg></button></div>
  <div class="live-actions live-primary-actions">
   <button class="btn btn-primary" id="liveJoin" type="button">▶ Ver pantalla en directo</button>
   <button class="btn btn-quiet" id="liveFullscreen" type="button">⛶ Pantalla completa</button>
@@ -2393,6 +2428,7 @@ function renderSocial(shared){
     }
     unreadSocial=Math.min(99,unreadSocial+incoming.filter(item=>item.kind==='chat'||item.kind==='join').length);
    if(unreadSocial>0)el('openParty').textContent='▤ Mi sala · '+unreadSocial+' nuevos';
+   el('liveFullChat').setAttribute('data-unread',String(unreadSocial>0));
   }
  }
  socialRevisionSeen=revision;
@@ -2883,7 +2919,15 @@ function updateLiveLayout(){
   (liveRotation?' · Giro local '+liveRotation+'°':''):
   'Esperando fotogramas del directo';
 }
+function liveIsImmersive(){
+ return document.fullscreenElement===liveSection||liveSection.classList.contains('live-expanded');
+}
+function liveResizeChat(){
+ updateLiveLayout();
+ if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(updateLiveLayout);
+}
 function liveClearTheater(){
+ if(liveSection.classList.contains('live-chat-open'))cinemaCloseSocial(false);
  el('liveViewOptions').open=false;
  liveSection.classList.remove('live-expanded');
  document.body.classList.remove('live-lockscroll');
@@ -2893,11 +2937,11 @@ async function liveEnterFullscreen(){
  if(document.fullscreenEnabled&&liveSection.requestFullscreen){
   try{await liveSection.requestFullscreen();updateLiveLayout();return}catch(e){}
  }
- if(typeof liveVideo.webkitEnterFullscreen==='function'){
-  try{liveVideo.webkitEnterFullscreen();return}catch(e){}
- }
+ // Native video-only fullscreen cannot show the chat; keep our own
+ // immersive surface even on browsers without element fullscreen.
  liveSection.classList.add('live-expanded');
  document.body.classList.add('live-lockscroll');
+ if(currentScreen==='live'&&document.body.classList.contains('cinema-chat-docked'))cinemaOpenSocial('chat');
  updateLiveLayout();
 }
 async function liveExitFullscreen(){
@@ -2953,6 +2997,7 @@ liveVideo.onresize=updateLiveLayout;
 if(window.addEventListener)window.addEventListener('resize',updateLiveLayout);
 document.addEventListener('fullscreenchange',()=>{
  if(document.fullscreenElement!==liveSection)liveClearTheater();
+ else if(currentScreen==='live'&&document.body.classList.contains('cinema-chat-docked')&&!liveSection.classList.contains('live-chat-open'))cinemaOpenSocial('chat');
  updateLiveLayout();
 });
 updateLiveLayout();
@@ -4207,6 +4252,25 @@ el('cinemaCenterPlay').onclick=event=>{event?.stopPropagation?.();cinemaCenterTo
 el('cinemaCenterBack').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('back');cinemaScheduleHide()};
 el('cinemaCenterForward').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('forward');cinemaScheduleHide()};
 function cinemaOpenSocial(pane){
+ if(pane==='chat'&&currentScreen==='live'&&liveIsImmersive()){
+  const panel=el('roomSide');
+  if(document.body.classList.contains('cinema-social-open'))cinemaCloseSocial(false);
+  if(typeof liveSection.appendChild!=='function')return;
+  cinemaSocialReturn=document.activeElement;
+  el('sideChat').onclick();
+  el('socialSection').classList.remove('cz-not-current');
+  liveSection.appendChild(panel);
+  document.body.classList.add('cinema-social-open');
+  document.body.classList.add('cinema-chat-docked');
+  liveSection.classList.add('live-chat-open');
+  el('liveFullChat').setAttribute('aria-expanded','true');
+  el('liveFullChat').setAttribute('aria-label','Cerrar chat lateral');
+  el('liveFullChat').setAttribute('data-unread','false');
+  el('liveChat').setAttribute('aria-expanded','true');
+  unreadSocial=0;el('openParty').textContent='▤ Mi sala';
+  liveResizeChat();
+  return;
+ }
  if(pane==='chat'&&(currentScreen==='player'||currentScreen==='live')){
   const panel=el('roomSide'),anchor=el('cinemaSocialAnchor'),dialog=el('cinemaSocialSheet');
   if(document.body.classList.contains('cinema-social-open'))cinemaCloseSocial(false);
@@ -4225,6 +4289,7 @@ function cinemaOpenSocial(pane){
   el('liveChat').setAttribute('aria-expanded','true');
   el('cinemaChat').setAttribute('aria-expanded','true');
   unreadSocial=0;el('openParty').textContent='▤ Mi sala';
+  el('liveFullChat').setAttribute('data-unread','false');
   el('cinemaSideClose').focus?.({preventScroll:true});
   return;
  }
@@ -4244,13 +4309,18 @@ function cinemaOpenSocial(pane){
 function cinemaCloseSocial(restoreFocus=true){
  const dialog=el('cinemaSocialSheet'),panel=el('roomSide'),anchor=el('cinemaSocialAnchor');
  const docked=document.body.classList.contains('cinema-chat-docked');
+ const immersive=liveSection.classList.contains('live-chat-open');
+ liveSection.classList.remove('live-chat-open');
+ el('liveFullChat').setAttribute('aria-expanded','false');
+ el('liveFullChat').setAttribute('aria-label','Abrir chat lateral');
  document.body.classList.remove('cinema-chat-docked');
  document.body.classList.remove('cinema-social-open');
  if(docked&&(currentScreen==='player'||currentScreen==='live'))el('socialSection').classList.add('cz-not-current');
  el('liveChat').setAttribute('aria-expanded','false');
  el('cinemaChat').setAttribute('aria-expanded','false');
  if(dialog.open&&typeof dialog.close==='function')dialog.close();
- if(panel.parentNode===dialog&&anchor.parentNode)anchor.parentNode.insertBefore(panel,anchor.nextSibling);
+ if((panel.parentNode===dialog||panel.parentNode===liveSection)&&anchor.parentNode)anchor.parentNode.insertBefore(panel,anchor.nextSibling);
+ if(immersive)liveResizeChat();
  document.body.classList.remove('cinema-social-open');
  if(restoreFocus)cinemaSocialReturn?.focus?.({preventScroll:true});
  cinemaSocialReturn=null;
@@ -4259,6 +4329,7 @@ function cinemaCloseSocial(restoreFocus=true){
 el('cinemaPeople').onclick=()=>cinemaOpenSocial('people');
 el('cinemaChat').onclick=()=>cinemaOpenSocial('chat');
 el('liveChat').onclick=()=>document.body.classList.contains('cinema-chat-docked')?cinemaCloseSocial():cinemaOpenSocial('chat');
+el('liveFullChat').onclick=()=>liveSection.classList.contains('live-chat-open')?cinemaCloseSocial():cinemaOpenSocial('chat');
 el('cinemaSideClose').onclick=()=>cinemaCloseSocial();
 el('cinemaSocialSheet').onclose=()=>{if(document.body.classList.contains('cinema-social-open'))cinemaCloseSocial()};
 el('cinemaInviteMore').onclick=async()=>{

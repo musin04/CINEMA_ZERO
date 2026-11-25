@@ -8,3 +8,6 @@
 - Mantener PUBLIC_ORIGIN y CZ_ENROLLMENT_KEY existentes. Migrar el servicio HTTPS activo (no crear otro) a musin04/CINEMA_ZERO, raíz /remote, comando node server.mjs, healthcheck /health. Pin de commit de revisión antes de desplegar. El reinicio elimina sesiones efímeras; usar ventana sin emisiones y conservar rollback.
 - Para NAT restrictivo se necesita TURN real. Configurar solo uno: CF_TURN_KEY_ID + CF_TURN_API_TOKEN o TURN_AUTH_SECRET + TURN_URLS. Los secretos se introducen en Railway, nunca en GitHub ni en chat. Verificar política de gastos del proveedor antes de activar. /health identifica protocolRevision:2 y turnConfigured; este último describe configuración, no prueba tráfico relay.
 - Validar el canal con APK firmada y dispositivo físico, y el trayecto TURN entre dos redes independientes. No se garantiza conectividad en redes que bloqueen WebRTC.
+
+## Chat en pantalla completa horizontal
+El botón de conversación del propio visor mantiene el elemento fullscreen (o su equivalente CSS), reserva una columna lateral y reutiliza el mismo formulario. Cerrar devuelve el ancho al vídeo. En vertical, el panel se coloca debajo. Si el navegador solo ofrece fullscreen nativo de vídeo se utiliza la vista inmersiva CSS para no perder el chat. No se cambia la conexión WebRTC al abrir o cerrar.

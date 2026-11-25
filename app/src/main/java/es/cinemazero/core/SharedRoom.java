@@ -243,11 +243,12 @@ public final class SharedRoom {
         presenceDirty=false;
         }
         RoomSocial.State conversation=social.snapshot();
+        RoomQueue.View queueView=queue.view();
         return new Snapshot(playback==Playback.PLAYING, playback==Playback.ENDED, positionNow(), revision,
             clients.size(), cachedReady, cachedPlaying, cachedBlocked,
             guestControlsAllowed,cachedParticipants,
-            queue.current().sourceJson(),queue.toJson(),queue.index(),queue.autoNext(),
-            queue.epoch(),queue.revision(),conversation.json,conversation.revision,
+            queueView.source.sourceJson(),queueView.json,queueView.index,queueView.autoNext,
+            queueView.epoch,queueView.revision,conversation.json,conversation.revision,
             primaryDisplayId,deviceRevision);
     }
 

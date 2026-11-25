@@ -25,6 +25,12 @@ assert(html.includes('min-width:44px!important'),'player controls retain accessi
 assert(html.includes('grid-template-areas:"head" "picture" "dock" "status"'),'compact layout keeps controls inside player frame without obscuring video');
 assert(html.includes('function updateCinemaTransport()'),'transport visibility follows actual playback');
 assert(html.includes('function paintCinemaProgress(position,duration)'),'timeline fill follows media position');
+for(const id of ['cinemaSettingsSheet','cinemaCenterPlay','cinemaCenterBack','cinemaCenterForward','cinemaSocialSheet','cinemaPeople','cinemaChat','cinemaSideClose','cinemaInviteMore','cinemaVolume','cinemaBrightness','cinemaSubtitles']){
+ assert(ids.includes(id),'missing real Imperial control '+id);
+}
+assert(html.includes("if(roomControlsAllowed()&&!liveNow()&&mediaReady)"),'seek gestures obey owner permissions');
+assert(html.includes("dialog.appendChild(panel)")&&html.includes("anchor.parentNode.insertBefore(panel,anchor.nextSibling)"),'social sheet preserves original live DOM');
+assert(html.includes("cinemaDriftMs=delta*1000"),'sync measurement is real');
 
 
 function makeMock(format, options={}) {
@@ -678,8 +684,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!organized.element('stage').classList.contains('cz-not-current'),
   'the movie stage must be initial visible destination');
  organized.element('openParty').onclick();
+ assert(!organized.element('stage').classList.contains('cz-not-current'),
+  'movie stage remains visible when opening the contextual room sheet');
+ assert(organized.element('body').classList.contains('cinema-social-open'),
+  'the room shortcut must open the real social sheet');
+ organized.element('sideQueue').onclick();
+ assert.equal(organized.element('roomSide')['data-pane'],'queue','queue opens in the contextual room panel');
+ organized.element('cinemaSideClose').onclick();
+ assert(!organized.element('body').classList.contains('cinema-social-open'),'sheet closes without navigating away');
+ organized.element('czTabParty').onclick();
  assert(organized.element('stage').classList.contains('cz-not-current'),
-  'movie stage must hide when the room workspace is selected');
+  'full room workspace remains available through its tab');
  assert(!organized.element('queueSection').classList.contains('cz-not-current'),
   'the shared playlist must be available in Mi sala');
  assert(!organized.element('roomPeople').classList.contains('cz-not-current'),

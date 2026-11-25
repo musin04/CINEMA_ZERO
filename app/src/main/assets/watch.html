@@ -2004,6 +2004,78 @@ body.cinema-social-open #liveSection.live-chat-open>#roomSide{background:radial-
  #liveSection:is(:fullscreen,.live-expanded):is(.live-chat-open,.ip-options-open):has(#liveFrame:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(110px,.8fr)}
 }
 
+
+/* ULTIMATE — one media surface, two layouts. The original player remains
+   mounted when entering the conversation; no second decoder or room join. */
+#stage{--cinema-ambient:#b53c7b33}
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){background:linear-gradient(145deg,#281827,#100b13 70%)!important;border-color:#925b80!important}
+#stage .stage-head{background:linear-gradient(180deg,#1c111d,#17101be0)!important;border-color:#ad759444!important}
+#stage .stage-actions .cinema-tool{background:linear-gradient(155deg,#4e2a43,#241727)!important;border-color:#a16b8d90!important;color:#fff3fa!important}
+#stage .stage-actions .cinema-tool svg{color:#fff3fa!important}
+#stage .stage-name{color:#fff6fb!important}
+#stage .privacy-chip,#stage .mode-chip{background:#4b263e!important;border-color:#ab658b!important;color:#f9c8e4!important}
+#stage #cinemaDock{background:linear-gradient(0deg,#180f1a,#1e1420)!important;border-color:#95608270!important}
+#stage #cinemaDock .controls .btn{border-color:#9460838c!important;color:#fff3fa!important;background:linear-gradient(155deg,#513044,#291a2a)!important}
+#stage #cinemaDock .controls #play{background:linear-gradient(145deg,#ed4a9a,#9c245d)!important;border-color:#ff85ba!important}
+#stage #seek{accent-color:#ed4a9a}
+#stage #seek::-webkit-slider-runnable-track{background:linear-gradient(to right,#ef4f9f 0%,#ffb5d8 var(--cinema-progress,0%),#5c3f55 var(--cinema-progress,0%),#5c3f55 100%)!important}
+#stage #seek::-webkit-slider-thumb{background:#fff4fb!important;border-color:#ffb7d8!important}
+#stage #seek::-moz-range-progress{background:#f154a1!important}
+#stage #seek::-moz-range-thumb{background:#fff4fb!important;border-color:#ffb7d8!important}
+#stage .cinema-center button{color:white!important;border-color:#e6b5d477!important;background:#251421a8!important}
+#stage .cinema-center #cinemaCenterPlay{background:linear-gradient(145deg,#d73785dd,#72214edd)!important;border-color:#f08cbb!important}
+#stage .immersive-rail{background:#291a2be8!important;border-color:#a36b8d!important}
+#cinemaSettingsSheet,#cinemaSocialSheet{color:#fff4fb!important;background:radial-gradient(ellipse at top right,#502b43,transparent 60%),#211420!important;border-color:#a36b8d!important}
+#cinemaSettingsSheet header{border-color:#ac769444!important}
+#cinemaSettingsSheet .cinema-setting-row{border-color:#d8a0c222!important}
+#cinemaSettingsSheet input[type=range],#cinemaSettingsSheet input[type=checkbox]{accent-color:#e74c99}
+#cinemaSettingsSheet select,#cinemaSettingsSheet button{border-color:#a46a8e88!important}
+#roomMain #roomSide .social-section{background:linear-gradient(150deg,#281b2b,#171019)!important;border-color:#945b80!important}
+#roomSide .social-avatar{background:#54304b!important;border-color:#ab7196!important;color:#ffe9f6!important}
+#roomSide .social-message-meta{color:#f2acd1!important}
+#roomSide .social-message-body{color:#f9edf5!important}
+#roomSide .social-time{color:#c9aebf!important}
+#roomSide .social-compose input{background:#302133!important;color:#fff4fb!important}
+#roomSide .social-compose .btn-primary{background:linear-gradient(145deg,#dd3989,#90245d)!important;border-color:#dc76a9!important}
+#roomSide .room-side-tabs button[aria-pressed=true]{background:#5d2c49!important;border-color:#d47aab!important;color:#fff3fa!important}
+.ultimate-mini-bar{display:none}
+#roomMain.ultimate-party{display:grid!important;grid-template-columns:minmax(0,1fr);gap:10px!important;align-items:start!important}
+#roomMain.ultimate-party>#roomSide{display:block!important;min-width:0;grid-column:1/-1;background:#1c1220;border:1px solid #956082;border-radius:15px;padding:9px;overflow:hidden}
+#roomMain.ultimate-party>#roomSide .room-side-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:8px}
+#roomMain.ultimate-party>#roomSide>section{margin:0!important;border:0!important;border-radius:0!important;min-width:0}
+#roomMain.ultimate-party>#roomSide>section:not(.cz-not-current){display:none!important}
+#roomMain.ultimate-party>#roomSide[data-pane=chat]>#socialSection:not(.cz-not-current),
+#roomMain.ultimate-party>#roomSide[data-pane=people]>#roomPeople:not(.cz-not-current),
+#roomMain.ultimate-party>#roomSide[data-pane=queue]>#queueSection:not(.cz-not-current){display:block!important}
+#roomMain.ultimate-party>#roomSide .social-feed{max-height:clamp(130px,36dvh,500px)!important;min-height:100px;overflow:auto;overscroll-behavior:contain}
+#roomMain.ultimate-party>#roomSide .social-compose{position:sticky;bottom:0;background:#201421;padding-top:5px}
+#roomMain.ultimate-party>.ultimate-mini:not([hidden]){position:sticky!important;top:8px;z-index:15;align-self:start;justify-self:end;order:-1;min-width:0!important;width:min(100%,340px)!important;max-width:100%!important;margin:0!important;padding:5px!important;display:flex!important;flex-direction:column!important;gap:4px!important;border:1px solid #a96b90!important;border-radius:15px!important;background:linear-gradient(145deg,#40273c,#171018)!important;box-shadow:0 8px 26px #0007!important;overflow:hidden!important}
+#roomMain.ultimate-party>.ultimate-mini .ultimate-mini-bar{display:flex!important;align-items:center;justify-content:space-between;gap:5px;padding:0 3px;min-width:0}
+.ultimate-mini-bar strong{font-size:11px;letter-spacing:.025em;color:#ffdbef;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ultimate-mini-bar button{min-height:44px;min-width:44px;border:1px solid #a46b90;border-radius:8px;color:#fff5fb;background:#58304b;font-size:11px;padding:4px 9px}
+#roomMain.ultimate-party>#stage.ultimate-mini>.stage-head,#roomMain.ultimate-party>#stage.ultimate-mini>#cinemaDock,#roomMain.ultimate-party>#stage.ultimate-mini>#controlReveal,#roomMain.ultimate-party>#stage.ultimate-mini .cinema-center{display:none!important}
+#roomMain.ultimate-party>#stage.ultimate-mini>.stage-media{display:block!important;width:100%!important;min-height:0!important;margin:0!important;padding:0!important}
+#roomMain.ultimate-party>#stage.ultimate-mini #screen{width:100%!important;height:auto!important;aspect-ratio:var(--cinema-source-aspect,1.777778)!important;max-height:35dvh!important;min-height:0!important;border-radius:10px!important}
+#roomMain.ultimate-party>#stage.ultimate-mini:has(.youtube-mode) #screen{min-height:200px!important;max-height:none!important}
+#roomMain.ultimate-party>#stage.ultimate-mini #activateCard:not([hidden]){display:flex!important;position:static!important;margin:0!important;padding:4px!important}
+#roomMain.ultimate-party>#stage.ultimate-mini #activateCard .activation-copy{display:none}
+#roomMain.ultimate-party>#liveSection.ultimate-mini>.queue-heading,#roomMain.ultimate-party>#liveSection.ultimate-mini>.live-primary-actions,#roomMain.ultimate-party>#liveSection.ultimate-mini>.live-meta{display:none!important}
+#roomMain.ultimate-party>#liveSection.ultimate-mini #liveFrame:not([hidden]){width:min(100%,calc(32dvh * var(--live-aspect,1.777778)))!important;max-height:32dvh!important;margin:0 auto!important}
+#roomMain.ultimate-party>#liveSection.ultimate-mini #liveFrame .ip-top,#roomMain.ultimate-party>#liveSection.ultimate-mini #liveFrame .ip-bottom{display:none!important}
+@media(min-width:850px){
+ #roomMain.ultimate-party{grid-template-columns:minmax(0,1fr) minmax(250px,340px)!important}
+ #roomMain.ultimate-party>#roomSide{grid-column:1;grid-row:1}
+ #roomMain.ultimate-party>.ultimate-mini:not([hidden]){grid-column:2;grid-row:1}
+ #roomMain.ultimate-party>#roomSide .social-feed{max-height:58dvh!important}
+}
+@media(max-height:450px) and (orientation:landscape){
+ #roomMain.ultimate-party{grid-template-columns:minmax(0,1fr) minmax(180px,33%)!important}
+ #roomMain.ultimate-party>#roomSide{grid-column:1;grid-row:1}
+ #roomMain.ultimate-party>.ultimate-mini:not([hidden]){grid-column:2;grid-row:1}
+ #roomMain.ultimate-party>#roomSide .social-feed{max-height:36dvh!important}
+}
+@media(prefers-reduced-motion:reduce){.ultimate-mini,.ultimate-mini *{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -2044,6 +2116,7 @@ body.cinema-social-open #liveSection.live-chat-open>#roomSide{background:radial-
 </nav>
 <main id="roomMain" class="pro-player">
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
+ <div class="ultimate-mini-bar"><strong>🎬 CINEMA PRO · Vídeo</strong><button type="button" id="ultimateVideoSound" aria-label="Cambiar sonido del vídeo">Sonido</button><button type="button" id="ultimateVideoExpand" aria-label="Volver al reproductor">Ampliar ↗</button></div>
  <div class="stage-head">
   <div class="stage-title"><h1 class="stage-name" id="cinemaSourceTitle">__ROOM_TITLE__</h1><div class="stage-sub"><span class="privacy-chip">Privada</span><span id="stageDevices">Conectando</span><span id="modeChip" class="mode-chip">LOCAL</span><span id="cinemaResolution" class="mode-chip" hidden></span></div></div>
   <div class="stage-actions"><button type="button" class="cinema-tool" id="cinemaDevices" aria-label="Enviar a dispositivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/><path d="M3 13a8 8 0 0 1 8 8M3 17a4 4 0 0 1 4 4"/></svg><span class="cinema-action-label">Enviar</span></button><button type="button" class="cinema-tool" id="cinemaPeople" aria-label="Participantes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span class="cinema-action-label">Personas <span id="cinemaPeopleCount">—</span></span></button><button type="button" class="cinema-tool" id="cinemaChat" aria-label="Chat de la sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4Z M7 9h10m-10 4h7"/></svg><span class="cinema-action-label">Chat</span></button><button class="cinema-tool" id="cinemaSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg><span class="cinema-action-label">Ajustes</span></button><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
@@ -2136,6 +2209,7 @@ body.cinema-social-open #liveSection.live-chat-open>#roomSide{background:radial-
  </section>
  <section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p id="liveStandbyStatus" role="status">Comprobando si el anfitrión está compartiendo pantalla…</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
 <section id="liveSection" class="live-section" hidden aria-label="Retransmisión de pantalla LIVE">
+ <div class="ultimate-mini-bar"><strong>● CINEMA PRO · LIVE</strong><button type="button" id="ultimateLiveSound" aria-label="Cambiar sonido del directo">Sonido</button><button type="button" id="ultimateLiveExpand" aria-label="Volver a la emisión">Ampliar ↗</button></div>
  <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
  <span id="liveState" class="queue-connection">Disponible por Wi-Fi</span></div>
@@ -2299,6 +2373,20 @@ function setTextIfChanged(node,text){
  const czTabButtons={player:'czTabPlayer',party:'czTabParty',
   live:'czTabLive',info:'czTabInfo'};
  let currentScreen='player';
+ let ultimateMiniSource='player';
+ function ultimateSyncMini(){
+  const party=currentScreen==='party';
+  const live=party&&ultimateMiniSource==='live'&&liveWasActive&&!liveOptedOut&&!liveFrame.hidden;
+  const movie=party&&ultimateMiniSource==='player';
+  el('roomMain').classList.toggle('ultimate-party',party);
+  el('stage').classList.toggle('ultimate-mini',movie);
+  el('liveSection').classList.toggle('ultimate-mini',live);
+  if(party){
+   el('stage').classList.toggle('cz-not-current',!movie);
+   el('liveSection').classList.toggle('cz-not-current',!live);
+  }
+ }
+
  function cinemaScreen(screen){
   // Saved tabs from earlier builds are mapped into the new combined area.
   if(screen==='queue'||screen==='people')screen='party';
@@ -2307,6 +2395,8 @@ function setTextIfChanged(node,text){
   if(screen==='info'&&currentScreen!=='info')showInfoCategory(null);
   if(screen!=='player'&&focusActive)exitCinema();
   const previous=currentScreen;
+  if(screen==='party'&&(previous==='player'||previous==='live'))ultimateMiniSource=previous;
+  if(previous==='live'&&screen!=='live'&&liveIsImmersive())liveExitFullscreen();
   const showIds=new Set(czScreens[screen]);
   for(const id of new Set(Object.values(czScreens).flat()))
    el(id).classList.toggle('cz-not-current',!showIds.has(id));
@@ -2320,6 +2410,7 @@ function setTextIfChanged(node,text){
   document.body.classList.remove('cinema-social-open');
   el('roomMain').classList.toggle('companion-open',screen==='companion');
   el('roomMain').classList.toggle('pro-player',screen==='player');
+  ultimateSyncMini();
   if(screen==='companion'){
    ++sourceGeneration;
    // A tablet is a sidecar. It must not duplicate the TV picture or sound.
@@ -2336,6 +2427,7 @@ function setTextIfChanged(node,text){
    playerInitialized=true;initialize();poll(true);
   }
   if(screen==='party'||screen==='companion'){
+   if(screen==='party')el('sideChat').onclick();
    unreadSocial=0;el('openParty').textContent='▤ Mi sala';
   }
   try{window.sessionStorage?.setItem('cz_view_'+token,screen)}catch(e){}
@@ -2346,6 +2438,10 @@ function setTextIfChanged(node,text){
  el('openParty').onclick=()=>cinemaOpenSocial('chat');
  el('openDirect').onclick=()=>cinemaScreen('live');
  el('companionWatchHere').onclick=()=>cinemaScreen('player');
+ el('ultimateVideoExpand').onclick=()=>cinemaScreen('player');
+ el('ultimateLiveExpand').onclick=()=>cinemaScreen('live');
+ el('ultimateVideoSound').onclick=()=>el('sound').onclick();
+ el('ultimateLiveSound').onclick=()=>el('ipLanMute').onclick();
  const sideTabs={chat:'sideChat',people:'sidePeople',queue:'sideQueue'};
  for(const [pane,id] of Object.entries(sideTabs)){
   el(id).onclick=()=>{
@@ -3344,6 +3440,7 @@ async function refreshLiveStatus(){
   liveWasActive=!!info.active;
   el('liveSection').hidden=!info.active;
   el('liveStandby').hidden=!!info.active;
+  ultimateSyncMini();
   if(!info.active){
    setTextIfChanged(el('liveStandbyStatus'),'El anfitrión no está compartiendo pantalla.');
    liveSessionId='';
@@ -3355,7 +3452,8 @@ async function refreshLiveStatus(){
   if(!wasLive&&!isHost&&!liveOptedOut&&!liveAutoOpened&&
      (currentScreen==='player'||currentScreen==='party')){
    liveAutoOpened=true;
-   cinemaScreen('live'); // The host is sharing: show the actual LIVE surface first.
+   if(currentScreen==='party'){ultimateMiniSource='live';ultimateSyncMini();}
+   else cinemaScreen('live'); // The host is sharing: show the actual LIVE surface first.
   }
   // Monitor every decoded frame: ICE and one initial picture cannot prove
   // the stream still advances after rotation or resuming the app.
@@ -3375,7 +3473,7 @@ async function refreshLiveStatus(){
   }
   // Receive-only, muted autoplay can paint the first frames without a tap.
   // Unmuting is always a deliberate action by this receiver.
-  if(!liveOptedOut&&currentScreen==='live'&&!livePc&&!liveJoining&&
+  if(!liveOptedOut&&(currentScreen==='live'||(currentScreen==='party'&&ultimateMiniSource==='live'))&&!livePc&&!liveJoining&&
      document.hidden!==true&&Date.now()>=liveAutoRetryAt){
    // Receiver only: retain the running host MediaProjection.
    liveAutoAttempts=Math.min(8,liveAutoAttempts+1);
@@ -3530,7 +3628,7 @@ async function joinLive(automatic=false){
    if(!stream&&typeof window.MediaStream==='function')stream=new window.MediaStream();
    if(stream&&stream.addTrack){stream.addTrack(event.track);liveVideo.srcObject=stream}
   }
-  liveVideo.hidden=false;liveFrame.hidden=false;
+  liveVideo.hidden=false;liveFrame.hidden=false;ultimateSyncMini();
   updateLiveLayout();
   if(!ipLanPaused)liveVideo.play().catch(()=>{if(current())liveState('Imagen recibida. Pulsa Activar sonido para permitir la reproducción aquí.')});
   // A painted frame is stronger evidence than an established ICE connection.
@@ -3622,6 +3720,7 @@ function leaveLive(send=true){
  liveAudioNextAt=0;
  ipLanPaused=false;ipLanMuted=true;ipLanGain=null;ipLanContext=null;
  liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;liveFrame.hidden=true;
+ ultimateSyncMini();
  if(document.fullscreenElement===liveSection&&document.exitFullscreen)
   document.exitFullscreen().catch(()=>{});
  liveClearTheater();

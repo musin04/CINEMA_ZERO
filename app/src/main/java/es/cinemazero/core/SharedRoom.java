@@ -187,11 +187,18 @@ public final class SharedRoom {
     /** Reattach the exact invitation and owner identity after a service-only restart. */
     public SharedRoom(String title,File localFile,String remoteUrl,
                       String previousToken,String previousPin,String previousOwnerSecret) {
+        this(title,localFile,remoteUrl,previousToken,previousPin,previousOwnerSecret,
+            ()->System.nanoTime()/1_000_000L);
+    }
+    /** Deterministic session expiry seam; production uses the monotonic clock above. */
+    public SharedRoom(String title,File localFile,String remoteUrl,
+                      String previousToken,String previousPin,String previousOwnerSecret,
+                      java.util.function.LongSupplier sessionClock) {
         if(previousToken!=null&&!previousToken.matches("[0-9a-f]{40}"))
             throw new IllegalArgumentException("Token de sala no válido");
         if(previousToken==null&&(previousPin!=null||previousOwnerSecret!=null))
             throw new IllegalArgumentException("Credenciales sin token");
-        this.access=previousToken==null?new RoomAccess():new RoomAccess(previousPin,previousOwnerSecret);
+        this.access=new RoomAccess(previousPin,previousOwnerSecret,sessionClock);
         if ((localFile == null) == (remoteUrl == null)) {
             throw new IllegalArgumentException("Define exactamente una fuente de vídeo");
         }

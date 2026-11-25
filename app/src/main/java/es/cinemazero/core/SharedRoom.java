@@ -31,7 +31,7 @@ public final class SharedRoom {
         return snapshot();
     }
     public synchronized RoomQueue.Item currentSource(){return queue.current();}
-    private final java.util.LinkedHashMap<String,String> queueReceipts=new java.util.LinkedHashMap<>();
+    private final java.util.LinkedHashMap<String,java.util.List<String>> queueReceipts=new java.util.LinkedHashMap<>();
     public synchronized Snapshot queueCommand(String action,String url,String title,long id){
         return queueCommand(action,url,title,id,null);
     }
@@ -39,8 +39,8 @@ public final class SharedRoom {
     public synchronized Snapshot queueCommand(String action,String url,String title,long id,String requestId){
         if(requestId!=null&&!requestId.matches("[a-zA-Z0-9_-]{16,64}"))
             throw new IllegalArgumentException("ID de cola inválido");
-        String fingerprint=RoomQueue.quote(String.valueOf(action))+":"+RoomQueue.quote(String.valueOf(url))+":"+
-            RoomQueue.quote(String.valueOf(title))+":"+id;
+        java.util.List<String> fingerprint=requestId==null?null:
+            java.util.Arrays.asList(action,url,title,Long.toString(id));
         if(requestId!=null&&queueReceipts.containsKey(requestId)){
             if(!queueReceipts.get(requestId).equals(fingerprint))
                 throw new IllegalArgumentException("ID de cola reutilizado con otros datos");

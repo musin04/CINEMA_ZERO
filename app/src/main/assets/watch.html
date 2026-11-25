@@ -3616,9 +3616,9 @@ function initialize(){
  * Change sources on the existing LAN page, without sharing private CDN URLs.
  * A source ID changes only for an actual next/previous/remove-active event.
  */
-function switchSource(next){
+function switchSource(next,reload=false){
  if(!next||!Number.isSafeInteger(next.id))return;
- if(activeSourceId===next.id)return;
+ if(activeSourceId===next.id&&!reload)return;
  cinemaAmbientAt=0;cinemaAmbientDisabled=false;cinemaAmbientCanvas=null;cinemaDriftMs=null;
  cinemaAmbientFrame=-1;
  stage.style.setProperty('--cinema-ambient','transparent');
@@ -3702,8 +3702,10 @@ async function apply(shared,force=false){
  if(Number.isSafeInteger(shared.revision)&&shared.revision<lastRevision)return;
  if(localEnded&&!shared.ended&&shared.revision<=localEndRevision &&
     (!shared.source||shared.source.id===activeSourceId))return;
+ const changedEpoch=lastState&&Number.isSafeInteger(lastState.sourceEpoch)&&
+  Number.isSafeInteger(shared.sourceEpoch)&&shared.sourceEpoch!==lastState.sourceEpoch;
  const changedSource=shared.source&&activeSourceId!==null&&
-  Number.isSafeInteger(shared.source.id)&&shared.source.id!==activeSourceId;
+  Number.isSafeInteger(shared.source.id)&&(shared.source.id!==activeSourceId||changedEpoch);
  if(shared.source){
   if(currentScreen==='companion'){
    // Update metadata without fetching video or creating a media decoder.
@@ -3711,7 +3713,7 @@ async function apply(shared,force=false){
    format=String(shared.source.format||format);
    youtubeId=String(shared.source.youtubeId||'');
    isYouTube=format==='youtube';
-  }else switchSource(shared.source);
+  }else switchSource(shared.source,Boolean(changedEpoch));
  }
  const wasEnded=localEnded;
  lastState=shared;

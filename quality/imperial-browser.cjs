@@ -20,7 +20,7 @@ const geometry=function(kind){
  const check=(ok,msg)=>{if(!ok)throw new Error(kind+' '+innerWidth+'x'+innerHeight+': '+msg);count++;};
  const rect=x=>x.getBoundingClientRect(),within=(a,b)=>{const x=rect(a),y=rect(b);return x.width>0&&x.height>0&&x.left>=y.left-1&&x.right<=y.right+1&&x.top>=y.top-1&&x.bottom<=y.bottom+1;};
  const separate=(a,b)=>{const x=rect(a),y=rect(b);return x.right<=y.left+1||y.right<=x.left+1||x.bottom<=y.top+1||y.bottom<=x.top+1;};
- const visible=x=>x&&!x.hidden&&getComputedStyle(x).display!=='none'&&rect(x).width>0;
+ const visible=x=>x&&root.contains(x)&&!x.hidden&&getComputedStyle(x).display!=='none'&&rect(x).width>0;
  const controls=()=>{for(const x of [chatButton,p('Settings'),p('Pause'),p('Mute'),p('Exit')]){check(within(x,picture),x.id+' inside picture');check(rect(x).width>=43&&rect(x).height>=43,x.id+' touch target');}};
  check(within(picture,root),'picture in surface');check(!video.controls,'native video controls suppressed');controls();
  const original=video;

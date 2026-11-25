@@ -561,7 +561,7 @@ public final class MainActivity extends Activity {
         // The explicit owner tap wins over any delayed browser / share action.
         lanActionEpoch.incrementAndGet();
         if(ownerRoomUrl==null){
-            new android.app.AlertDialog.Builder(this)
+            new CinemaDialog.Builder(this)
                 .setTitle("Ecosistema CINEMA ZERO")
                 .setMessage("¿Este dispositivo va a dirigir una sala o acompañarla?")
                 .setItems(new CharSequence[]{"Crear sala como anfitrión",
@@ -653,8 +653,8 @@ public final class MainActivity extends Activity {
             return;
         }
         if(NetAddresses.localAddress()==null){
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Conecta los dispositivos")
+            new CinemaDialog.Builder(this)
+                .warning().setTitle("Conecta los dispositivos")
                 .setMessage("Para enseñar tu pantalla, enciende el Wi-Fi o tu punto de acceso. Los otros móviles deben conectarse a la misma red.")
                 .setNegativeButton("Ahora no",null)
                 .setPositiveButton("Abrir ajustes de Wi-Fi",(d,w)->{
@@ -665,7 +665,7 @@ public final class MainActivity extends Activity {
                 }).show();
             return;
         }
-        new android.app.AlertDialog.Builder(this)
+        new CinemaDialog.Builder(this)
             .setTitle("Compartir mi pantalla")
             .setMessage("CINEMA ZERO creará una sala privada automáticamente. Después Android te pedirá permiso para enseñar la pantalla. Comparte el enlace solo con quienes quieras invitar. El sonido de otras apps no se incluye por defecto.")
             .setNegativeButton("Cancelar",null)
@@ -711,8 +711,8 @@ public final class MainActivity extends Activity {
         }
         boolean running=isActiveRoom();
         if(running){
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Tu sala sigue activa")
+            new CinemaDialog.Builder(this)
+                .warning().setTitle("Tu sala sigue activa")
                 .setMessage("Puedes continuar con los invitados actuales. Si creas otra sala se cerrará la anterior.")
                 .setPositiveButton("Continuar en mi sala",(d,w)->showSession(2))
                 .setNeutralButton("Elegir otro vídeo",(d,w)->showOneTapSources())
@@ -721,8 +721,8 @@ public final class MainActivity extends Activity {
     }
     private void showOneTapSources(){
         oneTapAutoDiscovery=false;
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("¿Qué quieres ver juntos?")
+        new CinemaDialog.Builder(this)
+            .sourcePicker().setTitle("¿Qué quieres ver juntos?")
             .setItems(new String[]{"Vídeo guardado en este móvil",
                 "Pegar enlace de vídeo o YouTube","Probar con vídeo de ejemplo",
                 "Compartir mi pantalla (directo)"},(dialog,which)->{
@@ -749,7 +749,7 @@ public final class MainActivity extends Activity {
         link.setText(urlInput.getText().toString().trim());
         link.setHint("https://...mp4, ...m3u8, ...mpd o YouTube");
         int pad=dp(18);link.setPadding(pad,pad,pad,pad);
-        new android.app.AlertDialog.Builder(this)
+        new CinemaDialog.Builder(this)
             .setTitle("Pega el enlace")
             .setMessage("La sala comprueba el formato y respeta las restricciones de la plataforma.")
             .setView(link)
@@ -782,7 +782,7 @@ public final class MainActivity extends Activity {
         }
         boolean activeRoom=isActiveRoom();
         if(activeRoom){
-            new android.app.AlertDialog.Builder(this).setTitle("Tu sala está activa")
+            new CinemaDialog.Builder(this).warning().setTitle("Tu sala está activa")
                 .setMessage("Elegir otro contenido creará una sala nueva. Los invitados anteriores tendrán que volver a entrar.")
                 .setNegativeButton("Cancelar",null)
                 .setNeutralButton("Continuar con la sala",(d,w)->showSession(2))
@@ -1220,8 +1220,8 @@ public final class MainActivity extends Activity {
         start.setOnClickListener(v->startRoom());
         Button stop=button("■  Cerrar sala definitivamente");
         addButton(live,stop,false);
-        stop.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
-            .setTitle("¿Cerrar toda la sala?")
+        stop.setOnClickListener(v->new CinemaDialog.Builder(this)
+            .destructive().setTitle("¿Cerrar toda la sala?")
             .setMessage("Esto desconecta a todos los invitados y desactiva LIVE SHARE. Para dejar de compartir solamente tu pantalla usa Detener LIVE en Compartir.")
             .setNegativeButton("Cancelar",null)
             .setPositiveButton("Cerrar sala",(dialog,which)->
@@ -2075,7 +2075,7 @@ public final class MainActivity extends Activity {
         internal.setOnCheckedChangeListener((view,checked)->{
             if(checked)mic.setChecked(false);
         });
-        new android.app.AlertDialog.Builder(this)
+        new CinemaDialog.Builder(this)
             .setTitle("LIVE SHARE · transmisión local")
             .setMessage("La pantalla podrá verse por invitados autorizados. Audio interno solo de apps que permitan ser capturadas y mediante canal WebRTC experimental (no se garantiza sincronía). Elige calidad y acepta la captura Android.")
             .setView(choices)
@@ -2170,8 +2170,8 @@ public final class MainActivity extends Activity {
         failedConversionSource=localPath;
         chosenText.setText("No se pudo crear MP4 compatible: "+reason+" · el original sigue disponible.");
         if(startAfter&&!isFinishing()){
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Conversión no disponible")
+            new CinemaDialog.Builder(this)
+                .warning().setTitle("Conversión no disponible")
                 .setMessage("Este dispositivo no pudo exportar H.264/AAC. Puedes emitir el original, pero los navegadores pueden no reproducirlo.")
                 .setNegativeButton("Cancelar",null)
                 .setPositiveButton("Compartir original", (d,which)->{
@@ -2245,8 +2245,8 @@ public final class MainActivity extends Activity {
     private void startRoom() {
         if(NetAddresses.localAddress()==null){
             statusText.setText("No hay Wi-Fi o punto de acceso con dirección local.");
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Conecta los dispositivos")
+            new CinemaDialog.Builder(this)
+                .warning().setTitle("Conecta los dispositivos")
                 .setMessage("Activa Wi-Fi o tu punto de acceso e intenta de nuevo. No necesitas Internet para compartir un vídeo local.")
                 .setPositiveButton("Abrir ajustes de Wi-Fi",(d,w)->startActivity(
                     new Intent(Settings.ACTION_WIFI_SETTINGS)))

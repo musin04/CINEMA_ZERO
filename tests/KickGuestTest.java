@@ -84,6 +84,37 @@ public final class KickGuestTest {
                 try{room.access.bindPresence(thirdCookie,ownerId);}
                 catch(SecurityException expected){denied=true;}
                 ok(denied,"guest session cannot claim host presence ID");
+                // Model competing HTTP requests: regardless of scheduling, an
+                // expelled participant must not reappear due to an in-flight heartbeat.
+                java.util.concurrent.ExecutorService workers=java.util.concurrent.Executors.newFixedThreadPool(2);
+                try{
+                    for(int round=0;round<16;round++){
+                        final String client="raceParticipant"+round;
+                        final String cookie="cz_session="+room.access.join(room.access.pin,"race-"+round);
+                        room.access.bindPresence(cookie,client);
+                        room.heartbeat(client,"ready","Race",false);
+                        java.util.concurrent.CountDownLatch start=new java.util.concurrent.CountDownLatch(1);
+                        java.util.concurrent.Future<Integer> heartbeat=workers.submit(()->{
+                            start.await();
+                            HttpURLConnection c=request(url+"/api/presence/"+room.token,"POST",
+                                cookie,null,"id="+client+"&status=playing&name=Race");
+                            try{return c.getResponseCode();}finally{c.disconnect();}
+                        });
+                        java.util.concurrent.Future<Integer> kick=workers.submit(()->{
+                            start.await();
+                            HttpURLConnection c=request(url+"/api/kick/"+room.token,"POST",
+                                ownerCookie,room.access.ownerSecret,"id="+client);
+                            try{return c.getResponseCode();}finally{c.disconnect();}
+                        });
+                        start.countDown();
+                        int heartStatus=heartbeat.get(8,java.util.concurrent.TimeUnit.SECONDS);
+                        ok(heartStatus==200||heartStatus==401||heartStatus==403,"race heartbeat valid outcome");
+                        ok(kick.get(8,java.util.concurrent.TimeUnit.SECONDS)==200,"race kick succeeded");
+                        ok(!room.access.authenticated(cookie),"race cannot revive revoked cookie");
+                        ok(!room.snapshot().participantsJson.contains(client),"race cannot resurrect expelled guest");
+                    }
+                }finally{workers.shutdownNow();}
+
             }
         }finally{Files.deleteIfExists(file);}
         System.out.println("PASS KickGuestTest: "+checks+" checks");

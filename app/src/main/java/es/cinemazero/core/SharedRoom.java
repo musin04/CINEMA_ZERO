@@ -83,6 +83,8 @@ public final class SharedRoom {
     private double anchorTime = 0.0;
     private long anchorNano = System.nanoTime();
     private long revision = 0;
+    // Logical order independent of wall clock and playback revision.
+    private long stateGeneration=1,stateSequence=0;
     private final java.util.LinkedHashMap<String,Long> recentCommands=new java.util.LinkedHashMap<>();
     private boolean guestControlsAllowed=false;
     // A TV assignment changes presentation, not access rights or the playback clock.
@@ -291,7 +293,7 @@ public final class SharedRoom {
             guestControlsAllowed,cachedParticipants,
             queueView.source.sourceJson(),queueView.json,queueView.index,queueView.autoNext,
             queueView.epoch,queueView.revision,conversation.json,conversation.revision,
-            primaryDisplayId,deviceRevision);
+            primaryDisplayId,deviceRevision,stateGeneration,++stateSequence);
     }
 
     /** Client requests are serialized; the server owns the playback clock. */
@@ -420,7 +422,7 @@ public final class SharedRoom {
     private byte[] encodeCheckpoint()throws IOException{
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         try(DataOutputStream out=new DataOutputStream(bytes)){
-            out.writeInt(1);out.writeUTF(token);
+            out.writeInt(2);out.writeUTF(token);out.writeLong(stateGeneration);
             out.writeUTF(playback.name());out.writeDouble(positionNow());out.writeLong(revision);
             queue.writeCheckpoint(out);
             out.writeInt(recentCommands.size());
@@ -440,7 +442,10 @@ public final class SharedRoom {
     }
     private void restoreCheckpoint(byte[] payload,boolean restart)throws IOException{
         try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(payload))){
-            if(in.readInt()!=1||!token.equals(in.readUTF()))throw new IOException("Checkpoint de otra sala");
+            int schema=in.readInt();
+            if((schema!=1&&schema!=2)||!token.equals(in.readUTF()))throw new IOException("Checkpoint de otra sala");
+            long savedGeneration=schema==2?in.readLong():1;
+            if(savedGeneration<1||savedGeneration>=Long.MAX_VALUE-1)throw new IOException("Generación inválida");
             Playback savedMode;
             try{savedMode=Playback.valueOf(in.readUTF());}
             catch(IllegalArgumentException invalid){throw new IOException("Reproducción guardada inválida",invalid);}
@@ -469,6 +474,8 @@ public final class SharedRoom {
             if(in.read()!=-1)throw new IOException("Checkpoint contiene datos adicionales");
             // All decoding and validation completed before publishing anything.
             queue.restoreCheckpoint(savedQueue,restart);
+            stateGeneration=savedGeneration+(restart?1:0);
+            if(restart)stateSequence=0;
             playback=restart&&savedMode==Playback.PLAYING?Playback.PAUSED:savedMode;
             anchorTime=savedPosition;anchorNano=System.nanoTime();revision=savedRevision+(restart?1:0);
             recentCommands.clear();recentCommands.putAll(controls);
@@ -500,13 +507,13 @@ public final class SharedRoom {
         public final boolean autoNext;
         public final long sourceEpoch,queueRevision,serverMillis;
         public final String primaryDisplayId;
-        public final long deviceRevision;
+        public final long deviceRevision,stateGeneration,stateSequence;
         private Snapshot(boolean playing, boolean ended, double position, long revision,
                          int connected, int ready, int playingClients, int blocked,
                          boolean guestControls,String participantsJson,String sourceJson,
                          String queueJson,int queueIndex,boolean autoNext,long sourceEpoch,
                          long queueRevision,String socialJson,long socialRevision,
-                         String primaryDisplayId,long deviceRevision) {
+                         String primaryDisplayId,long deviceRevision,long stateGeneration,long stateSequence) {
             this.playing=playing;
             this.ended=ended;
             this.position=position;
@@ -527,16 +534,17 @@ public final class SharedRoom {
             this.socialRevision=socialRevision;
             this.primaryDisplayId=primaryDisplayId;
             this.deviceRevision=deviceRevision;
+            this.stateGeneration=stateGeneration;this.stateSequence=stateSequence;
             this.serverMillis=System.currentTimeMillis();
         }
         public String toJson() {
             return String.format(Locale.US,
-                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s,\"source\":%s,\"queue\":%s,\"queueIndex\":%d,\"autoNext\":%s,\"sourceEpoch\":%d,\"queueRevision\":%d,\"serverMillis\":%d,\"socialRevision\":%d,\"social\":%s,\"primaryDisplayId\":%s,\"deviceRevision\":%d}",
+                "{\"playing\":%s,\"ended\":%s,\"position\":%.3f,\"revision\":%d,\"connected\":%d,\"ready\":%d,\"playingClients\":%d,\"blocked\":%d,\"guestControls\":%s,\"participants\":%s,\"source\":%s,\"queue\":%s,\"queueIndex\":%d,\"autoNext\":%s,\"sourceEpoch\":%d,\"queueRevision\":%d,\"serverMillis\":%d,\"socialRevision\":%d,\"social\":%s,\"primaryDisplayId\":%s,\"deviceRevision\":%d,\"stateGeneration\":%d,\"stateSequence\":%d}",
                 playing ? "true" : "false", ended ? "true" : "false", position, revision,
                 connected, ready, playingClients, blocked, guestControls ? "true" : "false",
                 participantsJson,sourceJson,queueJson,queueIndex,autoNext?"true":"false",
                 sourceEpoch,queueRevision,serverMillis,socialRevision,socialJson,
-                json(primaryDisplayId),deviceRevision);
+                json(primaryDisplayId),deviceRevision,stateGeneration,stateSequence);
         }
     }
 }

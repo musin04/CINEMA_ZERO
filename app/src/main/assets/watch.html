@@ -1771,6 +1771,28 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 :where(button,select,input,summary,a):focus-visible{outline:2px solid #e2b7ff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media(forced-colors:active){button:focus-visible,a:focus-visible{outline:2px solid Highlight}.status-indicator{forced-color-adjust:none}}
+/* Stream chat stays in normal flow: no modal, no cover over the picture. */
+body.cinema-social-open.cinema-chat-docked #roomMain{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:start!important;gap:12px!important}
+body.cinema-social-open.cinema-chat-docked #roomMain>#roomSide{position:static!important;inset:auto!important;width:100%!important;max-height:none!important;min-width:0;grid-column:1!important;grid-row:auto!important;align-self:start;overflow:visible!important;border-radius:17px!important;box-shadow:none!important}
+body.cinema-social-open.cinema-chat-docked #roomSide .social-feed{min-height:90px!important;max-height:clamp(100px,24dvh,250px)!important;overflow:auto;overscroll-behavior:contain}
+body.cinema-chat-docked #roomSide .social-compose input{min-width:0;font-size:16px}
+body.cinema-chat-docked #roomSide .social-title{display:none!important}
+body.cinema-chat-docked #roomSide[data-pane=chat]>#socialSection{display:block!important}
+body.cinema-chat-docked #roomMain>#stage,body.cinema-chat-docked #roomMain>#liveSection{grid-column:1!important;min-width:0}
+body.cinema-chat-docked #liveSection:not(.live-expanded):not(:fullscreen) #liveFrame{max-height:44dvh!important}
+body.cinema-chat-docked #stage:not(:fullscreen) .screen{max-height:44dvh!important}
+@media(min-width:850px){
+ body.cinema-social-open.cinema-chat-docked #roomMain{grid-template-columns:minmax(0,1fr) minmax(260px,340px)!important}
+ body.cinema-social-open.cinema-chat-docked #roomMain>#roomSide{grid-column:2!important;grid-row:1 / span 3!important;position:sticky!important;top:12px!important}
+ body.cinema-social-open.cinema-chat-docked #roomSide .social-feed{max-height:45dvh!important}
+ body.cinema-chat-docked #liveSection:not(.live-expanded):not(:fullscreen) #liveFrame,body.cinema-chat-docked #stage:not(:fullscreen) .screen{max-height:68dvh!important}
+ body.cinema-chat-docked #watchShortcuts{grid-column:1!important}
+}
+@media(max-width:849px){
+ body.cinema-chat-docked #roomMain>#roomSide{order:-1}
+ body.cinema-chat-docked #roomMain>#stage,body.cinema-chat-docked #roomMain>#liveSection{order:-2}
+ body.cinema-chat-docked #watchShortcuts{order:1}
+}
 </style>
 </head>
 <body>
@@ -1910,6 +1932,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
  <div class="live-actions live-primary-actions">
   <button class="btn btn-primary" id="liveJoin" type="button">▶ Ver pantalla en directo</button>
   <button class="btn btn-quiet" id="liveFullscreen" type="button">⛶ Pantalla completa</button>
+  <button class="btn btn-quiet" id="liveChat" type="button" aria-controls="roomSide" aria-expanded="false">Chat en directo</button>
   <button class="btn btn-quiet" id="liveLeave" type="button" hidden>Salir del directo</button>
  </div>
  <div class="live-meta"><p id="livePictureInfo" class="live-caption" aria-live="polite">Resolución y orientación del directo pendientes…</p>
@@ -4183,6 +4206,26 @@ el('cinemaCenterPlay').onclick=event=>{event?.stopPropagation?.();cinemaCenterTo
 el('cinemaCenterBack').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('back');cinemaScheduleHide()};
 el('cinemaCenterForward').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('forward');cinemaScheduleHide()};
 function cinemaOpenSocial(pane){
+ if(pane==='chat'&&(currentScreen==='player'||currentScreen==='live')){
+  const panel=el('roomSide'),anchor=el('cinemaSocialAnchor'),dialog=el('cinemaSocialSheet');
+  if(document.body.classList.contains('cinema-social-open'))cinemaCloseSocial(false);
+  if(panel.parentNode===dialog&&anchor.parentNode)anchor.parentNode.insertBefore(panel,anchor.nextSibling);
+  cinemaSocialReturn=document.activeElement;
+  // Leaving immersive display changes geometry only; the existing peer and video stay mounted.
+  if(focusActive)exitCinema();
+  if(document.fullscreenElement===liveSection&&document.exitFullscreen){
+   try{document.exitFullscreen()?.catch(()=>{})}catch(e){}
+  }
+  liveClearTheater();
+  el('sideChat').onclick();
+  el('socialSection').classList.remove('cz-not-current');
+  document.body.classList.add('cinema-social-open','cinema-chat-docked');
+  el('liveChat').setAttribute('aria-expanded','true');
+  el('cinemaChat').setAttribute('aria-expanded','true');
+  unreadSocial=0;el('openParty').textContent='▤ Mi sala';
+  el('cinemaSideClose').focus?.({preventScroll:true});
+  return;
+ }
  if(currentScreen!=='player')cinemaScreen('player');
  const tab=el(sideTabs[pane]);
  if(tab&&typeof tab.onclick==='function')tab.onclick();
@@ -4198,6 +4241,11 @@ function cinemaOpenSocial(pane){
 }
 function cinemaCloseSocial(restoreFocus=true){
  const dialog=el('cinemaSocialSheet'),panel=el('roomSide'),anchor=el('cinemaSocialAnchor');
+ const docked=document.body.classList.contains('cinema-chat-docked');
+ document.body.classList.remove('cinema-chat-docked','cinema-social-open');
+ if(docked&&(currentScreen==='player'||currentScreen==='live'))el('socialSection').classList.add('cz-not-current');
+ el('liveChat').setAttribute('aria-expanded','false');
+ el('cinemaChat').setAttribute('aria-expanded','false');
  if(dialog.open&&typeof dialog.close==='function')dialog.close();
  if(panel.parentNode===dialog&&anchor.parentNode)anchor.parentNode.insertBefore(panel,anchor.nextSibling);
  document.body.classList.remove('cinema-social-open');
@@ -4207,6 +4255,7 @@ function cinemaCloseSocial(restoreFocus=true){
 }
 el('cinemaPeople').onclick=()=>cinemaOpenSocial('people');
 el('cinemaChat').onclick=()=>cinemaOpenSocial('chat');
+el('liveChat').onclick=()=>document.body.classList.contains('cinema-chat-docked')?cinemaCloseSocial():cinemaOpenSocial('chat');
 el('cinemaSideClose').onclick=()=>cinemaCloseSocial();
 el('cinemaSocialSheet').onclose=()=>{if(document.body.classList.contains('cinema-social-open'))cinemaCloseSocial()};
 el('cinemaInviteMore').onclick=async()=>{

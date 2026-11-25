@@ -1719,6 +1719,16 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 #liveSection .live-view-options:not([open]) .live-secondary-actions,
 #liveSection .live-view-options:not([open]) .live-help{display:none!important}
 
+
+/* The reveal rail is a separate 44px touch target, including in landscape.
+   Match the ready-selector specificity of the original overlay rule. */
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head,
+#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head{
+ padding-right:max(56px,calc(48px + env(safe-area-inset-right)))!important;
+ padding-left:max(12px,env(safe-area-inset-left))!important
+}
+#liveSection .live-primary-actions:has(#liveLeave[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+
 </style>
 </head>
 <body>

@@ -30,6 +30,7 @@ public final class RoomSocial {
     private final Map<String,Long> lastReaction=new LinkedHashMap<>();
     private long revision=0, nextEventId=0;
     private boolean enabled=true;
+    private State cachedState;
 
     public static final class ThrottledException extends RuntimeException {
         public ThrottledException(){super("Envía mensajes y reacciones más despacio");}
@@ -80,8 +81,11 @@ public final class RoomSocial {
         history.put(session,now);
     }
     private void expireReactions(long now){
-        while(!reactions.isEmpty()&&now-reactions.peekFirst().at>REACTION_TTL_MS)
-            reactions.removeFirst();
+        boolean expired=false;
+        while(!reactions.isEmpty()&&now-reactions.peekFirst().at>REACTION_TTL_MS){
+            reactions.removeFirst();expired=true;
+        }
+        if(expired)revision++;
     }
     /**
      * The authenticated session key (not client-selected name/id) is the rate-limit identity.
@@ -137,6 +141,7 @@ public final class RoomSocial {
     public synchronized boolean enabled(){return enabled;}
     public synchronized State snapshot(){
         expireReactions(System.currentTimeMillis());
+        if(cachedState!=null&&cachedState.revision==revision)return cachedState;
         List<Event> combined=new ArrayList<>(messages.size()+reactions.size()+activity.size());
         combined.addAll(messages);combined.addAll(reactions);combined.addAll(activity);
         combined.sort((a,b)->Long.compare(a.id,b.id));
@@ -147,6 +152,7 @@ public final class RoomSocial {
             json.append(item.toJson());
         }
         json.append("]}");
-        return new State(revision,json.toString());
+        cachedState=new State(revision,json.toString());
+        return cachedState;
     }
 }

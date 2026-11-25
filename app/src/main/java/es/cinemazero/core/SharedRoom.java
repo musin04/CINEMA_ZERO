@@ -47,13 +47,14 @@ public final class SharedRoom {
         }
         if(queue.epoch()!=before){
             anchorTime=0;anchorNano=System.nanoTime();
-            playing=true;ended=false;
+            playback=Playback.PLAYING;
         }
         if(queue.revision()!=beforeRevision)revision++;
         return snapshot();
     }
-    private boolean playing = false;
-    private boolean ended = false; // terminal state, not inferred from an ever-growing clock
+    // A single closed state space makes playing AND ended unrepresentable.
+    private enum Playback { PAUSED, PLAYING, ENDED }
+    private Playback playback=Playback.PAUSED;
     private double anchorTime = 0.0;
     private long anchorNano = System.nanoTime();
     private long revision = 0;
@@ -153,7 +154,7 @@ public final class SharedRoom {
         if(name==null)name="Invitado";
         name=name.trim().replaceAll("[\\p{Cc}\\p{Cf}]", "");
         if(name.isEmpty())name="Invitado";
-        if(name.length()>28)name=name.substring(0,28);
+        if(name.codePointCount(0,name.length())>28)name=name.substring(0,name.offsetByCodePoints(0,28));
         if(owner)name="Anfitrión";
         long now = System.nanoTime();
         expireClients(now);
@@ -173,7 +174,8 @@ public final class SharedRoom {
             }
             previous.seenAt=now;
         }
-        if(client.equals(primaryDisplayId)&&!hasDeviceCapability(capabilities,"tv")){
+        if(client.equals(primaryDisplayId)&&(owner||!hasDeviceCapability(capabilities,"tv")||
+            !("ready".equals(state)||"playing".equals(state)))){
             primaryDisplayId="";deviceRevision++;
         }
         return snapshot();
@@ -212,7 +214,7 @@ public final class SharedRoom {
     }
 
     private double positionNow() {
-        if (!playing) return anchorTime;
+        if (playback!=Playback.PLAYING) return anchorTime;
         return anchorTime + Math.max(0, System.nanoTime() - anchorNano) / 1_000_000_000.0;
     }
 
@@ -241,7 +243,7 @@ public final class SharedRoom {
         presenceDirty=false;
         }
         RoomSocial.State conversation=social.snapshot();
-        return new Snapshot(playing, ended, positionNow(), revision,
+        return new Snapshot(playback==Playback.PLAYING, playback==Playback.ENDED, positionNow(), revision,
             clients.size(), cachedReady, cachedPlaying, cachedBlocked,
             guestControlsAllowed,cachedParticipants,
             queue.current().sourceJson(),queue.toJson(),queue.index(),queue.autoNext(),
@@ -272,7 +274,7 @@ public final class SharedRoom {
            !("play".equals(action)||"pause".equals(action)||"seek".equals(action)))
             throw new IllegalArgumentException("Evento Cast incorrecto");
         if(revision!=expectedRevision||queue.current().id!=sourceId||
-           queue.epoch()!=sourceEpoch||ended)return null;
+           queue.epoch()!=sourceEpoch||playback==Playback.ENDED)return null;
         return command(action,time,-1,commandId);
     }
 
@@ -307,38 +309,37 @@ public final class SharedRoom {
         switch (action) {
             case "play":
                 // An ended room can only restart via an explicit "replay" action.
-                if (ended || playing) return rememberCommand(id);
+                if (playback!=Playback.PAUSED) return rememberCommand(id);
                 anchorNano = System.nanoTime();
-                playing = true;
+                playback=Playback.PLAYING;
                 break;
             case "pause":
-                if (ended || !playing) return rememberCommand(id);
+                if (playback!=Playback.PLAYING) return rememberCommand(id);
                 anchorTime = positionNow();
-                playing = false;
+                playback=Playback.PAUSED;
                 break;
             case "seek":
                 anchorTime = Math.max(0, Math.min(86400, time));
                 anchorNano = System.nanoTime();
                 // Seeking away from the terminal frame is an explicit user action.
-                ended = false;
+                if(playback==Playback.ENDED)playback=Playback.PAUSED;
                 break;
             case "replay":
                 anchorTime = 0.0;
                 anchorNano = System.nanoTime();
-                playing = true;
-                ended = false;
+                playback=Playback.PLAYING;
                 break;
             case "end":
-                if (ended || expectedRevision != revision || time <= 0) return rememberCommand(id);
+                if (playback==Playback.ENDED || expectedRevision != revision || time <= 0) return rememberCommand(id);
                 // Never loop back to the beginning implicitly. Advance at most
                 // once per matching source/revision if another item exists.
                 if(queue.autoNext()&&queue.next()){
                     anchorTime=0;
                     anchorNano=System.nanoTime();
-                    playing=true;ended=false;
+                    playback=Playback.PLAYING;
                 }else{
                     anchorTime=Math.max(0, Math.min(86400, time));
-                    playing=false;ended=true;
+                    playback=Playback.ENDED;
                 }
                 break;
             default:

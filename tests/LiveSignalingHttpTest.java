@@ -253,6 +253,69 @@ public final class LiveSignalingHttpTest {
                 HttpURLConnection retried=post(url,cookie,send,true);
                 check(retried.getResponseCode()==200,"receiver can retry after partial allocation failure");retried.disconnect();
                 server.setLiveSession(null);
+                // Native failure is converted to a bounded HTTP response; room
+                // playback remains independently accessible.
+                server.setLiveSession(new LiveSession(){
+                    public String statusJson(){throw new IllegalStateException("simulated native fault");}
+                    public void offer(String id,String sdp){}
+                    public String poll(String id){return "{}";}
+                    public void candidate(String id,String mid,int line,String sdp){}
+                    public void leave(String id){}
+                });
+                HttpURLConnection failedStatus=get(url,cookie);
+                check(failedStatus.getResponseCode()==503,"native status exception becomes temporary failure");
+                failedStatus.disconnect();
+                HttpURLConnection independent=get("http://127.0.0.1:"+server.port()+"/api/state/"+room.token,cookie);
+                check(independent.getResponseCode()==200,"native fault never disables playback state");
+                independent.disconnect();
+                server.setLiveSession(null);
+                // Deterministic bulkhead saturation: hold native status while
+                // three signaling requests occupy their lane, leaving room controls free.
+                java.util.concurrent.CountDownLatch entered=new java.util.concurrent.CountDownLatch(1);
+                java.util.concurrent.CountDownLatch release=new java.util.concurrent.CountDownLatch(1);
+                server.setLiveSession(new LiveSession(){
+                    public String statusJson(){
+                        entered.countDown();
+                        try{if(!release.await(8,java.util.concurrent.TimeUnit.SECONDS))
+                            throw new IllegalStateException("test timeout");}
+                        catch(InterruptedException stop){Thread.currentThread().interrupt();throw new IllegalStateException(stop);}
+                        return "{\"active\":true}";
+                    }
+                    public void offer(String id,String sdp){}
+                    public String poll(String id){return "{}";}
+                    public void candidate(String id,String mid,int line,String sdp){}
+                    public void leave(String id){}
+                });
+                java.lang.reflect.Field laneField=RoomHttpServer.class.getDeclaredField("liveSlots");
+                laneField.setAccessible(true);
+                java.util.concurrent.Semaphore lane=(java.util.concurrent.Semaphore)laneField.get(server);
+                java.util.concurrent.ExecutorService workers=java.util.concurrent.Executors.newFixedThreadPool(3);
+                java.util.List<java.util.concurrent.Future<Integer>> requests=new java.util.ArrayList<>();
+                try{
+                    for(int n=0;n<3;n++)requests.add(workers.submit(()->{
+                        HttpURLConnection c=get(url,cookie);c.setReadTimeout(10000);
+                        try{return c.getResponseCode();}finally{c.disconnect();}
+                    }));
+                    check(entered.await(2,java.util.concurrent.TimeUnit.SECONDS),"native status entered");
+                    long deadline=System.nanoTime()+2_000_000_000L;
+                    while(lane.availablePermits()!=0&&System.nanoTime()<deadline)Thread.sleep(5);
+                    check(lane.availablePermits()==0,"three LIVE slots occupied");
+                    HttpURLConnection overloaded=get(url,cookie);
+                    check(overloaded.getResponseCode()==503,"overflow fails immediately instead of blocking");
+                    check("1".equals(overloaded.getHeaderField("Retry-After")),"bounded retry hint present");
+                    overloaded.disconnect();
+                    HttpURLConnection stateProbe=get("http://127.0.0.1:"+server.port()+"/api/state/"+room.token,cookie);
+                    check(stateProbe.getResponseCode()==200,"room state remains accessible during native stall");
+                    stateProbe.disconnect();
+                }finally{
+                    release.countDown();
+                    workers.shutdown();
+                    if(!workers.awaitTermination(10,java.util.concurrent.TimeUnit.SECONDS))workers.shutdownNow();
+                }
+                for(java.util.concurrent.Future<Integer> request:requests)
+                    check(request.get()==200,"admitted requests recover after native release");
+                check(lane.availablePermits()==3,"all LIVE permits returned");
+                server.setLiveSession(null);
             }
         }finally{Files.deleteIfExists(movie);}
         System.out.println("PASS LiveSignalingHttpTest: "+checks+" checks");

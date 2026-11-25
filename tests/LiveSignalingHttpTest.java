@@ -314,8 +314,49 @@ public final class LiveSignalingHttpTest {
                 }
                 for(java.util.concurrent.Future<Integer> request:requests)
                     check(request.get()==200,"admitted requests recover after native release");
+                long releasedDeadline=System.nanoTime()+2_000_000_000L;
+                while(lane.availablePermits()!=3&&System.nanoTime()<releasedDeadline)Thread.sleep(5);
                 check(lane.availablePermits()==3,"all LIVE permits returned");
                 server.setLiveSession(null);
+
+                // A native call that ignores interruption must not prevent the
+                // HTTP listener and all sockets from closing independently.
+                java.util.concurrent.CountDownLatch nativeEntered=new java.util.concurrent.CountDownLatch(1);
+                java.util.concurrent.CountDownLatch nativeRelease=new java.util.concurrent.CountDownLatch(1);
+                server.setLiveSession(new LiveSession(){
+                    public String statusJson(){
+                        nativeEntered.countDown();
+                        boolean interrupted=false;
+                        try{
+                            long until=System.nanoTime()+8_000_000_000L;
+                            while(System.nanoTime()<until){
+                                try{if(nativeRelease.await(100,java.util.concurrent.TimeUnit.MILLISECONDS))break;}
+                                catch(InterruptedException stop){interrupted=true;}
+                            }
+                            return "{\"active\":true}";
+                        }finally{if(interrupted)Thread.currentThread().interrupt();}
+                    }
+                    public void offer(String id,String sdp){}
+                    public String poll(String id){return "{}";}
+                    public void candidate(String id,String mid,int line,String sdp){}
+                    public void leave(String id){}
+                });
+                java.util.concurrent.ExecutorService shutdownWorkers=java.util.concurrent.Executors.newFixedThreadPool(2);
+                try{
+                    shutdownWorkers.submit(()->{
+                        HttpURLConnection c=get(url,cookie);
+                        try{c.getResponseCode();}catch(IOException expected){}finally{c.disconnect();}
+                        return null;
+                    });
+                    check(nativeEntered.await(2,java.util.concurrent.TimeUnit.SECONDS),"native stall entered before close");
+                    java.util.concurrent.Future<?> close=shutdownWorkers.submit(server::close);
+                    close.get(2,java.util.concurrent.TimeUnit.SECONDS);
+                    check(!server.isServing(),"server shutdown does not wait for native stall");
+                    check(nativeRelease.getCount()==1,"server closed before native operation resumed");
+                }finally{
+                    nativeRelease.countDown();
+                    shutdownWorkers.shutdownNow();
+                }
             }
         }finally{Files.deleteIfExists(movie);}
         System.out.println("PASS LiveSignalingHttpTest: "+checks+" checks");

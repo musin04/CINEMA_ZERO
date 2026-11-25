@@ -1699,6 +1699,10 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 }
 #stage #cinemaDock #back,#stage #cinemaDock #forward{font-size:11px!important}
 
+
+#stage #cinemaDock #back,#stage #cinemaDock #forward,
+#stage #cinemaCenterBack,#stage #cinemaCenterForward{font-size:12px!important;font-weight:700!important}
+#stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{width:37px!important;height:37px!important}
 </style>
 </head>
 <body>
@@ -1777,10 +1781,10 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
    <span class="time" id="duration">00:00</span><output id="cinemaTimePreview" class="cinema-time-preview" hidden></output>
   </div>
   <div class="controls" role="group" aria-label="Controles de reproducción">
-   <button class="btn btn-quiet" id="back" aria-label="Retroceder 10 segundos" title="Retroceder 10 segundos">−10 s</button>
+   <button class="btn btn-quiet" id="back" aria-label="Retroceder 10 segundos" title="Retroceder 10 segundos">10</button>
    <button class="btn btn-primary play" id="play" aria-label="Reproducir" title="Reproducir">▶ Reproducir</button>
    <button class="btn btn-quiet" id="pause" aria-label="Pausar la sala" title="Pausar la sala">Ⅱ Pausar</button>
-   <button class="btn btn-quiet" id="forward" aria-label="Avanzar 10 segundos" title="Avanzar 10 segundos">+10 s</button>
+   <button class="btn btn-quiet" id="forward" aria-label="Avanzar 10 segundos" title="Avanzar 10 segundos">10</button>
    <span class="spacer"></span>
    <button class="btn btn-quiet" id="sound" aria-label="Activar o silenciar sonido" title="Silenciar este dispositivo">♫ Sonido</button>
 
@@ -3342,7 +3346,7 @@ function updateProgress(){
  setTextIfChanged(el('elapsed'),stamp(position));
  setTextIfChanged(el('duration'),finite?stamp(d):'EN DIRECTO');
  const aspect=video.videoWidth>0&&video.videoHeight>0?video.videoWidth/video.videoHeight:16/9;
- if(stage.style&&stage.style.setProperty)stage.style.setProperty('--cinema-source-aspect',String(aspect));
+ if(stage.style&&stage.style.setProperty&&stage.style.getPropertyValue?.('--cinema-source-aspect')!==String(aspect))stage.style.setProperty('--cinema-source-aspect',String(aspect));
  const resolution=el('cinemaResolution');resolution.hidden=isYouTube||!video.videoHeight;
  if(!resolution.hidden)setTextIfChanged(resolution,String(video.videoHeight)+'p');
  const canSeek=finite&&d>0&&mediaReady;
@@ -3902,8 +3906,8 @@ el('forward').onclick=()=>{
 el('jumpStep').onclick=()=>{
  if(!roomControlsAllowed())return;
  skipStep=skipStep===5?10:(skipStep===10?30:5);
- el('back').textContent='−'+skipStep+'s';
- el('forward').textContent='+'+skipStep+'s';
+ el('back').textContent=String(skipStep);
+ el('forward').textContent=String(skipStep);
  el('jumpStep').textContent='±'+skipStep+'s';
  el('back').setAttribute('aria-label','Retroceder '+skipStep+' segundos');
  el('forward').setAttribute('aria-label','Avanzar '+skipStep+' segundos');

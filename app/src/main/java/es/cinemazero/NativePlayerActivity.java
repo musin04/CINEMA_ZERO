@@ -108,11 +108,15 @@ public final class NativePlayerActivity extends Activity {
     private Button button(String value) {
         Button b=new Button(this);b.setText(value);b.setTextColor(0xffF8F1FF);
         b.setTextSize(12);b.setAllCaps(false);b.setPadding(dp(10),0,dp(10),0);
-        b.setBackground(panel(0xe824163C,12));b.setMinHeight(dp(45));
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff312541,0xff181420});
+        surface.setCornerRadius(dp(15));surface.setStroke(dp(1),0xff59416C);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x55C896FF),surface,null));
+        b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setStateListAnimator(null);
         return b;
     }
     private void addControl(LinearLayout group,Button b) {
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);
         p.setMargins(dp(3),0,dp(3),0);group.addView(b,p);
     }
     private static String stamp(long ms){
@@ -222,7 +226,7 @@ public final class NativePlayerActivity extends Activity {
         controls=new LinearLayout(this);controls.setOrientation(LinearLayout.VERTICAL);
         controls.setPadding(dp(12),dp(14),dp(12),dp(16));
         controls.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{0xf20C0718,0xe01B112E,0x001B112E}));
+            new int[]{0xf5090710,0xe51A1026,0x001A1026}));
         LinearLayout progress=new LinearLayout(this);
         progress.setGravity(Gravity.CENTER_VERTICAL);
         clock=text("00:00 / --:--",12,0xffB95BFA,true);
@@ -244,7 +248,10 @@ public final class NativePlayerActivity extends Activity {
             }
         });
         skipBack=button("−10s");
-        play=button("▶ Play");play.setTextColor(0xffB95BFA);
+        play=button("▶ Play");play.setTextColor(0xffF8F1FF);
+        GradientDrawable primary=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xffD48AFC,0xff9A39E6,0xff6820C4});
+        primary.setCornerRadius(dp(28));primary.setStroke(dp(1),0xffE2AFFF);
+        play.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x66FFFFFF),primary,null));
         skipAhead=button("+10s");
         Button jump=button("Saltos 10s");
         Button speed=button("1×");
@@ -261,11 +268,11 @@ public final class NativePlayerActivity extends Activity {
             strip.setFillViewport(true);
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
             for(Button action:new Button[]{skipBack,play,skipAhead,jump,speed,quality,fit,audioButton,subtitlesButton}){
-                LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(dp(116),dp(43));
+                LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(dp(116),dp(48));
                 item.setMargins(dp(3),0,dp(3),0);row.addView(action,item);
             }
-            strip.addView(row,new android.widget.HorizontalScrollView.LayoutParams(-2,dp(43)));
-            controls.addView(strip,new LinearLayout.LayoutParams(-1,dp(45)));
+            strip.addView(row,new android.widget.HorizontalScrollView.LayoutParams(-2,dp(48)));
+            controls.addView(strip,new LinearLayout.LayoutParams(-1,dp(50)));
         }else{
             LinearLayout transport=new LinearLayout(this);transport.setGravity(Gravity.CENTER);
             addControl(transport,skipBack);addControl(transport,play);addControl(transport,skipAhead);

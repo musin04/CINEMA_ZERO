@@ -133,9 +133,16 @@ function remoteChatViewport(){
   root.style.setProperty('--chat-height',Math.round(vv.height)+'px');
   root.style.setProperty('--chat-top',Math.round(vv.offsetTop||0)+'px');
  }
- const orientation=window.screen?.orientation?.type;
- const wide=orientation?orientation.startsWith('landscape'):window.matchMedia?.('(orientation: landscape) and (min-width: 500px)').matches;
- root.setAttribute('data-stream-axis',wide?'wide':'tall');
+ // Use the actual layout width, not the monitor's orientation (iframes and
+ // split-screen Android windows may have different aspect ratios).
+ const width=window.innerWidth||0,height=window.innerHeight||0;
+ const keyboardFocused=document.activeElement?.tagName==='INPUT'||document.activeElement?.tagName==='TEXTAREA';
+ const previous=root.getAttribute?.('data-stream-axis');
+ const previousWidth=Number(root.getAttribute?.('data-stream-width'));
+ const axis=keyboardFocused&&previous&&Math.abs(previousWidth-width)<32?previous:
+  width>=481&&width>height?'wide':'tall';
+ root.setAttribute?.('data-stream-axis',axis);
+ root.setAttribute?.('data-stream-width',String(width));
 }
 window.visualViewport?.addEventListener('resize',remoteChatViewport);
 window.visualViewport?.addEventListener('scroll',remoteChatViewport);

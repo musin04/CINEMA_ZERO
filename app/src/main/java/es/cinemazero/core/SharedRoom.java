@@ -414,8 +414,7 @@ public final class SharedRoom {
     private void commit(byte[] previous){
         if(checkpoint==null)return;
         try{checkpoint.write(encodeCheckpoint());
-            if(diagnostics.probableCause()==RoomDiagnostics.Code.STORAGE_FAILURE)
-                diagnostics.record(RoomDiagnostics.Code.STORAGE_RECOVERED);
+            diagnostics.recovered(RoomDiagnostics.Code.STORAGE_FAILURE,RoomDiagnostics.Code.STORAGE_RECOVERED);
         }
         catch(IOException|RuntimeException failure){
             diagnostics.record(RoomDiagnostics.Code.STORAGE_FAILURE);

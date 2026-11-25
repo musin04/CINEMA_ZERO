@@ -2048,7 +2048,8 @@ const token='__ROOM_TOKEN__';
 let format='__ROOM_FORMAT__',youtubeId='__YOUTUBE_ID__';
 let isYouTube=format==='youtube';
 // Source ID is embedded atomically with its format in the HTML response.
-let activeSourceId=Number('__SOURCE_ID__'),sourceGeneration=0,lastQueueFingerprint='';
+let activeSourceId=Number('__SOURCE_ID__'),activeSourceEpoch=Number('__SOURCE_EPOCH__'),sourceGeneration=0,lastQueueFingerprint='';
+function sourceQuery(){return '?source='+String(activeSourceId||'initial')+(Number.isSafeInteger(activeSourceEpoch)&&activeSourceEpoch>0?'&epoch='+activeSourceEpoch:'');}
 const el=id=>document.getElementById(id);
 function setTextIfChanged(node,text){
  if(node.textContent!==text)node.textContent=text;
@@ -3550,7 +3551,7 @@ function initializeYoutube(){
 }
 function initializeHls(){
  const generation=sourceGeneration;
- const master='/hls/'+token+'/master.m3u8?source='+String(activeSourceId||'initial');
+ const master='/hls/'+token+'/master.m3u8'+sourceQuery();
  if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=master;return}
  const js=document.createElement('script');js.src='/vendor/hls.min.js';
  js.onload=()=>{
@@ -3573,7 +3574,7 @@ function initializeHls(){
 }
 function initializeDash(){
  const generation=sourceGeneration;
- const url='/dash/'+token+'/master.mpd?source='+String(activeSourceId||'initial');
+ const url='/dash/'+token+'/master.mpd'+sourceQuery();
  if(!(window.MediaSource||window.ManagedMediaSource)){
   setMediaError('Este navegador no admite DASH Media Source; usa el receptor Android con Media3.');return;
  }
@@ -3617,7 +3618,7 @@ function initialize(){
   return;
  }
  if(format==='mp4'||format==='webm'){
-  video.src='/media/'+token+'?source='+String(activeSourceId||'initial');return;
+  video.src='/media/'+token+sourceQuery();return;
  }
  setMediaError('Formato multimedia no reconocido por este dispositivo.');
 }
@@ -3713,8 +3714,9 @@ async function apply(shared,force=false){
  // The logical observation sequence also orders updates within a playback revision.
  if(localEnded&&!shared.ended&&shared.revision<=localEndRevision &&
     (!shared.source||shared.source.id===activeSourceId))return;
- const changedEpoch=lastState&&Number.isSafeInteger(lastState.sourceEpoch)&&
-  Number.isSafeInteger(shared.sourceEpoch)&&shared.sourceEpoch!==lastState.sourceEpoch;
+ const changedEpoch=Number.isSafeInteger(activeSourceEpoch)&&
+  Number.isSafeInteger(shared.sourceEpoch)&&shared.sourceEpoch!==activeSourceEpoch;
+ if(Number.isSafeInteger(shared.sourceEpoch))activeSourceEpoch=shared.sourceEpoch;
  const changedSource=shared.source&&activeSourceId!==null&&
   Number.isSafeInteger(shared.source.id)&&(shared.source.id!==activeSourceId||changedEpoch);
  if(shared.source){

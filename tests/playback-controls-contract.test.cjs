@@ -28,7 +28,7 @@ assert.match(remote,/new CinemaDialog\.Builder\(this\)/);
 assert.match(remote,/post\("\/api\/permissions",form\)/);
 assert.match(remote,/form\.put\("allow",allow\?"true":"false"\)/);
 assert.match(remote,/guestPermissionButton\.setEnabled\(false\)/);
-assert.match(main,/openOwnerPlayback=button\("▶  Abrir mando para reproducir"\)/);
+assert.match(main,/openOwnerPlayback=button\("▶  Abrir mando de reproducción"\)/);
 assert.match(main,/openOwnerPlayback\.setOnClickListener/);
 assert.match(main,/openEcosystem\(\)/);
 assert.match(server,/room\.access\.isOwner\(headers\.get\("x-cinema-owner"\)\)/);
@@ -57,7 +57,7 @@ assert.match(main,/toRoom\.setOnClickListener\(v->showSessionStep\(1\)\)/);
 assert.match(main,/getAssets\(\)\.open\("cinema-room-reference\.jpg\.base64"\)/);
 assert.match(main,/uploadSurface\.setStroke\(dp\(1\),0xff9369BD,dp\(5\),dp\(4\)\)/);
 assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
-assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,42);
+assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,43);
 assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,10);
 for(const [name,source,count] of [['Main',main,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
  assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);

@@ -1307,6 +1307,70 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 }
 @media(prefers-reduced-motion:reduce){#stage #cinemaDock .controls .btn{transition:none!important}}
 
+
+/* IMPERIAL — restrained cinematic surfaces and responsive native controls. */
+:root{--imperial-ink:#090811;--imperial-card:#151121;--imperial-line:#4b355f;--imperial-accent:#c582ff}
+body{background:radial-gradient(ellipse at 86% 0%,#281343 0,transparent 38%),#090811!important}
+.app .topbar{background:#12101cdb!important;border-color:#31273e!important;border-radius:17px!important;box-shadow:none!important}
+.app .hero{margin:16px 0!important}.app .hero h1{letter-spacing:-.04em}
+.app .hero .kicker{color:#b9a6d0}
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){grid-template-areas:"head" "picture" "activation" "dock" "status"!important;padding:9px!important;border-radius:21px!important;border:1px solid #6c478b!important;background:radial-gradient(ellipse at 8% 0%,#34204d80,transparent 53%),linear-gradient(145deg,#191324,#0e0c15 68%,#1b112b)!important;box-shadow:0 12px 30px #0005,inset 0 1px #e6c6ff18!important;gap:0!important}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-head{background:transparent!important;padding:6px 5px 13px!important;min-width:0}
+.stage-name{font-weight:750!important;letter-spacing:-.025em;font-size:clamp(15px,3.8vw,22px)!important;overflow-wrap:anywhere}
+.privacy-chip{background:#372151!important;color:#e3b8ff!important;border:1px solid #694495!important;border-radius:20px!important;font-size:11px!important}
+.stage-actions{gap:4px!important}.cinema-tool{display:inline-flex!important;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;background:#282135;border:1px solid #493859;border-radius:12px;color:#f8f2ff;padding:7px;cursor:pointer}
+.cinema-tool svg{width:20px;height:20px;flex:none}.cinema-tool span{font-size:11px}
+body:not(.theater-open) #stage:not(:fullscreen) .screen{border-radius:14px!important;overflow:hidden;border:1px solid #4f346a!important;background:#050508!important;box-shadow:none!important}
+#screen{position:relative}#movie{filter:brightness(var(--cinema-brightness,1))}
+body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock,
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock{grid-area:dock!important;align-self:stretch!important;position:relative!important;background:transparent!important;padding:9px 1px 8px!important}
+#stage #cinemaDock .timeline{margin:0 3px 8px!important;gap:8px}
+#stage #cinemaDock .seek::-webkit-slider-runnable-track{height:5px;background:linear-gradient(to right,#b971ff 0 var(--cinema-progress),#ffffff28 var(--cinema-progress) 100%)}
+#stage #cinemaDock .seek::-webkit-slider-thumb{height:15px;width:15px;margin-top:-5px;background:white;box-shadow:0 0 7px #c784ff}
+#stage #cinemaDock .controls{justify-content:space-between!important;gap:4px!important}
+#stage #cinemaDock .controls .spacer{display:none!important}
+#stage #cinemaDock .controls .btn{border-radius:50%!important;background:linear-gradient(155deg,#30253f,#15121e)!important;border:1px solid #463657!important;box-shadow:inset 0 1px #ffffff13!important}
+#stage #cinemaDock .controls .btn:hover:not(:disabled){background:#3a2451!important}
+#stage #cinemaDock #play,#stage #cinemaDock #pause{width:54px!important;min-width:54px!important;height:54px!important;background:linear-gradient(145deg,#d9a1ff,#9837e7 72%,#6820b6)!important;border:1px solid #efcdff!important;box-shadow:0 4px 14px #9d43fa50,inset 0 1px #fff5!important;color:#180a2c!important}
+#stage #cinemaDock #cinemaSettings{order:10}#stage #cinemaDock #cinemaSettings::before{display:none}#cinemaSettings svg{width:21px;height:21px}
+#stage #cinemaDock .controls .btn:disabled{opacity:.42!important}
+body:not(.theater-open) #stage:not(:fullscreen) #status{border:1px solid #493a5b!important;border-radius:13px!important;background:#1a1526!important;padding:11px!important;margin:5px 0 0!important}
+body:not(.theater-open) #stage:not(:fullscreen) #status.cinema-ready{background:linear-gradient(110deg,#102b29,#21172c)!important;border-color:#365b51!important}
+#status.cinema-ready .status-indicator{background:#5ce5a9;box-shadow:0 0 0 5px #5ce5a91b}
+#status.warn .status-indicator{background:#ffa7ae}
+#watchShortcuts{border:1px solid #66448b!important;background:radial-gradient(ellipse at 100% 0%,#4c247d65,transparent 60%),linear-gradient(140deg,#1e142d,#13101f)!important;border-radius:20px!important;padding:15px!important;box-shadow:none!important}
+.cinema-social-heading{display:flex;gap:12px;align-items:flex-start}.cinema-social-heading>div{min-width:0;flex:1}
+.cinema-social-mark{display:grid;place-items:center;flex:none;width:43px;height:43px;border-radius:13px;background:linear-gradient(150deg,#623197,#2a1743);color:#e1b5ff}
+.cinema-social-mark svg{width:25px;height:25px}
+#watchShortcuts .room-shortcut-actions{gap:9px!important;margin-top:12px!important}
+#watchShortcuts #openParty{background:linear-gradient(145deg,#c779fa,#8321d1)!important;border:1px solid #db9aff!important;color:#fff!important}
+#watchShortcuts #openDirect{background:#251d34!important;border-color:#4b395e!important}
+#watchShortcuts .social-react,.social-quick .social-react{min-width:44px!important;min-height:44px!important;background:linear-gradient(150deg,#2c223c,#16121f)!important;border-color:#443357!important;border-radius:12px!important}
+.cinema-center{display:none;position:absolute;inset:0;align-items:center;justify-content:center;gap:clamp(20px,7vw,100px);z-index:3;pointer-events:none}
+.cinema-center button{pointer-events:auto;background:#0e0b18a8;color:white;border:1px solid #ffffff36;border-radius:50%;width:48px;height:48px;font-size:22px;display:grid;place-items:center}
+.cinema-center small{font-size:10px}.cinema-center button#cinemaCenterPlay{height:66px;width:66px;background:#1b1024a8;border-color:#e4c8f19c;font-size:29px}
+.cinema-center button:disabled{opacity:.35}
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .cinema-center,#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .cinema-center{display:flex}
+body.theater-open #screen:has(#overlay[hidden]):not(:has(.youtube-mode)){touch-action:none}
+.cinema-reaction-layer{position:absolute;right:8%;top:12%;bottom:16%;width:48px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;z-index:3;overflow:hidden}
+.cinema-floating-emoji{font-size:30px;animation:cinema-float 1.8s ease-out both}
+@keyframes cinema-float{0%{opacity:0;transform:translateY(12px) scale(.8)}15%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateY(-110px) scale(1.05)}}
+.cinema-gesture-hint{position:absolute;z-index:6;left:50%;top:18%;transform:translateX(-50%);padding:10px 15px;border-radius:14px;background:#181224df;color:white;font-size:14px;pointer-events:none}
+.cinema-sheet{color:#f7f0ff;background:linear-gradient(145deg,#21172e,#11101a);border:1px solid #6d4c8b;border-radius:22px;padding:17px;width:min(440px,calc(100% - 24px));max-height:85dvh;overflow:auto;box-shadow:0 20px 70px #000a}
+.cinema-sheet::backdrop{background:#030207ae}.cinema-sheet header,.cinema-side-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.cinema-sheet h2{font-size:19px;margin:0}
+.cinema-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;border-bottom:1px solid #ffffff13;padding:8px 0;font-size:13px}
+.cinema-setting-row select,.cinema-setting-row input{min-width:0;max-width:53%;accent-color:#b56cff}.cinema-setting-row small,.cinema-setting-note{color:#c3b4d2;font-size:12px}.cinema-setting-row button{min-height:44px}
+.cinema-side-heading{display:none;padding:9px 12px;color:#f8f0ff}.cinema-social-open #roomSide{position:fixed!important;z-index:90;inset:auto 0 0!important;display:block!important;max-height:72dvh;overflow:auto;background:linear-gradient(155deg,#241831,#11101b)!important;border:1px solid #735091!important;border-radius:21px 21px 0 0!important;box-shadow:0 -16px 40px #0008;padding:8px 12px max(12px,env(safe-area-inset-bottom))!important}
+.cinema-social-open #roomSide .cinema-side-heading{display:flex}
+.cinema-social-open #roomSide .room-side-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.cinema-social-open #roomSide>section{display:none!important}
+.cinema-social-open #roomSide[data-pane=chat]>#socialSection,.cinema-social-open #roomSide[data-pane=people]>#roomPeople,.cinema-social-open #roomSide[data-pane=queue]>#queueSection{display:block!important;margin:8px 0 0!important;border:none!important;background:transparent!important}
+.cinema-social-open #roomSide .social-feed{max-height:30dvh;overflow:auto}
+.cinema-sheet [hidden],#cinemaGestureHint[hidden]{display:none!important}
+@media(min-width:850px){.cinema-social-open #roomSide{inset:12px 12px 12px auto!important;width:min(410px,44vw);max-height:none;border-radius:20px!important}}
+@media(max-width:390px){#stage #cinemaDock .controls{justify-content:flex-start!important;gap:4px!important}.stage-actions #modeChip{display:none}.stage-actions .cinema-tool{min-width:40px;padding:5px}}
+@media(prefers-reduced-motion:reduce){.cinema-floating-emoji{animation:none}.cinema-center button,.cinema-tool{transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -1349,12 +1413,19 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
  <div class="stage-head">
   <div class="stage-title"><div><div class="stage-name">__ROOM_TITLE__ <span class="privacy-chip">Privada</span></div><div class="stage-sub"><span id="stageDevices">Conectando</span> · Wi-Fi local</div></div></div>
-  <div class="stage-actions"><span id="modeChip" class="mode-chip">LOCAL</span><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
+  <div class="stage-actions"><span id="modeChip" class="mode-chip">LOCAL</span><button type="button" class="cinema-tool" id="cinemaPeople" aria-label="Participantes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span id="cinemaPeopleCount">—</span></button><button type="button" class="cinema-tool" id="cinemaChat" aria-label="Chat de la sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4Z M7 9h10m-10 4h7"/></svg></button><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
  </div>
  <div class="stage-media">
   <div class="screen" id="screen">
    <video id="movie" playsinline preload="metadata" aria-label="Vídeo compartido"></video>
    <div id="youtubeHolder" class="youtube-holder" hidden><div id="youtubePlayer"></div></div>
+   <div id="cinemaReactions" class="cinema-reaction-layer" aria-hidden="true"></div>
+   <div id="cinemaCenter" class="cinema-center" role="group" aria-label="Controles centrales">
+    <button id="cinemaCenterBack" type="button" aria-label="Retroceder">↶<small>10</small></button>
+    <button id="cinemaCenterPlay" type="button" aria-label="Reproducir">▶</button>
+    <button id="cinemaCenterForward" type="button" aria-label="Avanzar">↷<small>10</small></button>
+   </div>
+   <output id="cinemaGestureHint" class="cinema-gesture-hint" hidden></output>
    <div class="overlay" id="overlay">
     <div><span class="overlay-icon" aria-hidden="true">✦</span><h2>El cine empieza aquí</h2><p>Tu sala está conectando. El vídeo aparecerá cuando esté preparado.</p><button id="join" class="btn btn-primary">▶ Entrar al cine</button></div>
    </div>
@@ -1384,23 +1455,35 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
    <button class="btn btn-quiet" id="forward" aria-label="Avanzar 10 segundos" title="Avanzar 10 segundos">+10 s</button>
    <span class="spacer"></span>
    <button class="btn btn-quiet" id="sound" aria-label="Activar o silenciar sonido" title="Silenciar este dispositivo">♫ Sonido</button>
-   <button class="btn btn-quiet" id="jumpStep" type="button" title="Alternar saltos de 5, 10 o 30 segundos">±10s</button>
-   <select id="quality" class="quality" aria-label="Calidad de imagen"><option value="-1">Calidad auto</option></select>
+
    <button class="btn btn-quiet" id="sync" aria-label="Sincronizar reproducción" title="Sincronizar mi reproducción">↻ Sync</button>
    <button class="btn btn-quiet" id="full" aria-label="Pantalla completa" title="Ampliar sin perder los controles">⛶ Modo cine</button>
    <button class="btn btn-quiet theater-extra" id="fitMode" type="button" aria-pressed="false" title="Alternar encajar o rellenar (puede recortar el vídeo)">▣ Encajar</button>
    <button class="btn btn-quiet theater-extra" id="dockPin" type="button" aria-pressed="false" title="Mantener controles visibles">◎ Fijar</button>
    <button class="btn btn-quiet theater-extra" id="dockLock" type="button" title="Bloquear y ocultar controles">▣ Bloquear</button>
    <button class="btn btn-quiet theater-extra" id="theaterExit" type="button" title="Salir de pantalla cine">✕ Salir</button>
+   <button class="btn btn-quiet" id="cinemaSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg></button>
   </div>
  </div>
  <button id="controlReveal" class="immersive-rail" type="button" aria-label="Mostrar controles de cine" aria-expanded="false">
   <span class="rail-grip" aria-hidden="true">⋯</span><span id="railCaption" class="rail-label">Mostrar controles</span>
  </button>
+ <dialog id="cinemaSettingsSheet" class="cinema-sheet" aria-labelledby="cinemaSettingsTitle">
+  <header><h2 id="cinemaSettingsTitle">Opciones de reproducción</h2><button id="cinemaSettingsClose" class="cinema-tool" type="button" aria-label="Cerrar opciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <div class="cinema-setting-row"><label for="quality">Calidad del vídeo</label><select id="quality" class="quality" aria-label="Calidad de imagen"><option value="-1">Calidad auto</option></select><small id="cinemaQualityHelp">Según la fuente</small></div>
+  <div class="cinema-setting-row"><label>Intervalo de salto</label><button class="btn btn-quiet" id="jumpStep" type="button" title="Alternar saltos de 5, 10 o 30 segundos">±10s</button></div>
+  <div class="cinema-setting-row"><label for="cinemaVolume">Volumen local</label><input id="cinemaVolume" type="range" min="0" max="100" value="100" aria-label="Volumen local"/></div>
+  <div class="cinema-setting-row" id="cinemaBrightnessRow"><label for="cinemaBrightness">Luminosidad de imagen</label><input id="cinemaBrightness" type="range" min="40" max="100" value="100" aria-label="Luminosidad de imagen"/></div>
+  <div class="cinema-setting-row" id="cinemaSubtitlesRow" hidden><label for="cinemaSubtitles">Subtítulos</label><select id="cinemaSubtitles"><option value="-1">Desactivados</option></select></div>
+  <div class="cinema-setting-row"><span>Velocidad</span><small>1× · reproducción compartida</small></div>
+  <div class="cinema-setting-row"><span>Sincronización</span><strong id="cinemaSyncValue">Sin medir</strong><button id="cinemaSyncNow" class="btn btn-quiet" type="button">Sincronizar</button></div>
+  <div class="cinema-setting-row"><span>Vista de salón</span><button id="cinemaTVSettings" class="btn btn-quiet" type="button">Vista TV</button></div>
+  <p class="cinema-setting-note">Los ajustes locales no cambian la reproducción de otras personas. Las opciones dependen del vídeo y del navegador.</p>
+ </dialog>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
 </section>
 <section class="room-shortcuts" id="watchShortcuts" aria-label="Acciones rápidas">
-  <div><strong>Ver juntos</strong><p id="watchTip">El vídeo sigue sincronizado aunque consultes la lista o los invitados.</p></div>
+  <div class="cinema-social-heading"><span class="cinema-social-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg></span><div><strong>Ver juntos</strong><p id="watchTip">El vídeo sigue sincronizado aunque consultes la lista o los invitados.</p></div></div>
   <div class="room-shortcut-actions">
    <button class="btn btn-quiet" type="button" id="openParty">▤ Mi sala</button>
    <button class="btn btn-quiet" type="button" id="openDirect">◎ Ver directo</button>
@@ -1453,6 +1536,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
  <button id="companionWatchHere" class="btn btn-quiet" type="button">▶ Ver en este dispositivo</button>
 </section>
 <aside id="roomSide" data-pane="chat" aria-label="Actividad de la sala">
+ <div class="cinema-side-heading"><strong>Mi sala</strong><button id="cinemaSideClose" type="button" class="cinema-tool" aria-label="Cerrar panel de sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
  <nav class="room-side-tabs" aria-label="Panel lateral de la sala">
   <button id="sideChat" class="btn btn-quiet" type="button" aria-controls="socialSection" aria-pressed="true">Chat</button>
   <button id="sidePeople" class="btn btn-quiet" type="button" aria-controls="roomPeople" aria-pressed="false">Participantes</button>
@@ -1586,6 +1670,7 @@ function setTextIfChanged(node,text){
    button.tabIndex=active?0:-1;
   }
   currentScreen=screen;
+  document.body.classList.remove('cinema-social-open');
   el('roomMain').classList.toggle('companion-open',screen==='companion');
   el('roomMain').classList.toggle('pro-player',screen==='player');
   if(screen==='companion'){
@@ -1762,6 +1847,7 @@ function renderSocial(shared){
   const incoming=events.filter(item=>item.id>socialEventSeen);
   const reaction=incoming.filter(item=>item.kind==='reaction').slice(-1)[0];
   if(reaction){
+   cinemaFloatReaction(reaction.text);
    el('socialPulse').textContent=String(reaction.text)+' · '+
      String(reaction.name||'Invitado').slice(0,28);
    if(socialPulseTimer!==null)clearTimeout(socialPulseTimer);
@@ -2816,6 +2902,7 @@ function stamp(time){
 function show(text,warn=false){
  if(mediaError&&!warn)return;
  setTextIfChanged(statusText,text);status.classList.toggle('warn',warn);
+ status.classList.toggle('cinema-ready',!warn&&roomAuthorized&&mediaReady&&joined);
 }
 function setMediaError(text){
  mediaError=text;
@@ -2876,6 +2963,12 @@ function updateCinemaTransport(){
  const label=localEnded||lastState?.ended?'Reproducir de nuevo':
   !roomControlsAllowed()&&!lastState?.playing?'Cómo reproducir':'Reproducir';
  if(play.getAttribute('aria-label')!==label)play.setAttribute('aria-label',label);
+ const center=el('cinemaCenterPlay');
+ setTextIfChanged(center,showPause?'Ⅱ':'▶');
+ center.setAttribute('aria-label',showPause?'Pausar':label);
+ center.disabled=showPause?pause.disabled:play.disabled;
+ el('cinemaCenterBack').disabled=el('back').disabled;
+ el('cinemaCenterForward').disabled=el('forward').disabled;
 }
 function paintCinemaProgress(position,duration){
  const ratio=Number.isFinite(duration)&&duration>0?Math.max(0,Math.min(100,position/duration*100)):0;
@@ -3139,6 +3232,7 @@ function renderCompanion(shared){
   'Esperando selección del anfitrión';
  el('companionDevices').textContent=people.length+' conectados';
  setTextIfChanged(el('stageDevices'),people.length+' '+(people.length===1?'participante':'participantes'));
+ setTextIfChanged(el('cinemaPeopleCount'),String(people.length));
  const allowed=isHost||shared.guestControls===true,playing=shared.playing&&!shared.ended;
  const toggle=el('companionPlay');
  if(toggle.disabled===allowed)toggle.disabled=!allowed;
@@ -3445,6 +3539,7 @@ el('jumpStep').onclick=()=>{
  el('back').setAttribute('aria-label','Retroceder '+skipStep+' segundos');
  el('forward').setAttribute('aria-label','Avanzar '+skipStep+' segundos');
  el('back').title='Retroceder '+skipStep+' segundos';el('forward').title='Avanzar '+skipStep+' segundos';
+ setTextIfChanged(el('cinemaCenterBack'),'↶ '+skipStep);setTextIfChanged(el('cinemaCenterForward'),'↷ '+skipStep);
  if(focusActive)cinemaScheduleHide();
 };
 el('sync').onclick=()=>poll(true);
@@ -3465,6 +3560,126 @@ seek.onchange=()=>{
  if(!liveNow())command('seek',Number(seek.value));
 };
 
+// Cinematic controls use the existing permission-checked transport, never an independent clock.
+let cinemaLastTap=0,cinemaPointer=null,cinemaSuppressClickUntil=0,cinemaHintTimer=null,cinemaReactionTimer=null;
+function cinemaFloatReaction(value){
+ const emoji=String(value||'');
+ if(!['❤️','😂','👏','😮','🔥','❤'].includes(emoji))return;
+ const layer=el('cinemaReactions'),item=document.createElement('span');
+ item.className='cinema-floating-emoji';item.textContent=emoji;
+ layer.replaceChildren(item);
+ if(cinemaReactionTimer!==null)clearTimeout(cinemaReactionTimer);
+ cinemaReactionTimer=setTimeout(()=>{layer.replaceChildren();cinemaReactionTimer=null},1800);
+}
+function cinemaInvoke(id){
+ const button=el(id);
+ if(!button.disabled&&typeof button.onclick==='function')button.onclick();
+}
+function cinemaCenterToggle(){
+ cinemaInvoke(stage.classList.contains('cinema-pause-visible')?'pause':'play');
+}
+el('cinemaCenterPlay').onclick=event=>{event?.stopPropagation?.();cinemaCenterToggle();cinemaScheduleHide()};
+el('cinemaCenterBack').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('back');cinemaScheduleHide()};
+el('cinemaCenterForward').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('forward');cinemaScheduleHide()};
+function cinemaOpenSocial(pane){
+ if(focusActive)exitCinema();
+ if(currentScreen!=='player')cinemaScreen('player');
+ const tab=el(sideTabs[pane]);
+ if(tab&&typeof tab.onclick==='function')tab.onclick();
+ document.body.classList.add('cinema-social-open');
+ el('roomSide').classList.add('cinema-sheet-visible');
+ el('cinemaSideClose').focus?.({preventScroll:true});
+}
+el('cinemaPeople').onclick=()=>cinemaOpenSocial('people');
+el('cinemaChat').onclick=()=>cinemaOpenSocial('chat');
+el('cinemaSideClose').onclick=()=>{
+ document.body.classList.remove('cinema-social-open');
+ el('roomSide').classList.remove('cinema-sheet-visible');
+ el('cinemaChat').focus?.({preventScroll:true});
+};
+function cinemaSetVolume(value){
+ const level=Math.max(0,Math.min(100,Number(value)||0));
+ if(isYouTube){if(!yt||typeof yt.setVolume!=='function')return;try{yt.setVolume(level)}catch(e){return}}
+ else{try{video.volume=level/100}catch(e){return}}
+ el('cinemaVolume').value=String(level);
+}
+function cinemaSetBrightness(value){
+ if(isYouTube)return;
+ const brightness=Math.max(40,Math.min(100,Number(value)||100));
+ el('cinemaBrightness').value=String(brightness);
+ video.style.setProperty('--cinema-brightness',String(brightness/100));
+}
+function cinemaHint(text){
+ const hint=el('cinemaGestureHint');hint.textContent=text;hint.hidden=false;
+ if(cinemaHintTimer!==null)clearTimeout(cinemaHintTimer);
+ cinemaHintTimer=setTimeout(()=>{hint.hidden=true;cinemaHintTimer=null},800);
+}
+function cinemaRefreshSettings(){
+ const volume=el('cinemaVolume');
+ volume.disabled=isYouTube?!(yt&&typeof yt.setVolume==='function'):!mediaReady;
+ volume.value=String(isYouTube?(yt&&typeof yt.getVolume==='function'?yt.getVolume():100):Math.round((Number.isFinite(video.volume)?video.volume:1)*100));
+ el('cinemaBrightnessRow').hidden=isYouTube;
+ const tracks=!isYouTube&&video.textTracks?Array.from(video.textTracks):[];
+ const options=el('cinemaSubtitles');el('cinemaSubtitlesRow').hidden=!tracks.length;
+ if(tracks.length){
+  const off=document.createElement('option');off.value='-1';off.textContent='Desactivados';
+  const entries=tracks.map((track,index)=>{const item=document.createElement('option');item.value=String(index);item.textContent=track.label||track.language||'Pista '+(index+1);return item});
+  options.replaceChildren(off,...entries);options.value=String(tracks.findIndex(track=>track.mode==='showing'));
+ }
+ el('cinemaQualityHelp').hidden=!quality.hidden;
+ setTextIfChanged(el('cinemaQualityHelp'),isYouTube?'Según el reproductor de YouTube':'Según la fuente');
+ setTextIfChanged(el('cinemaSyncValue'),el('latency').textContent||'Sin medir');
+}
+el('cinemaVolume').oninput=()=>cinemaSetVolume(el('cinemaVolume').value);
+el('cinemaBrightness').oninput=()=>cinemaSetBrightness(el('cinemaBrightness').value);
+el('cinemaSubtitles').onchange=()=>{
+ if(isYouTube||!video.textTracks)return;
+ const chosen=Number(el('cinemaSubtitles').value);
+ Array.from(video.textTracks).forEach((track,index)=>{track.mode=index===chosen?'showing':'disabled'});
+};
+el('cinemaSyncNow').onclick=()=>{cinemaInvoke('sync');cinemaRefreshSettings()};
+el('cinemaTVSettings').onclick=()=>{if(focusActive)exitCinema();cinemaInvoke('tvModeToggle');cinemaCloseSettings()};
+function cinemaCloseSettings(){
+ const dialog=el('cinemaSettingsSheet');
+ if(typeof dialog.close==='function'&&dialog.open)dialog.close();
+ else dialog.removeAttribute?.('open');
+ cinemaScheduleHide();
+}
+el('cinemaSettings').onclick=()=>{
+ cinemaRefreshSettings();cinemaClearTimer();
+ const dialog=el('cinemaSettingsSheet');
+ if(typeof dialog.showModal==='function'){if(!dialog.open)dialog.showModal()}
+ else dialog.setAttribute('open','');
+};
+el('cinemaSettingsClose').onclick=cinemaCloseSettings;
+el('cinemaSettingsSheet').onclose=()=>cinemaScheduleHide();
+screen.onpointerdown=event=>{
+ if(!focusActive||isYouTube||controlsLocked||!mediaReady||event.target!==video)return;
+ const box=screen.getBoundingClientRect();
+ cinemaPointer={id:event.pointerId,x:event.clientX,y:event.clientY,side:event.clientX-box.left<((box.right-box.left)/2)?'left':'right'};
+};
+screen.onpointercancel=()=>{cinemaPointer=null};
+screen.onpointerup=event=>{
+ const start=cinemaPointer;cinemaPointer=null;
+ if(!start||event.pointerId!==start.id||!focusActive||controlsLocked||isYouTube)return;
+ const dx=event.clientX-start.x,dy=event.clientY-start.y;
+ if(Math.max(Math.abs(dx),Math.abs(dy))>=34){
+  cinemaSuppressClickUntil=Date.now()+450;
+  if(Math.abs(dx)>Math.abs(dy)){
+   if(roomControlsAllowed()&&!liveNow()&&mediaReady){const delta=Math.round(dx/5);command('seek',limitTime(timeNow()+delta));cinemaHint((delta>0?'+':'')+delta+' s')}
+  }else if(start.side==='left'){
+   cinemaSetBrightness(Number(el('cinemaBrightness').value||100)-Math.round(dy/2));
+   cinemaHint('Luz '+el('cinemaBrightness').value+'%');
+  }else{
+   cinemaSetVolume(Math.round((Number.isFinite(video.volume)?video.volume:1)*100)-Math.round(dy/2));
+   cinemaHint('Volumen '+el('cinemaVolume').value+'%');
+  }
+  cinemaShowControls();return;
+ }
+ const now=Date.now();
+ if(now-cinemaLastTap<300){cinemaSuppressClickUntil=now+350;cinemaLastTap=0;cinemaCenterToggle();cinemaShowControls()}
+ else cinemaLastTap=now;
+};
 function cinemaClearTimer(){
  if(cinemaHideTimer!==null){clearTimeout(cinemaHideTimer);cinemaHideTimer=null}
 }
@@ -3478,7 +3693,7 @@ function cinemaHideControls(){
 }
 function cinemaScheduleHide(){
  cinemaClearTimer();
- if(!focusActive||controlsPinned||controlsLocked)return;
+ if(!focusActive||controlsPinned||controlsLocked||el('cinemaSettingsSheet').open)return;
  cinemaHideTimer=setTimeout(()=>cinemaHideControls(),3500);
 }
 function cinemaShowControls(){
@@ -3555,7 +3770,7 @@ el('dockLock').onclick=()=>{
 };
 // YouTube lives in a cross-origin iframe: parent page cannot receive taps
 // inside the iframe. The 34px edge rail always remains accessible instead.
-screen.onclick=()=>{if(focusActive&&!isYouTube&&!controlsLocked){
+screen.onclick=()=>{if(Date.now()<cinemaSuppressClickUntil)return;if(focusActive&&!isYouTube&&!controlsLocked){
  if(stage.classList.contains('controls-visible'))cinemaHideControls();
  else cinemaShowControls();
 }};
@@ -3611,6 +3826,8 @@ function moveRemoteFocus(direction){
  return true;
 }
 document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&el('cinemaSettingsSheet').open){cinemaCloseSettings();return}
+ if(event.key==='Escape'&&document.body.classList.contains('cinema-social-open')){el('cinemaSideClose').onclick();return}
  if(event.key==='Escape'&&focusActive){exitCinema();return}
  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
  if(event.key==='t'||event.key==='T'){

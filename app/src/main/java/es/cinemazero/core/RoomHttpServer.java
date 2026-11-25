@@ -26,7 +26,6 @@ public final class RoomHttpServer implements AutoCloseable {
         if(library==null||library.length>4_000_000)throw new IllegalArgumentException("DASH.js demasiado grande");
         dashPlayer=library.clone();
     }
-    private final HlsRelay hlsRelay;
     private final String relaySigningSecret=generateRelaySecret();
     private static String generateRelaySecret(){
         byte[] bytes=new byte[32];new java.security.SecureRandom().nextBytes(bytes);
@@ -49,7 +48,6 @@ public final class RoomHttpServer implements AutoCloseable {
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = new byte[0];
         this.sockets = new RoomSocketBridge(room);
-        this.hlsRelay = new HlsRelay(room.token,relaySigningSecret);
     }
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate, byte[] hlsPlayer) {
         this.room = Objects.requireNonNull(room);
@@ -57,7 +55,6 @@ public final class RoomHttpServer implements AutoCloseable {
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
         this.hlsPlayer = Objects.requireNonNull(hlsPlayer);
         this.sockets = new RoomSocketBridge(room);
-        this.hlsRelay = new HlsRelay(room.token);
     }
 
     public synchronized void start() throws IOException {
@@ -641,13 +638,21 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(!matchesRequestedSource(rawPath,active.id,epoch)){
                     respondText(output,410,"Gone","Este HLS ya no es el activo");return;
                 }
-                relayHls(output, HlsRelay.validateUri(active.url), headers.get("range"), head, true);
+                relayHls(output, HlsRelay.validateUri(active.url), headers.get("range"), head, true, null, epoch);
             } else if (isHls() && (method.equals("GET") || head) &&
                        path.startsWith("/hls/" + room.token + "/item/")) {
                 String signed = path.substring(("/hls/" + room.token + "/item/").length());
                 try {
-                    URI target = hlsRelay.parseItem(signed);
-                    relayHls(output, target, headers.get("range"), head, HlsRelay.isPlaylist(target.toString()));
+                    long epoch;
+                    synchronized(room){
+                        if(!"hls".equals(room.currentSource().format)){
+                            respondText(output,410,"Gone","La fuente HLS ha cambiado");return;
+                        }
+                        epoch=room.queue.epoch();
+                    }
+                    URI target = webHlsSigner(epoch).parseItem(signed);
+                    relayHls(output, target, headers.get("range"), head,
+                        HlsRelay.isPlaylist(target.toString()),null,epoch);
                 } catch (IOException invalid) {
                     respondText(output, 403, "Forbidden", "Segmento HLS no autorizado");
                 }
@@ -735,12 +740,12 @@ public final class RoomHttpServer implements AutoCloseable {
         }finally{if(remote!=null)remote.disconnect();}
     }
 
-    private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
-                          boolean playlist)throws IOException{
-        relayHls(out,uri,range,headOnly,playlist,null,-1L);
+    // Bind browser URLs to the current source epoch, separately from Cast tickets.
+    private HlsRelay webHlsSigner(long epoch){
+        return new HlsRelay(room.token,relaySigningSecret+":web:"+epoch);
     }
     private void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
-                          boolean playlist,String castItemBase,long castEpoch)throws IOException{
+                          boolean playlist,String castItemBase,long sourceEpoch)throws IOException{
         HttpURLConnection remote = null;
         try {
             remote = HlsRelay.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
@@ -767,10 +772,10 @@ public final class RoomHttpServer implements AutoCloseable {
                 String rewritten;
                 try {
                     URI effective = HlsRelay.validateUri(remote.getURL().toString());
-                    // Cast URL HMAC includes the movie epoch. A signed link from
-                    // another movie cannot be replayed with a fresh Cast ticket.
-                    HlsRelay signer=castItemBase==null?hlsRelay:
-                        new HlsRelay(room.token,relaySigningSecret+":"+castEpoch);
+                    // Preserve the source epoch captured before remote I/O, even
+                    // if the queue changes while the manifest is downloading.
+                    HlsRelay signer=castItemBase==null?webHlsSigner(sourceEpoch):
+                        new HlsRelay(room.token,relaySigningSecret+":"+sourceEpoch);
                     rewritten=signer.rewritePlaylist(
                         new String(input,StandardCharsets.UTF_8),effective);
                 } catch (IOException error) {

@@ -76,6 +76,12 @@ public final class RoomAccess {
         if(blockedAddresses.containsKey(address))throw new SecurityException("Invitado expulsado temporalmente");
         Failures failures=failedByAddress.get(address);
         if(failures!=null&&failures.count>=6)throw new SecurityException("Demasiados intentos");
+        String existing=sessionToken(existingCookie);
+        boolean known=existing!=null&&address.equals(sessionAddresses.get(existing));
+        // Fail closed for untracked addresses while the bounded throttle is full.
+        // Already authenticated clients can still renew their own session.
+        if(failures==null&&failedByAddress.size()>=64&&!known)
+            throw new SecurityException("Demasiados intentos");
         if(!equalConstantTime(pin,candidate)){
             if(failures==null){
                 // Saturation must never forgive failures already accumulated by another address.
@@ -86,8 +92,7 @@ public final class RoomAccess {
             throw new SecurityException("Código incorrecto");
         }
         failedByAddress.remove(address);
-        String existing=sessionToken(existingCookie);
-        if(existing!=null&&address.equals(sessionAddresses.get(existing))){
+        if(known){
             sessions.put(existing,now+TTL);
             return existing;
         }

@@ -35,8 +35,13 @@ const geometry=function(kind){
  p('Brightness').value='70';p('Brightness').dispatchEvent(new Event('input'));check(video.style.filter==='brightness(0.7)','local brightness');
  p('MenuChat').click();check(visible(chat)&&!visible(p('Menu')),'menu action reopens chat only');
  if(chatInput)check(chatInput.value==='borrador local','draft survives panel switch');
- chatClose.click();check(!visible(chat),'chat closes');
+ const escape=()=>root.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+ check(escape()===false&&!visible(chat),'Escape dismisses chat');
+ p('Settings').click();check(document.activeElement===p('Close'),'options keyboard focus');
+ check(escape()===false&&!visible(p('Menu')),'Escape dismisses options');check(document.activeElement===p('Settings'),'focus returns to settings');
+ chatButton.click();chatClose.click();check(!visible(chat),'chat closes');
  p('Settings').click();p('Cinema').checked=true;p('Cinema').dispatchEvent(new Event('change'));check(root.classList.contains('ip-clean'),'cinema mode');picture.click();check(!root.classList.contains('ip-clean'),'tap restores controls');
+ p('Settings').click();p('Cinema').checked=true;p('Cinema').dispatchEvent(new Event('change'));check(escape()===false&&!root.classList.contains('ip-clean'),'Escape restores cinema controls');
  check(video===original,'video DOM remains mounted');controls();
  return count;
 };

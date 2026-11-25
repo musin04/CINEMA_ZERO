@@ -1532,6 +1532,19 @@ body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{flex:0 
 @media(max-width:300px){
  body:not(.theater-open) #stage:not(:fullscreen) .stage-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Adapt to the actual dock width, not just the screen width (split view,
+   browser zoom and desktop scrollbars can reduce the available space). */
+#stage #cinemaDock{container-type:inline-size}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #play,
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause{
+ width:min(100%,48px)!important;height:auto!important;aspect-ratio:1;min-height:44px!important
+}
+@container(max-width:283px){
+ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls{
+  grid-template-columns:repeat(3,minmax(44px,1fr))!important;gap:6px!important
+ }
+}
 </style>
 </head>
 <body>

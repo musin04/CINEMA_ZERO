@@ -820,6 +820,20 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(social.sockets.length,1,'social never opens a new WebSocket');
 
  // This is a guest flow. The default mock is an owner, who intentionally stays on the player tab.
+ const ultimateMovie=makeMock('mp4',{social:true});
+ await tick();await tick();
+ const retainedMovie=ultimateMovie.element('movie');
+ ultimateMovie.element('socialText').value='Borrador de película';
+ ultimateMovie.element('czTabParty').onclick();
+ assert(ultimateMovie.element('stage').classList.contains('ultimate-mini'),'movie becomes mini-player in conversation');
+ assert(!ultimateMovie.element('stage').classList.contains('cz-not-current'),'movie remains visible in conversation');
+ ultimateMovie.element('sidePeople').onclick();
+ assert.equal(ultimateMovie.element('roomSide')['data-pane'],'people','people remain accessible beside media');
+ ultimateMovie.element('sideChat').onclick();
+ assert.equal(ultimateMovie.element('socialText').value,'Borrador de película','conversation draft retained');
+ ultimateMovie.element('ultimateVideoExpand').onclick();
+ assert.equal(ultimateMovie.element('movie'),retainedMovie,'no replacement movie element');
+ assert(!ultimateMovie.element('stage').classList.contains('ultimate-mini'),'expand restores complete player');
  const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true,owner:false});
  await tick();await tick();liveRtc.runIntervals();await tick();
  assert.equal(liveRtc.element('czTabLive').getAttribute('aria-selected'),'true',
@@ -883,6 +897,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!liveRtc.element('liveSection').classList.contains('live-expanded'),
   'LAN fullscreen fallback must exit');
  assert.equal(liveRtc.nativeViewport.at(-1),false,'embedded receiver restores native layout');
+ const retainedStream=liveRtc.element('liveVideo').srcObject;
+ liveRtc.element('czTabParty').onclick();
+ assert(liveRtc.element('roomMain').classList.contains('ultimate-party'),'conversation workspace opens');
+ assert(liveRtc.element('liveSection').classList.contains('ultimate-mini'),'LIVE is shown in conversation mini-player');
+ assert(!liveRtc.element('liveSection').classList.contains('cz-not-current'),'LIVE remains visible in chat');
+ assert.equal(liveRtc.element('liveVideo').srcObject,retainedStream,'chat retains same media stream');
+ assert.equal(liveRtc.rtcPeers[0],beforeChatPeer,'chat retains existing peer');
+ assert.equal(liveRtc.livePosts.length,beforeChatPosts,'chat workspace does not renegotiate RTC');
+ liveRtc.element('czTabLive').onclick();
+ assert(!liveRtc.element('liveSection').classList.contains('ultimate-mini'),'return restores normal LIVE');
+ assert.equal(liveRtc.element('liveVideo').srcObject,retainedStream,'return retains same stream');
  assert.equal(liveRtc.element('liveVideo').controls,false,'Imperial controls remain active outside fullscreen');
  assert(!liveRtc.element('liveSection').classList.contains('live-chat-open'),'fullscreen exit clears immersive chat');
  assert.equal(liveRtc.element('roomSide').parentNode,liveRtc.element('roomMain'),'fullscreen exit restores panel');

@@ -49,7 +49,8 @@ assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
 assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Actividad","Perfil"\}/);
 assert.match(main,/PopupMenu menu=new PopupMenu\(this,anchor\)/);
 assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
-assert.ok(!main.includes('CinemaNotice'));
+assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,42);
+assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,10);
 for(const [name,source,count] of [['Main',main,11],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
  assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);
  assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name);

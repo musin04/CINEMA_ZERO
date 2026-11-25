@@ -53,6 +53,9 @@ public final class RoomDiagnostics {
             default:break;
         }
     }
+    public synchronized void recovered(Code failure,Code recovery){
+        if(latest.containsKey(failure))record(recovery);
+    }
     public synchronized Code probableCause(){
         long now=clock.getAsLong();Event best=null;
         for(Event event:latest.values()){

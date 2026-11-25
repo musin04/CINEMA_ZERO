@@ -211,4 +211,18 @@ check(/onConfigurationChanged\(Configuration configuration\)/.test(tv)&&
  'device rotation retains the active WebView instance');
 check(/liveNativeViewport\(true\)/.test(html)&&/liveNativeViewport\(false\)/.test(html),
  'web fullscreen state is propagated to embedded Android receiver');
+
+check(/movieFullscreen\(boolean enabled\)/.test(tv)&&/movieNativeViewport\(true\)/.test(html)&&/movieNativeViewport\(false\)/.test(html),
+ 'movie theater uses the actual Android viewport and restores it on exit');
+check(/phoneWeb=webMovieCompatible&&!webMovieOptOut/.test(tv)&&/FEATURE_LEANBACK/.test(tv),
+ 'compatible phone media uses shared Imperial receiver while TV retains native Media3');
+check(/webMovieOptOut=true;/.test(tv)&&/activeSource=-1;pollRoom\(true\)/.test(tv),
+ 'native compatibility fallback remains actionable');
+check(/setPhoneWebWorkspace\(true\)/.test(tv)&&/if\(phoneWebWorkspace\)\{setPhoneWebWorkspace\(false\);return;\}/.test(tv),
+ 'Android workspace fills the phone and Back restores controls without replacing WebView');
+check(/loaded\.split\("\[\?#\]",2\)\[0\]\.equals\(endpoint\.roomUrl\(\)\)/.test(tv)&&
+ /Browser owns the media transitions and preserves chat draft/.test(tv),
+ 'same-room phone transitions avoid loading another browser document');
+check(/ultimateSyncMini\(\)/.test(html)&&/ultimateMiniSource/.test(html)&&/ultimateVideoExpand/.test(html)&&/ultimateLiveExpand/.test(html),
+ 'conversation provides persistent mini-player for videos and LIVE');
 console.log('PASS multidevice-contract.test.cjs: '+count+' checks');

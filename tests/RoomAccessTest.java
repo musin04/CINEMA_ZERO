@@ -123,6 +123,24 @@ public class RoomAccessTest {
                 if(valid)deadlines[slot]=now+10_800_000L;
             }
         }
+        // Saturating the address table must not reset a locked address.
+        clock.set(0);
+        RoomAccess saturated=new RoomAccess(null,null,clock::get);
+        for(int i=0;i<6;i++)try{saturated.join("bad","locked");}catch(SecurityException expected){}
+        for(int i=0;i<100;i++)try{saturated.join("bad","noise-"+i);}catch(SecurityException expected){}
+        denied=false;try{saturated.join(saturated.pin,"locked");}catch(SecurityException expected){denied=true;}
+        eq(denied,"saturation never resets an existing PIN throttle");
+        String cleanCookie="cz_session="+saturated.join(saturated.pin,"legitimate");
+        eq(saturated.authenticated(cleanCookie),"valid new guest not blocked by noise");
+        for(String ambiguous:new String[]{cleanCookie+"; "+cleanCookie,
+            "cz_session=invalid; "+cleanCookie,cleanCookie+"; cz_session=invalid"}){
+            eq(!saturated.authenticated(ambiguous),"ambiguous credentials rejected");
+            denied=false;try{saturated.bindPresence(ambiguous,"ambiguousClient01");}catch(SecurityException expected){denied=true;}
+            eq(denied,"presence uses same cookie parser");
+        }
+        saturated.bindPresence(cleanCookie,"expiringClient01");
+        clock.set(10_800_000L);
+        eq(!saturated.hasParticipant("expiringClient01"),"expired identity never reported as active");
         System.out.println("PASS RoomAccessTest: "+checks+" checks");
     }
 }

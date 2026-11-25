@@ -80,6 +80,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify quality contract inventory
+        run: node quality/verify.cjs --audit
       - name: Validate player JavaScript syntax
         shell: bash
         run: |

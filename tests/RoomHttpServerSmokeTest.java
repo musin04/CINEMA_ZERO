@@ -16,6 +16,18 @@ public class RoomHttpServerSmokeTest {
         if(!owner.isEmpty())conn.setRequestProperty("X-Cinema-Owner",owner);
         return conn;
     }
+    static int rawStatus(int port,String request)throws Exception{
+        try(Socket socket=new Socket("127.0.0.1",port)){
+            socket.setSoTimeout(3000);
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.UTF_8));
+            socket.getOutputStream().flush();
+            socket.shutdownOutput();
+            BufferedReader reader=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.US_ASCII));
+            String first=reader.readLine();
+            if(first==null)return -1;
+            return Integer.parseInt(first.split(" ")[1]);
+        }
+    }
     public static void main(String[] args) throws Exception {
         Path temp=Files.createTempFile("cinema-zero-test", ".mp4");
         byte[] payload=new byte[2048];
@@ -50,6 +62,32 @@ public class RoomHttpServerSmokeTest {
             eq(join.getResponseCode()==200,"PIN login works");
             cookie=join.getHeaderField("Set-Cookie").split(";")[0];
             owner=room.access.ownerSecret;
+            String target="/api/control/"+room.token;
+            String prefix="POST "+target+" HTTP/1.1\r\nHost: 127.0.0.1:"+server.port()+"\r\n"+
+                "Cookie: "+cookie+"\r\nX-Cinema-Owner: "+owner+"\r\nX-Cinema-Control: 1\r\n";
+            String form="action=play";
+            long initialRevision=room.snapshot().revision;
+            String[] malformedHeaders={
+                "Content-Length: 11\r\nContent-Length: 11\r\n",
+                "Content-Length: 11\r\nTransfer-Encoding: chunked\r\n",
+                "Content-Length : 11\r\n",
+                "Content-Length: 11\r\nBrokenHeader\r\n",
+                "Content-Length: 11\r\nCookie: "+cookie+"\r\n"
+            };
+            for(String malformed:malformedHeaders){
+                eq(rawStatus(server.port(),prefix+malformed+"\r\n"+form)==400,
+                    "ambiguous HTTP framing rejected");
+                eq(room.snapshot().revision==initialRevision,"invalid headers cannot mutate room");
+            }
+            String[] badForms={"action=play&action=pause","action=play&%61ction=pause",
+                "action=%","action=%GG","=play","action=play&&time=0","action=play&"};
+            for(String bad:badForms){
+                eq(rawStatus(server.port(),prefix+"Content-Length: "+bad.getBytes(StandardCharsets.UTF_8).length+
+                    "\r\n\r\n"+bad)==400,"invalid form rejected: "+bad);
+                eq(room.snapshot().revision==initialRevision,"invalid form cannot mutate room");
+            }
+            eq(rawStatus(server.port(),"GET /room/"+room.token+" HTTP/1.1\r\nHost: localhost\r\n")==400,
+                "EOF before header terminator cannot dispatch request");
             String login=new String(join.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
             eq(login.contains("\"owner\":true"),"owner identified by server");
             join.disconnect();

@@ -952,7 +952,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         }
         boolean currentlyAllowed=lastState.optBoolean("guestControls",false);
         if(currentlyAllowed){setGuestPermission(false);return;}
-        try{new android.app.AlertDialog.Builder(this)
+        try{new CinemaDialog.Builder(this)
             .setTitle("¿Permitir controles a los invitados?")
             .setMessage("Todos los invitados conectados con el PIN podrán reproducir, pausar y adelantar la película, incluida la TV. Puedes retirar este permiso cuando quieras.")
             .setNegativeButton("Cancelar",null)

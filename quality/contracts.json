@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "id": "security",
+      "java": [
+        "RoomAccessTest",
+        "OwnerControlRouteTest",
+        "KickGuestTest",
+        "CastTicketsTest",
+        "CastHttpTest",
+        "CastReceiverControlTest",
+        "CastAdaptiveHttpTest"
+      ],
+      "js": [
+        "tests/live-receiver-contract.test.cjs",
+        "tests/owner-control-loopback-contract.test.cjs",
+        "remote/test/integration.test.mjs",
+        "remote/test/cloudflare.test.mjs"
+      ]
+    },
+    {
+      "id": "consistency",
+      "java": [
+        "RoomQueueTest",
+        "RoomCheckpointTest",
+        "RoomSocialTest",
+        "RoomPresenceTest",
+        "RoomSocialHttpTest",
+        "RoomWebSocketTest",
+        "NexusSyncTest"
+      ],
+      "js": [
+        "tests/formal-room-model.test.cjs",
+        "tests/room-differential.test.cjs",
+        "tests/adversarial-schedule-model.test.cjs",
+        "tests/room-convergence.test.cjs"
+      ]
+    },
+    {
+      "id": "recovery",
+      "java": [
+        "RoomRecoveryTest",
+        "RoomRecoveryPolicyTest",
+        "RoomAdversarialTest",
+        "ConnectionRecoveryTest",
+        "LiveSignalingHttpTest",
+        "RoomDiagnosticsTest"
+      ],
+      "js": [
+        "tests/live-lifecycle-contract.test.cjs",
+        "tests/room-resilience-contract.test.cjs",
+        "tests/forensic-lifecycle-contract.test.cjs",
+        "tests/startup-guard-contract.test.cjs",
+        "tests/background-resume-contract.test.cjs",
+        "tests/deep-lifecycle-contract.test.cjs",
+        "remote/test/viewer-resilience.test.mjs"
+      ]
+    },
+    {
+      "id": "resources",
+      "java": [
+        "ResourceBudgetTest"
+      ],
+      "js": [
+        "tests/adaptive-resource-policy.test.cjs",
+        "tests/apk-distribution.test.cjs"
+      ]
+    },
+    {
+      "id": "compatibility",
+      "java": [
+        "PlaybackControlPolicyTest",
+        "RoomHttpServerSmokeTest",
+        "HlsRelayTest",
+        "YouTubeSourceTest",
+        "FormatSupportTest",
+        "SubtitleCuesTest",
+        "TvRoomLinkTest",
+        "DashRelayTest",
+        "DashHttpTest",
+        "EcosystemHandoffTest",
+        "CastReceiverEventsTest",
+        "CastManifestUrlsTest"
+      ],
+      "js": [
+        "tests/playback-controls-contract.test.cjs",
+        "tests/one-tap-contract.test.cjs",
+        "tests/aura-ui-contract.test.cjs",
+        "tests/owner-remote-crash-contract.test.cjs",
+        "tests/beginner-flow-contract.test.cjs",
+        "tests/player-ui.test.cjs",
+        "tests/player-responsive.test.cjs",
+        "tests/multidevice-contract.test.cjs",
+        "tests/navigation-ui.test.cjs",
+        "tests/internal-audio.test.cjs",
+        "remote/test/viewer.test.mjs"
+      ]
+    }
+  ],
+  "physicalEvidence": [
+    "android-device-matrix",
+    "two-hour-playback",
+    "network-reconnection",
+    "energy-cpu-memory-baseline",
+    "usability",
+    "signed-upgrade",
+    "chromecast-real"
+  ]
+}

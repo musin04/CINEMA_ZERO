@@ -802,9 +802,24 @@ public final class MainActivity extends Activity {
         selectedLiveMic=false;
         selectedLiveInternal=false;
         showTab(2);
-        CinemaNotice.makeText(this,"Acepta Compartir pantalla en el aviso de Android. Después abre lo que quieres mostrar.",
-            Toast.LENGTH_LONG).show();
-        requestProjection();
+        // Explicit per-session choice. Never turn on the microphone implicitly.
+        final boolean canCapturePlayback=Build.VERSION.SDK_INT>=29;
+        CharSequence[] audioChoices=canCapturePlayback?
+            new CharSequence[]{"Audio del dispositivo (apps compatibles)","Micrófono","Solo imagen"}:
+            new CharSequence[]{"Micrófono","Solo imagen"};
+        new CinemaDialog.Builder(this)
+            .setTitle("¿Qué sonido quieres compartir?")
+            .setMessage("Los invitados podrán escuchar el sonido elegido. El audio interno depende de los permisos de captura de cada aplicación.")
+            .setItems(audioChoices,(dialog,which)->{
+                selectedLiveInternal=canCapturePlayback&&which==0;
+                selectedLiveMic=which==(canCapturePlayback?1:0);
+                if((selectedLiveMic||selectedLiveInternal)&&Build.VERSION.SDK_INT>=23&&
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_MICROPHONE);
+                }else requestProjection();
+            })
+            .setNegativeButton("Cancelar",null)
+            .show();
     }
     /** The picker makes only one source visible and marks the selected mode. */
     /** Main path: select a source, validate it and open the room automatically. */

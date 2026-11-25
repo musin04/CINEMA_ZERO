@@ -1,11 +1,12 @@
 'use strict';
 // Run the actual shipped DOM and CSS in Chromium, not a layout mock.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {spawnSync}=require('node:child_process'),assert=require('node:assert/strict');
+const {spawn}=require('node:child_process'),assert=require('node:assert/strict');
+const optionalBrowser=process.argv.includes('--if-available');
 const chrome=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
  '/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].filter(Boolean).find(p=>fs.existsSync(p));
 if(!chrome){
- if(process.argv.includes('--if-available')){console.log('SKIP responsive geometry: Chromium is not installed');process.exit(0)}
+ if(optionalBrowser){console.log('SKIP responsive geometry: Chromium is not installed');process.exit(0)}
  throw Error('Chromium is required for responsive geometry');
 }
 const source=fs.readFileSync('app/src/main/assets/watch.html','utf8')
@@ -70,13 +71,57 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   result.textContent=failures.length?'FAIL '+failures.join(' | '):'PASS '+checks.length+' responsive layouts: '+checks.join(', ');
  })().catch(error=>{result.textContent='FAIL '+String(error.stack||error)});
 }.toString()+')();</script>';
-try{
- const file=path.join(temp,'geometry.html');fs.writeFileSync(file,html);
- const run=spawnSync(chrome,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
- '--no-first-run','--disable-background-networking','--user-data-dir='+path.join(temp,'profile'),
- '--virtual-time-budget=15000','--dump-dom','file://'+file],{encoding:'utf8',timeout:45000,maxBuffer:12*1024*1024});
- if(run.error)throw run.error;
- const marker=String(run.stdout||'').match(/<pre id="result">([^<]+)<\/pre>/);
- assert(marker,'browser returned no layout result: '+String(run.stderr||'').slice(-1000));
- console.log(marker[1]);assert(marker[1].startsWith('PASS '),marker[1]);
-}finally{fs.rmSync(temp,{recursive:true,force:true})}
+// A headless browser can finish the page but hang while shutting down on macOS.
+// Redirect output to files instead of inherited pipes, bound the whole process
+// group, and distinguish infrastructure failures from real layout assertions.
+function runBrowser(args,timeout,stdout,stderr){
+ return new Promise(resolve=>{
+  let child,timer,settled=false;
+  const group=process.platform!=='win32';
+  const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);resolve(result)};
+  try{
+   child=spawn(chrome,args,{detached:group,stdio:['ignore',stdout,stderr],windowsHide:true});
+  }catch(error){finish({error});return}
+  child.once('error',error=>finish({error}));
+  child.once('exit',(code,signal)=>finish({code,signal}));
+  timer=setTimeout(()=>{
+   try{if(group&&child.pid)process.kill(-child.pid,'SIGKILL');else child.kill('SIGKILL')}catch(error){
+    if(error.code!=='ESRCH')console.warn('Chrome cleanup:',error.message);
+   }
+   finish({timedOut:true});
+  },timeout);
+ });
+}
+async function main(){
+ const file=path.join(temp,'geometry.html'),outFile=path.join(temp,'chrome.stdout'),errFile=path.join(temp,'chrome.stderr');
+ fs.writeFileSync(file,html);
+ const stdout=fs.openSync(outFile,'w'),stderr=fs.openSync(errFile,'w');
+ let run;
+ try{
+  run=await runBrowser(['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
+   '--no-first-run','--disable-background-networking','--user-data-dir='+path.join(temp,'profile'),
+   '--virtual-time-budget=15000','--dump-dom','file://'+file],
+   process.platform==='darwin'?60000:45000,stdout,stderr);
+ }finally{fs.closeSync(stdout);fs.closeSync(stderr)}
+ const output=fs.readFileSync(outFile,'utf8');
+ const diagnostics=fs.readFileSync(errFile,'utf8').slice(-1500);
+ const marker=output.match(/<pre id="result">([^<]+)<\/pre>/);
+ // Never turn a failed or incomplete layout assertion into a passing test.
+ if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
+ if(marker&&marker[1].startsWith('PASS ')){
+  assert(/^PASS 20 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  console.log(marker[1]);
+  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 20 passing layouts.');
+  return;
+ }
+ if(optionalBrowser&&(run.timedOut||run.error||run.signal)){
+  console.warn('SKIP responsive geometry: browser infrastructure unavailable; visual result NOT verified on this runner. Strict Linux CI remains required.');
+  if(run.error)console.warn(run.error.message);
+  if(run.timedOut)console.warn('Headless Chrome exceeded its process deadline.');
+  if(diagnostics)console.warn(diagnostics);
+  return;
+ }
+ throw Error('Chromium did not complete the responsive matrix: '+JSON.stringify(run)+' '+(marker?marker[1]:'no result')+' '+diagnostics);
+}
+main().catch(error=>{console.error(error);process.exitCode=1})
+ .finally(()=>fs.rmSync(temp,{recursive:true,force:true}));

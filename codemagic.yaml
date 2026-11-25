@@ -85,6 +85,7 @@ workflows:
           node tests/room-differential.test.cjs
           node tests/adversarial-schedule-model.test.cjs
           node tests/room-convergence.test.cjs
+          node tests/adaptive-resource-policy.test.cjs
           node tests/one-tap-contract.test.cjs
           node tests/aura-ui-contract.test.cjs
           node tests/live-receiver-contract.test.cjs

@@ -576,8 +576,11 @@ public final class RoomHttpServer implements AutoCloseable {
                         if(result==null){
                             respondText(output,409,"Conflict","Evento Cast desactualizado");return;
                         }
-                    }else result=room.command(q.get("action"),t,expected,q.get("commandId"));
+                    }else result=room.authorizedCommand(owner,headers.get("cookie"),
+                        q.get("action"),t,expected,q.get("commandId"));
                     respondBytes(output, 200, "OK", "application/json; charset=utf-8", result.toJson().getBytes(StandardCharsets.UTF_8), false);
+                } catch (SecurityException denied) {
+                    respondText(output, 403, "Forbidden", "Control no autorizado");
                 } catch (IllegalArgumentException e) {
                     respondText(output, 400, "Bad Request", "Control incorrecto");
                 }

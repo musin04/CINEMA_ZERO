@@ -49,7 +49,7 @@ assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
 assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Actividad","Perfil"\}/);
 assert.match(main,/PopupWindow popup=new PopupWindow\(scroll,width,-2,true\)/);
 assert.match(main,/popup\.showAsDropDown\(anchor,dp\(-5\),dp\(3\),Gravity\.END\)/);
-assert.match(main,/addNavigationMenuRow\(menu,popup,R\.drawable\.cz_art_folder,"Elegir contenido",\(\)->showSession\(0\)\)/);
+assert.match(main,/addNavigationMenuRow\(shortcuts,popup,R\.drawable\.cz_art_folder,"Elegir contenido",\(\)->showSession\(0\)\)/);
 assert.match(main,/setImportCancelVisible\(boolean active\)/);
 assert.match(main,/browseButton\.setOnClickListener\(v->chooseVideo\(\)\)/);
 assert.match(main,/content\.addView\(toRoom,content\.indexOfChild\(toolsToggle\),nextLayout\)/);

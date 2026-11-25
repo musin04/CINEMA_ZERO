@@ -17,6 +17,7 @@ public final class SharedRoom {
     public final String youtubeId;
     public final RoomQueue queue;
     public final RoomSocial social=new RoomSocial();
+    final RoomDiagnostics diagnostics=new RoomDiagnostics();
     /** Social interactions share the room's presence but never change playback state. */
     public synchronized Snapshot socialEvent(String session,String client,String kind,String value){
         expireClients(System.nanoTime());
@@ -412,10 +413,14 @@ public final class SharedRoom {
     }
     private void commit(byte[] previous){
         if(checkpoint==null)return;
-        try{checkpoint.write(encodeCheckpoint());}
+        try{checkpoint.write(encodeCheckpoint());
+            if(diagnostics.probableCause()==RoomDiagnostics.Code.STORAGE_FAILURE)
+                diagnostics.record(RoomDiagnostics.Code.STORAGE_RECOVERED);
+        }
         catch(IOException|RuntimeException failure){
+            diagnostics.record(RoomDiagnostics.Code.STORAGE_FAILURE);
             try{restoreCheckpoint(previous,false);}
-            catch(IOException rollback){throw new IllegalStateException("No se pudo restaurar el estado",rollback);}
+            catch(IOException rollback){diagnostics.record(RoomDiagnostics.Code.STORAGE_ROLLBACK_FAILED);throw new IllegalStateException("No se pudo restaurar el estado",rollback);}
             throw new IllegalStateException("No se pudo confirmar la operación",failure);
         }
     }

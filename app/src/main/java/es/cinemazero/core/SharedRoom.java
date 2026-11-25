@@ -32,6 +32,8 @@ public final class SharedRoom {
         return snapshot();
     }
     public synchronized RoomQueue.Item currentSource(){return queue.current();}
+    /** Readers share the commit lock; no tentative queue state crosses the HTTP boundary. */
+    public synchronized RoomQueue.View queueView(){return queue.view();}
     private final java.util.LinkedHashMap<String,java.util.List<String>> queueReceipts=new java.util.LinkedHashMap<>();
     public synchronized Snapshot queueCommand(String action,String url,String title,long id){
         return queueCommand(action,url,title,id,null);

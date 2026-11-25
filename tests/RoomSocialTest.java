@@ -59,11 +59,29 @@ public final class RoomSocialTest {
         eq(room.snapshot().json.contains("\"kind\":\"leave\""),"leave event published");
         room.clear();
         eq(room.snapshot().json.contains("\"events\":[]"),"clear removes presence notices");
-        RoomSocial expiry=new RoomSocial();
+        java.util.concurrent.atomic.AtomicLong elapsed=new java.util.concurrent.atomic.AtomicLong(0);
+        java.util.concurrent.atomic.AtomicLong wall=new java.util.concurrent.atomic.AtomicLong(1_700_000_000_000L);
+        RoomSocial expiry=new RoomSocial(elapsed::get,wall::get);
         expiry.publish("expiry-user","Invitado","reaction","🔥");
         RoomSocial.State withReaction=expiry.snapshot();
-        try{Thread.sleep(12100);}catch(InterruptedException e){Thread.currentThread().interrupt();throw new AssertionError(e);}
+        wall.addAndGet(86_400_000L);
+        eq(expiry.snapshot()==withReaction,"forward wall-clock jump never expires fresh reaction");
+        fails(()->expiry.publish("expiry-user","Invitado","reaction","😂"),
+            RoomSocial.ThrottledException.class,"forward wall-clock jump never bypasses cooldown");
+        wall.addAndGet(-172_800_000L);
+        elapsed.set(899);
+        fails(()->expiry.publish("expiry-user","Invitado","reaction","😂"),
+            RoomSocial.ThrottledException.class,"cooldown remains active one ms before deadline");
+        elapsed.set(900);
+        expiry.publish("expiry-user","Invitado","reaction","😂");
+        eq(expiry.snapshot().json.contains("😂"),"cooldown ends exactly at deadline despite wall-clock rollback");
+        elapsed.set(11999);
+        eq(expiry.snapshot().json.contains("🔥"),"reaction survives until exact expiry");
+        elapsed.set(12000);
         RoomSocial.State expired=expiry.snapshot();
+        eq(expired.json.contains("😂"),"later reaction retains independent TTL");
+        elapsed.set(12900);
+        eq(expiry.snapshot().json.contains("\"events\":[]"),"all reactions expire independently");
         eq(expired.revision>withReaction.revision&&!expired.json.contains("🔥"),"reaction expiry invalidates cached JSON and advances revision");
         System.out.println("PASS RoomSocialTest: "+checks+" checks");
     }

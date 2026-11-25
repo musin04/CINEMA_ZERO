@@ -3026,15 +3026,28 @@ function ipLanOpen(){
  if(!liveIsImmersive())return;
  if(liveSection.classList.contains('live-chat-open'))cinemaCloseSocial(false);
  const root=liveSection;root.classList.remove('ip-clean');ipLanN('Cinema').checked=false;ipLanN('Menu').hidden=false;root.classList.add('ip-options-open');ipLanN('Settings').setAttribute('aria-expanded','true');
- ipLanRefresh();liveResizeChat();
+ ipLanRefresh();liveResizeChat();ipLanN('Close').focus?.({preventScroll:true});
+}
+// Escape dismisses only the top LIVE layer; never tears down the room.
+function ipLanEscape(event){
+ if(event.key!=='Escape'||!liveIsImmersive())return false;
+ const root=liveSection;
+ if(root.classList.contains('ip-options-open')){ipLanClose();liveResizeChat();}
+ else if(root.classList.contains('live-chat-open')){cinemaCloseSocial();}
+ else if(root.classList.contains('ip-clean')){root.classList.remove('ip-clean');ipLanN('Cinema').checked=false;}
+ else return false;
+ event.preventDefault?.();event.stopPropagation?.();
+ ipLanN('Settings').focus?.({preventScroll:true});return true;
 }
 function ipLanBind(){
  if(!ipLanN('Top'))return;
  const root=liveSection,vid=liveVideo;
  for(const event of ['volumechange','play','pause'])vid.addEventListener?.(event,()=>ipLanSyncMedia(event));
  const on=(name,fn)=>{const n=ipLanN(name);if(n)n.onclick=fn;};
+ root.addEventListener?.('keydown',ipLanEscape);
+ liveFrame.setAttribute?.('tabindex','-1');
  const resize=()=>{liveResizeChat();ipLanRefresh();};
- const close=()=>{ipLanClose();resize();};
+ const close=()=>{ipLanClose();resize();ipLanN('Settings').focus?.({preventScroll:true});};
  on('Settings',()=>root.classList.contains('ip-options-open')?close():ipLanOpen());on('Close',close);
  on('Pause',async()=>{if(!vid.srcObject)return;if(ipLanPaused){ipLanPaused=false;liveLastFrameAt=Date.now();liveJoinStartedAt=Date.now();try{await vid.play();}catch{ipLanPaused=true;}}else{ipLanPaused=true;vid.pause();}ipLanAudio(liveAudioCtx);ipLanRefresh();});
  on('Mute',async()=>{if(vid.muted||ipLanLevel===0){if(ipLanLevel===0){ipLanLevel=1;vid.volume=1;ipLanN('Volume').value='100';ipLanN('VolumeValue').textContent='100%';}ipLanMuted=false;vid.muted=false;enableLiveAudio();if(!ipLanPaused)try{await vid.play();}catch{}}else{ipLanMuted=true;vid.muted=true;}ipLanAudio(liveAudioCtx);ipLanRefresh();});
@@ -3051,7 +3064,7 @@ function ipLanBind(){
  ipLanN('Volume').oninput=()=>{ipLanLevel=Math.max(0,Math.min(1,Number(ipLanN('Volume').value)/100||0));vid.volume=ipLanLevel;ipLanN('VolumeValue').textContent=Math.round(ipLanLevel*100)+'%';ipLanAudio(liveAudioCtx);ipLanRefresh();};
  ipLanN('Brightness').oninput=()=>{const x=Math.max(40,Math.min(100,Number(ipLanN('Brightness').value)||100));vid.style.filter='brightness('+x/100+')';ipLanN('BrightnessValue').textContent=x+'%';};
  ipLanN('Captions').onchange=()=>{Array.from(vid.textTracks||[]).forEach((track,i)=>track.mode=i===Number(ipLanN('Captions').value)?'showing':'disabled');};
- ipLanN('Cinema').onchange=()=>{const clean=ipLanN('Cinema').checked;close();root.classList.toggle('ip-clean',clean);};
+ ipLanN('Cinema').onchange=()=>{const clean=ipLanN('Cinema').checked;close();root.classList.toggle('ip-clean',clean);if(clean)liveFrame.focus?.({preventScroll:true});};
  const picture=liveFrame;if(picture)picture.onclick=ev=>{if(root.classList.contains('ip-clean')&&(!ev?.target?.closest||!ev.target.closest('button,input,select'))){root.classList.remove('ip-clean');ipLanN('Cinema').checked=false;}};
  ipLanRefresh();
 }

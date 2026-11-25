@@ -11,3 +11,6 @@
 
 ## Chat en pantalla completa horizontal
 El botón de conversación del propio visor mantiene el elemento fullscreen (o su equivalente CSS), reserva una columna lateral y reutiliza el mismo formulario. Cerrar devuelve el ancho al vídeo. En vertical, el panel se coloca debajo. Si el navegador solo ofrece fullscreen nativo de vídeo se utiliza la vista inmersiva CSS para no perder el chat. No se cambia la conexión WebRTC al abrir o cerrar.
+
+## Imperial Magenta — referencia visual
+Superficie LIVE en LAN y HTTPS: marca, estado de conexión, número real de receptores, iconos SVG de 16 px sobre objetivos táctiles de 44 px, chat y ajustes laterales, pausa local, sonido, volumen, brillo de imagen, modo cine, calidad recibida, subtítulos si existen pistas, compartir, reacciones y accesos reales. El indicador rosa expresa estado de conexión: no es una barra de búsqueda temporal. LIVE no simula DVR, Cast ni una resolución que el anfitrión no ofrece. VOD conserva el menú de pistas, resolución y búsqueda reales, con paleta actualizada.

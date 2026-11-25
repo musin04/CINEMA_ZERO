@@ -26,6 +26,7 @@ function ipRemoteRefresh(){
  const tracks=Array.from(vid.textTracks||[]),select=ipRemoteN('Captions'),key=tracks.map(t=>t.label||t.language||'Pista').join('|');
  if(select.dataset&&select.dataset.tracks!==key){select.dataset.tracks=key;select.replaceChildren();for(const [i,name] of [[-1,tracks.length?'Desactivados':'No disponibles'],...tracks.map((t,i)=>[i,t.label||t.language||'Pista '+(i+1)])]){const option=document.createElement('option');option.value=String(i);option.textContent=name;select.appendChild(option);}}
  select.disabled=!tracks.length;
+ if(tracks.length)select.value=String(tracks.findIndex(track=>track.mode==='showing'));
 }
 function ipRemoteAudio(ctx){
  if(!ctx||typeof ctx.createGain!=='function')return ctx?.destination;
@@ -55,7 +56,7 @@ function ipRemoteBind(){
  const chat=()=>{close();showRemoteChat(true);};on('MenuChat',chat);on('React',chat);
  on('Advanced',()=>{const extra=ipRemoteN('Extra');extra.hidden=!extra.hidden;});
  on('Details',()=>{ipRemoteN('Extra').hidden=false;ipRemoteN('Note').textContent=element('streamInfo').textContent+' · '+info.textContent;});
- on('Share',async()=>{const note=ipRemoteN('Note');const pin=tabPin();if(!viewerToken||!/^\\d{6}$/.test(pin)){note.textContent='Invitación no disponible.';return;}const url=location.origin+location.pathname+'#pin='+pin;try{if(navigator.share){await navigator.share({title:'CINEMA PRO · Directo privado',url});return;}if(navigator.clipboard){await navigator.clipboard.writeText(url);note.textContent='Invitación copiada';return;}}catch(err){if(err?.name==='AbortError')return;}note.textContent='No se pudo compartir desde este navegador.';});
+ on('Share',async()=>{const note=ipRemoteN('Note');const pin=tabPin();if(!viewerToken||!/^\d{6}$/.test(pin)){note.textContent='Invitación no disponible.';return;}const url=location.origin+location.pathname+'#pin='+pin;try{if(navigator.share){await navigator.share({title:'CINEMA PRO · Directo privado',url});return;}if(navigator.clipboard){await navigator.clipboard.writeText(url);note.textContent='Invitación copiada';return;}}catch(err){if(err?.name==='AbortError')return;}note.textContent='No se pudo compartir desde este navegador.';});
  on('Pip',()=>togglePip());
  on('Fit',()=>element('fit').click());
  on('Landscape',()=>requestLandscape());
@@ -527,6 +528,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   if(timer!==null){clearInterval(timer);timer=null;}
   if(peer){try{peer.close()}catch{}peer=null;}
   if(audioCtx){try{audioCtx.close()}catch{}audioCtx=null;audioAt=0;}
+  ipRemoteGain=null;ipRemoteContext=null;
   video.pause();video.srcObject=null;
   updateVideoLayout();
   const oldToken=viewerToken;
@@ -593,7 +595,7 @@ element('fit').addEventListener('click',()=>{
   element('fit').textContent=cover?'▣ Encajar':'▣ Rellenar';
 });
 element('pip').addEventListener('click',togglePip);
-video.addEventListener('resize',updateVideoLayout);
+video.addEventListener('resize',()=>{updateVideoLayout();ipRemoteRefresh();});
 if(typeof window.addEventListener==='function')
   window.addEventListener('resize',updateVideoLayout);
 if(typeof document.addEventListener==='function')

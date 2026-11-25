@@ -2961,6 +2961,7 @@ function ipLanRefresh(){
  const tracks=Array.from(vid.textTracks||[]),select=ipLanN('Captions'),key=tracks.map(t=>t.label||t.language||'Pista').join('|');
  if(select.dataset&&select.dataset.tracks!==key){select.dataset.tracks=key;select.replaceChildren();for(const [i,name] of [[-1,tracks.length?'Desactivados':'No disponibles'],...tracks.map((t,i)=>[i,t.label||t.language||'Pista '+(i+1)])]){const option=document.createElement('option');option.value=String(i);option.textContent=name;select.appendChild(option);}}
  select.disabled=!tracks.length;
+ if(tracks.length)select.value=String(tracks.findIndex(track=>track.mode==='showing'));
 }
 function ipLanAudio(ctx){
  if(!ctx||typeof ctx.createGain!=='function')return ctx?.destination;
@@ -2990,7 +2991,7 @@ function ipLanBind(){
  const chat=()=>{close();cinemaOpenSocial('chat');};on('MenuChat',chat);on('React',chat);
  on('Advanced',()=>{const extra=ipLanN('Extra');extra.hidden=!extra.hidden;});
  on('Details',()=>{ipLanN('Extra').hidden=false;ipLanN('Note').textContent=el('liveInfo').textContent+' · '+el('liveState').textContent;});
- on('Share',async()=>{const note=ipLanN('Note');if(!roomAuthorized||!isHost||!/^\\d{6}$/.test(joinPin||'')){note.textContent='El anfitrión puede compartir la invitación privada.';return;}const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin);try{if(navigator.share){await navigator.share({title:'CINEMA PRO · Directo privado',url});return;}if(navigator.clipboard){await navigator.clipboard.writeText(url);note.textContent='Invitación copiada';return;}}catch(err){if(err?.name==='AbortError')return;}note.textContent='No se pudo compartir desde este navegador.';});
+ on('Share',async()=>{const note=ipLanN('Note');if(!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||'')){note.textContent='El anfitrión puede compartir la invitación privada.';return;}const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin);try{if(navigator.share){await navigator.share({title:'CINEMA PRO · Directo privado',url});return;}if(navigator.clipboard){await navigator.clipboard.writeText(url);note.textContent='Invitación copiada';return;}}catch(err){if(err?.name==='AbortError')return;}note.textContent='No se pudo compartir desde este navegador.';});
  on('Pip',()=>el('livePip').onclick());
  on('Fit',()=>el('liveFit').onclick());
  on('Landscape',()=>el('liveLandscape').onclick());
@@ -3038,6 +3039,7 @@ function liveClearTheater(){
  el('liveViewOptions').open=false;
  liveSection.classList.remove('live-expanded');
  document.body.classList.remove('live-lockscroll');
+ liveVideo.controls=true;
 }
 async function liveEnterFullscreen(){
  liveClearTheater();
@@ -3100,12 +3102,12 @@ el('liveRetry').onclick=async()=>{
  leaveLive();
  await joinLive(false);
 };
-liveVideo.onresize=updateLiveLayout;
+liveVideo.onresize=()=>{updateLiveLayout();ipLanRefresh();};
 if(window.addEventListener)window.addEventListener('resize',updateLiveLayout);
 document.addEventListener('fullscreenchange',()=>{
  if(document.fullscreenElement!==liveSection&&!liveSection.classList.contains('live-expanded'))liveClearTheater();
  else if(currentScreen==='live'&&document.body.classList.contains('cinema-chat-docked')&&!liveSection.classList.contains('live-chat-open'))cinemaOpenSocial('chat');
- updateLiveLayout();
+ updateLiveLayout();ipLanRefresh();
 });
 updateLiveLayout();
 // Internal audio is optional PCM16 mono 48k over the authenticated RTC

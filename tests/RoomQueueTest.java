@@ -222,6 +222,42 @@ public final class RoomQueueTest {
                 eq(Double.isFinite(state.position)&&state.position>=0,trace+" valid clock");
                 eq(!(state.ended&&state.playing),trace+" terminal invariant");
             }
+            // Snapshot immutability: observers never see a queue that changes
+            // underneath them while a new source is selected.
+            RoomQueue observed=new RoomQueue("Initial",path.toFile(),null);
+            RoomQueue.View firstView=observed.view();
+            eq(firstView==observed.view(),"unchanged queue view reused");
+            String unicodeTitle="x".repeat(71)+"🎬"+"extra";
+            long added=observed.add(unicodeTitle,"https://cdn.example.com/next.mp4");
+            RoomQueue.View addedView=observed.view();
+            eq(firstView!=addedView&&firstView.json.indexOf("extra")<0,"old view stays immutable");
+            observed.next();
+            RoomQueue.View nextView=observed.view();
+            eq(nextView.source.id==added&&nextView.epoch==2&&nextView.index==1,
+                "source, epoch and index observed as one atomic value");
+            eq(nextView.source.title.equals("x".repeat(71)+"🎬"),"title preserves entire Unicode code point");
+            eq(firstView.index==0&&firstView.epoch==1&&firstView.source.id!=added,
+                "old source snapshot remains unchanged after selection");
+            eq(nextView==observed.view(),"current queue view reused");
+            long emptyTitle=observed.add(String.valueOf((char)1),"https://cdn.example.com/last.mp4");
+            observed.next();
+            eq(observed.view().source.id==emptyTitle&&observed.view().source.title.equals("Vídeo compartido"),
+                "control-only title falls back to meaningful default");
+            // Enumerate every three-command sequence starting at each canonical
+            // playback state. The terminal and playing projections must never overlap.
+            String[] commands={"play","pause","seek","replay","end"};
+            for(int initial=0;initial<3;initial++){
+                for(String a1:commands)for(String a2:commands)for(String a3:commands){
+                    SharedRoom candidate=new SharedRoom("State machine",path.toFile(),null);
+                    if(initial==1)candidate.command("play",0);
+                    if(initial==2)candidate.command("end",10,candidate.snapshot().revision);
+                    for(String action:new String[]{a1,a2,a3}){
+                        SharedRoom.Snapshot state=candidate.command(action,10,candidate.snapshot().revision);
+                        eq(!(state.playing&&state.ended),"exclusive playback state: "+initial+"/"+a1+"/"+a2+"/"+a3);
+                        eq(Double.isFinite(state.position)&&state.position>=0,"valid playback position");
+                    }
+                }
+            }
             System.out.println("PASS RoomQueueTest: "+checks+" checks");
         }finally{Files.deleteIfExists(path);}
     }

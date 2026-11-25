@@ -1166,6 +1166,134 @@ body:not(.theater-open) .app .stage:not(:fullscreen){border-radius:20px!importan
 #referenceConfirm button:focus-visible{outline:2px solid #d4a3ff;outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){#referenceConfirm[open]{animation:reference-dialog-in 180ms ease-out}@keyframes reference-dialog-in{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}}
 
+
+/* CINEMA PRO: transport is part of the picture, not a dashboard of external buttons.
+   Keep YouTube controls outside its cross-origin iframe, inside the same frame. */
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){
+ display:grid!important;grid-template-areas:"head" "picture" "activation" "dock" "status";
+ grid-template-columns:minmax(0,1fr);padding:0!important;gap:0;overflow:hidden;
+ isolation:isolate;background:#080810!important;border-color:#423450!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-head{
+ grid-area:head;position:relative!important;inset:auto!important;margin:0!important;
+ padding:12px 15px!important;background:#10101a;pointer-events:auto!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-media{grid-area:picture!important;min-width:0}
+body:not(.theater-open) #stage:not(:fullscreen) .screen{border-radius:0;box-shadow:none}
+body:not(.theater-open) #stage:not(:fullscreen) #activateCard{grid-area:activation;margin:8px 10px}
+body:not(.theater-open) #stage:not(:fullscreen) #status{grid-area:status;margin:0!important;border-width:1px 0 0;border-radius:0;background:#10101a;box-shadow:none;padding:9px 14px}
+body:not(.theater-open) #stage:not(:fullscreen) #status.warn{background:#2b1723}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock{
+ grid-area:dock!important;align-self:stretch;margin:0!important;border:0!important;border-radius:0!important;
+ padding:9px 14px 10px!important;background:#101019!important;z-index:4;min-width:0
+}
+body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)){
+ grid-template-areas:"head" "picture" "status"
+}
+body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{
+ grid-area:picture!important;align-self:end;position:relative;
+ background:linear-gradient(180deg,transparent 0%,#050509a8 26%,#050509eb 75%,#050509fa)!important;
+ padding:32px 14px 8px!important
+}
+#stage #cinemaDock .toolbar-top{gap:6px;margin:0 0 6px;font-size:11px}
+#stage:has(#activateCard[hidden]):has(#overlay[hidden]) #cinemaDock .toolbar-top{display:none!important}
+#stage #cinemaDock .timeline{display:flex;align-items:center;gap:9px;margin:0 0 4px!important}
+#stage #cinemaDock .time{color:#f1eef7;font-size:11px;font-weight:600;letter-spacing:.02em}
+#stage #cinemaDock .seek{
+ appearance:none;-webkit-appearance:none;flex:1 1 0;min-width:0;width:0;height:26px;min-height:26px;
+ background:transparent!important;border:none!important;box-shadow:none!important;padding:0;margin:0;
+ --cinema-progress:0%
+}
+#stage #cinemaDock .seek::-webkit-slider-runnable-track{height:4px;border-radius:20px;background:linear-gradient(to right,#bd70ff 0 var(--cinema-progress),#ffffff45 var(--cinema-progress) 100%)}
+#stage #cinemaDock .seek::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#e4bdff;margin-top:-4px;box-shadow:0 0 0 2px #fff1}
+#stage #cinemaDock .seek::-moz-range-track{height:4px;border-radius:20px;background:#ffffff45}
+#stage #cinemaDock .seek::-moz-range-progress{height:4px;border-radius:20px;background:#bd70ff}
+#stage #cinemaDock .seek::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#e4bdff}
+#stage #cinemaDock .seek:disabled{opacity:.62;cursor:default}
+#stage #cinemaDock .controls{
+ display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:2px!important;min-width:0
+}
+#stage #cinemaDock .controls .spacer{display:block!important;flex:1 1 0!important;min-width:0}
+#stage #cinemaDock .controls .btn{
+ display:inline-flex;position:relative;align-items:center;justify-content:center;
+ flex:0 0 auto!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+ padding:0!important;margin:0!important;border:0!important;border-radius:9px!important;
+ background:transparent!important;box-shadow:none!important;color:#f7f5fb!important;font-size:0!important;line-height:1!important;
+ grid-column:auto!important;transition:background .15s,opacity .15s
+}
+#stage #cinemaDock .controls .btn::before{
+ content:"";display:block;width:22px;height:22px;flex:none;background:currentColor;
+ -webkit-mask:var(--cinema-icon) center/contain no-repeat;mask:var(--cinema-icon) center/contain no-repeat
+}
+#stage #cinemaDock #play{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22currentColor%22%20stroke%3D%22none%22%20d%3D%22M8%205v14l12-7z%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #pause{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke-width%3D%223.5%22%20d%3D%22M9%205v14M15%205v14%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #back{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%208V3m0%205h5M4.6%207A9%209%200%201%201%203%2015%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #forward{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%208V3m0%205h-5M19.4%207A9%209%200%201%200%2021%2015%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #sound{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%209h4l5-4v14l-5-4H3zM15%209a4%204%200%200%201%200%206m3-9a8%208%200%200%201%200%2012%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #sync{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%207V3m0%204h-4M4%2017v4m0-4h4M4.8%209a8%208%200%200%201%2014-3M19.2%2015a8%208%200%200%201-14%203%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #full{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%203H3v6m12-6h6v6M3%2015v6h6m12-6v6h-6%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #theaterExit{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%209h6V3m12%206h-6V3M9%2021v-6H3m12%206v-6h6%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #fitMode{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M8%209h8v6H8z%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #dockPin{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m16%203%205%205-4%202-3%206-2-2-5%205-2-2%205-5-2-2%206-3z%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #dockLock{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%2210%22%20width%3D%2214%22%20height%3D%2211%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M8%2010V7a4%204%200%200%201%208%200v3%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #sound[aria-pressed=true]{--cinema-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%209h4l5-4v14l-5-4H3zM16%2010l5%205m0-5-5%205%22%2F%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock .controls .btn:hover:not(:disabled){background:#ffffff17!important}
+#stage #cinemaDock .controls .btn:active:not(:disabled){background:#ffffff29!important;transform:scale(.94)}
+#stage #cinemaDock .controls .btn:focus-visible,#stage #cinemaDock .quality:focus-visible{outline:2px solid #d3a4ff!important;outline-offset:-2px!important}
+#stage #cinemaDock .controls .btn:disabled{opacity:.32!important;cursor:not-allowed}
+#stage #cinemaDock #play,#stage #cinemaDock #pause{
+ width:46px!important;min-width:46px!important;height:46px!important;
+ border-radius:50%!important;background:#f5f1fb!important;color:#13101b!important
+}
+#stage #cinemaDock #play:hover:not(:disabled),#stage #cinemaDock #pause:hover:not(:disabled){background:#dbc5fa!important}
+#stage #cinemaDock #play::before,#stage #cinemaDock #pause::before{width:26px;height:26px}
+#stage:not(.cinema-pause-visible) #cinemaDock #pause,#stage.cinema-pause-visible #cinemaDock #play{display:none!important}
+#stage #cinemaDock #back{order:0}
+#stage #cinemaDock #play,#stage #cinemaDock #pause{order:1}
+#stage #cinemaDock #forward{order:2}
+#stage #cinemaDock .spacer{order:3}
+#stage #cinemaDock #sound{order:4}
+#stage #cinemaDock #jumpStep{order:5;font-size:11px!important;font-weight:650}
+#stage #cinemaDock #jumpStep::before{display:none}
+#stage #cinemaDock .quality{order:6}
+#stage #cinemaDock #sync{order:7}
+#stage #cinemaDock #full,#stage #cinemaDock #theaterExit{order:8}
+#stage #cinemaDock #fitMode,#stage #cinemaDock #dockPin,#stage #cinemaDock #dockLock{order:9}
+#stage #cinemaDock #back,#stage #cinemaDock #forward{font-size:10px!important;font-weight:650;padding-top:4px!important}
+#stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{position:absolute;inset:5px;width:34px;height:34px}
+#stage #cinemaDock .quality{
+ flex:0 1 auto!important;width:auto!important;min-width:0;max-width:116px!important;min-height:44px!important;
+ background:#ffffff0d!important;border:1px solid #ffffff25!important;border-radius:8px!important;
+ color:#f5f1fb!important;font-size:11px;padding:4px 6px!important;grid-column:auto!important
+}
+#stage #cinemaDock .quality option{background:#17141f;color:#fff}
+#stage #cinemaDock .theater-extra{display:none!important}
+body.theater-open #stage #cinemaDock .theater-extra:not([hidden]),#stage:fullscreen #cinemaDock .theater-extra:not([hidden]){display:inline-flex!important}
+body.theater-open #stage #cinemaDock #full,#stage:fullscreen #cinemaDock #full{display:none!important}
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock,
+#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{
+ position:absolute!important;left:0;right:0;bottom:34px;z-index:5;
+ background:linear-gradient(180deg,transparent,#050509e8 48%,#050509fa)!important;
+ padding:24px 14px 8px!important;border:0!important;max-height:min(45dvh,220px)!important
+}
+@media(max-width:520px){
+ #stage #cinemaDock .controls{justify-content:flex-start!important;gap:0!important}
+ #stage #cinemaDock .controls .spacer{display:none!important}
+ #stage #cinemaDock .quality{max-width:105px!important}
+ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock{padding-inline:9px!important}
+ body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{padding-top:22px!important}
+}
+@media(max-width:370px){
+ #stage #cinemaDock .controls .btn{width:40px!important;min-width:40px!important}
+ #stage #cinemaDock #play,#stage #cinemaDock #pause{width:44px!important;min-width:44px!important}
+ #stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{inset:5px 3px}
+}
+@media(orientation:landscape) and (max-height:530px){
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{padding-top:10px!important}
+}
+@media(prefers-reduced-motion:reduce){#stage #cinemaDock .controls .btn{transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -1236,17 +1364,17 @@ body:not(.theater-open) .app .stage:not(:fullscreen){border-radius:20px!importan
    <input id="seek" class="seek" type="range" min="0" max="100" step=".1" value="0" aria-label="Posición compartida del vídeo">
    <span class="time" id="duration">00:00</span>
   </div>
-  <div class="controls">
-   <button class="btn btn-quiet" id="back" title="Retroceder 10 segundos">−10 s</button>
-   <button class="btn btn-primary play" id="play">▶ Reproducir</button>
-   <button class="btn btn-quiet" id="pause">Ⅱ Pausar</button>
-   <button class="btn btn-quiet" id="forward" title="Avanzar 10 segundos">+10 s</button>
+  <div class="controls" role="group" aria-label="Controles de reproducción">
+   <button class="btn btn-quiet" id="back" aria-label="Retroceder 10 segundos" title="Retroceder 10 segundos">−10 s</button>
+   <button class="btn btn-primary play" id="play" aria-label="Reproducir" title="Reproducir">▶ Reproducir</button>
+   <button class="btn btn-quiet" id="pause" aria-label="Pausar la sala" title="Pausar la sala">Ⅱ Pausar</button>
+   <button class="btn btn-quiet" id="forward" aria-label="Avanzar 10 segundos" title="Avanzar 10 segundos">+10 s</button>
    <span class="spacer"></span>
-   <button class="btn btn-quiet" id="sound" title="Silenciar este dispositivo">♫ Sonido</button>
+   <button class="btn btn-quiet" id="sound" aria-label="Activar o silenciar sonido" title="Silenciar este dispositivo">♫ Sonido</button>
    <button class="btn btn-quiet" id="jumpStep" type="button" title="Alternar saltos de 5, 10 o 30 segundos">±10s</button>
    <select id="quality" class="quality" aria-label="Calidad de imagen"><option value="-1">Calidad auto</option></select>
-   <button class="btn btn-quiet" id="sync" title="Sincronizar mi reproducción">↻ Sync</button>
-   <button class="btn btn-quiet" id="full" title="Ampliar sin perder los controles">⛶ Modo cine</button>
+   <button class="btn btn-quiet" id="sync" aria-label="Sincronizar reproducción" title="Sincronizar mi reproducción">↻ Sync</button>
+   <button class="btn btn-quiet" id="full" aria-label="Pantalla completa" title="Ampliar sin perder los controles">⛶ Modo cine</button>
    <button class="btn btn-quiet theater-extra" id="fitMode" type="button" aria-pressed="false" title="Alternar encajar o rellenar (puede recortar el vídeo)">▣ Encajar</button>
    <button class="btn btn-quiet theater-extra" id="dockPin" type="button" aria-pressed="false" title="Mantener controles visibles">◎ Fijar</button>
    <button class="btn btn-quiet theater-extra" id="dockLock" type="button" title="Bloquear y ocultar controles">▣ Bloquear</button>
@@ -2720,9 +2848,33 @@ function limitTime(t){
  const d=durationNow();
  return Math.max(0,Number.isFinite(d)&&d>0?Math.min(t,d):t);
 }
+function updateCinemaTransport(){
+ // Keep original Play/Pause handlers and owner permissions; only the visible icon changes.
+ const pause=el('pause'),play=el('play');
+ const showPause=!!(roomControlsAllowed()&&mediaReady&&!localEnded&&!lastState?.ended&&
+  lastState?.playing&&!pausedNow()&&!pause.disabled);
+ const wasPause=stage.classList.contains('cinema-pause-visible');
+ if(wasPause!==showPause){
+  const previous=showPause?play:pause,next=showPause?pause:play;
+  const transfer=document.activeElement===previous;
+  stage.classList.toggle('cinema-pause-visible',showPause);
+  if(transfer&&!next.disabled&&typeof next.focus==='function')next.focus({preventScroll:true});
+ }
+ const label=localEnded||lastState?.ended?'Reproducir de nuevo':
+  !roomControlsAllowed()&&!lastState?.playing?'Cómo reproducir':'Reproducir';
+ if(play.getAttribute('aria-label')!==label)play.setAttribute('aria-label',label);
+}
+function paintCinemaProgress(position,duration){
+ const ratio=Number.isFinite(duration)&&duration>0?Math.max(0,Math.min(100,position/duration*100)):0;
+ const fill=ratio.toFixed(2)+'%';
+ if(seek.style&&typeof seek.style.setProperty==='function'&&seek.style.getPropertyValue?.('--cinema-progress')!==fill)
+  seek.style.setProperty('--cinema-progress',fill);
+}
 function updateProgress(){
+ updateCinemaTransport();
  const d=durationNow(),finite=Number.isFinite(d);
  const position=dragging?Number(seek.value):localEnded&&finite?d:timeNow();
+ paintCinemaProgress(position,d);
  setTextIfChanged(el('elapsed'),stamp(position));
  setTextIfChanged(el('duration'),finite?stamp(d):'EN DIRECTO');
  const canSeek=finite&&d>0&&mediaReady;
@@ -2952,7 +3104,8 @@ function switchSource(next){
 
 quality.onchange=()=>{if(hls)hls.currentLevel=Number(quality.value)};
 video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true)};
-video.onplaying=()=>onPlaybackConfirmed();
+video.onplaying=()=>{onPlaybackConfirmed();updateCinemaTransport()};
+video.onpause=()=>updateCinemaTransport();
 video.onended=()=>finishLocal();
 video.ontimeupdate=updateProgress;
 video.onresize=()=>{if(!isYouTube)el('resolution').textContent=video.videoWidth&&video.videoHeight?video.videoWidth+' × '+video.videoHeight:'Según origen'};
@@ -3278,6 +3431,7 @@ el('jumpStep').onclick=()=>{
  el('jumpStep').textContent='±'+skipStep+'s';
  el('back').setAttribute('aria-label','Retroceder '+skipStep+' segundos');
  el('forward').setAttribute('aria-label','Avanzar '+skipStep+' segundos');
+ el('back').title='Retroceder '+skipStep+' segundos';el('forward').title='Avanzar '+skipStep+' segundos';
  if(focusActive)cinemaScheduleHide();
 };
 el('sync').onclick=()=>poll(true);
@@ -3288,9 +3442,10 @@ el('sound').onclick=()=>{
  else video.muted=muted;
  el('sound').textContent=muted?'♫ Silenciado':'♫ Sonido';
  el('sound').setAttribute('aria-pressed',muted?'true':'false');
+ el('sound').setAttribute('aria-label',muted?'Activar sonido':'Silenciar sonido');
 };
 seek.onpointerdown=()=>dragging=true;
-seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value))};
+seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value));paintCinemaProgress(Number(seek.value),durationNow())};
 seek.onchange=()=>{
  dragging=false;
  if(!roomControlsAllowed()){poll(true);return}

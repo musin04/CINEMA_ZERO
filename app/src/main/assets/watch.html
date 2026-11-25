@@ -3233,6 +3233,8 @@ function initialize(){
  * A source ID changes only for an actual next/previous/remove-active event.
  */
 function switchSource(next){
+ cinemaAmbientAt=0;cinemaAmbientDisabled=false;cinemaAmbientCanvas=null;cinemaDriftMs=null;
+ stage.style.setProperty('--cinema-ambient','transparent');
  if(!next||!Number.isSafeInteger(next.id))return;
  if(activeSourceId===next.id)return;
  // The client loaded an exact source ID in its HTML. If the server has
@@ -3618,7 +3620,11 @@ el('sound').onclick=()=>{
  el('sound').setAttribute('aria-label',muted?'Activar sonido':'Silenciar sonido');
 };
 seek.onpointerdown=()=>dragging=true;
-seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value));paintCinemaProgress(Number(seek.value),durationNow())};
+seek.oninput=()=>{dragging=true;el('elapsed').textContent=stamp(Number(seek.value));paintCinemaProgress(Number(seek.value),durationNow());
+ const d=durationNow(),pos=Number(seek.value),hint=el('cinemaTimePreview');
+ if(Number.isFinite(d)&&d>0){hint.hidden=false;setTextIfChanged(hint,stamp(pos));hint.style.setProperty('--preview-position',(Math.max(0,Math.min(1,pos/d))*100)+'%')}
+};
+seek.onpointercancel=()=>{dragging=false;el('cinemaTimePreview').hidden=true;updateProgress()};
 seek.onchange=()=>{
  dragging=false;el('cinemaTimePreview').hidden=true;
  if(!roomControlsAllowed()){poll(true);return}
@@ -3680,10 +3686,10 @@ el('cinemaInviteMore').onclick=async()=>{
  const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin);
  // Guest link only: never copy or share the owner secret.
  try{
-  if(typeof navigator.share==='function'){await navigator.share({title:'CINEMA PRO · Sala privada',url});return}
+  if(typeof navigator!=='undefined'&&typeof navigator.share==='function'){await navigator.share({title:'CINEMA PRO · Sala privada',url});return}
  }catch(e){if(e?.name==='AbortError')return}
  try{
-  if(navigator.clipboard&&typeof navigator.clipboard.writeText==='function'){
+  if(typeof navigator!=='undefined'&&navigator.clipboard&&typeof navigator.clipboard.writeText==='function'){
    await navigator.clipboard.writeText(url);show('Invitación copiada.');return;
   }
  }catch(e){}
@@ -3692,7 +3698,7 @@ el('cinemaInviteMore').onclick=async()=>{
 function cinemaRenderDevices(){
  const list=el('cinemaDeviceList'),state=lastState;
  const tvs=Array.isArray(state?.participants)?state.participants.filter(p=>!p.owner&&String(p.capabilities||'').includes('device=tv')):[];
- const fingerprint=JSON.stringify([roomAuthorized,isHost,state?.primaryDisplayId,state?.ended,cinemaDisplayBusy,tvs.map(p=>[p.id,p.name,p.state])]);
+ const fingerprint=JSON.stringify([roomAuthorized,isHost,localVerified,state?.primaryDisplayId,state?.ended,cinemaDisplayBusy,tvs.map(p=>[p.id,p.name,p.state])]);
  if(fingerprint===cinemaDeviceFingerprint)return;
  cinemaDeviceFingerprint=fingerprint;
  const here=document.createElement('div');here.className='cinema-device-row';

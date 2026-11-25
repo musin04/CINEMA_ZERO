@@ -1,6 +1,6 @@
 package es.cinemazero.core;
 
-import java.io.File;
+import java.io.*;
 import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.Map;
@@ -52,6 +52,7 @@ public final class SharedRoom {
         if(expectedQueueRevision>=0&&expectedQueueRevision!=queue.revision())
             throw new IllegalStateException("La cola cambió; vuelve a intentarlo");
         if(action==null)throw new IllegalArgumentException("Acción de cola inválida");
+        byte[] previous=beforeCommit();
         long before=queue.epoch(), beforeRevision=queue.revision();
         switch(action){
             case "add":queue.add(title,url);break;
@@ -73,6 +74,7 @@ public final class SharedRoom {
             if(queueReceipts.size()>=256)queueReceipts.remove(queueReceipts.keySet().iterator().next());
             queueReceipts.put(requestId,fingerprint);
         }
+        if(queue.revision()!=beforeRevision||requestId!=null)commit(previous);
         return snapshot();
     }
     // A single closed state space makes playing AND ended unrepresentable.
@@ -327,7 +329,7 @@ public final class SharedRoom {
         return command(action,time,expectedRevision,id);
     }
 
-    private Snapshot rememberCommand(String id){
+    private Snapshot rememberCommand(String id,byte[] previous,boolean changed){
         if(id!=null){
             if(recentCommands.size()>=256){
                 String oldest=recentCommands.keySet().iterator().next();
@@ -335,6 +337,7 @@ public final class SharedRoom {
             }
             recentCommands.put(id,revision);
         }
+        if(changed||id!=null)commit(previous);
         return snapshot();
     }
 
@@ -347,15 +350,16 @@ public final class SharedRoom {
         if (action == null || Double.isNaN(time) || Double.isInfinite(time)) {
             throw new IllegalArgumentException("Control inválido");
         }
+        byte[] previous=beforeCommit();
         switch (action) {
             case "play":
                 // An ended room can only restart via an explicit "replay" action.
-                if (playback!=Playback.PAUSED) return rememberCommand(id);
+                if (playback!=Playback.PAUSED) return rememberCommand(id,previous,false);
                 anchorNano = System.nanoTime();
                 playback=Playback.PLAYING;
                 break;
             case "pause":
-                if (playback!=Playback.PLAYING) return rememberCommand(id);
+                if (playback!=Playback.PLAYING) return rememberCommand(id,previous,false);
                 anchorTime = positionNow();
                 playback=Playback.PAUSED;
                 break;
@@ -371,7 +375,7 @@ public final class SharedRoom {
                 playback=Playback.PLAYING;
                 break;
             case "end":
-                if (playback==Playback.ENDED || expectedRevision != revision || time <= 0) return rememberCommand(id);
+                if (playback==Playback.ENDED || expectedRevision != revision || time <= 0) return rememberCommand(id,previous,false);
                 // Never loop back to the beginning implicitly. Advance at most
                 // once per matching source/revision if another item exists.
                 if(queue.autoNext()&&queue.next()){
@@ -387,7 +391,89 @@ public final class SharedRoom {
                 throw new IllegalArgumentException("Control desconocido");
         }
         revision++;
-        return rememberCommand(id);
+        return rememberCommand(id,previous,true);
+    }
+
+    private RoomCheckpointStore checkpoint;
+    /** Attach before publishing the server. Never restore sessions, TV assignments or LIVE consent. */
+    public synchronized void attachCheckpoint(RoomCheckpointStore store,boolean recover)throws IOException{
+        if(checkpoint!=null)throw new IllegalStateException("Checkpoint ya conectado");
+        byte[] saved=recover?store.read():null;
+        if(saved!=null)restoreCheckpoint(saved,true);
+        store.write(encodeCheckpoint());
+        checkpoint=store;
+    }
+    private byte[] beforeCommit(){
+        if(checkpoint==null)return null;
+        try{return encodeCheckpoint();}
+        catch(IOException e){throw new IllegalStateException("No se pudo preparar la operación",e);}
+    }
+    private void commit(byte[] previous){
+        if(checkpoint==null)return;
+        try{checkpoint.write(encodeCheckpoint());}
+        catch(IOException|RuntimeException failure){
+            try{restoreCheckpoint(previous,false);}
+            catch(IOException rollback){throw new IllegalStateException("No se pudo restaurar el estado",rollback);}
+            throw new IllegalStateException("No se pudo confirmar la operación",failure);
+        }
+    }
+    private byte[] encodeCheckpoint()throws IOException{
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        try(DataOutputStream out=new DataOutputStream(bytes)){
+            out.writeInt(1);out.writeUTF(token);
+            out.writeUTF(playback.name());out.writeDouble(positionNow());out.writeLong(revision);
+            queue.writeCheckpoint(out);
+            out.writeInt(recentCommands.size());
+            for(Map.Entry<String,Long> entry:recentCommands.entrySet()){
+                out.writeUTF(entry.getKey());out.writeLong(entry.getValue());
+            }
+            out.writeInt(queueReceipts.size());
+            for(Map.Entry<String,java.util.List<String>> entry:queueReceipts.entrySet()){
+                out.writeUTF(entry.getKey());
+                for(String value:entry.getValue()){
+                    out.writeBoolean(value!=null);
+                    if(value!=null)out.writeUTF(value);
+                }
+            }
+        }
+        return bytes.toByteArray();
+    }
+    private void restoreCheckpoint(byte[] payload,boolean restart)throws IOException{
+        try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(payload))){
+            if(in.readInt()!=1||!token.equals(in.readUTF()))throw new IOException("Checkpoint de otra sala");
+            Playback savedMode;
+            try{savedMode=Playback.valueOf(in.readUTF());}
+            catch(IllegalArgumentException invalid){throw new IOException("Reproducción guardada inválida",invalid);}
+            double savedPosition=in.readDouble();long savedRevision=in.readLong();
+            if(!Double.isFinite(savedPosition)||savedPosition<0||savedRevision<0||savedRevision==Long.MAX_VALUE)
+                throw new IOException("Reloj guardado inválido");
+            RoomQueue.Saved savedQueue=RoomQueue.readCheckpoint(in,localFile,remoteUrl);
+            LinkedHashMap<String,Long> controls=new LinkedHashMap<>();
+            int count=in.readInt();
+            if(count<0||count>256)throw new IOException("Recibos inválidos");
+            for(int i=0;i<count;i++){
+                String id=in.readUTF();long version=in.readLong();
+                if(!id.matches("[a-zA-Z0-9_-]{16,64}")||version<0||version>savedRevision||controls.put(id,version)!=null)
+                    throw new IOException("Recibo inválido");
+            }
+            LinkedHashMap<String,java.util.List<String>> receipts=new LinkedHashMap<>();
+            count=in.readInt();
+            if(count<0||count>256)throw new IOException("Recibos de cola inválidos");
+            for(int i=0;i<count;i++){
+                String id=in.readUTF();
+                java.util.List<String> values=new java.util.ArrayList<>();
+                for(int j=0;j<5;j++)values.add(in.readBoolean()?in.readUTF():null);
+                if(!id.matches("[a-zA-Z0-9_-]{16,64}")||receipts.put(id,values)!=null)
+                    throw new IOException("Recibo de cola inválido");
+            }
+            if(in.read()!=-1)throw new IOException("Checkpoint contiene datos adicionales");
+            // All decoding and validation completed before publishing anything.
+            queue.restoreCheckpoint(savedQueue,restart);
+            playback=restart&&savedMode==Playback.PLAYING?Playback.PAUSED:savedMode;
+            anchorTime=savedPosition;anchorNano=System.nanoTime();revision=savedRevision+(restart?1:0);
+            recentCommands.clear();recentCommands.putAll(controls);
+            queueReceipts.clear();queueReceipts.putAll(receipts);
+        }
     }
 
     private static String json(String value){

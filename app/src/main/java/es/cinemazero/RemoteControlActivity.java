@@ -72,6 +72,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     private volatile boolean active=false;
     private int pollCount=0;
     private JSONObject lastState;
+    private long acceptedGeneration,acceptedSequence;
     private TextView headline,stateText,positionText,deviceCount,primaryText,feedback;
     private Button playButton,pauseButton,nextButton,guestPermissionButton;
     private volatile boolean guestPermissionInFlight=false;
@@ -629,7 +630,15 @@ public final class RemoteControlActivity extends FragmentActivity {
         int s=(int)Math.max(0,Math.min(86400,seconds));
         return String.format(java.util.Locale.US,"%02d:%02d:%02d",s/3600,(s/60)%60,s%60);
     }
+    private boolean acceptState(JSONObject state){
+        long generation=state.optLong("stateGeneration",-1),sequence=state.optLong("stateSequence",-1);
+        if(generation<1||sequence<1)return acceptedGeneration==0;
+        if(generation<acceptedGeneration||(generation==acceptedGeneration&&sequence<=acceptedSequence))return false;
+        if(generation!=acceptedGeneration){lastTvLayout="";castEvents.reset();}
+        acceptedGeneration=generation;acceptedSequence=sequence;return true;
+    }
     private void render(JSONObject state){
+        if(!acceptState(state))return;
         lastState=state;
         JSONObject source=state.optJSONObject("source");
         headline.setText(source==null?"Sala activa":source.optString("title","Sala activa"));
@@ -923,11 +932,16 @@ public final class RemoteControlActivity extends FragmentActivity {
                 .setMetadata(meta).build();
             client.load(new MediaLoadRequestData.Builder()
                 .setMediaInfo(info)
-                .setAutoplay(state.optBoolean("playing")&&!state.optBoolean("ended"))
-                .setCurrentTime(milliseconds(state.optDouble("position",0))).build())
+                .setAutoplay(fresh.optBoolean("playing")&&!fresh.optBoolean("ended"))
+                .setCurrentTime(milliseconds(fresh.optDouble("position",0))).build())
                 .setResultCallback(result->{
                     castPending=false;
                     if(!active||!uiReady)return;
+                    JSONObject current=lastState,source=current==null?null:current.optJSONObject("source");
+                    CastSession connected=castSession();
+                    String currentKey=connected==null||source==null?"":connected.getSessionId()+":"+
+                        source.optLong("id",-1)+":"+current.optLong("sourceEpoch",-1);
+                    if(!expected.equals(currentKey)){castRetryAfter=0;return;}
                     if(result.getStatus().isSuccess()){
                         castLoadedKey=expected;castSourceUrl=url;
                         castEvents.reset();
@@ -1035,7 +1049,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                     data.put("commandId",UUID.randomUUID().toString().replace("-",""));
                 }else if("display".equals(route))data.put("id",id);
                 JSONObject result=post("/api/"+route,data);
-                ui.post(()->{if(active&&uiReady){render(result);applyCastControl(operation,result);}});
+                ui.post(()->{if(active&&uiReady){render(result);if(lastState==result)applyCastControl(operation,result);}});
             }catch(Exception e){
                 ui.post(()->{if(active&&uiReady)feedback.setText("Acción no completada: "+e.getMessage());});
             }

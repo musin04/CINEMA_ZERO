@@ -1868,11 +1868,16 @@ body.cinema-social-open #liveSection.live-chat-open #roomSide[data-pane=chat]>#s
 body.cinema-social-open #liveSection.live-chat-open>#roomSide,#liveSection.ip-options-open>#ipLanMenu{grid-area:1/2!important;margin:0!important;height:100%;max-height:none!important;min-height:0!important}
 body.cinema-social-open #liveSection.live-chat-open>#roomSide{background:radial-gradient(ellipse at 100% 0,#492439,transparent 62%),linear-gradient(155deg,#291828,#151019)!important;border:1px solid #835070!important}
 #liveSection.live-chat-open #roomSide .social-quick{order:1}#liveSection.live-chat-open #roomSide .social-compose{order:2}#liveSection.live-chat-open #roomSide #socialStatus{order:3}#liveSection.live-chat-open #roomSide .social-moderation{order:4}
-#liveSection.live-chat-open #roomSide .social-compose button{font-size:11px;min-width:48px}#liveSection.live-chat-open #roomSide .cinema-side-heading strong{font-size:13px;color:#fff4fb}
+#liveSection.live-chat-open #roomSide .social-compose button{font-size:11px;min-width:48px}
+#liveSection.live-chat-open #roomSide .social-compose button::after{content:none}
+#liveSection.live-chat-open #roomSide .social-compose input{width:100%;min-width:0}
+#liveSection.live-chat-open #roomSide .social-feed{scrollbar-width:thin;scrollbar-color:#835070 transparent}#liveSection.live-chat-open #roomSide .cinema-side-heading strong{font-size:13px;color:#fff4fb}
 @media(orientation:portrait),(max-width:480px){#liveSection:is(:fullscreen,.live-expanded):is(.live-chat-open,.ip-options-open):has(#liveFrame:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(110px,.8fr)}body.cinema-social-open #liveSection.live-chat-open>#roomSide,#liveSection.ip-options-open>#ipLanMenu{grid-area:2/1!important}}
 #cinemaSettingsSheet{background:radial-gradient(ellipse at 100% 0,#4c2341,transparent 62%),linear-gradient(155deg,#291929,#151019)!important;border-color:#835070!important;color:#fff4fb!important}
 #cinemaSettingsSheet input[type=range],#cinemaSettingsSheet input[type=checkbox],#stage #seek{accent-color:#f34c9b!important}
 #cinemaSettingsSheet .btn,#cinemaSettingsSheet select{border-color:#9b6586!important;background:linear-gradient(155deg,#4e2c43,#271929)!important;color:#fff4fb!important}
+
+@media(orientation:landscape) and (max-height:450px){.ip-top,.ip-bottom{padding-block:0;gap:2px}.ip-menu header .ip-icon{height:38px!important;min-height:38px!important}.ip-menu .ip-row{gap:4px}.ip-menu .ip-row>span:nth-child(2){font-size:10px}.ip-menu .ip-action{font-size:9px!important}.ip-menu .ip-row select{max-width:47%}}
 </style>
 </head>
 <body>
@@ -2068,7 +2073,7 @@ body.cinema-social-open #liveSection.live-chat-open>#roomSide{background:radial-
   <form id="socialForm" class="social-compose" autocomplete="off">
     <label for="socialText">Mensaje para la sala</label>
     <div><input id="socialText" type="text" maxlength="160" placeholder="Escribe un mensaje…" autocomplete="off">
-      <button id="socialSend" class="btn btn-primary" type="submit" aria-label="Enviar mensaje">➤</button></div>
+      <button id="socialSend" class="btn btn-primary" type="submit" aria-label="Enviar mensaje">Enviar</button></div>
   </form>
   <div class="social-quick" role="group" aria-label="Reacciones para compartir">
     <button id="reactPartyHeart" type="button" class="social-react" aria-label="Me encanta">❤️</button>

@@ -64,6 +64,54 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   }
   guard(shell.left>=-1&&shell.right<=width+1,'card extends beyond viewport');
   checks.push(width+'px '+(playing?'playing':'paused')+(longTitle?' long title':''));
+  if(playing){
+   // Test both the CSS fullscreen fallback and LIVE portrait capture from
+   // the same real document, not a separate approximation of the markup.
+   if(width>=768)iframe.style.height='420px';
+   doc.body.classList.add('theater-open');stage.classList.add('controls-visible');
+   stage.style.setProperty('--cinema-source-aspect','1.777778');
+   const theater=rect(stage),theaterHead=rect(stage.querySelector('.stage-head'));
+   const theaterDock=rect(controls),theaterScreen=rect(e('screen'));
+   const rail=rect(e('controlReveal'));
+   const headerTitle=rect(e('cinemaSourceTitle'));
+   const headerPrivacy=rect(stage.querySelector('.privacy-chip'));
+   const centered=['cinemaCenterBack','cinemaCenterPlay','cinemaCenterForward'].map(e);
+   const secondary=['sound','sync','fitMode','dockPin','dockLock','theaterExit'].map(e);
+   guard(inside(theaterHead,theater),'fullscreen header outside viewport');
+   for(const button of actions){
+    const r=rect(button);
+    guard(shown(button)&&inside(r,theaterHead),'fullscreen header action clipped: '+button.id);
+    guard(!overlap(r,headerTitle)&&!overlap(r,headerPrivacy)&&!overlap(r,rail),'fullscreen action overlaps title or rail: '+button.id);
+   }
+   for(const button of centered)guard(shown(button)&&inside(rect(button),theaterScreen),'fullscreen center action clipped: '+button.id);
+   for(const button of secondary)guard(shown(button)&&inside(rect(button),theaterDock),'fullscreen secondary action clipped: '+button.id);
+   for(const id of ['back','play','pause','forward','cinemaTheaterSettings'])guard(!shown(e(id)),'duplicated fullscreen action '+id);
+   if(width<=620){
+    const media=rect(stage.querySelector('.stage-media')),toolbar=rect(e('cinemaDock'));
+    guard(Math.abs(media.bottom-toolbar.top)<=4,'portrait video and timeline detached');
+   }
+   checks.push(width+'px theater');
+   doc.body.classList.remove('theater-open');stage.classList.remove('controls-visible');
+   stage.classList.add('cz-not-current');e('roomMain').classList.remove('pro-player');
+   e('watchShortcuts').classList.add('cz-not-current');
+   const live=e('liveSection');live.hidden=false;live.classList.remove('cz-not-current');
+   const frame=e('liveFrame');frame.hidden=false;e('liveVideo').hidden=false;e('liveLeave').hidden=false;
+   frame.style.aspectRatio='720/1608';frame.style.setProperty('--live-aspect',String(720/1608));
+   const options=e('liveViewOptions');options.open=false;
+   const box=rect(live),picture=rect(frame);
+   guard(inside(picture,box),'portrait LIVE frame outside card');
+   guard(Math.abs(picture.width/picture.height-720/1608)<.03,'LIVE portrait aspect distorted');
+   guard(picture.height<=Math.min(win.innerHeight*.52,500)+2,'LIVE portrait consumes too much height');
+   for(const id of ['liveJoin','liveFullscreen','liveLeave']){
+    const b=rect(e(id));guard(shown(e(id))&&inside(b,box)&&b.width>=43&&b.height>=43,'invalid LIVE main action '+id);
+   }
+   options.open=true;
+   const expanded=rect(live);
+   const liveActions=['liveLandscape','liveRotate','liveFit','livePip','liveRetry'].map(e);
+   for(const button of liveActions){const b=rect(button);guard(shown(button)&&inside(b,expanded)&&b.width>=43&&b.height>=43,'LIVE options clipped: '+button.id)}
+   for(let i=0;i<liveActions.length;i++)for(let j=i+1;j<liveActions.length;j++)guard(!overlap(rect(liveActions[i]),rect(liveActions[j])),'LIVE controls overlap');
+   checks.push(width+'px live portrait');
+  }
   iframe.remove();
  }
  (async()=>{
@@ -109,9 +157,9 @@ async function main(){
  // Never turn a failed or incomplete layout assertion into a passing test.
  if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
  if(marker&&marker[1].startsWith('PASS ')){
-  assert(/^PASS 20 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  assert(/^PASS 40 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
   console.log(marker[1]);
-  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 20 passing layouts.');
+  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 40 passing layouts.');
   return;
  }
  if(optionalBrowser&&(run.timedOut||run.error||run.signal)){

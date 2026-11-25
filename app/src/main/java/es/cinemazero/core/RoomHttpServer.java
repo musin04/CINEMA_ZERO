@@ -35,8 +35,8 @@ public final class RoomHttpServer implements AutoCloseable {
     private final CastTickets castTickets=new CastTickets();
     private volatile LiveSession liveSession;
     public synchronized void setLiveSession(LiveSession session){
+        if(this.liveSession!=session)room.access.clearLivePeers();
         this.liveSession=session;
-        if(session==null)room.access.clearLivePeers();
     }
     private boolean isHls(){return "hls".equals(room.currentSource().format);}
     private boolean isDash(){return "dash".equals(room.currentSource().format);}
@@ -280,7 +280,12 @@ public final class RoomHttpServer implements AutoCloseable {
                 if(method.equals("GET")||head){
                     Map<String,String> query=parseForm(rawPath.contains("?")?
                         rawPath.substring(rawPath.indexOf('?')+1):"");
+                    if(head&&"poll".equals(query.get("op"))){
+                        respondText(output,405,"Method Not Allowed","La consulta de candidatos requiere GET");return;
+                    }
                     String json;
+                    synchronized(this){
+                    bridge=liveSession;
                     if("poll".equals(query.get("op"))){
                         if(!validLiveId(query.get("id"))){
                             respondText(output,400,"Bad Request","Participante inválido");return;
@@ -292,6 +297,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         }
                         json=bridge==null?"{\"active\":false}":bridge.poll(query.get("id"));
                     }else json=bridge==null?"{\"active\":false,\"audio\":\"off\"}":bridge.statusJson();
+                    }
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         json.getBytes(StandardCharsets.UTF_8),head);
                 }else{
@@ -302,10 +308,13 @@ public final class RoomHttpServer implements AutoCloseable {
                     if(form==null||!validLiveId(form.get("id"))){
                         respondText(output,400,"Bad Request","Señalización inválida");return;
                     }
-                    if(bridge==null&&!"leave".equals(form.get("action"))){
-                        respondText(output,409,"Conflict","El anfitrión no está compartiendo pantalla");return;
-                    }
                     try{
+                        synchronized(this){
+                        // Body reads may block while the host stops/replaces capture.
+                        // Never allocate a receiver in the new generation using an old request.
+                        if(bridge!=liveSession)throw new IllegalStateException("Generación LIVE anterior");
+                        if(bridge==null&&!"leave".equals(form.get("action")))
+                            throw new IllegalStateException("LIVE detenido");
                         String action=form.get("action"),id=form.get("id");
                         if("offer".equals(action)){
                             // Reject malformed SDP BEFORE allocating/recycling a host slot.
@@ -339,6 +348,7 @@ public final class RoomHttpServer implements AutoCloseable {
                                 bridge.offer(id,sdp);
                             }catch(RuntimeException failure){
                                 room.access.removeLivePeer(headers.get("cookie"),id);
+                                try{bridge.leave(id);}catch(RuntimeException ignored){}
                                 throw failure;
                             }
                         }else if("ice".equals(action)){
@@ -355,6 +365,7 @@ public final class RoomHttpServer implements AutoCloseable {
                             room.access.removeLivePeer(headers.get("cookie"),id);
                         }
                         else throw new IllegalArgumentException("Acción inválida");
+                        }
                         respondBytes(output,200,"OK","application/json",
                             "{\"ok\":true}".getBytes(StandardCharsets.UTF_8),false);
                     }catch(SecurityException denied){
@@ -372,6 +383,8 @@ public final class RoomHttpServer implements AutoCloseable {
                 }
                 Map<String,String> form=readFormBody(input,headers,160);
                 String client=form==null?null:form.get("id");
+                SharedRoom.Snapshot result;
+                synchronized(this){
                 if(client==null||!room.isGuest(client)||!room.access.hasParticipant(client)){
                     respondText(output,404,"Not Found","Invitado no conectado o no expulsable");return;
                 }
@@ -379,7 +392,8 @@ public final class RoomHttpServer implements AutoCloseable {
                 java.util.Set<String> peers=room.access.revokeParticipant(client);
                 LiveSession live=liveSession;
                 if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){}}
-                SharedRoom.Snapshot result=room.kickParticipant(client);
+                result=room.kickParticipant(client);
+                }
                 respondBytes(output,200,"OK","application/json; charset=utf-8",
                     result.toJson().getBytes(StandardCharsets.UTF_8),false);
             } else if (path.equals("/api/queue/"+room.token) && method.equals("POST")) {

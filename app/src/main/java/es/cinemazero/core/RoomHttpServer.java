@@ -14,7 +14,10 @@ public final class RoomHttpServer implements AutoCloseable {
     // Up to eight WebSockets and at least four HTTP workers remain available.
     private final ExecutorService pool = new ThreadPoolExecutor(12, 24, 30, TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(40), new ThreadPoolExecutor.AbortPolicy());
+    // Includes queued requests and blocked readers/writers, not only WebSockets.
+    private final Set<Socket> acceptedSockets=ConcurrentHashMap.newKeySet();
     private volatile boolean running;
+    private boolean closed;
     private volatile ServerSocket listening;
     private Thread listener;
     private final byte[] hlsPlayer;
@@ -58,6 +61,7 @@ public final class RoomHttpServer implements AutoCloseable {
     }
 
     public synchronized void start() throws IOException {
+        if (closed) throw new IOException("Room server already closed");
         if (running) return;
         listening = new ServerSocket(requestedPort, 50, InetAddress.getByName("0.0.0.0"));
         running = true;
@@ -65,8 +69,17 @@ public final class RoomHttpServer implements AutoCloseable {
             while (running) {
                 try {
                     Socket socket = listening.accept();
-                    try { pool.execute(() -> handle(socket)); }
-                    catch (RejectedExecutionException busy) { closeQuietly(socket); }
+                    acceptedSockets.add(socket);
+                    // close() may have run between accept and registration.
+                    if(!running){acceptedSockets.remove(socket);closeQuietly(socket);break;}
+                    try {
+                        pool.execute(() -> {
+                            try {handle(socket);}
+                            finally {acceptedSockets.remove(socket);closeQuietly(socket);}
+                        });
+                    } catch (RejectedExecutionException busy) {
+                        acceptedSockets.remove(socket);closeQuietly(socket);
+                    }
                 } catch (IOException e) {
                     if (running) {
                         // A failed/closed listening socket cannot recover by
@@ -998,8 +1011,13 @@ public final class RoomHttpServer implements AutoCloseable {
     }
     private static void closeQuietly(Socket s) { try { s.close(); } catch (IOException ignored) {} }
     @Override public synchronized void close() {
+        if(closed)return;
+        closed=true;
         running = false;
         try { if (listening != null) listening.close(); } catch (IOException ignored) {}
+        // Interrupt alone cannot unblock socket reads or streaming writes.
+        for(Socket socket:acceptedSockets)closeQuietly(socket);
+        acceptedSockets.clear();
         sockets.close();
         castTickets.close();
         pool.shutdownNow();

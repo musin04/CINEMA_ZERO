@@ -54,15 +54,28 @@ function ipRemoteOpen(){
  if(!remoteIsImmersive())return;
  showRemoteChat(false);
  const root=stage;root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;ipRemoteN('Menu').hidden=false;root.classList.add('ip-options-open');ipRemoteN('Settings').setAttribute('aria-expanded','true');
- ipRemoteRefresh();updateVideoLayout();
+ ipRemoteRefresh();updateVideoLayout();ipRemoteN('Close').focus?.({preventScroll:true});
+}
+// Escape dismisses only the top LIVE layer; never tears down the room.
+function ipRemoteEscape(event){
+ if(event.key!=='Escape'||!remoteIsImmersive())return false;
+ const root=stage;
+ if(root.classList.contains('ip-options-open')){ipRemoteClose();updateVideoLayout();}
+ else if(root.classList.contains('chat-immersive')){showRemoteChat(false);}
+ else if(root.classList.contains('ip-clean')){root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;}
+ else return false;
+ event.preventDefault?.();event.stopPropagation?.();
+ ipRemoteN('Settings').focus?.({preventScroll:true});return true;
 }
 function ipRemoteBind(){
  if(!ipRemoteN('Top'))return;
  const root=stage,vid=video;
  for(const event of ['volumechange','play','pause'])vid.addEventListener?.(event,()=>ipRemoteSyncMedia(event));
  const on=(name,fn)=>{const n=ipRemoteN(name);if(n)n.onclick=fn;};
+ root.addEventListener?.('keydown',ipRemoteEscape);
+ element('remotePicture').setAttribute?.('tabindex','-1');
  const resize=()=>{updateVideoLayout();ipRemoteRefresh();};
- const close=()=>{ipRemoteClose();resize();};
+ const close=()=>{ipRemoteClose();resize();ipRemoteN('Settings').focus?.({preventScroll:true});};
  on('Settings',()=>root.classList.contains('ip-options-open')?close():ipRemoteOpen());on('Close',close);
  on('Pause',async()=>{if(!vid.srcObject)return;if(ipRemotePaused){ipRemotePaused=false;try{await vid.play();}catch{ipRemotePaused=true;}}else{ipRemotePaused=true;vid.pause();}ipRemoteAudio(audioCtx);ipRemoteRefresh();});
  on('Mute',async()=>{if(vid.muted||ipRemoteLevel===0){if(ipRemoteLevel===0){ipRemoteLevel=1;vid.volume=1;ipRemoteN('Volume').value='100';ipRemoteN('VolumeValue').textContent='100%';}ipRemoteMuted=false;vid.muted=false;const Ctor=window.AudioContext||window.webkitAudioContext;if(!audioCtx&&Ctor)try{audioCtx=new Ctor({sampleRate:48000});}catch{}if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});if(!ipRemotePaused)try{await vid.play();}catch{}}else{ipRemoteMuted=true;vid.muted=true;}ipRemoteAudio(audioCtx);ipRemoteRefresh();});
@@ -79,7 +92,7 @@ function ipRemoteBind(){
  ipRemoteN('Volume').oninput=()=>{ipRemoteLevel=Math.max(0,Math.min(1,Number(ipRemoteN('Volume').value)/100||0));vid.volume=ipRemoteLevel;ipRemoteN('VolumeValue').textContent=Math.round(ipRemoteLevel*100)+'%';ipRemoteAudio(audioCtx);ipRemoteRefresh();};
  ipRemoteN('Brightness').oninput=()=>{const x=Math.max(40,Math.min(100,Number(ipRemoteN('Brightness').value)||100));vid.style.filter='brightness('+x/100+')';ipRemoteN('BrightnessValue').textContent=x+'%';};
  ipRemoteN('Captions').onchange=()=>{Array.from(vid.textTracks||[]).forEach((track,i)=>track.mode=i===Number(ipRemoteN('Captions').value)?'showing':'disabled');};
- ipRemoteN('Cinema').onchange=()=>{const clean=ipRemoteN('Cinema').checked;close();root.classList.toggle('ip-clean',clean);};
+ ipRemoteN('Cinema').onchange=()=>{const clean=ipRemoteN('Cinema').checked;close();root.classList.toggle('ip-clean',clean);if(clean)element('remotePicture').focus?.({preventScroll:true});};
  const picture=element('remotePicture');if(picture)picture.onclick=ev=>{if(root.classList.contains('ip-clean')&&(!ev?.target?.closest||!ev.target.closest('button,input,select'))){root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;}};
  ipRemoteRefresh();
 }

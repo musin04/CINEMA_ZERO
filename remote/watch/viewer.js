@@ -143,6 +143,7 @@ function remoteChatViewport(){
   width>=481&&width>height?'wide':'tall';
  root.setAttribute?.('data-stream-axis',axis);
  root.setAttribute?.('data-stream-width',String(width));
+ root.setAttribute?.('data-stream-compact',(vv?.height||height)<380?'true':'false');
 }
 window.visualViewport?.addEventListener('resize',remoteChatViewport);
 window.visualViewport?.addEventListener('scroll',remoteChatViewport);

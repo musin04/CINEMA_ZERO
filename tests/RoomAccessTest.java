@@ -146,6 +146,28 @@ public class RoomAccessTest {
         saturated.bindPresence(cleanCookie,"expiringClient01");
         clock.set(10_800_000L);
         eq(!saturated.hasParticipant("expiringClient01"),"expired identity never reported as active");
+        // Revocation capacity must not forgive older expulsions.
+        clock.set(0);
+        RoomAccess quarantine=new RoomAccess(null,null,clock::get);
+        String trusted="cz_session="+quarantine.join(quarantine.pin,"trusted");
+        for(int i=0;i<65;i++){
+            String revokedCookie="cz_session="+quarantine.join(quarantine.pin,"revoked-"+i);
+            String participant="revokedClient_"+i;
+            quarantine.bindPresence(revokedCookie,participant);
+            quarantine.revokeParticipant(participant);
+            eq(!quarantine.authenticated(revokedCookie),"expelled session revoked");
+        }
+        for(String address:new String[]{"revoked-0","revoked-64","new-address"}){
+            denied=false;try{quarantine.join(quarantine.pin,address);}catch(SecurityException expected){denied=true;}
+            eq(denied,"quarantine overflow rejects new session: "+address);
+        }
+        eq(quarantine.authenticated(trusted),"unrelated session remains usable");
+        eq(trusted.equals("cz_session="+quarantine.join(quarantine.pin,"trusted",trusted)),"unrelated refresh remains usable");
+        clock.set(599_999L);
+        denied=false;try{quarantine.join(quarantine.pin,"revoked-64");}catch(SecurityException expected){denied=true;}
+        eq(denied,"overflow quarantine lasts full ten minutes");
+        clock.incrementAndGet();
+        eq(quarantine.join(quarantine.pin,"revoked-64")!=null,"quarantine expires exactly");
         System.out.println("PASS RoomAccessTest: "+checks+" checks");
     }
 }

@@ -2189,6 +2189,11 @@ html[data-stream-axis=wide] #stage.movie-chat-open>#roomSide{grid-area:1/2!impor
  html:not([data-stream-axis]) body.cinema-social-open #liveSection.live-chat-open>#roomSide{grid-area:1/2!important}
 }
 body.cinema-chat-docked #roomSide #socialFeed{scrollbar-gutter:stable}
+html[data-stream-compact=true] body.cinema-chat-docked #roomSide :is(.social-quick,#socialStatus,.social-moderation){display:none!important}
+html[data-stream-compact=true][data-stream-axis=tall] body.cinema-social-open.cinema-chat-docked #roomMain:has(>#roomSide):has(>#liveSection:not(.cz-not-current) #liveFrame:not([hidden])),
+html[data-stream-compact=true][data-stream-axis=tall] body.cinema-social-open.cinema-chat-docked #roomMain:has(>#roomSide):has(>#stage:not(.cz-not-current)),
+html[data-stream-compact=true][data-stream-axis=tall] #liveSection:is(:fullscreen,.live-expanded).live-chat-open:has(#liveFrame:not([hidden])),
+html[data-stream-compact=true][data-stream-axis=tall] body.theater-open #stage.movie-chat-open,html[data-stream-compact=true][data-stream-axis=tall] #stage:fullscreen.movie-chat-open{grid-template-rows:minmax(0,34%) minmax(0,1fr)!important}
 </style>
 </head>
 <body>
@@ -2605,7 +2610,7 @@ function acceptRoomOrder(shared){
  if(!Number.isSafeInteger(g)||!Number.isSafeInteger(q)||g<1||q<1)return acceptedStateGeneration===0;
  if(g<acceptedStateGeneration||(g===acceptedStateGeneration&&q<=acceptedStateSequence))return false;
  if(g>acceptedStateGeneration&&acceptedStateGeneration!==0){
-  lastRevision=-1;socialRevisionSeen=-1;socialEventSeen=0;unreadSocial=0;
+  lastRevision=-1;socialRevisionSeen=-1;socialEventSeen=0;unreadSocial=0;socialChatFingerprint='';
   localEnded=false;localEndRevision=-1;endReportedRevision=-1;
  }
  acceptedStateGeneration=g;acceptedStateSequence=q;return true;
@@ -2726,7 +2731,7 @@ function sampleAdaptiveMedia(){
  mediaPolicy=next;
 }
 let diagOpen=false,frameSample=null;
-let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false,socialPulseTimer=null;
+let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false,socialPulseTimer=null,socialChatFingerprint='';
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
 let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
@@ -2764,6 +2769,11 @@ function renderSocial(shared){
  const chats=events.filter(item=>['chat','join','leave'].includes(item.kind)).slice(-96);
  const feed=el('socialFeed');
  const keepBottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<60||socialRevisionSeen<0;
+ const fingerprint=JSON.stringify(chats.map(item=>[item.id,item.kind,item.name,item.text,item.at]));
+ // Reactions and presence-only revisions must not rebuild the message DOM.
+ if(fingerprint!==socialChatFingerprint){
+ socialChatFingerprint=fingerprint;
+ const previousScroll=feed.scrollTop;
  if(chats.length===0){
   const empty=document.createElement('p');empty.className='social-empty';
   empty.textContent='La conversación empieza cuando alguien escribe.';
@@ -2795,6 +2805,8 @@ function renderSocial(shared){
   });
   feed.replaceChildren(...rows);
   if(keepBottom)feed.scrollTop=feed.scrollHeight;
+  else if(Number.isFinite(previousScroll))feed.scrollTop=previousScroll;
+ }
  }
  if(socialRevisionSeen>=0){
   const incoming=events.filter(item=>item.id>socialEventSeen);
@@ -4791,6 +4803,7 @@ function streamChatViewport(){
   width>=481&&width>height?'wide':'tall';
  root.setAttribute?.('data-stream-axis',axis);
  root.setAttribute?.('data-stream-width',String(width));
+ root.setAttribute?.('data-stream-compact',(vv?.height||height)<380?'true':'false');
 }
 window.visualViewport?.addEventListener('resize',streamChatViewport);
 window.visualViewport?.addEventListener('scroll',streamChatViewport);

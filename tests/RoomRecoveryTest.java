@@ -79,6 +79,26 @@ public final class RoomRecoveryTest {
                     for(java.net.Socket client:clients)client.close();
                 }
             }
+            // A slow set of clients must not put fresh control traffic behind
+            // the executor's old unbounded-in-time FIFO wait.
+            try(RoomHttpServer busy=new RoomHttpServer(restored,0,"<html>OK</html>")){
+                busy.start();
+                java.util.List<java.net.Socket> partial=new java.util.ArrayList<>();
+                try{
+                    for(int i=0;i<12;i++){
+                        java.net.Socket socket=new java.net.Socket("127.0.0.1",busy.port());
+                        partial.add(socket);
+                        socket.getOutputStream().write("GET /room/".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                        socket.getOutputStream().flush();
+                    }
+                    HttpURLConnection probe=(HttpURLConnection)new URL(
+                        "http://127.0.0.1:"+busy.port()+"/room/"+restored.token).openConnection();
+                    try{
+                        probe.setConnectTimeout(2000);probe.setReadTimeout(2500);
+                        check(probe.getResponseCode()==200,"fresh request grows workers instead of waiting behind slow readers");
+                    }finally{probe.disconnect();}
+                }finally{for(java.net.Socket socket:partial)socket.close();}
+            }
             rejects(()->new SharedRoom("X",source,null,"bad",
                 first.access.pin,first.access.ownerSecret),"routing token");
             rejects(()->new SharedRoom("X",source,null,first.token,

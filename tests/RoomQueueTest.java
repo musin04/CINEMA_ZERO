@@ -334,6 +334,17 @@ public final class RoomQueueTest {
             eq(txQueue.queueCommand("next",null,null,0,txNext).revision==txAfterBack&&txQueue.queue.index()==0,
                 "late retry must not redo navigation after a later command");
             eq(txMoved.sourceEpoch==2,"initial transaction advanced exactly one source");
+            long expectedQueue=txQueue.snapshot().queueRevision;
+            String versionedId="queue_versioned_001";
+            SharedRoom.Snapshot committedVersioned=txQueue.queueCommand("next",null,null,0,versionedId,expectedQueue);
+            eq(txQueue.queueCommand("next",null,null,0,versionedId,expectedQueue).revision==committedVersioned.revision,
+                "committed retry recognized before optimistic revision check");
+            try{
+                txQueue.queueCommand("previous",null,null,0,"queue_versioned_002",expectedQueue);
+                throw new AssertionError("stale new transaction accepted");
+            }catch(IllegalStateException expected){checks++;}
+            eq(txQueue.queue.index()==1&&txQueue.snapshot().revision==committedVersioned.revision,
+                "stale transaction cannot overwrite newer queue state");
             System.out.println("PASS RoomQueueTest: "+checks+" checks");
         }finally{Files.deleteIfExists(path);}
     }

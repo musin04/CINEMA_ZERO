@@ -1545,6 +1545,134 @@ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause{
   grid-template-columns:repeat(3,minmax(44px,1fr))!important;gap:6px!important
  }
 }
+
+/* Compact control geometry — seconds sit inside the circular arrow, not on it. */
+#stage #cinemaDock #back,#stage #cinemaDock #forward,
+#stage #cinemaCenterBack,#stage #cinemaCenterForward{
+ position:relative!important;display:grid;place-items:center;
+ font-family:system-ui,sans-serif!important;font-variant-numeric:tabular-nums;
+ font-size:11px!important;line-height:1!important;letter-spacing:-.04em!important;
+ padding:0!important;text-indent:0!important;white-space:nowrap!important
+}
+#stage #cinemaDock #back,#stage #cinemaCenterBack{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%2011A13%2013%200%201%201%205%2021%22%2F%3E%3Cpath%20d%3D%22M7%204v7h7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #forward,#stage #cinemaCenterForward{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20transform%3D%22translate(36%200)%20scale(-1%201)%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%2011A13%2013%200%201%201%205%2021%22%2F%3E%3Cpath%20d%3D%22M7%204v7h7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #back::before,#stage #cinemaDock #forward::before,
+#stage #cinemaCenterBack::before,#stage #cinemaCenterForward::before{
+ content:"";position:absolute!important;inset:50% auto auto 50%!important;
+ width:36px!important;height:36px!important;margin:0!important;
+ transform:translate(-50%,-50%)!important;background:currentColor!important;
+ -webkit-mask:var(--skip-arc) center/contain no-repeat!important;mask:var(--skip-arc) center/contain no-repeat!important;
+ pointer-events:none
+}
+#stage #cinemaCenterBack,#stage #cinemaCenterForward{width:48px;height:48px;font-weight:700}
+#stage #cinemaCenterBack::before,#stage #cinemaCenterForward::before{width:39px!important;height:39px!important}
+#stage #cinemaCenterPlay{font-size:25px;border:1px solid #fff9;background:#171023c9}
+/* Fullscreen header never squeezes text into a narrow column. On short
+   landscape displays, one compact row; on portrait, the title and tools
+   have independent space. */
+body.theater-open #stage .stage-head,#stage:fullscreen .stage-head{
+ grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;
+ gap:8px!important;margin:0!important;box-sizing:border-box!important;
+ padding:10px 52px 14px 12px!important
+}
+body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex:1 1 0!important;min-width:0!important;max-width:100%!important;width:auto!important;flex-wrap:nowrap!important}
+body.theater-open #stage .stage-name,#stage:fullscreen .stage-name{
+ display:block!important;font-size:clamp(15px,3.8vw,20px)!important;
+ white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;line-height:1.2!important
+}
+body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{gap:4px!important;flex:0 0 auto!important}
+body.theater-open #stage .stage-actions .cinema-tool,#stage:fullscreen .stage-actions .cinema-tool{
+ width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+ padding:0!important;background:#20192ed9!important;border-color:#514361!important;border-radius:11px!important
+}
+body.theater-open #stage .stage-actions .cinema-action-label,#stage:fullscreen .stage-actions .cinema-action-label{display:none!important}
+body.theater-open #stage #cinemaPeople,#stage:fullscreen #cinemaPeople{width:44px!important;padding:0!important}
+body.theater-open #stage #cinemaPeople .cinema-action-label,#stage:fullscreen #cinemaPeople .cinema-action-label{
+ display:block!important;font-size:0!important;line-height:1!important
+}
+body.theater-open #stage #cinemaPeopleCount,#stage:fullscreen #cinemaPeopleCount{font-size:10px!important}
+body.theater-open #stage .stage-sub,#stage:fullscreen .stage-sub{gap:5px!important;font-size:10px!important}
+body.theater-open #stage .stage-sub #stageDevices,#stage:fullscreen .stage-sub #stageDevices{display:none!important}
+body.theater-open #stage #controlReveal,#stage:fullscreen #controlReveal{position:absolute!important;top:0;right:0;z-index:10!important;min-width:44px!important;width:44px!important;min-height:44px!important;height:44px!important}
+body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{
+ display:flex!important;justify-content:center!important;flex-wrap:wrap!important;gap:7px!important;overflow:visible!important
+}
+body.theater-open #stage #cinemaDock .controls .btn,#stage:fullscreen #cinemaDock .controls .btn{
+ flex:0 0 44px!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+ border-radius:50%!important;padding:0!important;box-shadow:none!important
+}
+/* The ready native video already has its main transport in the center.
+   No duplicate seek/play controls or second settings gear in the dock. */
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock :is(#back,#play,#pause,#forward,#cinemaTheaterSettings),
+#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock :is(#back,#play,#pause,#forward,#cinemaTheaterSettings){display:none!important}
+@media(max-width:620px) and (orientation:portrait){
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"title" "actions"!important;
+  padding:12px 12px 14px!important;padding-right:52px!important;gap:8px!important
+ }
+ body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:5px!important}
+ body.theater-open #stage .stage-name,#stage:fullscreen .stage-name{flex:none!important;max-width:100%!important;font-size:18px!important}
+ body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{justify-content:flex-start!important}
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{
+  padding:10px 12px 14px!important
+ }
+ body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{gap:4px!important}
+}
+@media(max-width:320px) and (orientation:portrait){
+ body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{gap:5px!important;max-width:260px;margin-inline:auto!important}
+}
+/* LIVE is a separate mode, not a VOD transport. A portrait capture keeps its
+   actual aspect ratio and fits the available height. Rare actions fold away. */
+#liveSection:not(.live-expanded):not(:fullscreen){
+ padding:12px!important;border-radius:18px!important;min-width:0;
+ background:linear-gradient(145deg,#241a34,#171320)!important;border-color:#624681!important
+}
+#liveSection .queue-heading{align-items:flex-start;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+#liveSection .queue-heading>div{min-width:0;flex:1 1 165px}
+#liveSection .people-kicker{display:none}
+#liveSection h2{font-size:clamp(17px,4.7vw,23px)!important;line-height:1.2;margin:0 0 4px;letter-spacing:-.025em}
+#liveSection #liveInfo{font-size:12px;line-height:1.45;margin:0}
+#liveSection #liveState{max-width:100%;font-size:10px;overflow-wrap:anywhere;white-space:normal}
+#liveSection:not(.live-expanded):not(:fullscreen) #liveFrame{
+ width:min(100%,calc(min(52dvh,500px) * var(--live-aspect,1.777778)))!important;
+ max-height:min(52dvh,500px)!important;margin:8px auto 0!important;
+ border:1px solid #443452;border-radius:12px!important
+}
+#liveSection .live-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;margin:10px 0 0!important;min-width:0}
+#liveSection .live-actions .btn{
+ width:100%!important;min-width:0!important;min-height:44px!important;height:auto!important;
+ font-size:12px!important;font-weight:650;line-height:1.25!important;
+ padding:8px 6px!important;white-space:normal!important;overflow-wrap:normal!important;border-radius:11px!important
+}
+#liveSection .live-actions .btn[hidden]{display:none!important}
+#liveSection #liveJoin{background:linear-gradient(145deg,#ce87fb,#8f2dde)!important;color:#fff!important}
+#liveSection #liveLeave{grid-column:1/-1;color:#f0c1d5!important;background:#2e1d30!important;border-color:#70495e!important}
+#liveSection .live-meta{min-width:0;margin-top:8px}
+#liveSection #livePictureInfo{font-size:11px;line-height:1.4;margin:0 0 7px!important;color:#c7bad6}
+#liveSection .live-view-options{border:1px solid #4b3b5f;border-radius:12px;padding:0 10px 0;background:#20182c}
+#liveSection .live-view-options summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;font-size:12px;font-weight:700;color:#eadcf8}
+#liveSection .live-view-options[open]{padding-bottom:10px}
+#liveSection .live-view-options[open] .live-actions{margin-top:0!important}
+#liveSection .live-secondary-actions #liveRetry{grid-column:1/-1}
+#liveSection .live-help{font-size:11px!important;line-height:1.5;margin:8px 0 0!important;color:#c7bad6}
+#liveSection:fullscreen,#liveSection.live-expanded{background:#0b0911!important;gap:5px!important}
+#liveSection:fullscreen .live-primary-actions,#liveSection.live-expanded .live-primary-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+#liveSection:fullscreen #liveLeave,#liveSection.live-expanded #liveLeave{grid-column:auto}
+#liveSection:fullscreen .live-meta,#liveSection.live-expanded .live-meta{margin-top:0;flex:none}
+@media(min-width:700px){
+ #liveSection .live-primary-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #liveSection #liveLeave{grid-column:auto}
+ #liveSection .live-secondary-actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #liveSection .live-secondary-actions #liveRetry{grid-column:auto}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #liveSection:fullscreen .live-meta,#liveSection.live-expanded .live-meta{max-height:35dvh;overflow:auto}
+ #liveSection:fullscreen .live-view-options summary,#liveSection.live-expanded .live-view-options summary{min-height:36px}
+ #liveSection:fullscreen .live-help,#liveSection.live-expanded .live-help{display:block!important}
+}
+
 </style>
 </head>
 <body>
@@ -1595,9 +1723,9 @@ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause{
    <div id="youtubeHolder" class="youtube-holder" hidden><div id="youtubePlayer"></div></div>
    <div id="cinemaReactions" class="cinema-reaction-layer" aria-hidden="true"></div>
    <div id="cinemaCenter" class="cinema-center" role="group" aria-label="Controles centrales">
-    <button id="cinemaCenterBack" type="button" aria-label="Retroceder">↶<small>10</small></button>
+    <button id="cinemaCenterBack" type="button" aria-label="Retroceder 10 segundos">10</button>
     <button id="cinemaCenterPlay" type="button" aria-label="Reproducir">▶</button>
-    <button id="cinemaCenterForward" type="button" aria-label="Avanzar">↷<small>10</small></button>
+    <button id="cinemaCenterForward" type="button" aria-label="Avanzar 10 segundos">10</button>
    </div>
    <output id="cinemaGestureHint" class="cinema-gesture-hint" hidden></output>
    <div class="overlay" id="overlay">
@@ -1681,18 +1809,23 @@ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause{
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
  <span id="liveState" class="queue-connection">Disponible por Wi-Fi</span></div>
  <div id="liveFrame" class="live-frame" hidden><video id="liveVideo" class="live-video" playsinline autoplay controls hidden aria-label="Pantalla compartida en directo"></video></div>
- <div class="live-actions">
+ <div class="live-actions live-primary-actions">
   <button class="btn btn-primary" id="liveJoin" type="button">▶ Ver pantalla en directo</button>
   <button class="btn btn-quiet" id="liveFullscreen" type="button">⛶ Pantalla completa</button>
-   <button class="btn btn-quiet" id="liveLandscape" type="button">↔ Horizontal</button>
-   <button class="btn btn-quiet" id="liveRotate" type="button" aria-pressed="false">↻ Girar 90°</button>
-   <button class="btn btn-quiet" id="liveFit" type="button" aria-pressed="false">▣ Rellenar (recorta)</button>
-   <button class="btn btn-quiet" id="livePip" type="button">▣ Ventana flotante</button>
-   <button class="btn btn-quiet" id="liveRetry" type="button">↻ Reconectar</button>
-   <button class="btn btn-quiet" id="liveLeave" type="button" hidden>Salir del directo</button>
+  <button class="btn btn-quiet" id="liveLeave" type="button" hidden>Salir del directo</button>
  </div>
- <p id="livePictureInfo" class="live-caption" aria-live="polite">Resolución y orientación del directo pendientes…</p>
-  <p class="live-caption">Gira la pantalla del anfitrión: los receptores adaptarán el vídeo. Horizontal intenta bloquear la orientación del receptor; Girar 90° funciona incluso si el navegador no permite hacerlo. WebRTC solo por Wi-Fi; Android oculta contenidos protegidos.</p>
+ <div class="live-meta"><p id="livePictureInfo" class="live-caption" aria-live="polite">Resolución y orientación del directo pendientes…</p>
+  <details id="liveViewOptions" class="live-view-options"><summary>Opciones de imagen y conexión</summary>
+   <div class="live-actions live-secondary-actions">
+    <button class="btn btn-quiet" id="liveLandscape" type="button">↔ Horizontal</button>
+    <button class="btn btn-quiet" id="liveRotate" type="button" aria-pressed="false">↻ Girar 90°</button>
+    <button class="btn btn-quiet" id="liveFit" type="button" aria-pressed="false">▣ Rellenar (recorta)</button>
+    <button class="btn btn-quiet" id="livePip" type="button">▣ Ventana flotante</button>
+    <button class="btn btn-quiet" id="liveRetry" type="button">↻ Reconectar</button>
+   </div>
+   <p class="live-caption live-help">Gira la pantalla del anfitrión: los receptores adaptarán el vídeo. Horizontal intenta bloquear la orientación del receptor; Girar 90° funciona incluso si el navegador no permite hacerlo. WebRTC solo por Wi-Fi; Android oculta contenidos protegidos.</p>
+  </details>
+ </div>
 </section>
 <section id="companionIntro" class="companion-intro" aria-label="Panel de segunda pantalla">
  <div class="companion-icon" aria-hidden="true">▣</div>
@@ -2489,6 +2622,7 @@ function updateLiveLayout(){
   'Esperando fotogramas del directo';
 }
 function liveClearTheater(){
+ el('liveViewOptions').open=false;
  liveSection.classList.remove('live-expanded');
  document.body.classList.remove('live-lockscroll');
 }
@@ -2905,6 +3039,7 @@ function leaveLive(send=true){
  liveClearTheater();
  // A later LIVE session must never inherit the previous crop or rotation.
  liveRotation=0;
+ el('liveViewOptions').open=false;
  liveFrame.classList.remove('manual-rotate');
  liveFrame.classList.remove('cover');
  el('liveRotate').textContent='↻ Girar 90°';
@@ -3745,7 +3880,8 @@ el('jumpStep').onclick=()=>{
  el('back').setAttribute('aria-label','Retroceder '+skipStep+' segundos');
  el('forward').setAttribute('aria-label','Avanzar '+skipStep+' segundos');
  el('back').title='Retroceder '+skipStep+' segundos';el('forward').title='Avanzar '+skipStep+' segundos';
- setTextIfChanged(el('cinemaCenterBack'),'↶ '+skipStep);setTextIfChanged(el('cinemaCenterForward'),'↷ '+skipStep);
+ setTextIfChanged(el('cinemaCenterBack'),String(skipStep));setTextIfChanged(el('cinemaCenterForward'),String(skipStep));
+ el('cinemaCenterBack').setAttribute('aria-label','Retroceder '+skipStep+' segundos');el('cinemaCenterForward').setAttribute('aria-label','Avanzar '+skipStep+' segundos');
  if(focusActive)cinemaScheduleHide();
 };
 el('sync').onclick=()=>poll(true);

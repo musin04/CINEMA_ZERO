@@ -74,7 +74,7 @@ check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  'native quiet theme or press feedback missing');
 check(native.includes('homePrimaryButton=watchTogether')&&
  native.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
- native.includes('headline("El cine, mejor juntos.",30)')&&
+ native.includes('headline("Bienvenido a\\nCinema Pro",30)')&&
  native.includes('headerStatus=text('),
  'premium ONE TAP hero must precede concise live-room status');
 check(native.includes('brand=headline("CINEMA PRO",18)')&&

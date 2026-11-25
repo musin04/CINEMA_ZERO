@@ -67,6 +67,30 @@ public final class CastAdaptiveHttpTest {
                 "GET",null,null,null).code==403,"forged adaptive bearer rejected");
             check(request(base,child.replace("/"+bearer+"/","/forged/"),
                 "OPTIONS",null,null,null).code==403,"forged segment preflight rejected");
+            if("hls".equals(format)){
+                // Generate a genuine URL with the same signer used by the
+                // manifest rewrite, without relying on an Internet origin.
+                java.lang.reflect.Method signer=RoomHttpServer.class
+                    .getDeclaredMethod("webHlsSigner",long.class);
+                signer.setAccessible(true);
+                long epoch=room.queue.epoch();
+                es.cinemazero.core.HlsRelay original=(es.cinemazero.core.HlsRelay)
+                    signer.invoke(server,epoch);
+                URI segment=URI.create("https://media.example.org/video/segment.ts");
+                String oldPath=original.itemPath(segment);
+                String signed=oldPath.substring(oldPath.indexOf("/item/")+6);
+                check(original.parseItem(signed).equals(segment),"current HLS signature round trip");
+                room.queue.add("Next","https://media.example.org/next/master.m3u8");
+                check(room.queue.next(),"advance HLS source");
+                check(request(base,oldPath,"GET",null,owner.cookie,null).code==403,
+                    "stale browser HLS URL rejected before network access");
+                check(room.queue.previous(),"return to initial HLS source");
+                check(request(base,oldPath,"GET",null,owner.cookie,null).code==403,
+                    "returning to an item must not revive old segment signatures");
+                es.cinemazero.core.HlsRelay current=(es.cinemazero.core.HlsRelay)
+                    signer.invoke(server,room.queue.epoch());
+                check(!current.itemPath(segment).equals(oldPath),"new epoch changes browser signature");
+            }
         }
     }
     public static void main(String[] args)throws Exception {

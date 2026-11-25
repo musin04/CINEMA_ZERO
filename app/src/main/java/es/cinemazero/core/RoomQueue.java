@@ -180,7 +180,7 @@ public final class RoomQueue {
         java.util.Set<Long> ids=new java.util.HashSet<>();
         for(int i=0;i<size;i++){
             long id=in.readLong();String title=in.readUTF();boolean local=in.readBoolean();
-            if(id<1||id>=next||!ids.add(id)||!title.equals(cleanTitle(title)))
+            if(id<1||id>=next||!ids.add(id)||title.isEmpty()||title.codePointCount(0,title.length())>72)
                 throw new IOException("Elemento guardado inválido");
             if(local){
                 if(id!=1||originalFile==null)throw new IOException("Archivo guardado inválido");

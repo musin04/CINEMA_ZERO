@@ -138,7 +138,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     private LinearLayout group(LinearLayout parent){
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(17),dp(17),dp(17),dp(19));
-        card.setBackground(linear(0xff211330,0xff120B20,BORDER,23));
+        card.setBackground(linear(0xff271A38,0xff15111E,0xff614481,22));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin=dp(13);parent.addView(card,params);return card;
     }
@@ -238,7 +238,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         android.widget.ImageView poster=new android.widget.ImageView(this);
         poster.setImageResource(R.drawable.cz_pro_room);
         poster.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        poster.setBackground(bg(BG,0,12));
+        poster.setBackground(bg(BG,0xff604581,14));
         poster.setClipToOutline(true);
         poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         room.addView(poster,new LinearLayout.LayoutParams(-1,dp(154)));
@@ -263,17 +263,20 @@ public final class RemoteControlActivity extends FragmentActivity {
         Button minus=button("⏮",false),plus=button("⏭",false);
         minus.setContentDescription("Retroceder quince segundos");
         plus.setContentDescription("Avanzar quince segundos");
-        transport.addView(minus,new LinearLayout.LayoutParams(dp(52),dp(48)));
+        minus.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44C896FF),linear(0xff312541,0xff171420,0xff4E3B61,28),null));
+        plus.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44C896FF),linear(0xff312541,0xff171420,0xff4E3B61,28),null));
+        transport.addView(minus,new LinearLayout.LayoutParams(dp(52),dp(52)));
         FrameLayout center=new FrameLayout(this);
         LinearLayout.LayoutParams centerParams=new LinearLayout.LayoutParams(dp(60),dp(60));
         centerParams.setMargins(dp(14),0,dp(14),0);
         transport.addView(center,centerParams);
         for(Button control:new Button[]{playButton,pauseButton}){
-            control.setBackground(bg(0xff321954,ACCENT,40));
+            control.setBackground(new RippleDrawable(ColorStateList.valueOf(0x66FFFFFF),
+                linear(0xffD38DFC,0xff8427D4,0xffDBA4FF,40),null));
             control.setTextColor(TEXT);
             center.addView(control,new FrameLayout.LayoutParams(-1,-1));
         }
-        transport.addView(plus,new LinearLayout.LayoutParams(dp(52),dp(48)));
+        transport.addView(plus,new LinearLayout.LayoutParams(dp(52),dp(52)));
         add(room,transport,10);
         playButton.setOnClickListener(v->action("control","play",0,""));
         pauseButton.setOnClickListener(v->action("control","pause",0,""));

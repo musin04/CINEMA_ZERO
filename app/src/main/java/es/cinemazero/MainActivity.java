@@ -168,7 +168,7 @@ public final class MainActivity extends Activity {
         final String invite=currentRoomUrl;
         final String token=getSharedPreferences("session",MODE_PRIVATE).getString("token","");
         if(invite==null||!ShareService.isRoomServing(token)){
-            Toast.makeText(this,"La sala no está conectada. Abre CINEMA ZERO y vuelve a iniciar la sala.",
+            CinemaNotice.makeText(this,"La sala no está conectada. Abre CINEMA ZERO y vuelve a iniciar la sala.",
                 Toast.LENGTH_LONG).show();
             return;
         }
@@ -199,7 +199,7 @@ public final class MainActivity extends Activity {
                     verifiedAction.run();
                 else{
                     updateStatus();
-                    Toast.makeText(this,
+                    CinemaNotice.makeText(this,
                         "No se puede abrir la sala desde esta red. Comprueba Wi-Fi, punto de acceso y aislamiento entre dispositivos; vuelve a intentar.",
                         Toast.LENGTH_LONG).show();
                 }
@@ -572,7 +572,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if(!isActiveRoom()){
-            Toast.makeText(this,"Tu sala no está conectada. Vuelve a Salas y crea o recupera la sala.",
+            CinemaNotice.makeText(this,"Tu sala no está conectada. Vuelve a Salas y crea o recupera la sala.",
                 Toast.LENGTH_LONG).show();
             showSession(2);
             return;
@@ -587,7 +587,7 @@ public final class MainActivity extends Activity {
                 .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
         }catch(RuntimeException launchFailure){
             android.util.Log.e("CinemaOwner","Native owner remote could not start",launchFailure);
-            Toast.makeText(this,"No se pudo abrir el mando. Tu sala sigue en Salas.",
+            CinemaNotice.makeText(this,"No se pudo abrir el mando. Tu sala sigue en Salas.",
                 Toast.LENGTH_LONG).show();
         }
     }
@@ -596,7 +596,7 @@ public final class MainActivity extends Activity {
     }
     private void shareTabletLink(){
         if(currentRoomUrl==null){
-            Toast.makeText(this,"Inicia la sala antes de invitar una tablet",Toast.LENGTH_LONG).show();
+            CinemaNotice.makeText(this,"Inicia la sala antes de invitar una tablet",Toast.LENGTH_LONG).show();
             showSession(0);return;
         }
         // Guest PIN only. Never include the owner's remote-control secret.
@@ -609,14 +609,14 @@ public final class MainActivity extends Activity {
     }
     private void openSalaViva(){
         if(ownerRoomUrl==null){
-            Toast.makeText(this,"Crea una sala privada para activar Sala Viva",Toast.LENGTH_SHORT).show();
+            CinemaNotice.makeText(this,"Crea una sala privada para activar Sala Viva",Toast.LENGTH_SHORT).show();
             showSession(0);return;
         }
         withReachableRoom(()->{
             try{
                 startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
             }catch(RuntimeException browserUnavailable){
-                Toast.makeText(this,"No se puede abrir Sala Viva en un navegador de este dispositivo.",
+                CinemaNotice.makeText(this,"No se puede abrir Sala Viva en un navegador de este dispositivo.",
                     Toast.LENGTH_LONG).show();
             }
         });
@@ -628,7 +628,7 @@ public final class MainActivity extends Activity {
      */
     private void startGuidedScreenShare(){
         if(importing||converting){
-            Toast.makeText(this,"Se está preparando un vídeo. Termina o cancela la importación primero.",
+            CinemaNotice.makeText(this,"Se está preparando un vídeo. Termina o cancela la importación primero.",
                 Toast.LENGTH_LONG).show();
             return;
         }
@@ -637,7 +637,7 @@ public final class MainActivity extends Activity {
         if("EMITIENDO".equals(status)&&isActiveRoom()){
             if(alreadyLive){
                 showTab(2);
-                Toast.makeText(this,"Ya compartes tu pantalla. Envía la invitación desde Salas.",
+                CinemaNotice.makeText(this,"Ya compartes tu pantalla. Envía la invitación desde Salas.",
                     Toast.LENGTH_LONG).show();
                 return;
             }
@@ -648,7 +648,7 @@ public final class MainActivity extends Activity {
             guidedLivePending=true;
             guidedLiveDeadline=SystemClock.elapsedRealtime()+60000L;
             showSession(2);
-            Toast.makeText(this,"Terminando de preparar tu sala antes de pedir permiso de pantalla…",
+            CinemaNotice.makeText(this,"Terminando de preparar tu sala antes de pedir permiso de pantalla…",
                 Toast.LENGTH_LONG).show();
             return;
         }
@@ -660,7 +660,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Abrir ajustes de Wi-Fi",(d,w)->{
                     try{startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));}
                     catch(Exception unavailable){
-                        Toast.makeText(this,"Abre Wi-Fi desde los ajustes de Android.",Toast.LENGTH_LONG).show();
+                        CinemaNotice.makeText(this,"Abre Wi-Fi desde los ajustes de Android.",Toast.LENGTH_LONG).show();
                     }
                 }).show();
             return;
@@ -685,7 +685,7 @@ public final class MainActivity extends Activity {
                     showSession(2);
                 }catch(RuntimeException failed){
                     guidedLivePending=false;guidedLiveDeadline=0L;
-                    Toast.makeText(this,"No se pudo preparar la sala: "+failed.getMessage(),
+                    CinemaNotice.makeText(this,"No se pudo preparar la sala: "+failed.getMessage(),
                         Toast.LENGTH_LONG).show();
                 }
             }).show();
@@ -698,7 +698,7 @@ public final class MainActivity extends Activity {
         selectedLiveMic=false;
         selectedLiveInternal=false;
         showTab(2);
-        Toast.makeText(this,"Acepta Compartir pantalla en el aviso de Android. Después abre lo que quieres mostrar.",
+        CinemaNotice.makeText(this,"Acepta Compartir pantalla en el aviso de Android. Después abre lo que quieres mostrar.",
             Toast.LENGTH_LONG).show();
         requestProjection();
     }
@@ -706,7 +706,7 @@ public final class MainActivity extends Activity {
     /** Main path: select a source, validate it and open the room automatically. */
     private void startOneTap(){
         if(importing||converting){
-            Toast.makeText(this,"Termina la preparación actual antes de empezar otra.",Toast.LENGTH_SHORT).show();
+            CinemaNotice.makeText(this,"Termina la preparación actual antes de empezar otra.",Toast.LENGTH_SHORT).show();
             return;
         }
         boolean running=isActiveRoom();
@@ -733,7 +733,7 @@ public final class MainActivity extends Activity {
                     catch(RuntimeException unavailable){
                         oneTapPending=false;
                         oneTapAutoDiscovery=false;
-                        Toast.makeText(this,"No se pudo abrir el selector de vídeos",Toast.LENGTH_LONG).show();
+                        CinemaNotice.makeText(this,"No se pudo abrir el selector de vídeos",Toast.LENGTH_LONG).show();
                     }
                 }else if(which==1)showOneTapLink();
                 else{
@@ -762,7 +762,7 @@ public final class MainActivity extends Activity {
                         FormatSupport.detect(raw)!=FormatSupport.Kind.UNKNOWN;
                 }catch(IllegalArgumentException invalid){}
                 if(!valid){
-                    Toast.makeText(this,"Se necesita un enlace HTTPS compatible",Toast.LENGTH_LONG).show();
+                    CinemaNotice.makeText(this,"Se necesita un enlace HTTPS compatible",Toast.LENGTH_LONG).show();
                     showSession(0);showSourcePicker(1);
                     urlInput.setText(raw);
                     return;
@@ -777,7 +777,7 @@ public final class MainActivity extends Activity {
     /** Visible quick-source cards use the same real import/URL/demo workflows. */
     private void quickSource(int mode){
         if(importing||converting){
-            Toast.makeText(this,"La preparación del vídeo aún está en marcha",Toast.LENGTH_SHORT).show();
+            CinemaNotice.makeText(this,"La preparación del vídeo aún está en marcha",Toast.LENGTH_SHORT).show();
             return;
         }
         boolean activeRoom=isActiveRoom();
@@ -795,7 +795,7 @@ public final class MainActivity extends Activity {
             try{chooseVideo();}
             catch(RuntimeException unavailable){
                 oneTapPending=false;
-                Toast.makeText(this,"No se puede abrir el selector de archivos",Toast.LENGTH_LONG).show();
+                CinemaNotice.makeText(this,"No se puede abrir el selector de archivos",Toast.LENGTH_LONG).show();
             }
         }else if(mode==1)showOneTapLink();
         else{oneTapPending=true;loadDemo();}
@@ -1203,7 +1203,7 @@ public final class MainActivity extends Activity {
         tvDiscoveryButton.setOnClickListener(v->{
             String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
             if(!isActiveRoom()){
-                Toast.makeText(this,"Primero inicia tu sala.",Toast.LENGTH_LONG).show();return;
+                CinemaNotice.makeText(this,"Primero inicia tu sala.",Toast.LENGTH_LONG).show();return;
             }
             long expires=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
             boolean enable=expires<=System.currentTimeMillis();
@@ -1211,7 +1211,7 @@ public final class MainActivity extends Activity {
                 .setAction(ShareService.ACTION_TV_DISCOVERY)
                 .putExtra(ShareService.EXTRA_TV_VISIBLE,enable);
             startService(action);
-            Toast.makeText(this,enable?
+            CinemaNotice.makeText(this,enable?
                 "Tu sala será visible en esta Wi-Fi durante cinco minutos. El PIN sigue siendo necesario.":
                 "Anuncio de TV desactivado.",Toast.LENGTH_LONG).show();
         });
@@ -1287,7 +1287,7 @@ public final class MainActivity extends Activity {
             if(currentRoomUrl!=null){
                 ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
                     .setPrimaryClip(ClipData.newPlainText("Sala CINEMA ZERO",currentRoomUrl));
-                Toast.makeText(this,"Enlace copiado",Toast.LENGTH_SHORT).show();
+                CinemaNotice.makeText(this,"Enlace copiado",Toast.LENGTH_SHORT).show();
             }
         });
         Button share=button("↗  Compartir invitación");
@@ -1326,7 +1326,7 @@ public final class MainActivity extends Activity {
         live.addView(qrDrawer,qrIndex+1,new LinearLayout.LayoutParams(-1,-2));
         qrDisclosure.setOnClickListener(v->{
             if(currentRoomUrl==null){
-                Toast.makeText(this,"Inicia tu sala para mostrar el QR",Toast.LENGTH_SHORT).show();return;
+                CinemaNotice.makeText(this,"Inicia tu sala para mostrar el QR",Toast.LENGTH_SHORT).show();return;
             }
             boolean expanded=qrDrawer.getVisibility()!=View.VISIBLE;
             qrDrawer.setVisibility(expanded?View.VISIBLE:View.GONE);
@@ -1349,7 +1349,7 @@ public final class MainActivity extends Activity {
         addButton(cast,stopLiveButton,false);
         stopLiveButton.setOnClickListener(v->{
             if(!getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false)){
-                Toast.makeText(this,"No hay pantalla compartida. La sala sigue disponible.",Toast.LENGTH_SHORT).show();
+                CinemaNotice.makeText(this,"No hay pantalla compartida. La sala sigue disponible.",Toast.LENGTH_SHORT).show();
                 return;
             }
             liveStateCard.setText("◌ Deteniendo solo la pantalla… Sala e invitados conservados.");
@@ -1418,7 +1418,7 @@ public final class MainActivity extends Activity {
         remoteStart.setOnClickListener(v->{
             boolean activeLive=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
             if(!activeLive){
-                Toast.makeText(this,"Inicia primero LIVE SHARE con consentimiento Android",Toast.LENGTH_LONG).show();
+                CinemaNotice.makeText(this,"Inicia primero LIVE SHARE con consentimiento Android",Toast.LENGTH_LONG).show();
                 return;
             }
             String origin=remoteOriginInput.getText().toString().trim();
@@ -1448,7 +1448,7 @@ public final class MainActivity extends Activity {
             if(url.isEmpty())return;
             ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
                 .setPrimaryClip(ClipData.newPlainText("CINEMA ZERO remoto",url));
-            Toast.makeText(this,"Enlace remoto privado copiado (incluye PIN)",Toast.LENGTH_SHORT).show();
+            CinemaNotice.makeText(this,"Enlace remoto privado copiado (incluye PIN)",Toast.LENGTH_SHORT).show();
         });
         remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,CZ_MUTED));
         gap(body,10);
@@ -1460,13 +1460,13 @@ public final class MainActivity extends Activity {
         addButton(compatibilityPanel,diagnostic,true);
         diagnostic.setOnClickListener(v->{
             if(ownerRoomUrl==null){
-                Toast.makeText(this,"Inicia una sala para consultar su calidad",Toast.LENGTH_SHORT).show();
+                CinemaNotice.makeText(this,"Inicia una sala para consultar su calidad",Toast.LENGTH_SHORT).show();
                 showSession(0);return;
             }
             withReachableRoom(()->{
                 try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=info")));}
                 catch(RuntimeException browserUnavailable){
-                    Toast.makeText(this,"No se puede abrir el diagnóstico web",Toast.LENGTH_LONG).show();
+                    CinemaNotice.makeText(this,"No se puede abrir el diagnóstico web",Toast.LENGTH_LONG).show();
                 }
             });
         });
@@ -1488,7 +1488,7 @@ public final class MainActivity extends Activity {
                 if(clipboard!=null){
                     clipboard.setPrimaryClip(ClipData.newPlainText(
                         "CINEMA ZERO diagnóstico del cierre",previousCrash));
-                    Toast.makeText(this,"Diagnóstico copiado · puedes compartirlo con soporte",
+                    CinemaNotice.makeText(this,"Diagnóstico copiado · puedes compartirlo con soporte",
                         Toast.LENGTH_LONG).show();
                 }
             });
@@ -1651,7 +1651,7 @@ public final class MainActivity extends Activity {
         openOwnerPlayback.setContentDescription("Abrir el mando del anfitrión para reproducir o pausar la sala");
         openOwnerPlayback.setOnClickListener(v->{
             if(!isActiveRoom()||ownerRoomUrl==null){
-                Toast.makeText(this,"La sala aún no está preparada para reproducir.",
+                CinemaNotice.makeText(this,"La sala aún no está preparada para reproducir.",
                     Toast.LENGTH_LONG).show();
                 return;
             }
@@ -1858,14 +1858,14 @@ public final class MainActivity extends Activity {
     }
     /** Host-only Media3 preview; it never claims the guest browser can decode MKV/TS/DASH. */
     private void openNativePreview() {
-        if (importing) { Toast.makeText(this,"Termina la importación primero",Toast.LENGTH_SHORT).show(); return; }
+        if (importing) { CinemaNotice.makeText(this,"Termina la importación primero",Toast.LENGTH_SHORT).show(); return; }
         String raw=urlInput.getText().toString().trim();
         String source;
         String description;
         if (!raw.isEmpty()) {
             try{
                 if(es.cinemazero.core.YouTubeSource.parseVideoId(raw)!=null){
-                    Toast.makeText(this,"YouTube usa su reproductor oficial en la sala",Toast.LENGTH_LONG).show();
+                    CinemaNotice.makeText(this,"YouTube usa su reproductor oficial en la sala",Toast.LENGTH_LONG).show();
                     return;
                 }
             }catch(IllegalArgumentException bad){
@@ -1915,7 +1915,7 @@ public final class MainActivity extends Activity {
                 }
             }else {
                 statusText.setText("Pantalla no compartida. Si quieres volver a intentarlo, pulsa Compartir mi pantalla.");
-                Toast.makeText(this,"Puedes seguir usando la sala. No se activó la captura.",Toast.LENGTH_LONG).show();
+                CinemaNotice.makeText(this,"Puedes seguir usando la sala. No se activó la captura.",Toast.LENGTH_LONG).show();
             }
             return;
         }
@@ -2067,7 +2067,7 @@ public final class MainActivity extends Activity {
     private void startLiveShare(){
         String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
         if(!isActiveRoom()){
-            Toast.makeText(this,"La sala no está disponible. Espera la recuperación o crea una nueva.",Toast.LENGTH_LONG).show();
+            CinemaNotice.makeText(this,"La sala no está disponible. Espera la recuperación o crea una nueva.",Toast.LENGTH_LONG).show();
             return;
         }
         LinearLayout choices=new LinearLayout(this);
@@ -2138,7 +2138,7 @@ public final class MainActivity extends Activity {
     }
     private void requestProjection(){
         if(projectionRequestPending){
-            Toast.makeText(this,"Ya hay una solicitud de pantalla pendiente.",Toast.LENGTH_SHORT).show();
+            CinemaNotice.makeText(this,"Ya hay una solicitud de pantalla pendiente.",Toast.LENGTH_SHORT).show();
             return;
         }
         try{
@@ -2165,7 +2165,7 @@ public final class MainActivity extends Activity {
         if(requestCode==REQUEST_MICROPHONE){
             if(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED){
                 selectedLiveMic=false;selectedLiveInternal=false;
-                Toast.makeText(this,"Permiso de audio denegado: LIVE continuará solo con vídeo",Toast.LENGTH_LONG).show();
+                CinemaNotice.makeText(this,"Permiso de audio denegado: LIVE continuará solo con vídeo",Toast.LENGTH_LONG).show();
             }
             requestProjection();
         }
@@ -2226,7 +2226,7 @@ public final class MainActivity extends Activity {
 
     private void convertLocalVideo(boolean startAfter){
         if(importing||converting){
-            Toast.makeText(this,"Ya hay una importación o conversión en curso",Toast.LENGTH_SHORT).show();
+            CinemaNotice.makeText(this,"Ya hay una importación o conversión en curso",Toast.LENGTH_SHORT).show();
             return;
         }
         if(localPath==null||!new File(localPath).isFile()){
@@ -2297,7 +2297,7 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Más tarde",null).show();
             return;
         }
-        if(importing||converting) { Toast.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
+        if(importing||converting) { CinemaNotice.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
         if(sourcePickerMode==0&&localPath!=null&&!shareOriginalOnce){
             FormatSupport.Kind kind=FormatSupport.detect(localPath);
             if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS||
@@ -2325,11 +2325,11 @@ public final class MainActivity extends Activity {
                 return;
             }
             if(!FormatSupport.browserGuestCandidate(kindDetected))
-                Toast.makeText(this,"Esta fuente requiere un receptor Media3 compatible. La web indicará su limitación.",Toast.LENGTH_LONG).show();
+                CinemaNotice.makeText(this,"Esta fuente requiere un receptor Media3 compatible. La web indicará su limitación.",Toast.LENGTH_LONG).show();
             kind = "url"; path = raw;
             title = youtubeId == null ? "Vídeo compartido" : "YouTube · Ver juntos";
             if (youtubeId != null) {
-                Toast.makeText(this,
+                CinemaNotice.makeText(this,
                   "YouTube requiere Internet compartido para cada invitado",
                   Toast.LENGTH_LONG).show();
             }
@@ -2340,7 +2340,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             if(!FormatSupport.browserGuestCandidate(localKind))
-                Toast.makeText(this,"Los receptores Android Media3 pueden abrir este archivo; algunos navegadores no. Comprueba los códecs.",Toast.LENGTH_LONG).show();
+                CinemaNotice.makeText(this,"Los receptores Android Media3 pueden abrir este archivo; algunos navegadores no. Comprueba los códecs.",Toast.LENGTH_LONG).show();
             kind = "file"; path = localPath; title = localTitle;
         } else {
             statusText.setText("Elige un archivo o añade un enlace antes de iniciar.");
@@ -2405,7 +2405,7 @@ public final class MainActivity extends Activity {
                      (guidedLiveDeadline>0&&SystemClock.elapsedRealtime()>guidedLiveDeadline)){
                 guidedLivePending=false;
                 guidedLiveDeadline=0L;
-                Toast.makeText(this,"No se pudo preparar el directo. Revisa Wi-Fi y vuelve a pulsar Compartir mi pantalla.",
+                CinemaNotice.makeText(this,"No se pudo preparar el directo. Revisa Wi-Fi y vuelve a pulsar Compartir mi pantalla.",
                     Toast.LENGTH_LONG).show();
             }
         }
@@ -2522,7 +2522,7 @@ public final class MainActivity extends Activity {
                 else startService(recover);
             }catch(RuntimeException denied){
                 android.util.Log.w("CinemaLive","Android blocked room recovery",denied);
-                Toast.makeText(this,"Android no permitió recuperar la sala. Vuelve a abrirla desde Salas.",
+                CinemaNotice.makeText(this,"Android no permitió recuperar la sala. Vuelve a abrirla desde Salas.",
                     Toast.LENGTH_LONG).show();
             }
         }

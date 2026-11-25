@@ -32,6 +32,8 @@ async function run(prefix,markup,source,isLan){
  "el('"+prefix+"Brightness').value='70';el('"+prefix+"Brightness').oninput();check(vid.style.filter==='brightness(0.7)','brightness');el('"+prefix+"Settings').onclick();el('"+prefix+"Cinema').checked=true;el('"+prefix+"Cinema').onchange();check(root.classList.contains('ip-clean'),'cinema');",
  (isLan?"liveFrame":"element('remotePicture')")+".onclick({target:{closest(){return null}}});check(!root.classList.contains('ip-clean'),'restore controls');await el('"+prefix+"Share').onclick();",
  "el('"+prefix+"Settings').onclick();el('"+prefix+"MenuChat').onclick();check(!root.classList.contains('ip-options-open'),'chat closes menu');check(root.classList.contains('"+(isLan?'live-chat-open':'chat-immersive')+"'),'chat opens');"
+,
+ "const esc={key:'Escape',preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true}};check("+prefix+"Escape(esc),'escape closes chat');check(!root.classList.contains('"+(isLan?'live-chat-open':'chat-immersive')+"'),'chat dismissed');check(esc.prevented&&esc.stopped,'escape consumed');el('"+prefix+"Settings').onclick();check("+prefix+"Escape(esc)&&!root.classList.contains('ip-options-open'),'escape closes options');el('"+prefix+"Settings').onclick();el('"+prefix+"Cinema').checked=true;el('"+prefix+"Cinema').onchange();check("+prefix+"Escape(esc)&&!root.classList.contains('ip-clean'),'escape restores cinema controls');check(!"+prefix+"Escape(esc),'escape with no layer leaves browser behavior');"
  ].join('\n');
  await vm.runInContext(scaffold+'\n'+source.slice(start,end)+'\n(async()=>{'+body+'})()',context,{timeout:3000});
  check(shared.endsWith('#pin=123456')&&!shared.includes('private'),'safe guest link '+prefix);

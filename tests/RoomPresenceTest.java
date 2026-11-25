@@ -20,6 +20,13 @@ public final class RoomPresenceTest {
             eq(first.contains("\"kind\":\"join\""),"first guest produces an arrival");
             eq(first.contains("\"name\":\"Sara\""),"arrival identifies chosen name");
             long revision=room.social.snapshot().revision;
+            SharedRoom.Snapshot cached=room.snapshot();
+            room.heartbeat(guest,"loading","Sara",false,"device=browser");
+            eq(room.snapshot().participantsJson==cached.participantsJson,
+                "unchanged heartbeat reuses visible presence JSON");
+            SharedRoom.Snapshot ready=room.heartbeat(guest,"ready","Sara",false,"device=browser");
+            eq(ready.ready==1&&ready.playingClients==0&&ready.participantsJson!=cached.participantsJson,
+                "changed state invalidates cached presence and counts");
             room.heartbeat(guest,"ready","Sara",false,"device=browser");
             room.heartbeat(guest,"playing","Sara",false,"device=browser");
             eq(room.social.snapshot().revision==revision,
@@ -28,6 +35,8 @@ public final class RoomPresenceTest {
             eq(room.social.snapshot().revision==revision,
                "the owner remote is not presented as a new spectator");
             room.kickParticipant(guest);
+            eq(!room.snapshot().participantsJson.contains(guest)&&room.snapshot().connected==1,
+                "kick invalidates participant cache");
             eq(room.social.snapshot().json.contains("\"kind\":\"leave\""),
                "disconnected guest is reported");
             long afterLeave=room.social.snapshot().revision;

@@ -31,31 +31,31 @@ function validateContracts(manifest,ci,manual,exists){
  const physical=['android-device-matrix','two-hour-playback','network-reconnection','energy-cpu-memory-baseline','usability','signed-upgrade','chromecast-real'];
  if(!Array.isArray(manifest.physicalEvidence)||[...manifest.physicalEvidence].sort().join(',')!==physical.sort().join(','))
   throw Error('Physical evidence inventory invalid');
- const extract=(source,kind)=>kind==='java'?[...source.matchAll(/^\s+java -ea -cp \.test-classes (\w+)$/gm)].map(m=>m[1]):
-  [...source.matchAll(/(?:run: |^\s+)node (tests\/[^\s]+\.cjs|remote\/test\/[^\s]+\.mjs)(?: --if-available)?$/gm)].map(m=>m[1]);
+ // One runner, one manifest. Workflows must not maintain shadow inventories.
  for(const [label,source] of [['GitHub',ci],['Codemagic',manual]]){
-  for(const kind of ['java','js']){
-   const expected=entries.filter(e=>e.kind===kind).map(e=>e.name).sort();
-   const observed=extract(source,kind).sort();
-   if(JSON.stringify(expected)!==JSON.stringify(observed))throw Error(label+' '+kind+' contracts drift: '+JSON.stringify({expected,observed}));
-  }
+  if((source.match(/node quality\/verify\.cjs --candidate\b/g)||[]).length!==1)
+   throw Error(label+' must invoke the shared candidate gate exactly once');
+  if(/\bjava -ea -cp \.test-classes\b|\bnode (?:tests\/|remote\/test\/)/.test(source))
+   throw Error(label+' duplicates the contract inventory');
  }
  return entries;
 }
 function selfTest(manifest,ci,manual,exists){
  const copy=()=>JSON.parse(JSON.stringify(manifest));
  const tests=[];
- tests.push(['removed CI test',copy(),ci.replace(/^\s+java -ea -cp \.test-classes RoomQueueTest$/m,''),manual,exists]);
+ const gate='node quality/verify.cjs --candidate';
+ tests.push(['removed CI gate',copy(),ci.replace(gate,''),manual,exists]);
  tests.push(['removed source',copy(),ci,manual,p=>p!=='tests/RoomQueueTest.java'&&exists(p)]);
  const duplicate=copy();duplicate.groups[0].java.push(duplicate.groups[0].java[0]);
  tests.push(['duplicate contract',duplicate,ci,manual,exists]);
  const group=copy();group.groups.pop();tests.push(['removed category',group,ci,manual,exists]);
- tests.push(['manual drift',copy(),ci,manual.replace(/^\s+node tests\/room-convergence\.test\.cjs$/m,''),exists]);
+ tests.push(['manual drift',copy(),ci,manual.replace(gate,''),exists]);
  const both=copy();for(const g of both.groups)g.java=g.java.filter(n=>n!=='RoomQueueTest');
- const remove=s=>s.replace(/^\s+java -ea -cp \.test-classes RoomQueueTest$/m,'');
- tests.push(['coordinated essential removal',both,remove(ci),remove(manual),exists]);
+ tests.push(['essential removal',both,ci,manual,exists]);
  const physical=copy();physical.physicalEvidence[0]='unrelated';
  tests.push(['physical evidence substitution',physical,ci,manual,exists]);
+ tests.push(['duplicate execution',copy(),ci+'\n'+gate,manual,exists]);
+ tests.push(['shadow inventory',copy(),ci+'\njava -ea -cp .test-classes RoomQueueTest',manual,exists]);
  for(const [label,...args] of tests){
   let rejected=false;try{validateContracts(...args)}catch(e){rejected=true}
   if(!rejected)throw Error('Quality verifier missed mutation: '+label);
@@ -88,11 +88,6 @@ function run(){
  const passed=[];
  try{
   command('javac',['-encoding','UTF-8','-d',classes,...sources('app/src/main/java/es/cinemazero/core'),...sources('tests')]);
-  // Differential test expects .test-classes; use a fresh directory and preserve no stale classes.
-  const defaultClasses=path.join(root,'.test-classes');
-  fs.rmSync(defaultClasses,{recursive:true,force:true});
-  fs.cpSync(classes,defaultClasses,{recursive:true});
-  try{
    const markup=read('app/src/main/assets/watch.html');
    const scripts=[...markup.matchAll(/<script>([\s\S]*?)<\/script>/g)];
    if(scripts.length!==1)throw Error('Expected exactly one inline script');
@@ -103,7 +98,6 @@ function run(){
     else command('node',entry.name==='tests/room-differential.test.cjs'?[entry.name,classes]:[entry.name]);
     passed.push(entry);
    }
-  }finally{fs.rmSync(defaultClasses,{recursive:true,force:true});}
   const report={schema:1,commit:sha.stdout.trim(),mode,contractDigest:crypto.createHash('sha256').update(raw).digest('hex'),
    automated:'passed',passed,physicalEvidence:manifest.physicalEvidence.map(id=>({id,status:'not_verified'})),
    productionCertified:false};

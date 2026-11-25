@@ -526,12 +526,16 @@ public final class RoomHttpServer implements AutoCloseable {
                     synchronized(room){
                         if(!room.access.authenticated(headers.get("cookie")))
                             throw new SecurityException("Sesión expirada");
-                        result=room.queueCommand(q.get("action"),q.get("url"),q.get("title"),id,q.get("commandId"));
+                        long expected=q.containsKey("queueRevision")?Long.parseLong(q.get("queueRevision")):-1;
+                        if(q.containsKey("queueRevision")&&expected<0)throw new IllegalArgumentException("Revisión inválida");
+                        result=room.queueCommand(q.get("action"),q.get("url"),q.get("title"),id,q.get("commandId"),expected);
                     }
                     respondBytes(output,200,"OK","application/json; charset=utf-8",
                         result.toJson().getBytes(StandardCharsets.UTF_8),false);
                 }catch(SecurityException denied){
                     respondText(output,401,"Unauthorized","Sesión expirada");
+                }catch(IllegalStateException conflict){
+                    respondText(output,409,"Conflict","La cola cambió; vuelve a intentarlo");
                 }catch(IllegalArgumentException invalid){
                     respondText(output,400,"Bad Request","Elemento de la cola inválido: "+invalid.getMessage());
                 }

@@ -82,6 +82,7 @@ assert.match(http,/A failed\/closed listening socket cannot recover/);
 assert.match(http,/running=false;[\s\S]*?listening\.close\(\)/);
 
 // Ensure this test is executed by CI whenever GitHub provisions a runner.
-assert.match(ci,/node tests\/forensic-lifecycle-contract\.test\.cjs/);
+assert.match(ci,/node quality\/verify\.cjs --candidate/);
+assert.ok(read('quality/contracts.json').includes('tests/forensic-lifecycle-contract.test.cjs'));
 assert.match(read('app\/build.gradle'),/versionName '3\.2\.11'/);
 console.log('PASS forensic lifecycle: native teardown, stale WebRTC callbacks, worker races, verified owner loopback, HTTP listener');

@@ -253,12 +253,14 @@ public final class RoomHttpServer implements AutoCloseable {
             if (path.equals("/room/" + room.token) && !method.equals("POST")) {
                 // Render one atomic active source snapshot, including its unique
                 // item ID, so late-join requests never fetch a different movie.
-                RoomQueue.Item active=room.currentSource();
+                RoomQueue.View view=room.queue.view();
+                RoomQueue.Item active=view.source;
                 String body = htmlTemplate.replace("__ROOM_TOKEN__", room.token)
                     .replace("__ROOM_TITLE__", escapeHtml(room.title))
                     .replace("__ROOM_FORMAT__", active.format)
                     .replace("__YOUTUBE_ID__",active.youtubeId==null?"":active.youtubeId)
-                    .replace("__SOURCE_ID__",Long.toString(active.id));
+                    .replace("__SOURCE_ID__",Long.toString(active.id))
+                    .replace("__SOURCE_EPOCH__",Long.toString(view.epoch));
                 respondBytes(output, 200, "OK", "text/html; charset=utf-8", body.getBytes(StandardCharsets.UTF_8), head);
             } else if (path.equals("/api/join/" + room.token) && method.equals("POST")) {
                 if (!sameOriginControl(headers)) {
@@ -1144,12 +1146,11 @@ public final class RoomHttpServer implements AutoCloseable {
     private static boolean matchesRequestedSource(String rawPath,long id,long epoch){
         int index=rawPath.indexOf('?');
         if(index<0)return true; // Backward-compatible with previous room clients.
-        for(String pair:rawPath.substring(index+1).split("&")){
-            if(!pair.startsWith("source="))continue;
-            String expected=pair.substring("source=".length());
-            return expected.equals(Long.toString(id)) || ("initial".equals(expected)&&epoch==1);
-        }
-        return true;
+        Map<String,String> args=parseForm(rawPath.substring(index+1));
+        if(args==null)return false;
+        String expected=args.get("source"),generation=args.get("epoch");
+        return (expected==null||expected.equals(Long.toString(id))||("initial".equals(expected)&&epoch==1))&&
+            (generation==null||generation.equals(Long.toString(epoch)));
     }
     private static boolean originMatches(String origin, String host) {
         try {

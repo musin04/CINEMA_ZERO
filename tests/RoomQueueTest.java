@@ -160,6 +160,68 @@ public final class RoomQueueTest {
             }catch(SecurityException expectedDenied){checks++;}
             eq(retry.authorizedCommand(true,null,"play",0,-1,null).playing,
                 "owner playback remains permitted");
+            // Independent model of playback and queue transitions, with delayed END
+            // and repeated no-op commands. Fixed seed makes failures reproducible.
+            SharedRoom modelRoom=new SharedRoom("Model",path.toFile(),null);
+            modelRoom.queueCommand("add","https://cdn.example.com/two.mp4","Two",0);
+            modelRoom.queueCommand("add","https://cdn.example.com/three.mp4","Three",0);
+            int modelIndex=0;
+            long modelEpoch=1,modelRevision=2;
+            boolean modelPlaying=false,modelEnded=false,modelAuto=true;
+            java.util.Random random=new java.util.Random(0xC1E3A);
+            String[] actions={"play","pause","seek","replay","end","stale-end",
+                "next","previous","auto-on","auto-off"};
+            for(int step=0;step<12000;step++){
+                String action=actions[random.nextInt(actions.length)];
+                SharedRoom.Snapshot state;
+                boolean changed=false;
+                switch(action){
+                    case "next":
+                    case "previous":
+                        int target=modelIndex+("next".equals(action)?1:-1);
+                        if(target>=0&&target<3){
+                            modelIndex=target;modelEpoch++;modelPlaying=true;modelEnded=false;changed=true;
+                        }
+                        state=modelRoom.queueCommand(action,null,null,0);break;
+                    case "auto-on":
+                    case "auto-off":
+                        boolean enabled="auto-on".equals(action);
+                        changed=modelAuto!=enabled;modelAuto=enabled;
+                        state=modelRoom.queueCommand(action,null,null,0);break;
+                    case "play":
+                        if(!modelEnded&&!modelPlaying){modelPlaying=true;changed=true;}
+                        state=modelRoom.command(action,0);break;
+                    case "pause":
+                        if(!modelEnded&&modelPlaying){modelPlaying=false;changed=true;}
+                        state=modelRoom.command(action,0);break;
+                    case "seek":
+                        modelEnded=false;changed=true;
+                        state=modelRoom.command(action,random.nextInt(10000));break;
+                    case "replay":
+                        modelEnded=false;modelPlaying=true;changed=true;
+                        state=modelRoom.command(action,0);break;
+                    case "end":
+                        if(!modelEnded){
+                            changed=true;
+                            if(modelAuto&&modelIndex<2){
+                                modelIndex++;modelEpoch++;modelPlaying=true;modelEnded=false;
+                            }else{modelPlaying=false;modelEnded=true;}
+                        }
+                        state=modelRoom.command("end",100,modelRevision);break;
+                    default:
+                        state=modelRoom.command("end",100,modelRevision-1);break;
+                }
+                if(changed)modelRevision++;
+                String trace="seed C1E3A step "+step+" "+action;
+                eq(state.queueIndex==modelIndex,trace+" queue position");
+                eq(state.sourceEpoch==modelEpoch,trace+" source epoch");
+                eq(state.revision==modelRevision,trace+" revision");
+                eq(state.playing==modelPlaying,trace+" playing");
+                eq(state.ended==modelEnded,trace+" terminal");
+                eq(state.autoNext==modelAuto,trace+" autoplay");
+                eq(Double.isFinite(state.position)&&state.position>=0,trace+" valid clock");
+                eq(!(state.ended&&state.playing),trace+" terminal invariant");
+            }
             System.out.println("PASS RoomQueueTest: "+checks+" checks");
         }finally{Files.deleteIfExists(path);}
     }

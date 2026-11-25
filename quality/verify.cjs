@@ -22,6 +22,14 @@ function validateContracts(manifest,ci,manual,exists){
  }
  const keys=entries.map(e=>e.name);
  if(new Set(keys).size!==keys.length)throw Error('Duplicate quality contract');
+ // Minimum guarantees cannot disappear simply by editing both build inventories.
+ const essential=['RoomAccessTest','OwnerControlRouteTest','RoomCheckpointTest','RoomQueueTest',
+  'RoomAdversarialTest','RoomRecoveryTest','ResourceBudgetTest','RoomDiagnosticsTest',
+  'tests/formal-room-model.test.cjs','tests/room-differential.test.cjs','tests/room-convergence.test.cjs',
+  'tests/adaptive-resource-policy.test.cjs','tests/player-responsive.test.cjs','tests/live-lifecycle-contract.test.cjs'];
+ for(const name of essential)if(!keys.includes(name))throw Error('Essential guarantee removed: '+name);
+ if(!Array.isArray(manifest.physicalEvidence)||manifest.physicalEvidence.length!==7||
+    new Set(manifest.physicalEvidence).size!==7)throw Error('Physical evidence inventory invalid');
  const extract=(source,kind)=>kind==='java'?[...source.matchAll(/^\s+java -ea -cp \.test-classes (\w+)$/gm)].map(m=>m[1]):
   [...source.matchAll(/(?:run: |^\s+)node (tests\/[^\s]+\.cjs|remote\/test\/[^\s]+\.mjs)(?: --if-available)?$/gm)].map(m=>m[1]);
  for(const [label,source] of [['GitHub',ci],['Codemagic',manual]]){
@@ -35,12 +43,12 @@ function validateContracts(manifest,ci,manual,exists){
 }
 function run(){
  const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+ const reportPath=path.join(root,'.quality-report.json');
+ if(!process.argv.includes('--audit'))fs.rmSync(reportPath,{force:true});
  const raw=read('quality/contracts.json');
  const manifest=JSON.parse(raw);
  const entries=validateContracts(manifest,read('.github/workflows/apk.yml'),read('codemagic.yaml'),p=>fs.existsSync(path.join(root,p)));
  if(process.argv.includes('--audit')){console.log('PASS contract inventory: '+entries.length);return;}
- const reportPath=path.join(root,'.quality-report.json');
- fs.rmSync(reportPath,{force:true});
  const mode=process.argv.includes('--release')?'release':'candidate';
  const command=(exe,args,timeout=180000)=>{
   const result=spawnSync(exe,args,{cwd:root,stdio:'inherit',timeout});
@@ -67,7 +75,7 @@ function run(){
    command('node',['--check','remote/server.mjs']);command('node',['--check','remote/watch/viewer.js']);
    for(const entry of entries){
     if(entry.kind==='java')command('java',['-ea','-cp',classes,entry.name]);
-    else command('node',[entry.name]);
+    else command('node',entry.name==='tests/room-differential.test.cjs'?[entry.name,classes]:[entry.name]);
     passed.push(entry);
    }
   }finally{fs.rmSync(defaultClasses,{recursive:true,force:true});}

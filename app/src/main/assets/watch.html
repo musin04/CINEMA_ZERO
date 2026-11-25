@@ -1673,6 +1673,32 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
  #liveSection:fullscreen .live-help,#liveSection.live-expanded .live-help{display:block!important}
 }
 
+
+/* In portrait theater mode, place the video and its transport together.
+   Black margins stay outside the content instead of isolating the timeline.
+   Keep the original video element and its aspect ratio; no forced cropping. */
+@media(max-width:620px) and (orientation:portrait){
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover),
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover){
+  --portrait-theater-media-height:min(65dvh,calc(100vw / var(--cinema-source-aspect,1.777778)));
+  justify-content:center!important;align-items:stretch!important;gap:0!important
+ }
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media{
+  flex:0 1 var(--portrait-theater-media-height)!important;
+  min-height:0!important;max-height:var(--portrait-theater-media-height)!important;
+  height:var(--portrait-theater-media-height)!important
+ }
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock{
+  position:relative!important;left:auto;right:auto;bottom:auto;
+  flex:0 0 auto!important;max-height:none!important;
+  background:linear-gradient(180deg,#14101c,#0b0912)!important;
+  padding:12px 12px 14px!important;border-top:1px solid #34283f!important;
+ }
+}
+#stage #cinemaDock #back,#stage #cinemaDock #forward{font-size:11px!important}
+
 </style>
 </head>
 <body>
@@ -3315,6 +3341,8 @@ function updateProgress(){
  paintCinemaProgress(position,d);
  setTextIfChanged(el('elapsed'),stamp(position));
  setTextIfChanged(el('duration'),finite?stamp(d):'EN DIRECTO');
+ const aspect=video.videoWidth>0&&video.videoHeight>0?video.videoWidth/video.videoHeight:16/9;
+ if(stage.style&&stage.style.setProperty)stage.style.setProperty('--cinema-source-aspect',String(aspect));
  const resolution=el('cinemaResolution');resolution.hidden=isYouTube||!video.videoHeight;
  if(!resolution.hidden)setTextIfChanged(resolution,String(video.videoHeight)+'p');
  const canSeek=finite&&d>0&&mediaReady;

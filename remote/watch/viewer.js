@@ -9,6 +9,66 @@ let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
 let peerCreatedAt=0,suppressAutoResume=false;
+
+let ipRemotePaused=false,ipRemoteLevel=1,ipRemoteMuted=true,ipRemoteGain=null,ipRemoteContext=null;
+const ipRemoteN=name=>element('ipRemote'+name);
+function ipRemoteRefresh(){
+ const vid=video;
+ if(!ipRemoteN('Top'))return;
+ vid.controls=!remoteIsImmersive();
+ const ready=!!vid.srcObject&&!ipRemotePaused&&!!peer&&peer.connectionState==='connected';
+ ipRemoteN('OnAir').textContent=ipRemotePaused?'PAUSA LOCAL':ready?'EN DIRECTO':'CONECTANDO';
+ ipRemoteN('OnAir').setAttribute('data-live',String(ready));ipRemoteN('Signal').setAttribute('data-live',String(ready));
+ const pause=ipRemoteN('Pause'),mute=ipRemoteN('Mute'),paused=ipRemotePaused,muted=vid.muted||ipRemoteLevel===0;
+ if(pause.getAttribute?.('data-state')!==String(paused)){pause.setAttribute('data-state',String(paused));pause.setAttribute('aria-label',paused?'Volver al directo':'Pausar imagen local');pause.innerHTML=paused?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path fill=\"currentColor\" stroke=\"none\" d=\"m7 4 13 8-13 8Z\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path stroke-width=\"3\" d=\"M9 5v14m6-14v14\"/></svg>";}
+ if(mute.getAttribute?.('data-state')!==String(muted)){mute.setAttribute('data-state',String(muted));mute.setAttribute('aria-label',muted?'Activar sonido':'Silenciar');mute.innerHTML=muted?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h4l5-4v14l-5-4H3Z M16 9l5 6m0-6-5 6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h4l5-4v14l-5-4H3Z M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14\"/></svg>";}
+ ipRemoteN('Quality').textContent=vid.videoWidth&&vid.videoHeight?vid.videoWidth+' × '+vid.videoHeight:'—';
+ const tracks=Array.from(vid.textTracks||[]),select=ipRemoteN('Captions'),key=tracks.map(t=>t.label||t.language||'Pista').join('|');
+ if(select.dataset&&select.dataset.tracks!==key){select.dataset.tracks=key;select.replaceChildren();for(const [i,name] of [[-1,tracks.length?'Desactivados':'No disponibles'],...tracks.map((t,i)=>[i,t.label||t.language||'Pista '+(i+1)])]){const option=document.createElement('option');option.value=String(i);option.textContent=name;select.appendChild(option);}}
+ select.disabled=!tracks.length;
+}
+function ipRemoteAudio(ctx){
+ if(!ctx||typeof ctx.createGain!=='function')return ctx?.destination;
+ if(ipRemoteContext!==ctx){ipRemoteContext=ctx;ipRemoteGain=ctx.createGain();ipRemoteGain.connect(ctx.destination);}
+ ipRemoteGain.gain.value=ipRemoteMuted||ipRemotePaused?0:ipRemoteLevel;return ipRemoteGain;
+}
+function ipRemoteClose(){
+ const panel=ipRemoteN('Menu'),root=stage;if(!panel)return;
+ panel.hidden=true;root.classList.remove('ip-options-open');ipRemoteN('Settings').setAttribute('aria-expanded','false');
+}
+function ipRemoteOpen(){
+ if(!remoteIsImmersive())return;
+ showRemoteChat(false);
+ const root=stage;root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;ipRemoteN('Menu').hidden=false;root.classList.add('ip-options-open');ipRemoteN('Settings').setAttribute('aria-expanded','true');
+ ipRemoteRefresh();updateVideoLayout();
+}
+function ipRemoteBind(){
+ if(!ipRemoteN('Top'))return;
+ const root=stage,vid=video;
+ const on=(name,fn)=>{const n=ipRemoteN(name);if(n)n.onclick=fn;};
+ const resize=()=>{updateVideoLayout();ipRemoteRefresh();};
+ const close=()=>{ipRemoteClose();resize();};
+ on('Settings',()=>root.classList.contains('ip-options-open')?close():ipRemoteOpen());on('Close',close);
+ on('Pause',async()=>{if(!vid.srcObject)return;if(ipRemotePaused){ipRemotePaused=false;try{await vid.play();}catch{ipRemotePaused=true;}}else{ipRemotePaused=true;vid.pause();}ipRemoteAudio(audioCtx);ipRemoteRefresh();});
+ on('Mute',async()=>{if(vid.muted||ipRemoteLevel===0){if(ipRemoteLevel===0){ipRemoteLevel=1;vid.volume=1;ipRemoteN('Volume').value='100';ipRemoteN('VolumeValue').textContent='100%';}ipRemoteMuted=false;vid.muted=false;const Ctor=window.AudioContext||window.webkitAudioContext;if(!audioCtx&&Ctor)try{audioCtx=new Ctor({sampleRate:48000});}catch{}if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});if(!ipRemotePaused)try{await vid.play();}catch{}}else{ipRemoteMuted=true;vid.muted=true;}ipRemoteAudio(audioCtx);ipRemoteRefresh();});
+ on('Exit',exitFullscreen);on('MenuFull',exitFullscreen);
+ const chat=()=>{close();showRemoteChat(true);};on('MenuChat',chat);on('React',chat);
+ on('Advanced',()=>{const extra=ipRemoteN('Extra');extra.hidden=!extra.hidden;});
+ on('Details',()=>{ipRemoteN('Extra').hidden=false;ipRemoteN('Note').textContent=element('streamInfo').textContent+' · '+info.textContent;});
+ on('Share',async()=>{const note=ipRemoteN('Note');const pin=tabPin();if(!viewerToken||!/^\\d{6}$/.test(pin)){note.textContent='Invitación no disponible.';return;}const url=location.origin+location.pathname+'#pin='+pin;try{if(navigator.share){await navigator.share({title:'CINEMA PRO · Directo privado',url});return;}if(navigator.clipboard){await navigator.clipboard.writeText(url);note.textContent='Invitación copiada';return;}}catch(err){if(err?.name==='AbortError')return;}note.textContent='No se pudo compartir desde este navegador.';});
+ on('Pip',()=>togglePip());
+ on('Fit',()=>element('fit').click());
+ on('Landscape',()=>requestLandscape());
+ on('Retry',()=>{close();element('reconnect').click();});on('Leave',()=>{close();element('disconnect').click();});
+ on('First',()=>element('rotate').click());
+ ipRemoteN('Volume').oninput=()=>{ipRemoteLevel=Math.max(0,Math.min(1,Number(ipRemoteN('Volume').value)/100||0));vid.volume=ipRemoteLevel;ipRemoteN('VolumeValue').textContent=Math.round(ipRemoteLevel*100)+'%';ipRemoteAudio(audioCtx);ipRemoteRefresh();};
+ ipRemoteN('Brightness').oninput=()=>{const x=Math.max(40,Math.min(100,Number(ipRemoteN('Brightness').value)||100));vid.style.filter='brightness('+x/100+')';ipRemoteN('BrightnessValue').textContent=x+'%';};
+ ipRemoteN('Captions').onchange=()=>{Array.from(vid.textTracks||[]).forEach((track,i)=>track.mode=i===Number(ipRemoteN('Captions').value)?'showing':'disabled');};
+ ipRemoteN('Cinema').onchange=()=>{const clean=ipRemoteN('Cinema').checked;close();root.classList.toggle('ip-clean',clean);};
+ const picture=element('remotePicture');if(picture)picture.onclick=ev=>{if(root.classList.contains('ip-clean')&&(!ev?.target?.closest||!ev.target.closest('button,input,select'))){root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;}};
+ ipRemoteRefresh();
+}
+
 let chatFingerprint='',chatSending=false,lastChatSeq=0;
 function renderRemoteChat(messages){
   const feed=element('remoteChatFeed');
@@ -24,9 +84,10 @@ function renderRemoteChat(messages){
   chatFingerprint=fingerprint;
   const nearBottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<60;
   const rows=safe.map(item=>{
-    const p=document.createElement('p'),name=document.createElement('strong');
-    name.textContent=item.name.slice(0,40)+': ';
-    p.append(name,document.createTextNode(item.text.slice(0,160)));return p;
+    const p=document.createElement('p'),name=document.createElement('strong'),avatar=document.createElement('span'),time=document.createElement('time'),msg=document.createElement('span');
+    avatar.className='ip-avatar';avatar.textContent=Array.from(item.name.trim()||'?')[0].toUpperCase();avatar.setAttribute('aria-hidden','true');
+    name.textContent=item.name.slice(0,40);time.textContent=Number.isFinite(item.at)?new Date(item.at).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';
+    msg.className='ip-chat-text';msg.textContent=item.text.slice(0,160);p.append(avatar,name,time,msg);return p;
   });
   feed.replaceChildren(...rows);
   if(nearBottom)feed.scrollTop=feed.scrollHeight;
@@ -48,10 +109,12 @@ function syncRemoteChatPlacement(){
   container.classList.toggle('chat-open',open&&!immersive);
   updateVideoLayout();
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(updateVideoLayout);
+  ipRemoteRefresh();
 }
 function showRemoteChat(open){
   const panel=element('remoteChat'),toggle=element('remoteChatToggle'),full=element('remoteFullChat');
   if(!panel||!toggle)return;
+  if(open){ipRemoteClose();stage.classList.remove('ip-clean');if(ipRemoteN('Cinema'))ipRemoteN('Cinema').checked=false;}
   panel.hidden=!open;
   toggle.setAttribute('aria-expanded',String(open));
   if(full){
@@ -113,7 +176,7 @@ function maybeRecover(){
   const now=Date.now();
   if(peer&&peer.connectionState==='connected'&&!missingVideoTooLong()){
     // A live peer must never renegotiate just because the browser was hidden.
-    video.play().catch(()=>{});return;
+    if(!ipRemotePaused)video.play().catch(()=>{});return;
   }
   if(peer&&!['failed','disconnected','closed'].includes(peer.connectionState)&&
      now-peerCreatedAt<18000)return;
@@ -165,6 +228,7 @@ function updateVideoLayout(){
     'Esperando fotogramas · puedes activar pantalla completa y giro manual';
 }
 function clearTheater(){
+  ipRemoteClose();stage.classList.remove('ip-clean');video.controls=true;
   stage.classList.remove('theater');
   if(document.body&&document.body.classList)document.body.classList.remove('remote-theater');
 }
@@ -212,6 +276,7 @@ async function togglePip(){
   }catch{message('El navegador no ha permitido la ventana flotante.');}
 }
 function decodePcm(bytes) {
+  if(ipRemotePaused||ipRemoteMuted)return;
   if (!audioCtx || audioCtx.state!=='running' || !(bytes instanceof ArrayBuffer) ||
       !bytes.byteLength || bytes.byteLength>4096 || (bytes.byteLength&1))return;
   const view=new DataView(bytes),count=bytes.byteLength/2,buf=audioCtx.createBuffer(1,count,48000);
@@ -220,7 +285,7 @@ function decodePcm(bytes) {
   const now=audioCtx.currentTime;
   if(audioAt<now+0.02||audioAt>now+0.3)audioAt=now+0.08;
   const source=audioCtx.createBufferSource();
-  source.buffer=buf;source.connect(audioCtx.destination);
+  source.buffer=buf;source.connect(ipRemoteAudio(audioCtx)||audioCtx.destination);
   try{source.start(audioAt);audioAt+=buf.duration;}catch{}
 }
 async function api(path,options={}) {
@@ -299,6 +364,8 @@ async function poll(){
     const data=await api('guest/poll',{authToken:token});
     if(!current())return;
     renderRemoteChat(data.chat);
+    if(ipRemoteN('Count'))ipRemoteN('Count').textContent=Number.isFinite(data.viewers)?String(data.viewers):'—';
+    if(element('ipRemoteChatCount'))element('ipRemoteChatCount').textContent=Number.isFinite(data.viewers)?data.viewers+' conectados':'Sala privada';ipRemoteRefresh();
     if(data.error){
       message('Error de negociación del anfitrión: '+String(data.error));
       disconnect(false,false,true);
@@ -357,7 +424,7 @@ async function connect(auto=false){
   }
   element('join').disabled=true;
   closed=false;
-  video.muted=!!auto; // Resume silently; sound always needs a user gesture.
+  video.muted=!!auto;ipRemoteMuted=video.muted; // Resume silently; sound always needs a user gesture.
   try{
     message('Validando PIN y negociando WebRTC…');
     const registration=await api('join',{method:'POST',
@@ -396,7 +463,7 @@ async function connect(auto=false){
         if(!video.srcObject)video.srcObject=new MediaStream();
         video.srcObject.addTrack(e.track);
       }
-      video.play().catch(()=>{
+      if(!ipRemotePaused)video.play().catch(()=>{
         if(peer===connection&&!closed)message('Pulsa Activar imagen y sonido.');
       });
       updateVideoLayout();
@@ -469,7 +536,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   const leaving=send?revokeSessionToken(oldToken):Promise.resolve();
   iceQueue=[];iceSending=false;pollBusy=false;chatSending=false;
   if(element('remoteChatSend'))element('remoteChatSend').disabled=false;
-  if(!preserveScreen){showRemoteChat(false);lastChatSeq=0;renderRemoteChat([]);if(element('remoteChatText'))element('remoteChatText').value='';}
+  if(!preserveScreen){ipRemotePaused=false;ipRemoteMuted=true;ipRemoteClose();showRemoteChat(false);lastChatSeq=0;renderRemoteChat([]);if(element('remoteChatText'))element('remoteChatText').value='';}
   element('join').disabled=false;
   if(!preserveScreen){
     if(remoteIsImmersive())exitFullscreen();
@@ -482,6 +549,15 @@ const restoredPin=tabPin(),incomingPin=fragment.get('pin')||'';
 if(/^\d{6}$/.test(incomingPin))element('pin').value=incomingPin;
 else if(restoredPin)element('pin').value=restoredPin;
 history.replaceState(null,'',location.pathname);
+ipRemoteBind();
+for(const [i,emoji] of ['❤️','🔥','👏','😮','😂'].entries()){
+ element('ipRemoteReaction'+i)?.addEventListener('click',async()=>{
+  if(!viewerToken||chatSending)return;const epoch=connectionEpoch,token=viewerToken;chatSending=true;
+  try{const result=await api('guest/chat',{method:'POST',authToken:token,body:{text:emoji}});if(epoch===connectionEpoch)renderRemoteChat(result.chat);}
+  catch(e){if(epoch===connectionEpoch)element('remoteChatStatus').textContent='No enviada: '+e.message;}
+  finally{if(epoch===connectionEpoch)chatSending=false;}
+ });
+}
 element('join').addEventListener('click',()=>connect(false));
 element('remoteChatToggle')?.addEventListener('click',async()=>{
   if(!viewerToken)return;
@@ -539,7 +615,7 @@ element('activate').addEventListener('click',async()=>{
     try{audioCtx=new AudioContextClass({sampleRate:48000});}catch{}
   }
   if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});
-  video.muted=false;
+  video.muted=false;ipRemoteMuted=false;ipRemotePaused=false;ipRemoteAudio(audioCtx);ipRemoteRefresh();
   await video.play().catch(()=>message('Tu navegador no ha autorizado la reproducción.'));
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeRecover();});

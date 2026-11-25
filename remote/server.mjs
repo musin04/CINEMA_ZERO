@@ -309,7 +309,7 @@ const server=http.createServer(async(req,res)=>{
       if(r.chatBudget.count>=80)fail(429,'Chat temporalmente ocupado');
       r.chatBudget.count++;
       if(host)r.hostChatAt=at;else viewer.chatAt=at;
-      r.chat.push({seq:++r.chatSeq,name:host?'Anfitrión':'Invitado '+viewer.id.slice(-4),text:message});
+      r.chat.push({seq:++r.chatSeq,name:host?'Anfitrión':'Invitado '+viewer.id.slice(-4),text:message,at});
       if(r.chat.length>64)r.chat.shift();
       reply(res,200,{ok:true,chat:r.chat});return;
     }
@@ -382,7 +382,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='guest/poll'&&req.method==='GET'){
       const v=peer(req,r);const candidates=v.candidates.splice(0,32);
-      reply(res,200,{active:true,answer:v.answer,candidates,error:v.error,chat:r.chat});return;
+      reply(res,200,{active:true,answer:v.answer,candidates,error:v.error,chat:r.chat,viewers:r.peers.size});return;
     }
     if(action==='guest/leave'&&req.method==='POST'){
       const v=peer(req,r);releasePeer(r,v);

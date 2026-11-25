@@ -1828,6 +1828,51 @@ body.cinema-social-open #liveSection.live-chat-open #roomSide[data-pane=chat]>#s
  #liveSection:is(:fullscreen,.live-expanded).live-chat-open{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto minmax(100px,.8fr);overflow:auto!important}
  body.cinema-social-open #liveSection.live-chat-open>#roomSide{grid-area:5/1;min-height:100px}
 }
+
+/* Imperial Magenta: compact visible icons, full touch targets. */
+:root{--ip-text:#fff4fb;--ip-muted:#d0bccc;--ip-border:#835070;--ip-pink:#f34c9b}
+.ip-top,.ip-bottom{position:absolute;left:0;right:0;z-index:9;display:flex;align-items:center;gap:6px;padding:2px max(10px,env(safe-area-inset-right)) 2px max(10px,env(safe-area-inset-left));color:var(--ip-text);font:600 12px/1.25 system-ui,sans-serif;pointer-events:none}
+.ip-top{top:0;background:linear-gradient(180deg,#100a13e8,transparent)}.ip-bottom{bottom:0;background:linear-gradient(0deg,#100a13ef,transparent)}
+.ip-top>*,.ip-bottom>*{pointer-events:auto}
+.ip-brand{display:flex;align-items:center;gap:4px;letter-spacing:.045em;white-space:nowrap;font-size:11px}.ip-brand svg{width:19px;height:19px}.ip-brand b{color:#ff69ae}
+.ip-live-badge{background:linear-gradient(130deg,#ee3b6c,#a7134c);border:1px solid #fa7398;border-radius:4px;padding:3px 5px;color:white;font-size:10px}
+.ip-viewers{display:flex;align-items:center;gap:3px;font-size:11px;color:#eee4ec;white-space:nowrap}.ip-viewers svg{width:15px;height:15px}.ip-spacer{flex:1}
+.ip-top .ip-icon,.ip-bottom .ip-icon,.ip-menu .ip-icon{position:relative!important;inset:auto!important;display:grid!important;place-items:center!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--ip-text)!important;flex:none;touch-action:manipulation;isolation:isolate}
+.ip-icon::before{content:"";position:absolute;width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#513047c9,#211522b8);border:1px solid #ba85a366;box-shadow:inset 0 1px #ffffff20;z-index:-1}
+.ip-icon svg{width:16px!important;height:16px!important;filter:drop-shadow(0 1px 2px #0009)}.ip-bottom .ip-icon::before{background:transparent;border-color:transparent;box-shadow:none}.ip-bottom .ip-icon svg{width:21px!important;height:21px!important}
+.ip-icon[aria-expanded=true]::before{background:#83315f;border-color:#f48bbd}.ip-top .ip-icon[data-unread=true]::after{content:"";position:absolute;top:8px;right:8px;width:6px;height:6px;border-radius:50%;background:#ff4888;border:1px solid #fff8}
+.ip-signal{flex:1;min-width:20px;height:3px;background:#ffffff32;border-radius:8px;overflow:hidden;pointer-events:none}.ip-signal span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#f34c9b,#ffb1d5);opacity:.3}.ip-signal[data-live=true] span{opacity:1}
+.ip-onair{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:10px;letter-spacing:.035em}.ip-onair::before{content:"";width:6px;height:6px;border-radius:50%;background:#a98b9c}.ip-onair[data-live=true]::before{background:#f73b74;box-shadow:0 0 7px #f73b7488}
+.ip-menu[hidden]{display:none!important}.ip-menu{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 100% 0,#4c2341,transparent 62%),linear-gradient(160deg,#291929,#151019 85%);border:1px solid var(--ip-border);border-radius:14px;color:var(--ip-text);box-shadow:inset 0 1px #ffffff15;padding:7px 9px;font:500 12px/1.35 system-ui,sans-serif}
+.ip-menu header{display:flex;align-items:center;justify-content:space-between;gap:5px;border-bottom:1px solid #ffffff18;flex:none}.ip-menu header strong{font-size:13px}.ip-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+.ip-row{display:flex;align-items:center;gap:6px;min-height:36px;border-bottom:1px solid #ffffff14;color:var(--ip-text);font-size:11px;min-width:0}.ip-row>svg{width:17px;height:17px;flex:none;color:#e6c8de}.ip-row>span:nth-child(2){white-space:nowrap;flex:1}.ip-row strong,.ip-row output{font-size:10px;color:var(--ip-muted);white-space:nowrap}.ip-row select{min-width:0;max-width:53%;background:#231827;color:#fff;border:1px solid #79516f;border-radius:6px;font-size:11px;padding:4px}.ip-row input[type=range]{width:35%;min-width:35px;accent-color:#f34c9b;padding:0}.ip-row input[type=checkbox]{accent-color:#f34c9b;width:19px;height:19px}
+.ip-row-button{background:none!important;border:0!important;border-bottom:1px solid #ffffff14!important;box-shadow:none!important;width:100%;padding:4px 0!important;min-height:36px!important;text-align:left;cursor:pointer}
+.ip-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 0}.ip-actions.ip-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ip-action{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:44px!important;padding:4px 2px!important;border:1px solid #9b6586!important;border-radius:9px!important;background:linear-gradient(155deg,#663953,#311d32 75%)!important;color:var(--ip-text)!important;font:500 9px/1.15 system-ui,sans-serif!important;box-shadow:inset 0 1px #ffffff20!important}
+.ip-action svg{width:18px;height:18px}.ip-action span{text-align:center;overflow-wrap:anywhere}.ip-direct{color:#f1b5d9;font-size:10px;font-weight:700;margin-top:6px}.ip-extra,.ip-note{font-size:10px;color:var(--ip-muted);overflow-wrap:anywhere}.ip-extra[hidden]{display:none!important}.ip-note{margin:4px 0}
+.ip-icon:focus-visible,.ip-action:focus-visible,.ip-row:focus-within{outline:2px solid #f9a9d1;outline-offset:1px}
+.ip-chat-theme{background:radial-gradient(ellipse at 100% 0,#492439,transparent 62%),linear-gradient(155deg,#291828,#151019)!important;border:1px solid #835070!important;color:#fff4fb!important;box-shadow:inset 0 1px #ffffff19!important}
+.ip-chat-theme input{background:#291e30!important;border:1px solid #805773!important;color:#fff4fb!important;border-radius:9px!important}.ip-chat-theme input::placeholder{color:#cbb8ca!important}
+.ip-chat-theme .ip-send,.ip-chat-theme #socialSend{background:linear-gradient(150deg,#c82b78,#81174d)!important;color:#fff!important;border:1px solid #f15b9e!important;border-radius:9px!important;font-weight:650!important}
+.ip-chat-theme .social-react,.ip-chat-theme .ip-reaction{background:linear-gradient(150deg,#513048,#281a2d)!important;border:1px solid #805773!important;border-radius:9px!important;color:#fff!important}
+.ip-chat-theme .social-message{border-bottom:1px solid #ffffff12!important;padding-top:5px!important;padding-bottom:5px!important}.ip-chat-theme .social-message-meta{color:#f4a6d0!important}.ip-chat-theme .social-message-body{background:transparent!important;padding:2px 0!important;color:#fff4fb!important}.ip-chat-theme .social-avatar{background:linear-gradient(145deg,#a44880,#45263f)!important;color:#fff!important;border-color:#c77aa9!important}
+@media(max-height:420px){.ip-menu{padding:3px 7px}.ip-row{min-height:30px}.ip-row-button{min-height:30px!important}.ip-actions{padding:4px 0}.ip-action{min-height:40px!important}}
+
+#liveFrame .ip-top,#liveFrame .ip-bottom{display:none}
+#liveSection:is(:fullscreen,.live-expanded):has(#liveFrame:not([hidden])){display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0!important;gap:0!important;background:#09060c!important;overflow:hidden!important}
+#liveSection:is(:fullscreen,.live-expanded):has(#liveFrame:not([hidden]))>.queue-heading,#liveSection:is(:fullscreen,.live-expanded):has(#liveFrame:not([hidden]))>.live-primary-actions,#liveSection:is(:fullscreen,.live-expanded):has(#liveFrame:not([hidden]))>.live-meta{display:none!important}
+#liveSection:is(:fullscreen,.live-expanded):has(#liveFrame:not([hidden]))>#liveFrame{grid-area:1/1!important;min-width:0;min-height:0!important;width:100%;height:100%;border-radius:0;margin:0!important;max-height:none!important}
+#liveSection:is(:fullscreen,.live-expanded) #liveFrame .ip-top,#liveSection:is(:fullscreen,.live-expanded) #liveFrame .ip-bottom{display:flex}
+#liveSection.ip-clean #liveFrame .ip-top,#liveSection.ip-clean #liveFrame .ip-bottom{visibility:hidden}
+#liveSection:is(:fullscreen,.live-expanded):is(.live-chat-open,.ip-options-open):has(#liveFrame:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(180px,clamp(180px,34vw,360px));grid-template-rows:minmax(0,1fr);gap:5px!important;padding:5px!important}
+body.cinema-social-open #liveSection.live-chat-open>#roomSide,#liveSection.ip-options-open>#ipLanMenu{grid-area:1/2!important;margin:0!important;height:100%;max-height:none!important;min-height:0!important}
+body.cinema-social-open #liveSection.live-chat-open>#roomSide{background:radial-gradient(ellipse at 100% 0,#492439,transparent 62%),linear-gradient(155deg,#291828,#151019)!important;border:1px solid #835070!important}
+#liveSection.live-chat-open #roomSide .social-quick{order:1}#liveSection.live-chat-open #roomSide .social-compose{order:2}#liveSection.live-chat-open #roomSide #socialStatus{order:3}#liveSection.live-chat-open #roomSide .social-moderation{order:4}
+#liveSection.live-chat-open #roomSide .social-compose button{font-size:11px;min-width:48px}#liveSection.live-chat-open #roomSide .cinema-side-heading strong{font-size:13px;color:#fff4fb}
+@media(orientation:portrait),(max-width:480px){#liveSection:is(:fullscreen,.live-expanded):is(.live-chat-open,.ip-options-open):has(#liveFrame:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(110px,.8fr)}body.cinema-social-open #liveSection.live-chat-open>#roomSide,#liveSection.ip-options-open>#ipLanMenu{grid-area:2/1!important}}
+#cinemaSettingsSheet{background:radial-gradient(ellipse at 100% 0,#4c2341,transparent 62%),linear-gradient(155deg,#291929,#151019)!important;border-color:#835070!important;color:#fff4fb!important}
+#cinemaSettingsSheet input[type=range],#cinemaSettingsSheet input[type=checkbox],#stage #seek{accent-color:#f34c9b!important}
+#cinemaSettingsSheet .btn,#cinemaSettingsSheet select{border-color:#9b6586!important;background:linear-gradient(155deg,#4e2c43,#271929)!important;color:#fff4fb!important}
 </style>
 </head>
 <body>
@@ -1963,7 +2008,7 @@ body.cinema-social-open #liveSection.live-chat-open #roomSide[data-pane=chat]>#s
  <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
  <span id="liveState" class="queue-connection">Disponible por Wi-Fi</span></div>
- <div id="liveFrame" class="live-frame" hidden><video id="liveVideo" class="live-video" playsinline autoplay controls hidden aria-label="Pantalla compartida en directo"></video><button id="liveFullChat" type="button" aria-label="Abrir chat lateral" title="Chat en directo" aria-controls="roomSide" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H9l-5 2 1.5-4.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8.5 10h7m-7 3.5h4"/></svg></button></div>
+ <div id="liveFrame" class="live-frame" hidden><video id="liveVideo" class="live-video" playsinline autoplay controls hidden aria-label="Pantalla compartida en directo"></video><div class="ip-top" id="ipLanTop"><div class="ip-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="#eac58c" stroke="#eac58c" d="m3 6 5 4 4-7 4 7 5-4-3 13H6Z"/></svg><span>CINEMA <b>PRO</b></span></div><span class="ip-live-badge">LIVE</span><span class="ip-viewers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg><span id="ipLanCount">—</span></span><div class="ip-spacer"></div><button class="ip-icon" id="liveFullChat" type="button" aria-label="Abrir chat lateral" title="Abrir chat lateral" aria-controls="roomSide" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a7.5 7.5 0 0 1-7.5 7.5H9l-5 2 1.5-4.5A7.5 7.5 0 1 1 20 11Z"/></svg></button><button class="ip-icon" id="ipLanSettings" type="button" aria-label="Controles y opciones" title="Controles y opciones" aria-expanded="false" aria-controls="ipLanMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/></svg></button></div><div class="ip-bottom"><button class="ip-icon" id="ipLanPause" type="button" aria-label="Pausar imagen local" title="Pausar imagen local" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="3" d="M9 5v14m6-14v14"/></svg></button><button class="ip-icon" id="ipLanMute" type="button" aria-label="Activar sonido" title="Activar sonido" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg></button><div class="ip-signal" id="ipLanSignal" aria-label="Indicador de conexión"><span></span></div><span class="ip-onair" id="ipLanOnAir">CONECTANDO</span><button class="ip-icon" id="ipLanExit" type="button" aria-label="Salir de pantalla completa" title="Salir de pantalla completa" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5h5v-5"/></svg></button></div></div>
  <div class="live-actions live-primary-actions">
   <button class="btn btn-primary" id="liveJoin" type="button">▶ Ver pantalla en directo</button>
   <button class="btn btn-quiet" id="liveFullscreen" type="button">⛶ Pantalla completa</button>
@@ -1982,6 +2027,7 @@ body.cinema-social-open #liveSection.live-chat-open #roomSide[data-pane=chat]>#s
    <p class="live-caption live-help">Gira la pantalla del anfitrión: los receptores adaptarán el vídeo. Horizontal intenta bloquear la orientación del receptor; Girar 90° funciona incluso si el navegador no permite hacerlo. WebRTC solo por Wi-Fi; Android oculta contenidos protegidos.</p>
   </details>
  </div>
+ <aside class="ip-menu" id="ipLanMenu" hidden aria-label="Controles y opciones"><header><strong>Controles y opciones</strong><button class="ip-icon" id="ipLanClose" type="button" aria-label="Cerrar opciones" title="Cerrar opciones" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><div class="ip-scroll"><label class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg><span>Volumen</span><input type="range" id="ipLanVolume" min="0" max="100" value="100" aria-label="Volumen local"><output id="ipLanVolumeValue">100%</output></label><label class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 9H7v6h3m7-6h-3v6h3"/></svg><span>Subtítulos</span><select id="ipLanCaptions" aria-label="Subtítulos"><option value="-1">No disponibles</option></select></label><div class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg><span>Calidad real</span><strong id="ipLanQuality">—</strong></div><button class="ip-row ip-row-button" id="ipLanMenuFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5h5v-5"/></svg><span>Pantalla completa</span><span>Salir ›</span></button><div class="ip-actions"><button class="ip-action" id="ipLanMenuChat" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a7.5 7.5 0 0 1-7.5 7.5H9l-5 2 1.5-4.5A7.5 7.5 0 1 1 20 11Z"/></svg><span>Chat</span></button><button class="ip-action" id="ipLanReact" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8c0-5-6-6-8-2C10 2 4 3 4 8c0 5 8 10 8 10s8-5 8-10Z"/></svg><span>Reacciones</span></button><button class="ip-action" id="ipLanShare" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8 11 8-5M8 13l8 5"/></svg><span>Compartir</span></button><button class="ip-action" id="ipLanAdvanced" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/></svg><span>Ajustes</span></button></div><label class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>Brillo</span><input type="range" id="ipLanBrightness" min="40" max="100" value="100" aria-label="Brillo de imagen"><output id="ipLanBrightnessValue">100%</output></label><label class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Modo cine</span><input type="checkbox" id="ipLanCinema" aria-label="Ocultar controles"></label><div class="ip-direct">Accesos directos</div><div class="ip-actions ip-three"><button class="ip-action" id="ipLanFirst" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1"/></svg><span>Mi lista</span></button><button class="ip-action" id="ipLanPip" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="7" height="6" rx="1"/></svg><span>Ventana flotante</span></button><button class="ip-action" id="ipLanDetails" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg><span>Detalles</span></button></div><div id="ipLanExtra" class="ip-extra" hidden><div class="ip-actions ip-three"><button class="ip-action" id="ipLanFit" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5h5v-5"/></svg><span>Encajar / llenar</span></button><button class="ip-action" id="ipLanLandscape" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-3 7m3-13v6h-6"/></svg><span>Horizontal</span></button><button class="ip-action" id="ipLanRetry" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-3 7m3-13v6h-6"/></svg><span>Reconectar</span></button></div><button class="ip-action" id="ipLanRotate" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-3 7m3-13v6h-6"/></svg><span>Girar 90°</span></button><button class="ip-row ip-row-button" id="ipLanLeave" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Salir del directo</span></button><p>La calidad depende de la emisión. LIVE no permite buscar en el tiempo.</p></div><p class="ip-note" id="ipLanNote" role="status"></p></div></aside>
 </section>
 <section id="companionIntro" class="companion-intro" aria-label="Panel de segunda pantalla">
  <div class="companion-icon" aria-hidden="true">▣</div>
@@ -2003,7 +2049,7 @@ body.cinema-social-open #liveSection.live-chat-open #roomSide[data-pane=chat]>#s
  <button id="companionWatchHere" class="btn btn-quiet" type="button">▶ Ver en este dispositivo</button>
 </section>
 <span id="cinemaSocialAnchor" hidden></span><aside id="roomSide" data-pane="chat" aria-label="Actividad de la sala">
- <div class="cinema-side-heading"><strong>Mi sala</strong><button id="cinemaSideClose" type="button" class="cinema-tool" aria-label="Cerrar panel de sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+ <div class="cinema-side-heading"><strong id="ipLanChatTitle">Mi sala</strong><button id="cinemaSideClose" type="button" class="cinema-tool" aria-label="Cerrar panel de sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
  <nav class="room-side-tabs" aria-label="Panel lateral de la sala">
   <button id="sideChat" class="btn btn-quiet" type="button" aria-controls="socialSection" aria-pressed="true">Chat</button>
   <button id="sidePeople" class="btn btn-quiet" type="button" aria-controls="roomPeople" aria-pressed="false">Participantes</button>
@@ -2898,6 +2944,66 @@ el('diagClose').onclick=()=>toggleDiagnostics(false);
 const liveVideo=el('liveVideo');
 function liveState(message){el('liveState').textContent=message;}
 const liveFrame=el('liveFrame'),liveSection=el('liveSection');
+
+let ipLanPaused=false,ipLanLevel=1,ipLanMuted=true,ipLanGain=null,ipLanContext=null;
+const ipLanN=name=>el('ipLan'+name);
+function ipLanRefresh(){
+ const vid=liveVideo;
+ if(!ipLanN('Top'))return;
+ vid.controls=!liveIsImmersive();
+ const ready=!!vid.srcObject&&!ipLanPaused&&!!livePc&&livePc.connectionState==='connected';
+ ipLanN('OnAir').textContent=ipLanPaused?'PAUSA LOCAL':ready?'EN DIRECTO':'CONECTANDO';
+ ipLanN('OnAir').setAttribute('data-live',String(ready));ipLanN('Signal').setAttribute('data-live',String(ready));
+ const pause=ipLanN('Pause'),mute=ipLanN('Mute'),paused=ipLanPaused,muted=vid.muted||ipLanLevel===0;
+ if(pause.getAttribute?.('data-state')!==String(paused)){pause.setAttribute('data-state',String(paused));pause.setAttribute('aria-label',paused?'Volver al directo':'Pausar imagen local');pause.innerHTML=paused?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path fill=\"currentColor\" stroke=\"none\" d=\"m7 4 13 8-13 8Z\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path stroke-width=\"3\" d=\"M9 5v14m6-14v14\"/></svg>";}
+ if(mute.getAttribute?.('data-state')!==String(muted)){mute.setAttribute('data-state',String(muted));mute.setAttribute('aria-label',muted?'Activar sonido':'Silenciar');mute.innerHTML=muted?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h4l5-4v14l-5-4H3Z M16 9l5 6m0-6-5 6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h4l5-4v14l-5-4H3Z M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14\"/></svg>";}
+ ipLanN('Quality').textContent=vid.videoWidth&&vid.videoHeight?vid.videoWidth+' × '+vid.videoHeight:'—';
+ const tracks=Array.from(vid.textTracks||[]),select=ipLanN('Captions'),key=tracks.map(t=>t.label||t.language||'Pista').join('|');
+ if(select.dataset&&select.dataset.tracks!==key){select.dataset.tracks=key;select.replaceChildren();for(const [i,name] of [[-1,tracks.length?'Desactivados':'No disponibles'],...tracks.map((t,i)=>[i,t.label||t.language||'Pista '+(i+1)])]){const option=document.createElement('option');option.value=String(i);option.textContent=name;select.appendChild(option);}}
+ select.disabled=!tracks.length;
+}
+function ipLanAudio(ctx){
+ if(!ctx||typeof ctx.createGain!=='function')return ctx?.destination;
+ if(ipLanContext!==ctx){ipLanContext=ctx;ipLanGain=ctx.createGain();ipLanGain.connect(ctx.destination);}
+ ipLanGain.gain.value=ipLanMuted||ipLanPaused?0:ipLanLevel;return ipLanGain;
+}
+function ipLanClose(){
+ const panel=ipLanN('Menu'),root=liveSection;if(!panel)return;
+ panel.hidden=true;root.classList.remove('ip-options-open');ipLanN('Settings').setAttribute('aria-expanded','false');
+}
+function ipLanOpen(){
+ if(!liveIsImmersive())return;
+ if(liveSection.classList.contains('live-chat-open'))cinemaCloseSocial(false);
+ const root=liveSection;root.classList.remove('ip-clean');ipLanN('Cinema').checked=false;ipLanN('Menu').hidden=false;root.classList.add('ip-options-open');ipLanN('Settings').setAttribute('aria-expanded','true');
+ ipLanRefresh();liveResizeChat();
+}
+function ipLanBind(){
+ if(!ipLanN('Top'))return;
+ const root=liveSection,vid=liveVideo;
+ const on=(name,fn)=>{const n=ipLanN(name);if(n)n.onclick=fn;};
+ const resize=()=>{liveResizeChat();ipLanRefresh();};
+ const close=()=>{ipLanClose();resize();};
+ on('Settings',()=>root.classList.contains('ip-options-open')?close():ipLanOpen());on('Close',close);
+ on('Pause',async()=>{if(!vid.srcObject)return;if(ipLanPaused){ipLanPaused=false;liveLastFrameAt=Date.now();liveJoinStartedAt=Date.now();try{await vid.play();}catch{ipLanPaused=true;}}else{ipLanPaused=true;vid.pause();}ipLanAudio(liveAudioCtx);ipLanRefresh();});
+ on('Mute',async()=>{if(vid.muted||ipLanLevel===0){if(ipLanLevel===0){ipLanLevel=1;vid.volume=1;ipLanN('Volume').value='100';ipLanN('VolumeValue').textContent='100%';}ipLanMuted=false;vid.muted=false;enableLiveAudio();if(!ipLanPaused)try{await vid.play();}catch{}}else{ipLanMuted=true;vid.muted=true;}ipLanAudio(liveAudioCtx);ipLanRefresh();});
+ on('Exit',liveExitFullscreen);on('MenuFull',liveExitFullscreen);
+ const chat=()=>{close();cinemaOpenSocial('chat');};on('MenuChat',chat);on('React',chat);
+ on('Advanced',()=>{const extra=ipLanN('Extra');extra.hidden=!extra.hidden;});
+ on('Details',()=>{ipLanN('Extra').hidden=false;ipLanN('Note').textContent=el('liveInfo').textContent+' · '+el('liveState').textContent;});
+ on('Share',async()=>{const note=ipLanN('Note');if(!roomAuthorized||!isHost||!/^\\d{6}$/.test(joinPin||'')){note.textContent='El anfitrión puede compartir la invitación privada.';return;}const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin);try{if(navigator.share){await navigator.share({title:'CINEMA PRO · Directo privado',url});return;}if(navigator.clipboard){await navigator.clipboard.writeText(url);note.textContent='Invitación copiada';return;}}catch(err){if(err?.name==='AbortError')return;}note.textContent='No se pudo compartir desde este navegador.';});
+ on('Pip',()=>el('livePip').onclick());
+ on('Fit',()=>el('liveFit').onclick());
+ on('Landscape',()=>el('liveLandscape').onclick());
+ on('Retry',()=>{close();el('liveRetry').onclick();});on('Leave',()=>{close();el('liveLeave').onclick();});
+ on('First',async()=>{await liveExitFullscreen();cinemaScreen('party');el('sideQueue').onclick();});on('Rotate',()=>el('liveRotate').onclick());
+ ipLanN('Volume').oninput=()=>{ipLanLevel=Math.max(0,Math.min(1,Number(ipLanN('Volume').value)/100||0));vid.volume=ipLanLevel;ipLanN('VolumeValue').textContent=Math.round(ipLanLevel*100)+'%';ipLanAudio(liveAudioCtx);ipLanRefresh();};
+ ipLanN('Brightness').oninput=()=>{const x=Math.max(40,Math.min(100,Number(ipLanN('Brightness').value)||100));vid.style.filter='brightness('+x/100+')';ipLanN('BrightnessValue').textContent=x+'%';};
+ ipLanN('Captions').onchange=()=>{Array.from(vid.textTracks||[]).forEach((track,i)=>track.mode=i===Number(ipLanN('Captions').value)?'showing':'disabled');};
+ ipLanN('Cinema').onchange=()=>{const clean=ipLanN('Cinema').checked;close();root.classList.toggle('ip-clean',clean);};
+ const picture=liveFrame;if(picture)picture.onclick=ev=>{if(root.classList.contains('ip-clean')&&(!ev?.target?.closest||!ev.target.closest('button,input,select'))){root.classList.remove('ip-clean');ipLanN('Cinema').checked=false;}};
+ ipLanRefresh();
+}
+
 let liveRotation=0;
 function updateLiveLayout(){
  const w=Number(liveVideo.videoWidth)||16,h=Number(liveVideo.videoHeight)||9;
@@ -2923,10 +3029,11 @@ function liveIsImmersive(){
  return document.fullscreenElement===liveSection||liveSection.classList.contains('live-expanded');
 }
 function liveResizeChat(){
- updateLiveLayout();
+ updateLiveLayout();ipLanRefresh();
  if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(updateLiveLayout);
 }
 function liveClearTheater(){
+ ipLanClose();liveSection.classList.remove('ip-clean');liveVideo.controls=true;
  if(liveSection.classList.contains('live-chat-open'))cinemaCloseSocial(false);
  el('liveViewOptions').open=false;
  liveSection.classList.remove('live-expanded');
@@ -2935,12 +3042,12 @@ function liveClearTheater(){
 async function liveEnterFullscreen(){
  liveClearTheater();
  if(document.fullscreenEnabled&&liveSection.requestFullscreen){
-  try{await liveSection.requestFullscreen();updateLiveLayout();return}catch(e){}
+  try{await liveSection.requestFullscreen();updateLiveLayout();ipLanRefresh();return}catch(e){}
  }
  // Native video-only fullscreen cannot show the chat; keep our own
  // immersive surface even on browsers without element fullscreen.
  liveSection.classList.add('live-expanded');
- document.body.classList.add('live-lockscroll');
+ document.body.classList.add('live-lockscroll');ipLanRefresh();
  if(currentScreen==='live'&&document.body.classList.contains('cinema-chat-docked'))cinemaOpenSocial('chat');
  updateLiveLayout();
 }
@@ -3006,6 +3113,7 @@ updateLiveLayout();
 // capture restrictions or guarantee A/V sync on all browsers.
 function playLiveInternalPcm(raw){
  const ctx=liveAudioCtx;
+ if(ipLanPaused||ipLanMuted)return;
  if(!ctx||ctx.state!=='running'||!(raw instanceof ArrayBuffer))return;
  const length=raw.byteLength>>>1;
  if(!length||length>4096||raw.byteLength%2)return;
@@ -3016,7 +3124,7 @@ function playLiveInternalPcm(raw){
  if(liveAudioNextAt<now+0.025||liveAudioNextAt>now+0.32)
   liveAudioNextAt=now+0.08;
  const output=ctx.createBufferSource();
- output.buffer=decoded;output.connect(ctx.destination);
+ output.buffer=decoded;output.connect(ipLanAudio(ctx)||ctx.destination);
  try{output.start(liveAudioNextAt)}catch(e){return}
  liveAudioNextAt+=decoded.duration;
 }
@@ -3052,6 +3160,7 @@ async function refreshLiveStatus(){
   if(!response.ok||typeof response.data?.active!=='boolean')
    throw Error('Estado LIVE no disponible');
   const info=response.data;liveInfo=info;
+  el('ipLanCount').textContent=Number.isFinite(info.viewers)?String(info.viewers):'—';ipLanRefresh();
   const nextSession=typeof info.session==='string'?info.session:'';
   const sessionReplaced=!!nextSession&&!!liveSessionId&&
    nextSession!==liveSessionId;
@@ -3080,7 +3189,7 @@ async function refreshLiveStatus(){
   }
   // Monitor every decoded frame: ICE and one initial picture cannot prove
   // the stream still advances after rotation or resuming the app.
-  if(livePc&&liveJoinStartedAt&&!liveJoining&&document.hidden!==true&&
+  if(livePc&&liveJoinStartedAt&&!liveJoining&&!ipLanPaused&&document.hidden!==true&&
      ((!liveReceivedFirstFrame&&Date.now()-liveJoinStartedAt>10000)||
       (liveReceivedFirstFrame&&liveLastFrameAt>0&&
        Date.now()-liveLastFrameAt>liveLastFrameTimeout&&
@@ -3191,7 +3300,7 @@ async function joinLive(automatic=false){
     return joinLive(false);
    }
    enableLiveAudio();
-   liveVideo.muted=false;
+   liveVideo.muted=false;ipLanMuted=false;ipLanPaused=false;ipLanAudio(liveAudioCtx);ipLanRefresh();
    // Android WebView/audio autoplay policies require a receiver gesture.
    if(liveAudioCtx&&liveAudioCtx.state!=='running')liveAudioCtx.resume().catch(()=>{});
    try{await liveVideo.play();liveState('● Imagen activa · sonido desbloqueado en este dispositivo')}
@@ -3205,6 +3314,7 @@ async function joinLive(automatic=false){
   liveState('Este navegador no permite recibir WebRTC. Actualiza Chrome o Android System WebView.');return;
  }
  liveJoining=true;
+ ipLanPaused=false;ipLanMuted=true;
  liveVideo.muted=true; // Always paint video muted first, including manual reentry.
  livePeerId='live'+Date.now().toString(36)+Math.random().toString(36).slice(2,16);
  const attempt=++liveGeneration,previousLeave=liveLeavePending;
@@ -3252,7 +3362,7 @@ async function joinLive(automatic=false){
   }
   liveVideo.hidden=false;liveFrame.hidden=false;
   updateLiveLayout();
-  liveVideo.play().catch(()=>{if(current())liveState('Imagen recibida. Pulsa Activar sonido para permitir la reproducción aquí.')});
+  if(!ipLanPaused)liveVideo.play().catch(()=>{if(current())liveState('Imagen recibida. Pulsa Activar sonido para permitir la reproducción aquí.')});
   // A painted frame is stronger evidence than an established ICE connection.
   if(!videoFrameWatcherStarted&&typeof liveVideo.requestVideoFrameCallback==='function'){
    videoFrameWatcherStarted=true;
@@ -3340,6 +3450,7 @@ function leaveLive(send=true){
  if(livePc){try{livePc.close()}catch(e){}livePc=null}
  if(liveAudioCtx){try{liveAudioCtx.close()}catch(e){}liveAudioCtx=null;}
  liveAudioNextAt=0;
+ ipLanPaused=false;ipLanMuted=true;ipLanGain=null;ipLanContext=null;
  liveVideo.pause();liveVideo.srcObject=null;liveVideo.hidden=true;liveFrame.hidden=true;
  if(document.fullscreenElement===liveSection&&document.exitFullscreen)
   document.exitFullscreen().catch(()=>{});
@@ -4253,6 +4364,7 @@ el('cinemaCenterBack').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('
 el('cinemaCenterForward').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('forward');cinemaScheduleHide()};
 function cinemaOpenSocial(pane){
  if(pane==='chat'&&currentScreen==='live'&&liveIsImmersive()){
+  ipLanClose();liveSection.classList.remove('ip-clean');el('ipLanCinema').checked=false;
   const panel=el('roomSide');
   if(document.body.classList.contains('cinema-social-open'))cinemaCloseSocial(false);
   if(typeof liveSection.appendChild!=='function')return;
@@ -4260,6 +4372,7 @@ function cinemaOpenSocial(pane){
   el('sideChat').onclick();
   el('socialSection').classList.remove('cz-not-current');
   liveSection.appendChild(panel);
+  panel.classList.add('ip-chat-theme');el('ipLanChatTitle').textContent='Chat en directo';
   document.body.classList.add('cinema-social-open');
   document.body.classList.add('cinema-chat-docked');
   liveSection.classList.add('live-chat-open');
@@ -4310,6 +4423,7 @@ function cinemaCloseSocial(restoreFocus=true){
  const dialog=el('cinemaSocialSheet'),panel=el('roomSide'),anchor=el('cinemaSocialAnchor');
  const docked=document.body.classList.contains('cinema-chat-docked');
  const immersive=liveSection.classList.contains('live-chat-open');
+ panel.classList.remove('ip-chat-theme');el('ipLanChatTitle').textContent='Mi sala';
  liveSection.classList.remove('live-chat-open');
  el('liveFullChat').setAttribute('aria-expanded','false');
  el('liveFullChat').setAttribute('aria-label','Abrir chat lateral');
@@ -4330,6 +4444,7 @@ el('cinemaPeople').onclick=()=>cinemaOpenSocial('people');
 el('cinemaChat').onclick=()=>cinemaOpenSocial('chat');
 el('liveChat').onclick=()=>document.body.classList.contains('cinema-chat-docked')?cinemaCloseSocial():cinemaOpenSocial('chat');
 el('liveFullChat').onclick=()=>liveSection.classList.contains('live-chat-open')?cinemaCloseSocial():cinemaOpenSocial('chat');
+ipLanBind();
 el('cinemaSideClose').onclick=()=>cinemaCloseSocial();
 el('cinemaSocialSheet').onclose=()=>{if(document.body.classList.contains('cinema-social-open'))cinemaCloseSocial()};
 el('cinemaInviteMore').onclick=async()=>{

@@ -140,7 +140,8 @@ check(native.includes('b.setMinHeight(dp(accent?56:52))')&&
 check(local.includes("party:['socialSection','queueSection','roomPeople']")&&
  local.includes("if(screen==='queue'||screen==='people')screen='party'"),
  'combined room view must preserve playlists, guests and legacy browser sessions');
-check(local.includes("el('openParty').onclick=()=>cinemaScreen('party')")&&
+check(local.includes("el('openParty').onclick=()=>cinemaOpenSocial('chat')")&&
+ local.includes("el(czTabButtons[name]).onclick=()=>cinemaScreen(name)")&&
  local.includes("el('openDirect').onclick=()=>cinemaScreen('live')"),
  'film-first shortcuts must actually navigate to the requested screens');
 check(local.includes('party:[\'socialSection\',\'queueSection\',\'roomPeople\']'),

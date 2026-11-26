@@ -55,7 +55,6 @@ function ipRemoteClose(){
 async function ipRemoteOpen(){
  if(!remoteIsImmersive())await enterFullscreen();
  if(!remoteIsImmersive())return;
- showRemoteChat(false);
  const root=stage;root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;ipRemoteN('Menu').hidden=false;root.classList.add('ip-options-open');ipRemoteN('Settings').setAttribute('aria-expanded','true');
  ipRemoteRefresh();updateVideoLayout();ipRemoteN('Close').focus?.({preventScroll:true});
 }
@@ -83,7 +82,7 @@ function ipRemoteBind(){
  on('Pause',async()=>{if(!vid.srcObject)return;if(ipRemotePaused){ipRemotePaused=false;try{await vid.play();}catch{ipRemotePaused=true;}}else{ipRemotePaused=true;vid.pause();}ipRemoteAudio(audioCtx);ipRemoteRefresh();});
  on('Mute',async()=>{if(vid.muted||ipRemoteLevel===0){if(ipRemoteLevel===0){ipRemoteLevel=1;vid.volume=1;ipRemoteN('Volume').value='100';ipRemoteN('VolumeValue').textContent='100%';}ipRemoteMuted=false;vid.muted=false;const Ctor=window.AudioContext||window.webkitAudioContext;if(!audioCtx&&Ctor)try{audioCtx=new Ctor({sampleRate:48000});}catch{}if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});if(!ipRemotePaused)try{await vid.play();}catch{}}else{ipRemoteMuted=true;vid.muted=true;}ipRemoteAudio(audioCtx);ipRemoteRefresh();});
  on('Exit',()=>remoteIsImmersive()?exitFullscreen():enterFullscreen());on('MenuFull',exitFullscreen);
- const chat=()=>{close();showRemoteChat(true);};on('MenuChat',chat);on('React',chat);
+ const chat=()=>{close();if(!root.classList.contains('chat-immersive'))showRemoteChat(true);};on('MenuChat',chat);on('React',chat);
  on('Advanced',()=>{const extra=ipRemoteN('Extra');extra.hidden=!extra.hidden;});
  on('Details',()=>{ipRemoteN('Extra').hidden=false;ipRemoteN('Note').textContent=element('streamInfo').textContent+' · '+info.textContent;});
  on('Share',async()=>{const note=ipRemoteN('Note');const pin=tabPin();if(!viewerToken||!/^\d{6}$/.test(pin)){note.textContent='Invitación no disponible.';return;}const url=location.origin+location.pathname+'#pin='+pin;try{if(navigator.share){await navigator.share({title:'CINEMA PRO · Directo privado',url});return;}if(navigator.clipboard){await navigator.clipboard.writeText(url);note.textContent='Invitación copiada';return;}}catch(err){if(err?.name==='AbortError')return;}note.textContent='No se pudo compartir desde este navegador.';});
@@ -96,7 +95,14 @@ function ipRemoteBind(){
  ipRemoteN('Brightness').oninput=()=>{const x=Math.max(40,Math.min(100,Number(ipRemoteN('Brightness').value)||100));vid.style.filter='brightness('+x/100+')';ipRemoteN('BrightnessValue').textContent=x+'%';};
  ipRemoteN('Captions').onchange=()=>{Array.from(vid.textTracks||[]).forEach((track,i)=>track.mode=i===Number(ipRemoteN('Captions').value)?'showing':'disabled');};
  ipRemoteN('Cinema').onchange=()=>{const clean=ipRemoteN('Cinema').checked;close();root.classList.toggle('ip-clean',clean);if(clean)element('remotePicture').focus?.({preventScroll:true});};
- const picture=element('remotePicture');if(picture)picture.onclick=ev=>{if(root.classList.contains('ip-clean')&&(!ev?.target?.closest||!ev.target.closest('button,input,select'))){root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;}};
+ const picture=element('remotePicture');if(picture){
+  picture.onclick=ev=>{if(root.classList.contains('ip-clean')&&(!ev?.target?.closest||!ev.target.closest('button,input,select'))){root.classList.remove('ip-clean');ipRemoteN('Cinema').checked=false;}};
+  picture.ondblclick=ev=>{if(root.classList.contains('chat-immersive')&&!ev?.target?.closest?.('button,input,select')){ev?.preventDefault?.();showRemoteChat(false);}};
+  let tap=0,point=null;
+  picture.addEventListener?.('pointerdown',ev=>{point=ev.pointerType==='touch'&&!ev.target?.closest?.('button,input,select')?{x:ev.clientX,y:ev.clientY,id:ev.pointerId}:null;});
+  picture.addEventListener?.('pointercancel',()=>{point=null;tap=0;});
+  picture.addEventListener?.('pointerup',ev=>{const p=point;point=null;if(!p||p.id!==ev.pointerId||Math.hypot(ev.clientX-p.x,ev.clientY-p.y)>18){tap=0;return;}const now=Date.now();if(root.classList.contains('chat-immersive')&&tap&&now-tap<300){tap=0;showRemoteChat(false);}else tap=now;});
+ }
  ipRemoteRefresh();
 }
 

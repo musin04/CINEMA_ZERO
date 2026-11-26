@@ -2194,6 +2194,39 @@ html[data-stream-compact=true][data-stream-axis=tall] body.cinema-social-open.ci
 html[data-stream-compact=true][data-stream-axis=tall] body.cinema-social-open.cinema-chat-docked #roomMain:has(>#roomSide):has(>#stage:not(.cz-not-current)),
 html[data-stream-compact=true][data-stream-axis=tall] #liveSection:is(:fullscreen,.live-expanded).live-chat-open:has(#liveFrame:not([hidden])),
 html[data-stream-compact=true][data-stream-axis=tall] body.theater-open #stage.movie-chat-open,html[data-stream-compact=true][data-stream-axis=tall] #stage:fullscreen.movie-chat-open{grid-template-rows:minmax(0,34%) minmax(0,1fr)!important}
+
+/* Independent chat and transport: compact, in-flow movie controls; LIVE
+   options occupy only the video column, never the authenticated chat. */
+#movieChatControls{display:none}
+#stage.movie-chat-open .stage-media,body.cinema-chat-docked #roomMain:has(>#roomSide)>#stage:not(.cz-not-current) .stage-media{display:flex!important;flex-direction:column;gap:3px}
+#stage.movie-chat-open #screen,body.cinema-chat-docked #roomMain:has(>#roomSide)>#stage:not(.cz-not-current) #screen{flex:1 1 0!important;min-height:0!important;height:auto!important}
+#stage.movie-chat-open #movieChatControls,body.cinema-chat-docked #roomMain:has(>#roomSide)>#stage:not(.cz-not-current) #movieChatControls{display:flex!important;flex:none;align-items:center;justify-content:center;gap:3px;width:100%;min-width:0;box-sizing:border-box;background:#211422;border:1px solid #855471;border-radius:10px;padding:2px}
+#movieChatControls button{flex:0 1 44px;min-width:32px;min-height:44px;padding:0;border:0;border-radius:8px;color:#fff4fb;background:transparent;font-size:15px}
+#movieChatControls button svg{width:18px;height:18px;vertical-align:middle}
+#movieChatControls button:disabled{opacity:.35}
+#movieChatControls #movieChatPlay{background:linear-gradient(145deg,#d83c87,#872152)}
+#movieChatControls #movieChatClose{margin-left:auto}
+#movieChatControls #movieChatSound[aria-pressed=true]{color:#f5a4cc}
+#movieChatControls button:focus-visible{outline:2px solid #f5a4cc;outline-offset:-2px}
+#liveSection:is(:fullscreen,.live-expanded).live-chat-open.ip-options-open:has(#liveFrame:not([hidden]))>#ipLanMenu{
+ grid-area:1/1!important;align-self:stretch;justify-self:end;width:min(100%,310px);max-width:100%;height:100%;min-height:0;z-index:30;position:relative;box-sizing:border-box
+}
+#liveSection:is(:fullscreen,.live-expanded).live-chat-open.ip-options-open:has(#liveFrame:not([hidden])){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,42%) minmax(0,1fr)!important}
+html[data-stream-axis=wide] #liveSection:is(:fullscreen,.live-expanded).live-chat-open.ip-options-open:has(#liveFrame:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(164px,32%)!important;grid-template-rows:minmax(0,1fr)!important}
+body.cinema-chat-docked #roomSide .social-message{padding-block:4px!important;min-height:30px}
+body.cinema-chat-docked #roomSide .social-message-meta{font-size:11px}
+body.cinema-chat-docked #roomSide .social-message-body{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+body.cinema-chat-docked #roomSide .cinema-side-heading{min-height:30px;gap:4px}
+body.cinema-chat-docked #roomSide .cinema-side-heading strong{font-size:12px}
+body.cinema-chat-docked #roomSide #cinemaSideClose{min-width:44px;min-height:44px}
+@media(orientation:landscape) and (max-height:420px){
+ body.cinema-chat-docked #roomSide .social-moderation:not([hidden]){overflow-x:auto;flex-wrap:nowrap!important}
+ body.cinema-chat-docked #roomSide .social-moderation .btn{white-space:nowrap}
+ body.cinema-chat-docked #roomSide .social-message-body{font-size:11px}
+ body.cinema-chat-docked #roomSide .social-message-meta{font-size:10px}
+ body.cinema-chat-docked #roomSide .cinema-side-heading{padding-bottom:1px!important}
+}
+
 </style>
 </head>
 <body>
@@ -2253,6 +2286,14 @@ html[data-stream-compact=true][data-stream-axis=tall] body.theater-open #stage.m
    <div class="overlay" id="overlay">
     <div><span class="overlay-icon" aria-hidden="true">✦</span><h2>El cine empieza aquí</h2><p>Tu sala está conectando. El vídeo aparecerá cuando esté preparado.</p><button id="join" class="btn btn-primary">▶ Entrar al cine</button></div>
    </div>
+  </div>
+  <div id="movieChatControls" role="group" aria-label="Controles del vídeo con chat">
+   <button type="button" id="movieChatBack" aria-label="Retroceder">↶</button>
+   <button type="button" id="movieChatPlay" aria-label="Reproducir">▶</button>
+   <button type="button" id="movieChatForward" aria-label="Avanzar">↷</button>
+   <button type="button" id="movieChatSound" aria-label="Activar o silenciar sonido">♫</button>
+   <button type="button" id="movieChatSettings" aria-label="Ajustes de reproducción">⚙</button>
+   <button type="button" id="movieChatClose" aria-label="Cerrar chat y ampliar vídeo">×</button>
   </div>
  </div>
  <div id="activateCard" class="activation-card">
@@ -3353,7 +3394,6 @@ function ipLanClose(){
 async function ipLanOpen(){
  if(!liveIsImmersive())await liveEnterFullscreen();
  if(!liveIsImmersive())return;
- if(liveSection.classList.contains('live-chat-open'))cinemaCloseSocial(false);
  const root=liveSection;root.classList.remove('ip-clean');ipLanN('Cinema').checked=false;ipLanN('Menu').hidden=false;root.classList.add('ip-options-open');ipLanN('Settings').setAttribute('aria-expanded','true');
  ipLanRefresh();liveResizeChat();ipLanN('Close').focus?.({preventScroll:true});
 }
@@ -3387,7 +3427,7 @@ function ipLanBind(){
   ipLanAudio(liveAudioCtx);ipLanRefresh();
  });
  on('Exit',()=>liveIsImmersive()?liveExitFullscreen():liveEnterFullscreen());on('MenuFull',liveExitFullscreen);
- const chat=()=>{close();cinemaOpenSocial('chat');};on('MenuChat',chat);on('React',chat);
+ const chat=()=>{close();if(!root.classList.contains('live-chat-open'))cinemaOpenSocial('chat');};on('MenuChat',chat);on('React',chat);
  on('Advanced',()=>{const extra=ipLanN('Extra');extra.hidden=!extra.hidden;});
  on('Details',()=>{ipLanN('Extra').hidden=false;ipLanN('Note').textContent=el('liveInfo').textContent+' · '+el('liveState').textContent;});
  on('Share',async()=>{const note=ipLanN('Note');if(!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||'')){note.textContent='El anfitrión puede compartir la invitación privada.';return;}const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin);try{if(navigator.share){await navigator.share({title:'CINEMA PRO · Directo privado',url});return;}if(navigator.clipboard){await navigator.clipboard.writeText(url);note.textContent='Invitación copiada';return;}}catch(err){if(err?.name==='AbortError')return;}note.textContent='No se pudo compartir desde este navegador.';});
@@ -3400,7 +3440,14 @@ function ipLanBind(){
  ipLanN('Brightness').oninput=()=>{const x=Math.max(40,Math.min(100,Number(ipLanN('Brightness').value)||100));vid.style.filter='brightness('+x/100+')';ipLanN('BrightnessValue').textContent=x+'%';};
  ipLanN('Captions').onchange=()=>{Array.from(vid.textTracks||[]).forEach((track,i)=>track.mode=i===Number(ipLanN('Captions').value)?'showing':'disabled');};
  ipLanN('Cinema').onchange=()=>{const clean=ipLanN('Cinema').checked;close();root.classList.toggle('ip-clean',clean);if(clean)liveFrame.focus?.({preventScroll:true});};
- const picture=liveFrame;if(picture)picture.onclick=ev=>{if(root.classList.contains('ip-clean')&&(!ev?.target?.closest||!ev.target.closest('button,input,select'))){root.classList.remove('ip-clean');ipLanN('Cinema').checked=false;}};
+ const picture=liveFrame;if(picture){
+  picture.onclick=ev=>{if(root.classList.contains('ip-clean')&&(!ev?.target?.closest||!ev.target.closest('button,input,select'))){root.classList.remove('ip-clean');ipLanN('Cinema').checked=false;}};
+  picture.ondblclick=ev=>{if(root.classList.contains('live-chat-open')&&!ev?.target?.closest?.('button,input,select')){ev?.preventDefault?.();cinemaCloseSocial();}};
+  let tap=0,point=null;
+  picture.addEventListener?.('pointerdown',ev=>{point=ev.pointerType==='touch'&&!ev.target?.closest?.('button,input,select')?{x:ev.clientX,y:ev.clientY,id:ev.pointerId}:null;});
+  picture.addEventListener?.('pointercancel',()=>{point=null;tap=0;});
+  picture.addEventListener?.('pointerup',ev=>{const p=point;point=null;if(!p||p.id!==ev.pointerId||Math.hypot(ev.clientX-p.x,ev.clientY-p.y)>18){tap=0;return;}const now=Date.now();if(root.classList.contains('live-chat-open')&&tap&&now-tap<300){tap=0;cinemaCloseSocial();}else tap=now;});
+ }
  ipLanRefresh();
 }
 
@@ -4141,6 +4188,9 @@ function updateCinemaTransport(){
  center.disabled=showPause?pause.disabled:play.disabled;
  el('cinemaCenterBack').disabled=el('back').disabled;
  el('cinemaCenterForward').disabled=el('forward').disabled;
+ const compact=el('movieChatPlay');setTextIfChanged(compact,showPause?'Ⅱ':'▶');compact.setAttribute('aria-label',centerLabel);compact.disabled=center.disabled;
+ el('movieChatBack').disabled=el('back').disabled;el('movieChatForward').disabled=el('forward').disabled;
+ el('movieChatSound').setAttribute('aria-pressed',String(muted));
 }
 function paintCinemaProgress(position,duration){
  const ratio=Number.isFinite(duration)&&duration>0?Math.max(0,Math.min(100,position/duration*100)):0;
@@ -4749,6 +4799,7 @@ el('sound').onclick=()=>{
  if(!muted&&lastState?.playing&&!lastState?.ended&&!joined)activateHere();
  el('sound').textContent=muted?'♫ Silenciado':'♫ Sonido';
  el('sound').setAttribute('aria-pressed',muted?'true':'false');
+ el('movieChatSound').setAttribute('aria-pressed',String(muted));
  el('sound').setAttribute('aria-label',muted?'Activar sonido':'Silenciar sonido');
 };
 seek.onpointerdown=()=>dragging=true;
@@ -4786,6 +4837,12 @@ function cinemaCenterToggle(){
 el('cinemaCenterPlay').onclick=event=>{event?.stopPropagation?.();cinemaCenterToggle();cinemaScheduleHide()};
 el('cinemaCenterBack').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('back');cinemaScheduleHide()};
 el('cinemaCenterForward').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('forward');cinemaScheduleHide()};
+el('movieChatPlay').onclick=()=>cinemaCenterToggle();
+el('movieChatBack').onclick=()=>cinemaInvoke('back');
+el('movieChatForward').onclick=()=>cinemaInvoke('forward');
+el('movieChatSound').onclick=()=>cinemaInvoke('sound');
+el('movieChatSettings').onclick=()=>cinemaInvoke('cinemaSettings');
+el('movieChatClose').onclick=()=>cinemaCloseSocial();
 function streamChatViewport(){
  const root=document.documentElement;if(!root?.style)return;
  const vv=window.visualViewport;
@@ -4819,7 +4876,7 @@ function cinemaOpenSocial(pane){
   stage.appendChild(panel);stage.classList.add('movie-chat-open');
   document.body.classList.add('cinema-social-open');document.body.classList.add('cinema-chat-docked');
   el('cinemaChat').setAttribute('aria-expanded','true');
-  cinemaClearTimer();el('socialFeed').scrollTop=el('socialFeed').scrollHeight;
+  cinemaClearTimer();updateCinemaTransport();el('socialFeed').scrollTop=el('socialFeed').scrollHeight;
   return;
  }
  if(pane==='chat'&&currentScreen==='live'&&liveIsImmersive()){
@@ -5072,7 +5129,7 @@ screen.onpointerup=event=>{
   cinemaShowControls();return;
  }
  const now=Date.now();
- if(now-cinemaLastTap<300){cinemaSuppressClickUntil=now+350;cinemaLastTap=0;cinemaCenterToggle();cinemaShowControls()}
+ if(now-cinemaLastTap<300){cinemaSuppressClickUntil=now+350;cinemaLastTap=0;if(document.body.classList.contains('cinema-chat-docked'))cinemaCloseSocial();else{cinemaCenterToggle();cinemaShowControls()}}
  else cinemaLastTap=now;
 };
 function cinemaClearTimer(){

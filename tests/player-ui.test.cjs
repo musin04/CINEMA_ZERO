@@ -823,6 +823,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const ultimateMovie=makeMock('mp4',{social:true});
  await tick();await tick();
  const retainedMovie=ultimateMovie.element('movie');
+ retainedMovie.onloadedmetadata();
+ ultimateMovie.element('activateNow').onclick();await tick();await tick();
  ultimateMovie.element('socialText').value='Borrador de película';
  ultimateMovie.element('czTabParty').onclick();
  assert(ultimateMovie.element('stage').classList.contains('ultimate-mini'),'movie becomes mini-player in conversation');

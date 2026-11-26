@@ -45,6 +45,8 @@ function makeMock(format, options={}) {
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
    add(x){(this.children||=[]).push(x)},
+   appendChild(node){node.parentNode=this;return node},
+   insertBefore(node){node.parentNode=this;return node},
    play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true},
    canPlayType(){return 'maybe'},paused:true,currentTime:0,duration:120,
    requestFullscreen(){this.calledNative=true;return Promise.resolve()},
@@ -102,7 +104,9 @@ function makeMock(format, options={}) {
   exitFullscreen(){this.fullscreenElement=null;return Promise.resolve()}
  };
  const saved=options.sessionData||new Map();
+ const nativeViewport=[];
  const window={
+  CinemaLiveViewport:{fullscreen(enabled){nativeViewport.push(enabled)}},
   location:{origin:'http://192.168.43.1:8765',host:'192.168.43.1:8765',pathname:'/room/testroom',
    hash:options.noPin?'':(options.owner===false?'#pin=123456':'#pin=123456&owner=secretowner')+
      (options.companion?'&view=companion':'')},
@@ -269,9 +273,11 @@ function makeMock(format, options={}) {
    .replace('__ROOM_FORMAT__',format)
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
    .replace('__SOURCE_ID__',options.queue?'11':'1');
+ element('cinemaSocialAnchor').parentNode=element('roomMain');
+ element('roomSide').parentNode=element('roomMain');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,displayActions,sockets,
-   rtcPeers,livePosts,
+   rtcPeers,livePosts,nativeViewport,
    setLiveSession(value){activeLiveSession=value},
    refreshLiveStatus(){return context.refreshLiveStatus()},
    pendingOfferCount(){return pendingOfferResolves.length},
@@ -721,10 +727,19 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   'movie stage remains visible when opening the contextual room sheet');
  assert(organized.element('body').classList.contains('cinema-social-open'),
   'the room shortcut must open the real social sheet');
+ assert(organized.element('body').classList.contains('cinema-chat-docked'),'chat uses non-modal dock');
+ assert(!organized.element('socialSection').classList.contains('cz-not-current'),'chat panel is visible');
  organized.element('sideQueue').onclick();
  assert.equal(organized.element('roomSide')['data-pane'],'queue','queue opens in the contextual room panel');
  organized.element('cinemaSideClose').onclick();
  assert(!organized.element('body').classList.contains('cinema-social-open'),'sheet closes without navigating away');
+ organized.element('czTabLive').onclick();
+ organized.element('liveChat').onclick();
+ assert(!organized.element('liveSection').classList.contains('cz-not-current'),'opening chat must not navigate away from LIVE');
+ assert(organized.element('stage').classList.contains('cz-not-current'),'do not switch LIVE to movie');
+ assert(organized.element('body').classList.contains('cinema-chat-docked'),'LIVE uses the same dock');
+ organized.element('cinemaSideClose').onclick();
+ assert(!organized.element('liveSection').classList.contains('cz-not-current'),'closing chat preserves LIVE');
  organized.element('czTabParty').onclick();
  assert(organized.element('stage').classList.contains('cz-not-current'),
   'full room workspace remains available through its tab');
@@ -804,8 +819,48 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(social.getShared().social.events.length,0,'host moderation clears chat');
  assert.equal(social.sockets.length,1,'social never opens a new WebSocket');
 
- const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true});
+ // This is a guest flow. The default mock is an owner, who intentionally stays on the player tab.
+ const ultimateMovie=makeMock('mp4',{social:true});
+ await tick();await tick();
+ const retainedMovie=ultimateMovie.element('movie');
+ retainedMovie.onloadedmetadata();
+ ultimateMovie.element('activateNow').onclick();await tick();await tick();
+ ultimateMovie.element('socialText').value='Borrador de película';
+ ultimateMovie.element('czTabParty').onclick();
+ assert(ultimateMovie.element('stage').classList.contains('ultimate-mini'),'movie becomes mini-player in conversation');
+ assert(!ultimateMovie.element('stage').classList.contains('cz-not-current'),'movie remains visible in conversation');
+ ultimateMovie.element('sidePeople').onclick();
+ assert.equal(ultimateMovie.element('roomSide')['data-pane'],'people','people remain accessible beside media');
+ ultimateMovie.element('sideChat').onclick();
+ assert.equal(ultimateMovie.element('socialText').value,'Borrador de película','conversation draft retained');
+ ultimateMovie.element('ultimateVideoExpand').onclick();
+ assert.equal(ultimateMovie.element('movie'),retainedMovie,'no replacement movie element');
+ assert(!ultimateMovie.element('stage').classList.contains('ultimate-mini'),'expand restores complete player');
+ ultimateMovie.element('full').onclick();
+ ultimateMovie.element('cinemaChat').onclick();
+ assert(ultimateMovie.element('stage').classList.contains('movie-chat-open'),'movie fullscreen chat uses separate panel');
+ assert(ultimateMovie.element('body').classList.contains('theater-open'),'opening chat retains movie cinema mode');
+ assert.equal(ultimateMovie.element('roomSide').parentNode,ultimateMovie.element('stage'),'movie chat remains within fullscreen root');
+ assert.equal(ultimateMovie.element('movie'),retainedMovie,'movie chat never replaces media');
+ const previousMovieMute=!!retainedMovie.muted;
+ ultimateMovie.element('movieChatSound').onclick();
+ assert.equal(!!retainedMovie.muted,!previousMovieMute,'compact sound operates on existing player');
+ assert(ultimateMovie.element('stage').classList.contains('movie-chat-open'),'sound keeps movie chat open');
+ ultimateMovie.element('movieChatSettings').onclick();
+ assert(ultimateMovie.element('stage').classList.contains('movie-chat-open'),'movie settings keep chat open');
+ ultimateMovie.element('cinemaSettingsClose').onclick();
+ ultimateMovie.element('screen').ondblclick({preventDefault(){}});
+ assert(!ultimateMovie.element('stage').classList.contains('movie-chat-open'),'movie double click closes only chat');
+ assert(ultimateMovie.element('body').classList.contains('theater-open'),'double click retains cinema');
+ ultimateMovie.element('cinemaChat').onclick();
+ ultimateMovie.element('movieChatClose').onclick();
+ assert(!ultimateMovie.element('stage').classList.contains('movie-chat-open'),'closing movie chat restores full screen');
+ assert(ultimateMovie.element('body').classList.contains('theater-open'),'closing chat preserves movie cinema mode');
+ ultimateMovie.element('theaterExit').onclick();
+ const liveRtc=makeMock('mp4',{live:true,liveWebRTC:true,owner:false});
  await tick();await tick();liveRtc.runIntervals();await tick();
+ assert.equal(liveRtc.element('czTabLive').getAttribute('aria-selected'),'true',
+  'active LIVE automatically selects the guest LIVE tab before opening its controls');
  await liveRtc.element('liveJoin').onclick();
  await tick();await tick();
  assert.equal(liveRtc.rtcPeers.length,1,'guest creates exactly one WebRTC peer');
@@ -843,12 +898,42 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await liveRtc.element('liveFullscreen').onclick();
  assert(liveRtc.element('liveSection').classList.contains('live-expanded'),
   'LAN insecure origin must use fullscreen CSS fallback');
+ assert.equal(liveRtc.nativeViewport.at(-1),true,'embedded receiver expands Android viewport');
+ assert.equal(liveRtc.element('liveVideo').controls,false,'only Imperial video controls are visible');
+ const beforeChatPeer=liveRtc.rtcPeers[0],beforeChatPosts=liveRtc.livePosts.length;
+ liveRtc.element('socialText').value='Borrador';
+ liveRtc.element('liveFullChat').onclick();
+ assert(liveRtc.element('liveSection').classList.contains('live-chat-open'),'immersive chat dock opens');
+ assert(liveRtc.element('liveSection').classList.contains('live-expanded'),'chat must not leave fullscreen');
+ assert.equal(liveRtc.element('roomSide').parentNode,liveRtc.element('liveSection'),'chat is within fullscreen root');
+ liveRtc.element('liveFullChat').onclick();
+ assert(!liveRtc.element('liveSection').classList.contains('live-chat-open'),'close restores full video width');
+ assert.equal(liveRtc.element('roomSide').parentNode,liveRtc.element('roomMain'),'original chat panel restored');
+ assert.equal(liveRtc.element('socialText').value,'Borrador','draft is retained');
+ assert.equal(liveRtc.rtcPeers[0],beforeChatPeer,'no peer replacement on chat toggle');
+ assert.equal(liveRtc.livePosts.length,beforeChatPosts,'no signaling on chat toggle');
+ liveRtc.element('liveFullChat').onclick();
  await liveRtc.element('liveLandscape').onclick();
  assert(liveRtc.element('liveState').textContent.includes('Bloqueo horizontal no compatible'),
   'LAN browser should explain unsupported orientation lock');
  await liveRtc.element('liveFullscreen').onclick();
  assert(!liveRtc.element('liveSection').classList.contains('live-expanded'),
   'LAN fullscreen fallback must exit');
+ assert.equal(liveRtc.nativeViewport.at(-1),false,'embedded receiver restores native layout');
+ const retainedStream=liveRtc.element('liveVideo').srcObject;
+ liveRtc.element('czTabParty').onclick();
+ assert(liveRtc.element('roomMain').classList.contains('ultimate-party'),'conversation workspace opens');
+ assert(liveRtc.element('liveSection').classList.contains('ultimate-mini'),'LIVE is shown in conversation mini-player');
+ assert(!liveRtc.element('liveSection').classList.contains('cz-not-current'),'LIVE remains visible in chat');
+ assert.equal(liveRtc.element('liveVideo').srcObject,retainedStream,'chat retains same media stream');
+ assert.equal(liveRtc.rtcPeers[0],beforeChatPeer,'chat retains existing peer');
+ assert.equal(liveRtc.livePosts.length,beforeChatPosts,'chat workspace does not renegotiate RTC');
+ liveRtc.element('czTabLive').onclick();
+ assert(!liveRtc.element('liveSection').classList.contains('ultimate-mini'),'return restores normal LIVE');
+ assert.equal(liveRtc.element('liveVideo').srcObject,retainedStream,'return retains same stream');
+ assert.equal(liveRtc.element('liveVideo').controls,false,'Imperial controls remain active outside fullscreen');
+ assert(!liveRtc.element('liveSection').classList.contains('live-chat-open'),'fullscreen exit clears immersive chat');
+ assert.equal(liveRtc.element('roomSide').parentNode,liveRtc.element('roomMain'),'fullscreen exit restores panel');
  liveRtc.element('liveLeave').onclick();
  await tick();
  assert(liveRtc.livePosts.some(p=>p.action==='leave'),'leaving one guest notifies host');
@@ -917,6 +1002,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await ownerBefore.refreshLiveStatus();await tick();await tick();
  assert.equal(ownerBefore.rtcPeers.length,1,
   'host selecting LIVE must automatically create a receiver');
+ const ownerReceiver=ownerBefore.rtcPeers[0];
+ ownerReceiver.ontrack({streams:[{id:'owner-live-frame'}]});
+ await ownerBefore.element('liveFullscreen').onclick();
+ ownerBefore.element('liveFullChat').onclick();
+ assert(ownerBefore.element('liveSection').classList.contains('live-chat-open'),
+  'owner can dock chat after explicitly selecting LIVE');
+ ownerBefore.element('liveFullChat').onclick();
+ assert(!ownerBefore.element('liveSection').classList.contains('live-chat-open'),
+  'owner can close chat without leaving the live receiver');
+ assert.equal(ownerBefore.rtcPeers[0],ownerReceiver,'owner chat retains the receiver');
+ await ownerBefore.element('liveFullscreen').onclick();
  ownerBefore.windowListen.pagehide();
  assert.equal(ownerBefore.rtcPeers[0].connectionState,'closed',
   'refresh cleans up only the previous tab receiver');

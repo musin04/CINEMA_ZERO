@@ -51,5 +51,5 @@ assert.match(flow,/node quality\/verify\.cjs --candidate/);
 const contracts=read('quality/contracts.json');
 assert.match(contracts,/remote\/test\/viewer-resilience\.test\.mjs/);
 assert.match(contracts,/tests\/deep-lifecycle-contract\.test\.cjs/);
-assert.match(read('app/build.gradle'),/versionCode 45[\s\S]*?versionName '3\.2\.11'/);
+assert.match(read('app/build.gradle'),/versionCode 46[\s\S]*?versionName '3\.2\.12'/);
 console.log('PASS deep lifecycle: sticky background service, one-time imports, remote stale-packet guards');

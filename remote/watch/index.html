@@ -179,6 +179,234 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
 .stage .close-screen{background:#1d152be8;border-color:#654684}
 .remote-option-text button{min-height:44px}
 @media(max-width:520px){main{padding:10px}.panel{padding:13px}.remote-option-card{min-height:100px}}
+/* Non-modal stream chat; video and input are separate layout regions. */
+#remoteStream{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+#remoteChat{margin:0;min-width:0}
+#remoteChat[hidden]{display:none!important}
+#remoteChatFeed{max-height:clamp(100px,25dvh,280px);min-height:80px;overflow:auto;overscroll-behavior:contain}
+#remoteChatFeed p{overflow-wrap:anywhere;color:var(--text)}
+#remoteChatFeed strong{color:#d7a5ff}
+#remoteChatForm{display:flex;gap:8px}
+#remoteChatText{width:100%;max-width:none;min-width:0;flex:1;font-size:16px}
+#remoteChatSend{flex:none;padding-inline:12px}
+#remoteStream.chat-open .stage:not(:fullscreen):not(.theater){max-height:45dvh}
+@media(min-width:850px){
+ #remoteStream.chat-open{grid-template-columns:minmax(0,1fr) minmax(260px,330px)}
+ #remoteStream.chat-open .stage:not(:fullscreen):not(.theater){max-height:70dvh}
+ #remoteChatFeed{max-height:45dvh}
+}
+/* Immersive chat belongs to the fullscreen surface, not the video itself. */
+#remotePicture{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:#000}
+#remoteFullChat{display:none;position:absolute;z-index:5;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:44px;height:44px;padding:0;place-items:center;border-radius:13px;border:1px solid #ae80d1;background:#1a1225e8;color:#f3dbff;box-shadow:0 3px 14px #0006}
+#remoteFullChat svg{width:22px;height:22px}
+#remoteFullChat[aria-expanded=true]{background:#6943a0;color:white;border-color:#dcb5ff}
+#remoteFullChat[data-unread=true]::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#da9cff;border:1px solid #20142e}
+.stage:is(:fullscreen,.theater) #remoteFullChat{display:grid}
+.stage:is(:fullscreen,.theater).chat-immersive{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,clamp(180px,34vw,340px));grid-template-rows:minmax(0,1fr);gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));align-items:stretch}
+.stage.chat-immersive>#remoteChat:not([hidden]){display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;max-height:none;overflow:hidden;padding:9px;border-radius:13px}
+.stage.chat-immersive #remoteChat .control-heading{flex:none;gap:4px;margin-bottom:4px}
+.stage.chat-immersive #remoteChat .control-heading strong{font-size:13px}
+.stage.chat-immersive #remoteChatClose{min-width:44px;padding:6px}
+.stage.chat-immersive #remoteChatFeed{flex:1;min-height:30px;max-height:none;overflow:auto}
+.stage.chat-immersive #remoteChatForm{flex:none}
+.stage.chat-immersive #remoteChatSend{min-width:44px;padding:6px}
+.stage.chat-immersive #remoteChatStatus{flex:none;margin-top:4px;font-size:10px}
+@media(orientation:portrait),(max-width:480px){
+ .stage:is(:fullscreen,.theater).chat-immersive{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(100px,.8fr)}
+}
+
+/* Imperial Magenta: compact visible icons, full touch targets. */
+:root{--ip-text:#fff4fb;--ip-muted:#d0bccc;--ip-border:#835070;--ip-pink:#f34c9b}
+.ip-top,.ip-bottom{position:absolute;left:0;right:0;z-index:9;display:flex;align-items:center;gap:6px;padding:2px max(10px,env(safe-area-inset-right)) 2px max(10px,env(safe-area-inset-left));color:var(--ip-text);font:600 12px/1.25 system-ui,sans-serif;pointer-events:none}
+.ip-top{top:0;background:linear-gradient(180deg,#100a13e8,transparent)}.ip-bottom{bottom:0;background:linear-gradient(0deg,#100a13ef,transparent)}
+.ip-top>*,.ip-bottom>*{pointer-events:auto}
+.ip-brand{display:flex;align-items:center;gap:4px;letter-spacing:.045em;white-space:nowrap;font-size:11px}.ip-brand svg{width:19px;height:19px}.ip-brand b{color:#ff69ae}
+.ip-live-badge{background:linear-gradient(130deg,#ee3b6c,#a7134c);border:1px solid #fa7398;border-radius:4px;padding:3px 5px;color:white;font-size:10px}
+.ip-viewers{display:flex;align-items:center;gap:3px;font-size:11px;color:#eee4ec;white-space:nowrap}.ip-viewers svg{width:15px;height:15px}.ip-spacer{flex:1}
+.ip-top .ip-icon,.ip-bottom .ip-icon,.ip-menu .ip-icon{position:relative!important;inset:auto!important;display:grid!important;place-items:center!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--ip-text)!important;flex:none;touch-action:manipulation;isolation:isolate}
+.ip-icon::before{content:"";position:absolute;width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#513047c9,#211522b8);border:1px solid #ba85a366;box-shadow:inset 0 1px #ffffff20;z-index:-1}
+.ip-icon svg{width:16px!important;height:16px!important;filter:drop-shadow(0 1px 2px #0009)}.ip-bottom .ip-icon::before{background:transparent;border-color:transparent;box-shadow:none}.ip-bottom .ip-icon svg{width:21px!important;height:21px!important}
+.ip-icon[aria-expanded=true]::before{background:#83315f;border-color:#f48bbd}.ip-top .ip-icon[data-unread=true]::after{content:"";position:absolute;top:8px;right:8px;width:6px;height:6px;border-radius:50%;background:#ff4888;border:1px solid #fff8}
+.ip-signal{flex:1;min-width:20px;height:3px;background:#ffffff32;border-radius:8px;overflow:hidden;pointer-events:none}.ip-signal span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#f34c9b,#ffb1d5);opacity:.3}.ip-signal[data-live=true] span{opacity:1}
+.ip-onair{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:10px;letter-spacing:.035em}.ip-onair::before{content:"";width:6px;height:6px;border-radius:50%;background:#a98b9c}.ip-onair[data-live=true]::before{background:#f73b74;box-shadow:0 0 7px #f73b7488}
+.ip-menu[hidden]{display:none!important}.ip-menu{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 100% 0,#4c2341,transparent 62%),linear-gradient(160deg,#291929,#151019 85%);border:1px solid var(--ip-border);border-radius:14px;color:var(--ip-text);box-shadow:inset 0 1px #ffffff15;padding:7px 9px;font:500 12px/1.35 system-ui,sans-serif}
+.ip-menu header{display:flex;align-items:center;justify-content:space-between;gap:5px;border-bottom:1px solid #ffffff18;flex:none}.ip-menu header strong{font-size:13px}.ip-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+.ip-row{display:flex;align-items:center;gap:6px;min-height:36px;border-bottom:1px solid #ffffff14;color:var(--ip-text);font-size:11px;min-width:0}.ip-row>svg{width:17px;height:17px;flex:none;color:#e6c8de}.ip-row>span:nth-child(2){white-space:nowrap;flex:1}.ip-row strong,.ip-row output{font-size:10px;color:var(--ip-muted);white-space:nowrap}.ip-row select{min-width:0;max-width:53%;background:#231827;color:#fff;border:1px solid #79516f;border-radius:6px;font-size:11px;padding:4px}.ip-row input[type=range]{width:35%;min-width:35px;accent-color:#f34c9b;padding:0}.ip-row input[type=checkbox]{accent-color:#f34c9b;width:19px;height:19px}
+.ip-row-button{background:none!important;border:0!important;border-bottom:1px solid #ffffff14!important;box-shadow:none!important;width:100%;padding:4px 0!important;min-height:36px!important;text-align:left;cursor:pointer}
+.ip-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 0}.ip-actions.ip-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ip-action{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:44px!important;padding:4px 2px!important;border:1px solid #9b6586!important;border-radius:9px!important;background:linear-gradient(155deg,#663953,#311d32 75%)!important;color:var(--ip-text)!important;font:500 9px/1.15 system-ui,sans-serif!important;box-shadow:inset 0 1px #ffffff20!important}
+.ip-action svg{width:18px;height:18px}.ip-action span{text-align:center;overflow-wrap:anywhere}.ip-direct{color:#f1b5d9;font-size:10px;font-weight:700;margin-top:6px}.ip-extra,.ip-note{font-size:10px;color:var(--ip-muted);overflow-wrap:anywhere}.ip-extra[hidden]{display:none!important}.ip-note{margin:4px 0}
+.ip-icon:focus-visible,.ip-action:focus-visible,.ip-row:focus-within{outline:2px solid #f9a9d1;outline-offset:1px}
+.ip-chat-theme{background:radial-gradient(ellipse at 100% 0,#492439,transparent 62%),linear-gradient(155deg,#291828,#151019)!important;border:1px solid #835070!important;color:#fff4fb!important;box-shadow:inset 0 1px #ffffff19!important}
+.ip-chat-theme input{background:#291e30!important;border:1px solid #805773!important;color:#fff4fb!important;border-radius:9px!important}.ip-chat-theme input::placeholder{color:#cbb8ca!important}
+.ip-chat-theme .ip-send,.ip-chat-theme #socialSend{background:linear-gradient(150deg,#c82b78,#81174d)!important;color:#fff!important;border:1px solid #f15b9e!important;border-radius:9px!important;font-weight:650!important}
+.ip-chat-theme .social-react,.ip-chat-theme .ip-reaction{background:linear-gradient(150deg,#513048,#281a2d)!important;border:1px solid #805773!important;border-radius:9px!important;color:#fff!important}
+.ip-chat-theme .social-message{border-bottom:1px solid #ffffff12!important;padding-top:5px!important;padding-bottom:5px!important}.ip-chat-theme .social-message-meta{color:#f4a6d0!important}.ip-chat-theme .social-message-body{background:transparent!important;padding:2px 0!important;color:#fff4fb!important}.ip-chat-theme .social-avatar{background:linear-gradient(145deg,#a44880,#45263f)!important;color:#fff!important;border-color:#c77aa9!important}
+@media(max-height:420px){.ip-menu{padding:3px 7px}.ip-row{min-height:30px}.ip-row-button{min-height:30px!important}.ip-actions{padding:4px 0}.ip-action{min-height:40px!important}}
+
+#remotePicture .ip-top,#remotePicture .ip-bottom{display:none}
+.stage:is(:fullscreen,.theater) #remotePicture .ip-top,.stage:is(:fullscreen,.theater) #remotePicture .ip-bottom{display:flex}
+.stage:is(:fullscreen,.theater) #exitScreen{display:none!important}
+.stage:is(:fullscreen,.theater) #status{bottom:51px;left:8px;right:8px;background:#140e18bf;border:0;padding:4px;font-size:10px}
+.stage.ip-clean #remotePicture .ip-top,.stage.ip-clean #remotePicture .ip-bottom,.stage.ip-clean #status{visibility:hidden}
+.stage:is(:fullscreen,.theater):is(.chat-immersive,.ip-options-open){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(180px,clamp(180px,34vw,360px));grid-template-rows:minmax(0,1fr);gap:5px;padding:5px}
+.stage:is(:fullscreen,.theater) #remotePicture{grid-area:1/1}
+.stage.ip-options-open>#ipRemoteMenu,.stage.chat-immersive>#remoteChat{grid-area:1/2;height:100%;min-height:0}
+#remoteChatFeed p{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:2px 5px;align-items:center;border-bottom:1px solid #ffffff12;padding:5px 0;margin:0;font-size:11px;line-height:1.3}
+#remoteChatFeed .ip-avatar{grid-row:1/3;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#9f457b,#45263f);border:1px solid #c77aa9;color:#fff;font-size:10px}
+#remoteChatFeed strong{color:#f4a6d0;font-size:10px;min-width:0;overflow:hidden;text-overflow:ellipsis}#remoteChatFeed time{color:#cbb8ca;font-size:9px}#remoteChatFeed .ip-chat-text{grid-column:2/4;color:#fff4fb;overflow-wrap:anywhere}
+#ipRemoteChatCount{display:block;font-size:10px;color:#cbb8ca}.ip-reactions{display:flex;gap:4px;overflow-x:auto;flex:none;padding:4px 0}.ip-reaction{min-width:32px;min-height:32px;padding:3px;flex:1;font-size:15px;box-shadow:none!important}
+#remoteChatClose{width:36px;min-width:36px;min-height:36px;padding:0;font-size:20px;background:none;border:0;box-shadow:none}
+@media(orientation:portrait),(max-width:480px){.stage:is(:fullscreen,.theater):is(.chat-immersive,.ip-options-open){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(110px,.8fr)}.stage.ip-options-open>#ipRemoteMenu,.stage.chat-immersive>#remoteChat{grid-area:2/1}}
+
+@media(orientation:landscape) and (max-height:450px){.ip-top,.ip-bottom{padding-block:0;gap:2px}.ip-menu header .ip-icon{height:38px!important;min-height:38px!important}.ip-menu .ip-row{gap:4px}.ip-menu .ip-row>span:nth-child(2){font-size:10px}.ip-menu .ip-action{font-size:9px!important}.ip-menu .ip-row select{max-width:47%}}
+
+/* Imperial responsive polish: maintain separate panels and safe touch geometry. */
+.stage:is(:fullscreen,.theater){padding:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left))!important}
+#remotePicture{container-type:inline-size}
+#remotePicture .ip-top,#remotePicture .ip-bottom{padding-inline:6px;min-width:0}
+#remotePicture .ip-spacer{min-width:0}
+#remotePicture .ip-viewers{min-width:0;overflow:hidden}
+#remotePicture .ip-viewers span{overflow:hidden;text-overflow:ellipsis}
+.ip-menu .ip-scroll{flex:1 1 auto;min-height:0;scrollbar-width:thin;scrollbar-color:#835070 transparent}
+.ip-menu .ip-row>span:nth-child(2){white-space:normal;overflow-wrap:anywhere;min-width:0}
+.ip-menu .ip-row input[type=range]{min-width:0;flex:0 1 35%;width:35%}
+.ip-menu .ip-row output{min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.ip-menu .ip-row select{min-width:0;max-width:48%}
+@container (max-width:350px){
+ .ip-top,.ip-bottom{gap:2px}
+ .ip-brand{font-size:10px;letter-spacing:0}
+ .ip-brand svg{width:16px;height:16px}
+ .ip-viewers{font-size:10px}
+ .ip-viewers svg{width:12px;height:12px}
+ .ip-onair{font-size:9px;letter-spacing:0}
+}
+@container (max-width:245px){
+ .ip-brand span{display:none}
+ .ip-live-badge{font-size:9px;padding:2px 3px}
+ .ip-signal{min-width:4px}
+ .ip-onair{font-size:8px}
+}
+@media(orientation:landscape) and (max-height:450px){
+ .ip-menu header .ip-icon{height:44px!important;min-height:44px!important}
+}
+
+
+/* Reference 2026-11-25: the Imperial surface is also the default LIVE viewer,
+   not a hidden theme that only appears in the browser Fullscreen API. */
+#remotePicture{background:#080509;isolation:isolate}
+#remotePicture .ip-top,#remotePicture .ip-bottom{display:flex!important;box-sizing:border-box;padding:0 12px;gap:5px;z-index:20;min-height:44px}
+#remotePicture .ip-top{background:linear-gradient(180deg,rgba(17,10,18,.96) 0%,rgba(24,13,22,.57) 65%,transparent 100%)}
+#remotePicture .ip-bottom{background:linear-gradient(0deg,rgba(14,8,13,.96),rgba(18,9,16,.52) 65%,transparent)}
+#remotePicture .ip-brand{font-size:12px;font-weight:700;letter-spacing:.025em;gap:5px}
+#remotePicture .ip-brand svg{width:20px;height:20px}
+#remotePicture .ip-live-badge{margin-left:6px;position:relative;border:0;background:#df2954;font-weight:800;box-shadow:0 0 10px #ef326350;padding:3px 7px}
+#remotePicture .ip-live-badge::before{content:"";position:absolute;left:-8px;top:-3px;bottom:-3px;width:1px;background:#fff4fb55}
+#remotePicture .ip-viewers{font-size:11px;gap:4px;color:#fff}
+#remotePicture .ip-top .ip-icon::before{width:28px;height:27px;border-radius:8px;background:linear-gradient(155deg,#513044aa,#241a29dd);border-color:#a46c8e99}
+#remotePicture .ip-top .ip-icon[aria-expanded=true]::before{background:linear-gradient(145deg,#86365f,#3b1d35);border-color:#ef80b5}
+#remotePicture .ip-top .ip-icon svg{width:17px!important;height:17px!important}
+#remotePicture .ip-bottom .ip-icon svg{width:21px!important;height:21px!important}
+#remotePicture .ip-signal{height:4px;border-radius:12px;margin:0 4px;overflow:visible;background:#d5bdd14f;position:relative}
+#remotePicture .ip-signal span{border-radius:12px;background:linear-gradient(90deg,#ee368c,#fbb4d9);box-shadow:0 0 5px #ee429d55}
+#remotePicture .ip-signal[data-live=true] span::after{content:"";position:absolute;right:0;top:50%;width:9px;height:9px;border-radius:50%;background:#fff5fb;transform:translateY(-50%);box-shadow:0 1px 4px #0008}
+#remotePicture .ip-onair{font-size:11px;font-weight:650;letter-spacing:.02em}
+.stage:is(:fullscreen,.theater){background:#09060c!important}
+.stage:is(:fullscreen,.theater).chat-immersive,.stage:is(:fullscreen,.theater).ip-options-open{gap:5px!important}
+.stage:is(:fullscreen,.theater).chat-immersive > #remoteChat,.stage:is(:fullscreen,.theater).ip-options-open > #ipRemoteMenu{border:1px solid #a36386!important;border-radius:15px!important;box-shadow:inset 0 1px 0 #ffe1f21f,0 0 18px #e344a019!important;background:radial-gradient(ellipse at 100% 0,#512a43 0%,transparent 64%),linear-gradient(150deg,#291a28,#17111b 80%)!important}
+#ipRemoteMenu{padding:7px 11px!important;color:#fff4fb!important}
+#ipRemoteMenu header{min-height:37px;gap:8px}
+#ipRemoteMenu header strong{font-size:13px;font-weight:650;letter-spacing:.01em}
+#ipRemoteMenu .ip-scroll{padding:0 1px}
+#ipRemoteMenu .ip-row{min-height:31px;font-size:11px;margin:0;gap:7px}
+#ipRemoteMenu .ip-row>span:nth-child(2){font-weight:500}
+#ipRemoteMenu .ip-row>svg{width:17px;height:17px;color:#fff0fb}
+#ipRemoteMenu .ip-row strong,#ipRemoteMenu .ip-row output{font-size:10px;color:#fff0fb}
+#ipRemoteMenu .ip-row input[type=range]{appearance:none;-webkit-appearance:none;height:4px;min-height:4px;border:0;border-radius:99px;background:linear-gradient(90deg,#f04c9d,#ffc0de);box-shadow:0 0 5px #ff509449}
+#ipRemoteMenu .ip-row input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:11px;height:11px;background:#fff5fb;border:1px solid #ffcce6;border-radius:50%;box-shadow:0 1px 3px #0008}
+#ipRemoteMenu .ip-row input[type=range]::-moz-range-thumb{width:11px;height:11px;background:#fff5fb;border:1px solid #ffcce6;border-radius:50%}
+#ipRemoteMenu .ip-row input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:29px;height:16px;border:1px solid #ae7394;border-radius:99px;background:#4e3b49;position:relative;margin:0}
+#ipRemoteMenu .ip-row input[type=checkbox]:checked{background:linear-gradient(90deg,#b82e72,#f34c9b)}
+#ipRemoteMenu .ip-row input[type=checkbox]::before{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;background:#fff7fb;border-radius:50%}
+#ipRemoteMenu .ip-row input[type=checkbox]:checked::before{left:15px}
+#ipRemoteMenu .ip-actions{gap:5px;padding:5px 0}
+#ipRemoteMenu .ip-action{background:linear-gradient(155deg,#64354e,#351d33 74%)!important;border-color:#a66b8d!important;border-radius:9px!important;box-shadow:inset 0 1px 0 #ffd9ee26!important}
+#ipRemoteMenu .ip-three .ip-action{flex-direction:row;min-height:32px!important;gap:4px}
+#ipRemoteMenu .ip-three .ip-action svg{width:15px;height:15px;flex:none}
+#ipRemoteMenu .ip-direct{font-size:11px;color:#ffe8f5;margin-top:4px}
+#ipRemoteMenu .ip-direct::before{content:"⚡ ";color:#f5c681}
+#remoteChat .ip-chat-count{display:block;font-size:10px;color:#e4cbdc;font-weight:400}
+#remoteChat .ip-chat-title{position:relative;padding-left:13px}
+#remoteChat .ip-chat-title::before{content:"";position:absolute;left:0;top:5px;width:7px;height:7px;background:#36e69a;border-radius:50%;box-shadow:0 0 7px #36e69a66}
+#remoteChat .ip-chat-theme input,#remoteChat input{border-color:#9d6e90!important}
+#remoteChat button.ip-reaction,#remoteChat .social-quick .social-react{background:linear-gradient(145deg,#5b304b,#2c1d2e)!important;border-color:#986183!important;border-radius:9px!important}
+@container (max-width:350px){
+ #remotePicture .ip-top,#remotePicture .ip-bottom{padding-inline:4px;gap:1px}
+ #remotePicture .ip-brand{font-size:10px}
+ #remotePicture .ip-brand svg{width:16px;height:16px}
+ #remotePicture .ip-viewers{font-size:10px}
+ #remotePicture .ip-onair{font-size:9px}
+ #remotePicture .ip-live-badge{padding:2px 4px;margin-left:4px}
+ #remotePicture .ip-live-badge::before{left:-4px}
+}
+@container (max-width:245px){#remotePicture .ip-brand span{display:none}#remotePicture .ip-viewers svg{display:none}#remotePicture .ip-onair{font-size:8px}}
+
+#remoteStream .stage:not(:fullscreen):not(.theater){border-color:#9f6386;border-radius:14px}
+.stage:is(:fullscreen,.theater).chat-immersive{grid-template-columns:minmax(0,1fr) minmax(180px,36%);grid-template-rows:minmax(0,1fr)}
+.stage:is(:fullscreen,.theater).ip-options-open{grid-template-columns:minmax(0,1fr) minmax(180px,32%);grid-template-rows:minmax(0,1fr)}
+#remoteChat .control-heading{border-bottom:1px solid #d4a0bf33;padding:0 3px 5px;margin-bottom:4px;align-items:center}
+#remoteChat .control-heading strong{font-size:13px;font-weight:650}
+#remoteChat #remoteChatText,#remoteChat #remoteChatSend{min-height:39px;border-radius:10px!important}
+#remoteChat .ip-reactions{gap:5px}
+#remoteChat .ip-reaction{min-height:35px;min-width:32px}
+.stage:is(:fullscreen,.theater) #status{max-height:36px;overflow:hidden;text-overflow:ellipsis}
+.stage.ip-clean #remotePicture .ip-top,.stage.ip-clean #remotePicture .ip-bottom{visibility:hidden}
+@media(orientation:portrait),(max-width:480px){.stage:is(:fullscreen,.theater):is(.chat-immersive,.ip-options-open){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(110px,.8fr)}}
+
+
+/* Ultimate remote conversation: keep the original receiver in a compact
+   sticky preview on phones; the chat retains its own scroll and composer. */
+#remoteStream.chat-open #remoteChat{background:radial-gradient(ellipse at top right,#512a43,transparent 64%),#211522!important;border:1px solid #a36386!important;border-radius:15px!important}
+#remoteStream.chat-open #remoteChatFeed{min-height:120px;max-height:44dvh}
+#remoteStream.chat-open #remoteChatForm{position:sticky;bottom:0;background:#211522;padding-top:5px}
+@media(max-width:849px) and (orientation:portrait){
+ #remoteStream.chat-open .stage:not(:fullscreen):not(.theater){position:sticky;top:8px;z-index:15;justify-self:end;width:min(100%,340px);max-width:100%;max-height:32dvh;box-shadow:0 8px 26px #0007;border:1px solid #a96b90;border-radius:15px}
+ #remoteStream.chat-open #remoteChatFeed{max-height:36dvh}
+}
+@media(min-width:850px){#remoteStream.chat-open #remoteChatFeed{max-height:58dvh}}
+
+
+/* The remote chat uses the visible viewport as a fixed watch surface. */
+body:has(#remoteStream.chat-open){overflow:hidden!important}
+#remoteStream.chat-open{position:fixed!important;inset:var(--chat-top,0px) 0 auto!important;height:var(--chat-height,100dvh);width:100%;max-width:none!important;box-sizing:border-box;z-index:1000;overflow:hidden;background:#09060c;padding:5px;gap:5px!important;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,42%) minmax(0,1fr);align-items:stretch}
+#remoteStream.chat-open>.stage:not(:fullscreen):not(.theater){position:relative!important;inset:auto!important;width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important}
+#remoteStream.chat-open #remotePicture{height:100%!important;min-height:0!important;width:100%!important;aspect-ratio:auto!important}
+#remoteStream.chat-open #video{width:100%;height:100%;object-fit:contain}
+#remoteStream.chat-open #remoteChat:not([hidden]),.stage.chat-immersive>#remoteChat:not([hidden]){display:flex;flex-direction:column;min-height:0!important;height:100%;max-height:none!important;overflow:hidden!important;box-sizing:border-box}
+#remoteStream #remoteChat .control-heading,#remoteStream #remoteChatForm,#remoteStream #remoteChat .ip-reactions,#remoteStream #remoteChatStatus{flex:none}
+#remoteStream #remoteChatFeed{flex:1 1 0;min-height:0!important;max-height:none!important;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;touch-action:pan-y}
+#remoteStream #remoteChatForm{order:3;position:static!important;margin-top:4px;padding:0}
+#remoteStream #remoteChat .ip-reactions{order:1}
+#remoteStream #remoteChatStatus{order:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#remoteStream #remoteChatText,#remoteStream #remoteChatSend{min-height:44px!important}
+.stage:is(:fullscreen,.theater).chat-immersive{height:var(--chat-height,100dvh)!important;max-height:var(--chat-height,100dvh)!important;overflow:hidden!important;grid-template-rows:minmax(0,42%) minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.stage.chat-immersive>#remoteChat{grid-area:2/1}
+html[data-stream-axis=wide] #remoteStream.chat-open,html[data-stream-axis=wide] .stage:is(:fullscreen,.theater).chat-immersive{grid-template-columns:minmax(0,1fr) minmax(180px,32%)!important;grid-template-rows:minmax(0,1fr)!important}
+html[data-stream-axis=wide] .stage.chat-immersive>#remoteChat{grid-area:1/2}
+@media(orientation:landscape) and (min-width:481px){html:not([data-stream-axis]) .stage:is(:fullscreen,.theater).chat-immersive{grid-template-columns:minmax(0,1fr) minmax(180px,32%);grid-template-rows:minmax(0,1fr)}html:not([data-stream-axis]) .stage.chat-immersive>#remoteChat{grid-area:1/2}}
+@media(max-height:380px){#remoteStream #remoteChat .ip-reactions,#remoteStream #remoteChatStatus{display:none!important}}
+
+html[data-stream-compact=true] #remoteStream #remoteChat :is(.ip-reactions,#remoteChatStatus){display:none!important}
+html[data-stream-compact=true][data-stream-axis=tall] #remoteStream.chat-open,html[data-stream-compact=true][data-stream-axis=tall] .stage:is(:fullscreen,.theater).chat-immersive{grid-template-rows:minmax(0,34%) minmax(0,1fr)!important}
+
+/* Keep remote settings and chat independently usable. */
+.stage:is(:fullscreen,.theater).chat-immersive.ip-options-open>#ipRemoteMenu{grid-area:1/1!important;position:relative;align-self:stretch;justify-self:end;width:min(100%,310px);max-width:100%;height:100%;min-height:0;z-index:30;box-sizing:border-box}
+.stage:is(:fullscreen,.theater).chat-immersive.ip-options-open{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,42%) minmax(0,1fr)!important}
+html[data-stream-axis=wide] .stage:is(:fullscreen,.theater).chat-immersive.ip-options-open{grid-template-columns:minmax(0,1fr) minmax(164px,32%)!important;grid-template-rows:minmax(0,1fr)!important}
+#remoteChat .control-heading{min-height:30px;gap:4px}
+#remoteChatClose{min-width:44px;min-height:44px}
+#remoteChatFeed p{line-height:1.35;overflow-wrap:anywhere}
+@media(orientation:landscape) and (max-height:420px){#remoteChatFeed p{font-size:11px}#remoteChat .control-heading strong{font-size:12px}}
 </style>
 </head>
 <body>
@@ -191,10 +419,11 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
 <button id="join">Entrar y conectar</button></div>
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>
 </section>
-<div class="stage" id="stage" hidden><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
+<div id="remoteStream"><div class="stage" id="stage" hidden><div id="remotePicture"><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><div class="ip-top" id="ipRemoteTop"><div class="ip-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="#eac58c" stroke="#eac58c" d="m3 6 5 4 4-7 4 7 5-4-3 13H6Z"/></svg><span>CINEMA <b>PRO</b></span></div><span class="ip-live-badge">LIVE</span><span class="ip-viewers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg><span id="ipRemoteCount">—</span></span><div class="ip-spacer"></div><button class="ip-icon" id="remoteFullChat" type="button" aria-label="Abrir chat lateral" title="Abrir chat lateral" aria-controls="remoteChat" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a7.5 7.5 0 0 1-7.5 7.5H9l-5 2 1.5-4.5A7.5 7.5 0 1 1 20 11Z"/></svg></button><button class="ip-icon" id="ipRemoteSettings" type="button" aria-label="Controles y opciones" title="Controles y opciones" aria-expanded="false" aria-controls="ipRemoteMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/></svg></button></div><div class="ip-bottom"><button class="ip-icon" id="ipRemotePause" type="button" aria-label="Pausar imagen local" title="Pausar imagen local" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="3" d="M9 5v14m6-14v14"/></svg></button><button class="ip-icon" id="ipRemoteMute" type="button" aria-label="Activar sonido" title="Activar sonido" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg></button><div class="ip-signal" id="ipRemoteSignal" aria-label="Indicador de conexión"><span></span></div><span class="ip-onair" id="ipRemoteOnAir">CONECTANDO</span><button class="ip-icon" id="ipRemoteExit" type="button" aria-label="Salir de pantalla completa" title="Salir de pantalla completa" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5h5v-5"/></svg></button></div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div><aside class="ip-menu" id="ipRemoteMenu" hidden aria-label="Controles y opciones"><header><strong>Controles y opciones</strong><button class="ip-icon" id="ipRemoteClose" type="button" aria-label="Cerrar opciones" title="Cerrar opciones" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><div class="ip-scroll"><label class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg><span>Volumen</span><input type="range" id="ipRemoteVolume" min="0" max="100" value="100" aria-label="Volumen local"><output id="ipRemoteVolumeValue">100%</output></label><label class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 9H7v6h3m7-6h-3v6h3"/></svg><span>Subtítulos</span><select id="ipRemoteCaptions" aria-label="Subtítulos"><option value="-1">No disponibles</option></select></label><div class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg><span>Calidad real</span><strong id="ipRemoteQuality">—</strong></div><button class="ip-row ip-row-button" id="ipRemoteMenuFull" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5h5v-5"/></svg><span>Pantalla completa</span><span>Salir ›</span></button><div class="ip-actions"><button class="ip-action" id="ipRemoteMenuChat" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a7.5 7.5 0 0 1-7.5 7.5H9l-5 2 1.5-4.5A7.5 7.5 0 1 1 20 11Z"/></svg><span>Chat</span></button><button class="ip-action" id="ipRemoteReact" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8c0-5-6-6-8-2C10 2 4 3 4 8c0 5 8 10 8 10s8-5 8-10Z"/></svg><span>Reacciones</span></button><button class="ip-action" id="ipRemoteShare" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8 11 8-5M8 13l8 5"/></svg><span>Compartir</span></button><button class="ip-action" id="ipRemoteAdvanced" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/></svg><span>Ajustes</span></button></div><label class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span>Brillo</span><input type="range" id="ipRemoteBrightness" min="40" max="100" value="100" aria-label="Brillo de imagen"><output id="ipRemoteBrightnessValue">100%</output></label><label class="ip-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Modo cine</span><input type="checkbox" id="ipRemoteCinema" aria-label="Ocultar controles"></label><div class="ip-direct">Accesos directos</div><div class="ip-actions ip-three"><button class="ip-action" id="ipRemoteFirst" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-3 7m3-13v6h-6"/></svg><span>Girar</span></button><button class="ip-action" id="ipRemotePip" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="7" height="6" rx="1"/></svg><span>Ventana flotante</span></button><button class="ip-action" id="ipRemoteDetails" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg><span>Detalles</span></button></div><div id="ipRemoteExtra" class="ip-extra" hidden><div class="ip-actions ip-three"><button class="ip-action" id="ipRemoteFit" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5h5v-5"/></svg><span>Encajar / llenar</span></button><button class="ip-action" id="ipRemoteLandscape" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-3 7m3-13v6h-6"/></svg><span>Horizontal</span></button><button class="ip-action" id="ipRemoteRetry" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-3 7m3-13v6h-6"/></svg><span>Reconectar</span></button></div><button class="ip-row ip-row-button" id="ipRemoteLeave" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Salir del directo</span></button><p>La calidad depende de la emisión. LIVE no permite buscar en el tiempo.</p></div><p class="ip-note" id="ipRemoteNote" role="status"></p></div></aside></div>
+<aside id="remoteChat" class="panel ip-chat-theme" hidden aria-label="Chat privado en directo"><div class="control-heading"><div class="ip-chat-title"><strong>Chat en directo</strong><small id="ipRemoteChatCount" class="ip-chat-count">Sala privada</small></div><button id="remoteChatClose" class="secondary" type="button" aria-label="Cerrar chat">×</button></div><div id="remoteChatFeed" role="log" aria-live="polite"></div><div class="ip-reactions" aria-label="Reacciones"><button type="button" class="ip-reaction" id="ipRemoteReaction0" aria-label="Reacción corazón">❤️</button><button type="button" class="ip-reaction" id="ipRemoteReaction1" aria-label="Reacción fuego">🔥</button><button type="button" class="ip-reaction" id="ipRemoteReaction2" aria-label="Reacción aplauso">👏</button><button type="button" class="ip-reaction" id="ipRemoteReaction3" aria-label="Reacción sorpresa">😮</button><button type="button" class="ip-reaction" id="ipRemoteReaction4" aria-label="Reacción risa">😂</button></div><form id="remoteChatForm"><input id="remoteChatText" aria-label="Mensaje" maxlength="160" autocomplete="off" placeholder="Escribe un mensaje…"><button id="remoteChatSend" class="ip-send" type="submit">Enviar</button></form><small id="remoteChatStatus" role="status">Solo invitados de esta sala.</small></aside></div>
 <section class="panel control-panel" id="actions" hidden>
 <div class="control-heading"><div><strong>Controles del directo</strong><small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small></div><span class="header-chip">En vivo</span></div>
-<div class="controls primary-controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button class="secondary" id="disconnect">Salir</button></div>
+<div class="controls primary-controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button class="secondary" id="disconnect">Salir</button><button class="secondary" id="remoteChatToggle" type="button" aria-expanded="false" aria-controls="remoteChat">Chat en directo</button></div>
 <details class="options-menu" id="advancedMenu">
 <summary>⚙ Opciones de visualización <span aria-hidden="true">⌄</span></summary>
 <div class="options-grid"><div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="12" width="38" height="23" rx="4"/><path d="M24 35v6m-10 0h20m-22-17h24m-5-5 5 5-5 5m-14-10-5 5 5 5"/></svg></span><div class="remote-option-text"><strong>Pantalla horizontal</strong><small>Intenta utilizar el formato panorámico.</small><button id="landscape" class="secondary" type="button">↔ Horizontal</button></div></div>

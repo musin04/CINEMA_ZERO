@@ -10,8 +10,8 @@ const room=file('app/src/main/java/es/cinemazero/core/SharedRoom.java');
 const policy=file('app/src/main/java/es/cinemazero/core/PlaybackControlPolicy.java');
 const web=file('app/src/main/assets/watch.html');
 const gradle=file('app/build.gradle');
-assert.match(gradle,/versionCode\s+45/);
-assert.match(gradle,/versionName '3\.2\.11'/);
+assert.match(gradle,/versionCode\s+46/);
+assert.match(gradle,/versionName '3\.2\.12'/);
 assert.match(tv,/playButton\.setOnClickListener\(v->onTvPlayPressed\(\)\)/);
 assert.match(tv,/playButton\.setEnabled\(cookie!=null\)/);
 assert.match(tv,/pauseButton\.setEnabled\(cookie!=null&&guestControls\)/);
@@ -57,9 +57,9 @@ assert.match(main,/toRoom\.setOnClickListener\(v->showSessionStep\(1\)\)/);
 assert.match(main,/getAssets\(\)\.open\("cinema-room-reference\.jpg\.base64"\)/);
 assert.match(main,/uploadSurface\.setStroke\(dp\(1\),0xff9369BD,dp\(5\),dp\(4\)\)/);
 assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
-assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,42);
+assert.equal((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length,41);
 assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,10);
-for(const [name,source,count] of [['Main',main,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
+for(const [name,source,count] of [['Main',main,13],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
  assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);
  assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name);
 }

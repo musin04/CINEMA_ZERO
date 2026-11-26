@@ -45,6 +45,8 @@ jobs:
           node-version: '22'
       - name: Run shared quality contracts
         run: node quality/verify.cjs --candidate
+      - name: Real Chromium Imperial LIVE responsive matrix
+        run: node quality/imperial-browser.cjs
       - name: Validate optional VPS Docker deployment syntax
         shell: bash
         run: |
@@ -86,8 +88,8 @@ jobs:
           APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
           for apk in "$UNIVERSAL" "$ARM64" "$ARM32" "$X64"; do
             "$APKSIGNER" verify "$apk"
-            "$AAPT" dump badging "$apk" | grep -q "versionCode='45'"
-            "$AAPT" dump badging "$apk" | grep -q "versionName='3.2.11'"
+            "$AAPT" dump badging "$apk" | grep -q "versionCode='46'"
+            "$AAPT" dump badging "$apk" | grep -q "versionName='3.2.12'"
           done
           arm64_archs="$(unzip -Z -1 "$ARM64" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
           arm32_archs="$(unzip -Z -1 "$ARM32" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"

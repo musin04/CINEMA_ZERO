@@ -26,7 +26,7 @@ const ctx={
 };
 const sandbox={ctx,scheduled,buffers};
 vm.createContext(sandbox);
-vm.runInContext('let liveAudioCtx=ctx,liveAudioNextAt=0;'+src+';\n'+
+vm.runInContext('let liveAudioCtx=ctx,liveAudioNextAt=0,ipLanPaused=false,ipLanMuted=false;function ipLanAudio(ctx){return ctx.destination;}'+src+';\n'+
  'function send(samples){const data=new ArrayBuffer(samples.length*2);'+
  ' const view=new DataView(data);samples.forEach((n,i)=>view.setInt16(i*2,n,true));'+
  ' playLiveInternalPcm(data);}\n'+
@@ -45,4 +45,6 @@ vm.runInContext('ctx.currentTime=40;send([1000])',sandbox);
 assert(scheduled[2]>40&&scheduled[2]<40.3,'audio queue did not resync');
 vm.runInContext('ctx.state="suspended";send([1000])',sandbox);
 assert.equal(sandbox.scheduled.length,before+1,'suspended context played audio');
-console.log('PASS internal-audio.test.cjs: PCM16 decode, rate, bounds, timing, resync and suspension');
+vm.runInContext('ctx.state="running";ipLanMuted=true;send([1000]);ipLanMuted=false;ipLanPaused=true;send([1000]);',sandbox);
+assert.equal(sandbox.scheduled.length,before+1,'muted or locally paused receiver played audio');
+console.log('PASS internal-audio.test.cjs: PCM16 decode, bounds, timing, suspension, mute and pause');

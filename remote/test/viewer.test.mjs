@@ -13,18 +13,22 @@ function classes(){
 let doc,landscapeRequested='',pipRequested=false;
 for(const id of ['pin','join','disconnect','reconnect','activate','status','video','stage',
  'exitScreen','fullscreen','landscape','rotate','fit','pip','streamInfo',
- 'gate','actions','quality']){
+ 'gate','actions','quality','remotePicture','remoteStream','remoteChat','remoteChatToggle','remoteFullChat','remoteChatClose','remoteChatForm','remoteChatText','remoteChatSend','remoteChatStatus','remoteChatFeed']){
   elements.set(id,{id,value:'',textContent:'',hidden:false,disabled:false,
     videoWidth:0,videoHeight:0,classList:classes(),
     style:{aspectRatio:'',values:{},setProperty(name,value){this.values[name]=value;}},
     listeners:new Map(),addEventListener(type,fn){this.listeners.set(type,fn);},
     setAttribute(name,value){this[name]=value;},
+    appendChild(node){node.parentNode=this;return node;},
+    replaceChildren(){},
     getBoundingClientRect(){return {width:800,height:450}},
     async requestFullscreen(){doc.fullscreenElement=this;},
     async requestPictureInPicture(){pipRequested=true;doc.pictureInPictureElement=this;},
     play:async()=>{},pause:()=>{}});
 }
 elements.get('pin').value='123456';
+elements.get('remoteChat').hidden=true;
+elements.get('remoteChat').parentNode=elements.get('remoteStream');
 const callbacks={};
 let candidatePosts=0,successfulCandidates=0,leavePosts=0,joinPosts=0,interval=null;
 let instance;
@@ -135,6 +139,20 @@ assert.match(elements.get('streamInfo').textContent,/Horizontal/,
 await elements.get('landscape').listeners.get('click')();
 assert.equal(landscapeRequested,'landscape','landscape orientation lock not attempted');
 assert.equal(doc.fullscreenElement,elements.get('stage'),'fullscreen not requested');
+const originalPeer=instance,originalJoins=joinPosts,originalLeaves=leavePosts;
+elements.get('remoteChatText').value='Borrador';
+elements.get('remoteFullChat').listeners.get('click')();
+assert.equal(doc.fullscreenElement,elements.get('stage'),'chat left fullscreen');
+assert(elements.get('stage').classList.contains('chat-immersive'),'chat not docked');
+assert.equal(elements.get('remoteChat').parentNode,elements.get('stage'),'panel outside fullscreen root');
+elements.get('remoteChatClose').listeners.get('click')();
+assert(!elements.get('stage').classList.contains('chat-immersive'),'video width not restored');
+assert.equal(elements.get('remoteChat').parentNode,elements.get('remoteStream'),'panel not restored');
+assert.equal(elements.get('remoteChatText').value,'Borrador','draft lost');
+assert.equal(instance,originalPeer,'chat replaced RTC peer');
+assert.equal(joinPosts,originalJoins,'chat caused new join');
+assert.equal(leavePosts,originalLeaves,'chat caused leave');
+elements.get('remoteFullChat').listeners.get('click')();
 elements.get('rotate').listeners.get('click')();
 assert.equal(elements.get('stage').style.aspectRatio,'1080/1920',
   'rotated video ratio did not swap');
@@ -147,6 +165,8 @@ await elements.get('pip').listeners.get('click')();
 assert(pipRequested,'picture-in-picture action did not call browser API');
 await elements.get('exitScreen').listeners.get('click')();
 assert.equal(doc.fullscreenElement,null,'fullscreen exit did not release browser mode');
+assert.equal(elements.get('remoteChat').parentNode,elements.get('remoteStream'),'fullscreen exit did not restore chat');
+assert(!elements.get('stage').classList.contains('chat-immersive'),'fullscreen exit retained immersive grid');
 // Android app switching only changes visibility; it must NOT close a healthy peer.
 doc.hidden=true;
 callbacks.visibilitychange();

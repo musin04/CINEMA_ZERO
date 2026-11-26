@@ -102,7 +102,8 @@ public final class MainActivity extends Activity {
     private TextView statusText, linkText, chosenText, joinCodeText, liveStateCard;
     private EditText roomNameInput,remoteOriginInput,remoteKeyInput;
     private TextView remoteStatusText,remoteInviteText;
-    private Button remoteCopyButton;
+    private Button remoteCopyButton,remoteChatSend;
+    private TextView remoteChatFeed,remoteChatStatus;
     private Button copyButton, browseButton,tvDiscoveryButton,convertButton,stopLiveButton;
     private TextView sourceMode;
     private LinearLayout[] navigationPages;
@@ -801,9 +802,24 @@ public final class MainActivity extends Activity {
         selectedLiveMic=false;
         selectedLiveInternal=false;
         showTab(2);
-        CinemaNotice.makeText(this,"Acepta Compartir pantalla en el aviso de Android. Después abre lo que quieres mostrar.",
-            Toast.LENGTH_LONG).show();
-        requestProjection();
+        // Explicit per-session choice. Never turn on the microphone implicitly.
+        final boolean canCapturePlayback=Build.VERSION.SDK_INT>=29;
+        CharSequence[] audioChoices=canCapturePlayback?
+            new CharSequence[]{"Audio del dispositivo (apps compatibles)","Micrófono","Solo imagen"}:
+            new CharSequence[]{"Micrófono","Solo imagen"};
+        new CinemaDialog.Builder(this)
+            .setTitle("¿Qué sonido quieres compartir?")
+            .setMessage("Los invitados podrán escuchar el sonido elegido. El audio interno depende de los permisos de captura de cada aplicación.")
+            .setItems(audioChoices,(dialog,which)->{
+                selectedLiveInternal=canCapturePlayback&&which==0;
+                selectedLiveMic=which==(canCapturePlayback?1:0);
+                if((selectedLiveMic||selectedLiveInternal)&&Build.VERSION.SDK_INT>=23&&
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_MICROPHONE);
+                }else requestProjection();
+            })
+            .setNegativeButton("Cancelar",null)
+            .show();
     }
     /** The picker makes only one source visible and marks the selected mode. */
     /** Main path: select a source, validate it and open the room automatically. */
@@ -1740,6 +1756,26 @@ public final class MainActivity extends Activity {
                 .setPrimaryClip(ClipData.newPlainText("CINEMA ZERO remoto",url));
             CinemaNotice.makeText(this,"Enlace remoto privado copiado (incluye PIN)",Toast.LENGTH_SHORT).show();
         });
+        remote.addView(kicker("CHAT DEL DIRECTO REMOTO"));
+        remoteChatFeed=text("Sin mensajes",13,CZ_TEXT);
+        android.widget.ScrollView remoteChatScroll=new android.widget.ScrollView(this);
+        remoteChatScroll.addView(remoteChatFeed);
+        remote.addView(remoteChatScroll,new LinearLayout.LayoutParams(-1,dp(180)));
+        EditText remoteMessage=new EditText(this);
+        remoteMessage.setTextColor(CZ_TEXT);remoteMessage.setHintTextColor(CZ_MUTED);
+        remoteMessage.setHint("Escribe a los espectadores");
+        remoteMessage.setSingleLine(true);
+        remoteMessage.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
+        remote.addView(remoteMessage);
+        remoteChatSend=button("Enviar mensaje");
+        addButton(remote,remoteChatSend,false);
+        remoteChatSend.setEnabled(false);
+        remoteChatStatus=text("",12,CZ_MUTED);remote.addView(remoteChatStatus);
+        remoteChatSend.setOnClickListener(v->{
+            String message=remoteMessage.getText().toString().trim();
+            if(ShareService.sendRemoteChat(message))remoteMessage.getText().clear();
+            else remoteChatStatus.setText("Espera a que la sala remota esté lista.");
+        });
         remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,CZ_MUTED));
         gap(body,10);
         LinearLayout compatibilityPanel=panel(optionsPage);
@@ -2106,6 +2142,9 @@ public final class MainActivity extends Activity {
                 "Formatos, señal y rendimiento.",CZ_GOLD,()->showOptionsCategory(2)),
             actionTile(R.drawable.cz_art_privacy,"Privacidad",
                 "PIN, invitados y seguridad.",CZ_LILAC,()->showOptionsCategory(3)));
+        Button updates=button("Buscar actualizaciones");
+        addButton(optionsHub,updates,false);
+        updates.setOnClickListener(v->startActivity(new Intent(this,CinemaUpdateActivity.class)));
         optionsPage.addView(optionsHub,0,new LinearLayout.LayoutParams(-1,-2));
         optionsDetailHost=new LinearLayout(this);
         optionsDetailHost.setOrientation(LinearLayout.VERTICAL);
@@ -2445,8 +2484,8 @@ public final class MainActivity extends Activity {
         final int[] pendingQuality={Math.max(0,Math.min(2,selectedLiveQuality))};
         RadioGroup modes=new RadioGroup(this);
         modes.setOrientation(LinearLayout.HORIZONTAL);
-        int[] qualityOrder={1,2,0};
-        String[] qualityLabels={"Ahorro\n480p · 15 FPS","Equilibrado\n720p · 24 FPS","Alta\n1080p · 30 FPS"};
+        int[] qualityOrder={0,1,2};
+        String[] qualityLabels={"Ahorro\n480p · 15 FPS","Equilibrado\n720p · 30 FPS","Alta\n1080p · 30 FPS"};
         int[] ids=new int[3];
         RadioButton[] cards=new RadioButton[3];
         for(int i=0;i<qualityOrder.length;i++){
@@ -2471,7 +2510,7 @@ public final class MainActivity extends Activity {
         });
         modes.check(ids[pendingQuality[0]]);
         choices.addView(modes);
-        TextView bitrateHint=text("480p: 700 kbps · 720p: 1.800 kbps · 1080p: 3.500 kbps",11,CZ_MUTED);
+        TextView bitrateHint=text("480p: 700 kbps · 720p: 2.400 kbps · 1080p: 3.500 kbps",11,CZ_MUTED);
         choices.addView(bitrateHint);
         CheckBox mic=new CheckBox(this);
         mic.setText("Incluir micrófono");
@@ -2901,6 +2940,20 @@ public final class MainActivity extends Activity {
             setTextIfChanged(remoteInviteText,invite.isEmpty()?
                 "Sin enlace remoto. Conecta el servidor HTTPS después de iniciar LIVE.":invite);
             remoteCopyButton.setEnabled(!invite.isEmpty());
+            if(remoteChatSend!=null){
+                remoteChatSend.setEnabled(!invite.isEmpty());
+                setTextIfChanged(remoteChatStatus,ShareService.remoteChatStatus());
+                StringBuilder messages=new StringBuilder();
+                try{
+                    org.json.JSONArray chat=new org.json.JSONArray(ShareService.remoteChatSnapshot());
+                    for(int i=0;i<chat.length();i++){
+                        org.json.JSONObject item=chat.optJSONObject(i);
+                        if(item!=null)messages.append(item.optString("name")).append(": ")
+                            .append(item.optString("text")).append('\n');
+                    }
+                }catch(org.json.JSONException ignored){}
+                setTextIfChanged(remoteChatFeed,messages.length()==0?"Sin mensajes":messages.toString());
+            }
         }
         if (!java.util.Objects.equals(currentRoomUrl, qrUrl)) {
             final String invite=currentRoomUrl;

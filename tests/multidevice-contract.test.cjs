@@ -161,8 +161,8 @@ check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tabletApp)&&
 check(/private void openTabletCompanion\(\)/.test(main)&&
  /new Intent\(this,TabletCompanionActivity\.class\)/.test(main),
  'native tablet role must be reachable from the ecosystem navigation');
-check(/versionCode\s+45/.test(gradle)&&
- /versionName '3\.2\.11'/.test(gradle),
+check(/versionCode\s+46/.test(gradle)&&
+ /versionName '3\.2\.12'/.test(gradle),
  'AURA APK version must match 3.1.0');
 // NEXUS 2.5 — Cast requires an official sender and *source-bound* room media.
 const castApi=read('app/src/main/java/es/cinemazero/core/CastTickets.java');
@@ -193,4 +193,36 @@ check(/streamLocal\(output,source\.file,headers\.get\("range"\),head,true\)/.tes
  /Access-Control-Allow-Origin/.test(server)&&
  /castTickets\.close\(\)/.test(server),
  'Cast receives HTTP Range/CORS while owner can revoke on room shutdown');
+
+// Native phone viewport must not trap the reference layout inside a 265dp preview.
+check(/addJavascriptInterface\(new LiveViewportBridge\(\),"CinemaLiveViewport"\)/.test(tv),
+ 'native LIVE receiver exposes a layout-only viewport bridge');
+check(/!webReceiverActive\|\|!liveReceiverChosen\|\|endpoint==null/.test(tv)&&
+ /url\.split\("\[\?#\]",2\)\[0\]\.equals\(endpoint\.roomUrl\(\)\)/.test(tv),
+ 'viewport expansion is limited to the current authorized LIVE receiver');
+check(/menuPane\.setVisibility\(View\.GONE\)/.test(tv)&&
+ /screen\.setLayoutParams\(wide\?new LinearLayout\.LayoutParams\(0,-1,1\):new LinearLayout\.LayoutParams\(-1,0,1\)\)/.test(tv),
+ 'phone and TV LIVE can occupy the entire native viewport');
+check(/screen\.setLayoutParams\(previousReceiverLayout\)/.test(tv)&&
+ /menuPane\.setVisibility\(previousMenuVisibility\)/.test(tv),
+ 'native chrome and layout restored after fullscreen');
+check(/onConfigurationChanged\(Configuration configuration\)/.test(tv)&&
+ /android:configChanges="orientation\|screenSize\|keyboardHidden\|screenLayout"/.test(manifest),
+ 'device rotation retains the active WebView instance');
+check(/liveNativeViewport\(true\)/.test(html)&&/liveNativeViewport\(false\)/.test(html),
+ 'web fullscreen state is propagated to embedded Android receiver');
+
+check(/movieFullscreen\(boolean enabled\)/.test(tv)&&/movieNativeViewport\(true\)/.test(html)&&/movieNativeViewport\(false\)/.test(html),
+ 'movie theater uses the actual Android viewport and restores it on exit');
+check(/phoneWeb=webMovieCompatible&&!webMovieOptOut/.test(tv)&&/FEATURE_LEANBACK/.test(tv),
+ 'compatible phone media uses shared Imperial receiver while TV retains native Media3');
+check(/webMovieOptOut=true;/.test(tv)&&/activeSource=-1;pollRoom\(true\)/.test(tv),
+ 'native compatibility fallback remains actionable');
+check(/setPhoneWebWorkspace\(true\)/.test(tv)&&/if\(phoneWebWorkspace\)\{setPhoneWebWorkspace\(false\);return;\}/.test(tv),
+ 'Android workspace fills the phone and Back restores controls without replacing WebView');
+check(/loaded\.split\("\[\?#\]",2\)\[0\]\.equals\(endpoint\.roomUrl\(\)\)/.test(tv)&&
+ /Browser owns the media transitions and preserves chat draft/.test(tv),
+ 'same-room phone transitions avoid loading another browser document');
+check(/ultimateSyncMini\(\)/.test(html)&&/ultimateMiniSource/.test(html)&&/ultimateVideoExpand/.test(html)&&/ultimateLiveExpand/.test(html),
+ 'conversation provides persistent mini-player for videos and LIVE');
 console.log('PASS multidevice-contract.test.cjs: '+count+' checks');

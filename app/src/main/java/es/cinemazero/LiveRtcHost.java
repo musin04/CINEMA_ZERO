@@ -166,8 +166,8 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         this.internalAudio=internalAudio;
         this.onStopped=onStopped;
         int[] max={480,720,1080};
-        int[] rates={15,24,30};
-        int[] bits={700000,1800000,3500000};
+        int[] rates={15,30,30};
+        int[] bits={700000,2400000,3500000};
         int profile=Math.max(0,Math.min(quality,2));
         fps=rates[profile];bitrate=bits[profile];maxShortEdge=max[profile];
         budget=new ResourceBudget(fps,bitrate);targetFps=fps;targetBitrate=bitrate;

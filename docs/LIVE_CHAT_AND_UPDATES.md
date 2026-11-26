@@ -1,0 +1,16 @@
+# CINEMA PRO 3.2.12 — despliegue y canal estable
+
+- Chat LAN: el panel comparte espacio con el vídeo y reutiliza la sesión autenticada. Abrir chat desde pantalla inmersiva sale de esa presentación sin renegociar WebRTC.
+- Chat HTTPS: invitado y anfitrión autenticados; 64 mensajes en memoria, 160 caracteres, intervalo mínimo 1,2 s por emisor y límite de sala. No se almacenan mensajes en disco. El chat remoto y LAN son salas independientes. Abrir el chat nativo durante captura de pantalla completa puede mostrarlo en la captura.
+- Actualizaciones: Perfil → Buscar actualizaciones. Consulta HTTPS del canal estable. Descarga con consentimiento y verificación de tamaño, SHA-256, packageName, versionCode creciente, APK no Debug y conjunto exacto de firmantes del APK instalado. Android exige autorización e instalación explícita; no se borra la app anterior.
+- El repositorio es privado. No publicar tokens de GitHub en APK ni cambiar la visibilidad. Publicar el APK Release firmado por el propietario en almacenamiento HTTPS autorizado, sin redirecciones, con URL estable. No usar APK Debug de Codemagic como release.
+- Configurar CINEMA_ANDROID_UPDATE_JSON en Railway únicamente cuando el APK esté publicado: packageName=es.cinemazero, versionCode numérico, versionName, size en bytes, sha256 hexadecimal minúscula y url HTTPS. El valor completo es JSON. Si está vacío o mal formado, el canal queda deshabilitado sin interrumpir salas.
+- Mantener PUBLIC_ORIGIN y CZ_ENROLLMENT_KEY existentes. Migrar el servicio HTTPS activo (no crear otro) a musin04/CINEMA_ZERO, raíz /remote, comando node server.mjs, healthcheck /health. Pin de commit de revisión antes de desplegar. El reinicio elimina sesiones efímeras; usar ventana sin emisiones y conservar rollback.
+- Para NAT restrictivo se necesita TURN real. Configurar solo uno: CF_TURN_KEY_ID + CF_TURN_API_TOKEN o TURN_AUTH_SECRET + TURN_URLS. Los secretos se introducen en Railway, nunca en GitHub ni en chat. Verificar política de gastos del proveedor antes de activar. /health identifica protocolRevision:2 y turnConfigured; este último describe configuración, no prueba tráfico relay.
+- Validar el canal con APK firmada y dispositivo físico, y el trayecto TURN entre dos redes independientes. No se garantiza conectividad en redes que bloqueen WebRTC.
+
+## Chat en pantalla completa horizontal
+El botón de conversación del propio visor mantiene el elemento fullscreen (o su equivalente CSS), reserva una columna lateral y reutiliza el mismo formulario. Cerrar devuelve el ancho al vídeo. En vertical, el panel se coloca debajo. Si el navegador solo ofrece fullscreen nativo de vídeo se utiliza la vista inmersiva CSS para no perder el chat. No se cambia la conexión WebRTC al abrir o cerrar.
+
+## Imperial Magenta — referencia visual
+Superficie LIVE en LAN y HTTPS: marca, estado de conexión, número real de receptores, iconos SVG de 16 px sobre objetivos táctiles de 44 px, chat y ajustes laterales, pausa local, sonido, volumen, brillo de imagen, modo cine, calidad recibida, subtítulos si existen pistas, compartir, reacciones y accesos reales. El indicador rosa expresa estado de conexión: no es una barra de búsqueda temporal. LIVE no simula DVR, Cast ni una resolución que el anfitrión no ofrece. VOD conserva el menú de pistas, resolución y búsqueda reales, con paleta actualizada.

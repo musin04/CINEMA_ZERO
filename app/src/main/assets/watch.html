@@ -2208,6 +2208,10 @@ html[data-stream-compact=true][data-stream-axis=tall] body.theater-open #stage.m
 #movieChatControls #movieChatClose{margin-left:auto}
 #movieChatControls #movieChatSound[aria-pressed=true]{color:#f5a4cc}
 #movieChatControls button:focus-visible{outline:2px solid #f5a4cc;outline-offset:-2px}
+#ultimateLivePause{flex:none;min-width:44px;padding:0;font-size:15px}
+.ultimate-mini-bar strong{min-width:0;flex:1 1 auto}
+.ultimate-mini-bar button{flex:none}
+body.cinema-chat-docked #roomMain:has(>#roomSide)>#stage:not(.cz-not-current)>.ultimate-mini-bar{display:none!important}
 #liveSection:is(:fullscreen,.live-expanded).live-chat-open.ip-options-open:has(#liveFrame:not([hidden]))>#ipLanMenu{
  grid-area:1/1!important;align-self:stretch;justify-self:end;width:min(100%,310px);max-width:100%;height:100%;min-height:0;z-index:30;position:relative;box-sizing:border-box
 }
@@ -2368,7 +2372,7 @@ body.cinema-chat-docked #roomSide #cinemaSideClose{min-width:44px;min-height:44p
  </section>
  <section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p id="liveStandbyStatus" role="status">Comprobando si el anfitrión está compartiendo pantalla…</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
 <section id="liveSection" class="live-section" hidden aria-label="Retransmisión de pantalla LIVE">
- <div class="ultimate-mini-bar"><strong>● CINEMA PRO · LIVE</strong><button type="button" id="ultimateLiveSound" aria-label="Cambiar sonido del directo">Sonido</button><button type="button" id="ultimateLiveExpand" aria-label="Volver a la emisión">Ampliar ↗</button></div>
+ <div class="ultimate-mini-bar"><strong>● CINEMA PRO · LIVE</strong><button type="button" id="ultimateLivePause" aria-label="Pausar imagen local" title="Pausar imagen local">Ⅱ</button><button type="button" id="ultimateLiveSound" aria-label="Cambiar sonido del directo">Sonido</button><button type="button" id="ultimateLiveExpand" aria-label="Volver a la emisión">Ampliar ↗</button></div>
  <div class="queue-heading"><div><span class="people-kicker">08 · LIVE SHARE</span><h2>Directo desde la pantalla</h2>
  <p id="liveInfo" class="live-caption">El anfitrión ha activado la captura autorizada.</p></div>
  <span id="liveState" class="queue-connection">Disponible por Wi-Fi</span></div>
@@ -2601,6 +2605,7 @@ function setTextIfChanged(node,text){
  el('ultimateLiveExpand').onclick=()=>{cinemaScreen('live');return liveEnterFullscreen();};
  el('ultimateVideoSound').onclick=()=>el('sound').onclick();
  el('ultimateLiveSound').onclick=()=>el('ipLanMute').onclick();
+ el('ultimateLivePause').onclick=()=>el('ipLanPause').onclick();
  const sideTabs={chat:'sideChat',people:'sidePeople',queue:'sideQueue'};
  for(const [pane,id] of Object.entries(sideTabs)){
   el(id).onclick=()=>{
@@ -3351,6 +3356,7 @@ function ipLanRefresh(){
  ipLanN('OnAir').setAttribute('data-live',String(ready));ipLanN('Signal').setAttribute('data-live',String(ready));
  const pause=ipLanN('Pause'),mute=ipLanN('Mute'),paused=ipLanPaused,muted=vid.muted||ipLanMuted||ipLanLevel===0;
  const mini=el('ultimateLiveSound');if(mini){mini.textContent=muted?'Activar sonido':'Silenciar';mini.setAttribute('aria-pressed',String(muted));}
+ const miniPause=el('ultimateLivePause');if(miniPause){miniPause.textContent=paused?'▶':'Ⅱ';miniPause.setAttribute('aria-label',paused?'Volver al directo':'Pausar imagen local');miniPause.setAttribute('title',paused?'Volver al directo':'Pausar imagen local');}
  if(pause.getAttribute?.('data-state')!==String(paused)){pause.setAttribute('data-state',String(paused));pause.setAttribute('aria-label',paused?'Volver al directo':'Pausar imagen local');pause.innerHTML=paused?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path fill=\"currentColor\" stroke=\"none\" d=\"m7 4 13 8-13 8Z\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path stroke-width=\"3\" d=\"M9 5v14m6-14v14\"/></svg>";}
  if(mute.getAttribute?.('data-state')!==String(muted)){mute.setAttribute('data-state',String(muted));mute.setAttribute('aria-label',muted?'Activar sonido':'Silenciar');mute.innerHTML=muted?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h4l5-4v14l-5-4H3Z M16 9l5 6m0-6-5 6\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h4l5-4v14l-5-4H3Z M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14\"/></svg>";}
  ipLanN('Quality').textContent=vid.videoWidth&&vid.videoHeight?vid.videoWidth+' × '+vid.videoHeight:'—';
@@ -5110,6 +5116,7 @@ screen.onpointerdown=event=>{
  const box=screen.getBoundingClientRect();
  cinemaPointer={id:event.pointerId,x:event.clientX,y:event.clientY,side:event.clientX-box.left<((box.right-box.left)/2)?'left':'right'};
 };
+screen.ondblclick=event=>{if(focusActive&&stage.classList.contains('movie-chat-open')&&!event?.target?.closest?.('button,input,select')){event?.preventDefault?.();cinemaCloseSocial();}};
 screen.onpointercancel=()=>{cinemaPointer=null};
 screen.onpointerup=event=>{
  const start=cinemaPointer;cinemaPointer=null;

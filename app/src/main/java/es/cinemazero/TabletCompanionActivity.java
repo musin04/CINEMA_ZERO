@@ -21,6 +21,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import es.cinemazero.core.TvRoomLink;
@@ -32,6 +33,7 @@ public final class TabletCompanionActivity extends Activity {
     private EditText inviteInput;
     private TextView hint;
     private LinearLayout login,header;
+    private ScrollView loginScroll;
     private WebView companion;
     private boolean connected=false;
     private TvRoomLink.Endpoint endpoint;
@@ -73,16 +75,21 @@ public final class TabletCompanionActivity extends Activity {
         header.setPadding(dp(14),dp(11),dp(14),dp(9));
         header.setBackground(background(CARD,BORDER,0));
         Button exit=button("← Volver",false);
-        header.addView(exit,new LinearLayout.LayoutParams(dp(115),dp(51)));
+        header.addView(exit,new LinearLayout.LayoutParams(-2,-2));
         exit.setOnClickListener(v->{if(connected)disconnect();else finish();});
         TextView title=text("CINEMA PRO",15,ACCENT,true);
         title.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
-        header.addView(title,new LinearLayout.LayoutParams(0,-1,1));
+        header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         root.addView(header,new LinearLayout.LayoutParams(-1,-2));
 
         login=new LinearLayout(this);login.setOrientation(LinearLayout.VERTICAL);
         login.setPadding(dp(20),dp(27),dp(20),dp(20));
-        root.addView(login,new LinearLayout.LayoutParams(-1,-2));
+        // Keep the entire form reachable in short windows and with the IME open.
+        loginScroll=new ScrollView(this);
+        loginScroll.setFillViewport(true);
+        loginScroll.setClipToPadding(false);
+        loginScroll.addView(login,new ScrollView.LayoutParams(-1,-2));
+        root.addView(loginScroll,new LinearLayout.LayoutParams(-1,0,1));
         add(login,text("Control complementario (tablet / TV)",25,INK,true),8);
         add(login,text("Consulta el vídeo actual, conversa, reacciona y gestiona la cola sin duplicar sonido. Usa el enlace privado enviado por el anfitrión, en la misma Wi-Fi.",14,MUTED,false),18);
         inviteInput=new EditText(this);inviteInput.setTextColor(INK);
@@ -164,7 +171,7 @@ public final class TabletCompanionActivity extends Activity {
             // Reconstruct the guest invitation. Drop unrelated fragments and any owner key.
             String guest=endpoint.roomUrl()+"#pin="+endpoint.pin+"&view=companion";
             connected=true;
-            login.setVisibility(View.GONE);companion.setVisibility(View.VISIBLE);
+            loginScroll.setVisibility(View.GONE);companion.setVisibility(View.VISIBLE);
             companion.loadUrl(guest);
         }catch(IllegalArgumentException bad){
             hint.setText(bad.getMessage());connected=false;
@@ -173,7 +180,7 @@ public final class TabletCompanionActivity extends Activity {
     private void disconnect(){
         connected=false;endpoint=null;
         companion.stopLoading();companion.loadUrl("about:blank");
-        companion.setVisibility(View.GONE);login.setVisibility(View.VISIBLE);
+        companion.setVisibility(View.GONE);loginScroll.setVisibility(View.VISIBLE);
         hint.setText("Desconectado. Pega un enlace nuevo para unirte otra vez.");
     }
     @Override public void onBackPressed(){

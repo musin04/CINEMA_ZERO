@@ -138,6 +138,19 @@ check(/currentRoomUrl\+"&view=companion"/.test(main)&&
  'tablet invitations must contain guest PIN, never owner credentials');
 // The same APK also contains a safe tablet companion, not just a browser URL.
 const tabletApp=read('app/src/main/java/es/cinemazero/TabletCompanionActivity.java');
+
+check(tabletApp.includes('loginScroll=new ScrollView(this)')&&
+ tabletApp.includes('loginScroll.addView(login,new ScrollView.LayoutParams(-1,-2))')&&
+ tabletApp.includes('root.addView(loginScroll,new LinearLayout.LayoutParams(-1,0,1))')&&
+ tabletApp.includes('root.addView(companion,new LinearLayout.LayoutParams(-1,0,1))'),
+ 'tablet login and WebView must share available height, with scrollable login');
+check(tabletApp.includes('loginScroll.setVisibility(View.GONE);companion.setVisibility(View.VISIBLE)')&&
+ tabletApp.includes('companion.setVisibility(View.GONE);loginScroll.setVisibility(View.VISIBLE)'),
+ 'tablet login scroll must disappear during connection and return on disconnect');
+check(tabletApp.includes('header.addView(exit,new LinearLayout.LayoutParams(-2,-2))')&&
+ tabletApp.includes('header.addView(title,new LinearLayout.LayoutParams(0,-2,1))'),
+ 'tablet header must accommodate larger text without fixed height');
+
 check(/android:name="\.TabletCompanionActivity"/.test(manifest)&&
  /android:windowSoftInputMode="adjustResize"/.test(manifest),
  'the native tablet companion must be installable and keyboard-aware');

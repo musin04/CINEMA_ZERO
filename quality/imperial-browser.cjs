@@ -55,12 +55,14 @@ const geometry=function(kind){
  feed.replaceChildren();
  if(chatInput)chatInput.value='borrador local';
  p('Settings').click();
- check(!visible(chat),'menu closes chat');check(visible(p('Menu')),'menu opens');check(separate(picture,p('Menu')),'options do not overlap picture');check(within(p('Menu'),root),'options in surface');controls();
+ check(visible(chat),'settings preserve open chat');check(visible(p('Menu')),'menu opens');check(separate(chat,p('Menu')),'options never cover chat');check(within(p('Menu'),picture),'options remain inside video region');check(within(p('Menu'),root),'options in surface');controls();
  const scroll=p('Menu').querySelector('.ip-scroll');
  check(scroll.scrollWidth<=scroll.clientWidth+2,'options have no horizontal overflow');
  p('Volume').value='42';p('Volume').dispatchEvent(new Event('input'));check(Math.abs(video.volume-.42)<.001,'volume updates actual video');check(p('VolumeValue').textContent==='42%','volume label');
  p('Brightness').value='70';p('Brightness').dispatchEvent(new Event('input'));check(video.style.filter==='brightness(0.7)','local brightness');
- p('MenuChat').click();check(visible(chat)&&!visible(p('Menu')),'menu action reopens chat only');
+ p('MenuChat').click();check(visible(chat)&&!visible(p('Menu')),'menu action preserves chat');
+ p('Pause').click();check(visible(chat),'pause retains chat');p('Mute').click();check(visible(chat),'mute retains chat');
+ picture.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));check(!visible(chat),'double click closes only chat');chatButton.click();check(visible(chat),'chat can reopen after double click');
  if(chatInput)check(chatInput.value==='borrador local','draft survives panel switch');
  const escape=()=>root.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
  check(escape()===false&&!visible(chat),'Escape dismisses chat');

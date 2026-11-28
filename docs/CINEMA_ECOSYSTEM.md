@@ -17,3 +17,6 @@ CI integral, pruebas de dos dispositivos y cambios de fuente/red, orientación, 
 - Social requests have the existing bounded roomJson deadline and page generation checks; a completed send cannot erase a newly typed draft. These protections do not guarantee that an already accepted server mutation is cancelled.
 
 - Remote LIVE: preserve an explicitly requested audio choice on same-tab recovery when autoplay allows it; fresh/restored pages start silently, explicit exit clears the choice, muted video also suppresses internal PCM. A stale activation cannot restart playback after exit. Manual reconnect respects the cooldown before tearing down the peer. Browser autoplay can still require a gesture.
+
+## Imperial design refinement
+The LAN social panel opens non-modally on landscape screens >=560 CSS px when native dialog.show is available; portrait keeps modal sheet. Sticky chat composer, compact panel, larger reaction targets, consistent Compass/Moments surfaces and remote PIN feedback outside the hidden video. Remote status no longer overlays the native bottom transport. Static contract assertions now validate the new audio lifetime rather than require obsolete literal statements. Existing layout matrix extended to cover Compass controls. Physical and actual browser interaction validation remain required.

@@ -71,6 +71,13 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
    }
    button.setAttribute('data-seconds','10');
   }
+  // New ecosystem widgets must remain readable and within the actual viewport.
+  const compass=e('cinemaCompass');compass.open=true;e('compassCompanion').hidden=false;
+  const compassRect=rect(compass);
+  guard(inside(rect(e('compassRepair')),compassRect)&&inside(rect(e('compassCompanion')),compassRect),'Compass buttons clipped');
+  guard(rect(e('compassRepair')).height>=43&&rect(e('compassCompanion')).height>=43,'Compass targets too small');
+  guard(compassRect.left>=-1&&compassRect.right<=width+1,'Compass exceeds viewport');
+  compass.open=false;
   const both=[...actions,...main];
   for(let i=0;i<both.length;i++)for(let j=i+1;j<both.length;j++)guard(!overlap(rect(both[i]),rect(both[j])),'overlapping touch targets '+both[i].id+' / '+both[j].id);
   if(dock.width>=284&&width>300){

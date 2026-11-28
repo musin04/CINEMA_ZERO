@@ -1785,6 +1785,28 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 .cinema-compass p{font-size:12px;line-height:1.55;margin:5px 0 10px;overflow-wrap:anywhere}
 .cinema-compass-actions{display:flex;gap:8px;flex-wrap:wrap}
 .cinema-compass-actions button{flex:1 1 136px;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+/* Imperial ecosystem components: fixed rhythm, accessible controls, compact side chat. */
+.cinema-compass,.cinema-moments{background:linear-gradient(145deg,#21172e,#16111f);border:1px solid #58416d;border-radius:16px;padding:10px 12px;min-width:0}
+.cinema-compass summary,.cinema-moments summary{gap:9px;flex-wrap:wrap;color:#f5eaff;line-height:1.35}
+.cinema-compass-state{background:#312240;border:1px solid #634881;padding:4px 8px;border-radius:999px;font-size:11px;max-width:100%;margin-left:auto}
+.cinema-compass-actions button,.cinema-moment-action{min-height:44px!important}
+.social-watch-bar .social-react,.social-quick .social-react{min-width:44px!important;min-height:44px!important}
+.cinema-moment-row{border:1px solid #4b365f;background:#20162e}
+.cinema-moment-label{line-height:1.45}
+.cinema-social-dialog[open]{overscroll-behavior:contain}
+.cinema-social-dialog .cinema-side-heading{position:sticky;top:0;z-index:3;background:#21172e;border-radius:10px}
+.cinema-social-dialog .room-side-tabs button{min-height:44px!important;min-width:0;overflow-wrap:anywhere}
+.cinema-social-dialog .social-compose{position:sticky;bottom:0;background:#181222;padding:8px 0;z-index:2}
+.cinema-social-dialog .social-compose input{min-width:0;font-size:16px}
+.cinema-social-dialog .social-feed{overscroll-behavior:contain}
+@media(orientation:landscape) and (min-width:560px){
+ .cinema-social-dialog[open]{position:fixed;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) auto;margin:0;width:min(340px,43vw);max-width:43vw;max-height:none;height:auto;border-radius:17px!important;padding:7px 10px!important;z-index:95}
+ .cinema-social-dialog .social-feed{max-height:26dvh!important;min-height:65px!important}
+ .cinema-social-dialog .social-title p{display:none}
+ .cinema-social-dialog .social-quick{margin:5px 0}
+ .cinema-social-dialog .social-quick .social-react{min-width:44px!important}
+}
+@media(max-width:360px){.cinema-compass-state{margin-left:0}.cinema-compass summary{justify-content:space-between}.cinema-compass-actions button{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -4355,7 +4377,11 @@ function cinemaOpenSocial(pane){
  if(typeof dialog.showModal==='function'&&typeof dialog.appendChild==='function'){
   cinemaClearTimer();
   dialog.appendChild(panel);
-  if(!dialog.open)dialog.showModal();
+  if(!dialog.open){
+   // Landscape chat is non-modal: the visible video and its controls remain interactive.
+   const sideBySide=typeof window.matchMedia==='function'&&window.matchMedia('(orientation: landscape) and (min-width: 560px)').matches;
+   if(sideBySide&&typeof dialog.show==='function')dialog.show();else dialog.showModal();
+  }
  }else if(focusActive)exitCinema();
  el('cinemaSideClose').focus?.({preventScroll:true});
 }

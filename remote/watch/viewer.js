@@ -82,7 +82,7 @@ function maybeRecover(){
   }).finally(()=>{recovering=false;});
 }
 
-function message(s){info.textContent=s;}
+function message(s){info.textContent=s;const gateStatus=element('gateStatus');if(gateStatus)gateStatus.textContent=s;}
 /** Display rotation is local to this viewer: it never rotates the host's device. */
 function updateVideoLayout(){
   const width=Number(video.videoWidth)||16,height=Number(video.videoHeight)||9;

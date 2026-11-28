@@ -13,7 +13,7 @@ const classes=()=>({add(){},remove(){},contains(){return false},toggle(){return 
 const elements=new Map();
 const ids=['pin','join','disconnect','reconnect','activate','status','video','stage',
   'exitScreen','fullscreen','landscape','rotate','fit','pip','streamInfo',
-  'gate','actions','quality'];
+  'gate','actions','quality','gateStatus'];
 for(const id of ids)elements.set(id,{
   value:'',textContent:'',hidden:false,disabled:false,muted:false,
   classList:classes(),style:{setProperty(){}},listeners:new Map(),
@@ -179,4 +179,8 @@ const afterExit=played;
 lateAudio();await activate;await flush();
 assert.equal(played,afterExit,'late audio activation played after exit');
 assert.equal(vm.runInContext('soundRequested',context),false,'exit must reset audio preference');
+elements.get('pin').value='123';
+await vm.runInContext('connect(false)',context);
+assert(elements.get('gateStatus').textContent.includes('PIN incorrecto'),'invalid PIN feedback must be visible outside hidden video');
+assert.equal(elements.get('gateStatus').textContent,elements.get('status').textContent,'gate and stage diagnostics agree');
 console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation and explicit exit');

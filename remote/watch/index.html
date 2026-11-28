@@ -187,21 +187,42 @@ main{padding-top:max(clamp(10px,2.5vw,28px),env(safe-area-inset-top));padding-le
 .stage:fullscreen .status,.stage.theater .status{bottom:max(12px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
 @media(max-width:320px){.remote-header{gap:8px;flex-wrap:wrap}.primary-controls{grid-template-columns:1fr}.primary-controls #activate{grid-column:auto}.remote-option-card{gap:8px}.remote-option-icon{width:40px;height:40px}}
 @media(orientation:landscape) and (max-height:440px){.stage:not(:fullscreen):not(.theater){max-height:62dvh}.remote-header{margin-bottom:8px;padding-bottom:8px}}
+/* Imperial refinement — private cinema, restrained gradients, readable states. */
+:root{--accent:#d3a0ff;--text:#faf5ff;--muted:#c9bdd8;--line:#463458}
+.remote-header{align-items:flex-start}
+.banner{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:800;letter-spacing:.065em}
+.remote-brand-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#a855e8;color:#fff;font-size:12px}
+.remote-brand-edition{font-size:9px;letter-spacing:.13em;color:#c5a6e8}
+.header-chip{flex-shrink:0;background:#21182c;border-color:#55406b;color:#e3cbfa}
+#gate{max-width:520px;margin-inline:auto;border-radius:22px}
+#gate input{min-width:0;text-align:center;letter-spacing:.22em}
+#gate label{color:var(--text)}
+.gate-status{margin:14px 0 3px;padding:10px 12px;border:1px solid #57416b;background:#130e1d;border-radius:10px;color:#e7d5f8;overflow-wrap:anywhere}
+button{color:#140a20;background:linear-gradient(145deg,#e1b5ff,#bd85f1);border-color:#d6a5ff}
+button:active{transform:translateY(1px)}
+.status{bottom:auto;top:10px;left:10px;right:10px;background:#100b19d9;max-width:100%;font-size:12px}
+.stage:fullscreen .status,.stage.theater .status{top:max(10px,env(safe-area-inset-top));bottom:auto;right:max(96px,calc(env(safe-area-inset-right) + 96px));left:max(10px,env(safe-area-inset-left))}
+.control-heading{align-items:flex-start}
+.remote-option-card{min-height:0}
+.remote-option-text button{margin-top:5px}
+@media(max-width:370px){.remote-header{flex-wrap:wrap;gap:8px}.primary-controls{grid-template-columns:1fr}.primary-controls #activate{grid-column:auto}.remote-option-icon{width:38px;height:38px}.remote-option-card{padding:10px;gap:8px}}
+@media(orientation:landscape) and (max-height:440px){.remote-header h1{font-size:20px}.remote-header .banner{font-size:11px}.stage:not(:fullscreen):not(.theater){max-height:65dvh}}
 </style>
 </head>
 <body>
 <main>
-<header class="remote-header"><div><div class="banner">CINEMA PRO</div><h1>Directo privado</h1><p>Accede con el PIN de la sala.</p></div><div class="header-chip">● WEBRTC</div></header>
+<header class="remote-header"><div><div class="banner"><span class="remote-brand-mark" aria-hidden="true">▶</span> CINEMA PRO <span class="remote-brand-edition">IMPERIAL</span></div><h1>Directo privado</h1><p>Accede con el PIN de la sala.</p></div><div class="header-chip">WebRTC</div></header>
 <section class="panel" id="gate">
 <h2 class="gate-heading">Tu invitación empieza aquí.</h2>
 <label for="pin">Código de acceso de seis cifras</label>
 <div class="controls"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000">
 <button id="join">Entrar y conectar</button></div>
+<p id="gateStatus" class="gate-status" role="status" aria-live="polite">Introduce el PIN que te ha facilitado el anfitrión.</p>
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>
 </section>
 <div class="stage" id="stage" hidden><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
 <section class="panel control-panel" id="actions" hidden>
-<div class="control-heading"><div><strong>Controles del directo</strong><small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small></div><span class="header-chip">En vivo</span></div>
+<div class="control-heading"><div><strong>Controles del directo</strong><small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small></div><span class="header-chip">Receptor</span></div>
 <div class="controls primary-controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button class="secondary" id="disconnect">Salir</button></div>
 <details class="options-menu" id="advancedMenu">
 <summary>⚙ Opciones de visualización <span aria-hidden="true">⌄</span></summary>

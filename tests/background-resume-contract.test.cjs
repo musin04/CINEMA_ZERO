@@ -28,11 +28,13 @@ assert.doesNotMatch(notification,/FLAG_ACTIVITY_CLEAR_TOP/);
 
 assert.match(browser,/window\.sessionStorage\?\.setItem\(resumeKey,pin\)/);
 assert.match(browser,/window\.sessionStorage\?\.removeItem\(resumeKey\)/);
-assert.match(browser,/addEventListener\('pagehide',\(\)=>disconnect\(true,false,true\)\)/);
+assert.match(browser,/addEventListener\('pagehide',\(\)=>\{soundRequested=false;soundAuthorizedInTab=false;disconnect\(true,false,true\);\}\)/);
 assert.match(browser,/addEventListener\('pageshow',[\s\S]*?maybeRecover\(\)/);
 assert.match(browser,/addEventListener\('visibilitychange',[\s\S]*?maybeRecover\(\)/);
 assert.match(browser,/if\(peer&&peer\.connectionState==='connected'&&!missingVideoTooLong\(\)\)/);
-assert.match(browser,/video\.muted=!!auto/);
+assert.match(browser,/let soundRequested=false, soundAuthorizedInTab=false/);
+assert.match(browser,/if\(!auto\)\{soundRequested=true;soundAuthorizedInTab=true;\}/);
+assert.match(browser,/video\.muted=!soundRequested/);
 assert.match(browser,/disconnect\(true,true\)/);
 assert.match(read('app/build.gradle'),/versionCode 45[\s\S]*?versionName '3\.2\.11'/);
 console.log('PASS Android background task and tab-local LIVE session recovery');

@@ -43,7 +43,7 @@ assert.match(remote,/body:\{pin,resumeToken:storedPeerToken\(\)\}/);
 assert.match(remote,/const invalidPin=!credentialsAccepted&&e\.status===403/);
 assert.match(remote,/if\(invalidPin\|\|roomGone\)clearTabPin\(\)/);
 assert.match(remote,/if\(suppressAutoResume\|\|tabPin\(\)!==pin\)return/);
-assert.match(remote,/if\(forget\)\{suppressAutoResume=true;clearTabPin\(\);\}/);
+assert.match(remote,/if\(forget\)\{suppressAutoResume=true;clearTabPin\(\);soundRequested=false;soundAuthorizedInTab=false;\}/);
 assert.match(broker,/const previous=typeof b\.resumeToken==='string'/);
 assert.match(broker,/if\(previous\)releasePeer\(r,previous\)/);
 assert.match(broker,/join-invalid/);

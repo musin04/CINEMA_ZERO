@@ -72,6 +72,7 @@
       ],
       "js": [
         "tests/adaptive-resource-policy.test.cjs",
+        "tests/core-mutation.test.cjs",
         "tests/apk-distribution.test.cjs",
         "tests/physical-evidence.test.cjs",
         "remote/test/live-metrics.test.mjs"

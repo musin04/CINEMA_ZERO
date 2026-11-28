@@ -76,7 +76,28 @@ jobs:
           test "$(stat -c %s app/src/main/assets/dash.min.js)" -le 4000000
           sha256sum app/src/main/assets/dash.min.js
       - name: Android Lint (Debug and Release, fail on errors)
+        id: android_lint
         run: ./gradlew --no-daemon :app:lintDebug :app:lintRelease --stacktrace
+      - name: Print complete Android Lint report on failure
+        if: failure() && steps.android_lint.outcome == 'failure'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for report in app/build/reports/lint-results-*.txt; do
+            if [ -f "$report" ]; then
+              echo "::group::$report"
+              cat "$report"
+              echo "::endgroup::"
+            fi
+          done
+      - name: Preserve Android Lint reports on failure
+        if: failure() && steps.android_lint.outcome == 'failure'
+        uses: actions/upload-artifact@b7c566a772e6b6fb58ed0dc250532a479d7789f # v6, Node 24
+        with:
+          name: CINEMA-PRO-LINT-FAILURES
+          path: app/build/reports/lint-results-*
+          if-no-files-found: warn
+          retention-days: 7
       - name: Build Android 15 compatible debug APK with API 36 tooling
         run: ./gradlew --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
       - name: Verify ABI-specific APKs, signatures and reduction

@@ -13,11 +13,13 @@ async function run(){
  const flush=()=>new Promise(r=>setImmediate(r));
  controller.bind();controller.refreshDiagnostics();assert.equal(requests,0);
  el('diagToggle').onclick();assert(controller.isOpen());assert.equal(requests,1);
- assert.equal(el('diagPanel').hidden,false);const row=el('diagGrid').children[0];
+ assert.equal(el('diagPanel').hidden,false);
  resolve({ok:true,data:{cause:{reason:'first-owner-secret'},counts:{a:2}}});await flush();
  clock+=1001;frames+=30;controller.refreshDiagnostics();
- assert.equal(el('diagGrid').children[0],row);
+ const row=el('diagGrid').children[0];
  assert(el('diagGrid').children.some(n=>n.textContent.includes('FPS aproximados: 30')));
+ clock+=1001;frames+=30;controller.refreshDiagnostics();
+ assert.equal(el('diagGrid').children[0],row,'stable metric inventory must reuse its rows');
  assert(el('diagGrid').children.some(n=>n.textContent.includes('first-owner-secret')));
  clock+=5000;controller.refreshDiagnostics();assert.equal(requests,2);
  ctx={...ctx,pageEpoch:2,ownerKey:'second'};

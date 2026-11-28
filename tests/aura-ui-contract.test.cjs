@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const home=read('app/src/main/java/es/cinemazero/CinemaHomeView.java');
 const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
 const qr=read('app/src/main/java/es/cinemazero/CinemaQrController.java');
 const seal=read('app/src/main/java/es/cinemazero/InviteSeal.java');
@@ -24,20 +25,23 @@ for(const token of [
 ])assert.ok(design.includes(token),'Missing AURA design token: '+token);
 assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
 assert.match(main,/wordmark\.setSpan\(/);
-assert.match(main,/headline\("Bienvenido a\\nCinema Pro",30\)/);
-assert.match(main,/homePrimaryButton=watchTogether/);
-assert.match(main,/watchTogether\.setOnClickListener\(v->startOneTap\(\)\)/);
+assert.match(home,/headline\("Bienvenido a\\nCinema Pro",30\)/);
+assert.match(home,/homePrimaryButton=watchTogether/);
+assert.match(home,/watchTogether\.setOnClickListener\(v->actions\.startOneTap\(\)\)/);
+assert.match(main,/MainActivity\.this\.startOneTap\(\)/);
+assert.match(main,/homePrimaryButton=homeFeature\.primary/);
 for(const card of [
  'addQuickSource(sources,R.drawable.cz_art_folder,"Vídeo local",0)',
  'addQuickSource(sources,R.drawable.cz_art_link,"Enlace",1)',
  'addQuickSource(sources,R.drawable.cz_art_demo,"Demostración",2)'
-])assert.ok(main.includes(card),'Missing interactive source card '+card);
-assert.match(main,/quickSource\(mode\)/);
+])assert.ok(home.includes(card),'Missing interactive source card '+card);
+assert.match(home,/actions\.quickSource\(mode\)/);
+assert.match(main,/MainActivity\.this\.quickSource\(mode\)/);
 assert.match(main,/oneTapPending=true/);
 assert.match(main,/showOneTapLink\(\)/);
 assert.match(main,/loadDemo\(\)/);
 assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Actividad","Perfil"\}/);
-assert.match(main,/body\.addView\(overview,body\.indexOfChild\(feature\)\+1\)/);
+assert.match(home,/body\.addView\(overview,body\.indexOfChild\(feature\)\+1\)/);
 assert.match(main,/auraDesignSeen/);
 assert.match(main,/if\(Build\.VERSION\.SDK_INT>=35\)/);
 assert.match(main,/WindowInsets\.Type\.systemBars\(\)/);
@@ -51,8 +55,8 @@ assert.match(main,/open\.setText\("⚙  Gestionar sala"\)/);
 assert.match(main,/linkText\.setVisibility\(View\.GONE\)/);
 assert.match(qr,/qrEncoder\.execute\(\(\)->/);
 assert.match(qr,/if\(!closed&&requested==revision&&invite\.equals\(qrUrl\)\)/);
-assert.match(main,/row\.setMinimumHeight\(dp\(84\)\)/);
-assert.match(main,/row\.setContentDescription\(name\+/);
+assert.match(home,/row\.setMinimumHeight\(dp\(84\)\)/);
+assert.match(home,/row\.setContentDescription\(name\+/);
 for(const asset of ['play','home','profile','activity','folder','link','demo']){
  const xml=read('app/src/main/res/drawable/cz_art_'+asset+'.xml');
  assert.ok(xml.includes('<vector')&&xml.includes('android:pathData='),'Local art missing '+asset);

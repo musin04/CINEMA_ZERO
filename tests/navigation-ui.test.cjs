@@ -3,6 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const read=path=>fs.readFileSync(path,'utf8');
 const native=read('app/src/main/java/es/cinemazero/MainActivity.java');
 const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
+const home=read('app/src/main/java/es/cinemazero/CinemaHomeView.java');
 const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
 const local=read('app/src/main/assets/watch.html');
 const remote=read('remote/watch/index.html');
@@ -76,9 +77,9 @@ check(remote.indexOf('id="gate"')<remote.indexOf('id="stage" hidden')&&
 check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
  design.includes('new android.graphics.drawable.RippleDrawable('),
  'native quiet theme or press feedback missing');
-check(native.includes('homePrimaryButton=watchTogether')&&
- native.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
- native.includes('headline("Bienvenido a\\nCinema Pro",30)')&&
+check(native.includes('homePrimaryButton=homeFeature.primary')&&home.includes('homePrimaryButton=watchTogether')&&
+ home.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
+ home.includes('headline("Bienvenido a\\nCinema Pro",30)')&&
  native.includes('headerStatus=text('),
  'premium ONE TAP hero must precede concise live-room status');
 check(native.includes('brand=headline("CINEMA PRO",18)')&&
@@ -108,7 +109,7 @@ check(icon.includes('#B95BFA')&&!icon.includes('#83CAFF')&&
  banner.includes('#B95BFA')&&!banner.includes('#83CAFF'),
  'launcher icon / TV banner must use violet accent');
 check(native.includes('brand.setEllipsize(android.text.TextUtils.TruncateAt.END)')&&
- native.includes('row.setMinimumHeight(dp(84))')&&
+ home.includes('row.setMinimumHeight(dp(84))')&&
  native.includes('new LinearLayout.LayoutParams(0,-2,1)'),
  'small Android phones need a responsive wordmark and accessible source rows');
 // Concrete WCAG contrast checks for the visible neutral backgrounds and labels.
@@ -161,8 +162,8 @@ check(native.includes('ownerRoomUrl+"&view=party"')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
 check(native.includes('wordmark.setSpan(')&&
- native.includes('addQuickSource(sources,R.drawable.cz_art_folder,"Vídeo local",0)')&&
- native.includes('homePrimaryButton=watchTogether'),
+ home.includes('addQuickSource(sources,R.drawable.cz_art_folder,"Vídeo local",0)')&&
+ home.includes('homePrimaryButton=watchTogether'),
  'AURA native header, cinematic hero and functional ONE TAP action must stay linked');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
 const artNames=['movie','room','live','chat','wifi','tv','diagnostics','privacy','queue','invite'];

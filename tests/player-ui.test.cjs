@@ -741,10 +741,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   'movie stage remains visible when opening the contextual room sheet');
  assert(organized.element('body').classList.contains('cinema-social-open'),
   'the room shortcut must open the real social sheet');
+ assert(organized.element('body').classList.contains('theater-open'),'normal portrait opens a dedicated split workspace');
+ assert.equal(organized.element('cinemaChat')['aria-expanded'],'true');
  organized.element('sideQueue').onclick();
  assert.equal(organized.element('roomSide')['data-pane'],'queue','queue opens in the contextual room panel');
  organized.element('cinemaSideClose').onclick();
  assert(!organized.element('body').classList.contains('cinema-social-open'),'sheet closes without navigating away');
+ assert(!organized.element('body').classList.contains('theater-open'),'closing a chat-created workspace restores normal playback');
+ assert.equal(organized.element('cinemaChat')['aria-expanded'],'false');
  organized.element('czTabParty').onclick();
  assert(organized.element('stage').classList.contains('cz-not-current'),
   'full room workspace remains available through its tab');

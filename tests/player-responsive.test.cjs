@@ -145,18 +145,44 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
     const media=rect(stage.querySelector('.stage-media')),toolbar=rect(e('cinemaDock'));
     guard(Math.abs(media.bottom-toolbar.top)<=4,'portrait video and timeline detached');
    }
-   if(width>=768){
+   {
     const dialog=e('cinemaSocialSheet'),panel=e('roomSide'),anchor=e('cinemaSocialAnchor');
     doc.body.classList.add('cinema-social-open');panel.dataset.pane='chat';dialog.appendChild(panel);dialog.show();
+    const landscape=win.innerWidth>=560&&win.innerWidth>win.innerHeight;
     const pane=rect(dialog),viewport={left:0,top:0,right:width,bottom:win.innerHeight};
-    guard(inside(pane,viewport),'landscape chat outside viewport');
-    guard(!dialog.matches(':modal'),'landscape chat blocks playback');
-    for(const id of ['cinemaSideClose','cinemaSidePlay']){const r=rect(e(id));guard(shown(e(id))&&inside(r,pane)&&r.width>=43&&r.height>=43,'chat header action clipped '+id)}
+    const picture=rect(e('screen')),playerDock=rect(e('cinemaDock'));
+    guard(inside(pane,viewport),'split chat outside viewport');
+    guard(!dialog.matches(':modal'),'split chat blocks playback');
+    guard(picture.width>80&&picture.height>40&&inside(picture,viewport),'split picture collapsed');
+    guard(!overlap(pane,picture)&&!overlap(pane,playerDock),'chat covers video or transport');
+    guard(landscape?picture.right<=pane.left+1:picture.bottom<=pane.top+1,'incorrect split orientation');
+    for(const id of ['cinemaSideClose','cinemaSidePlay','socialText','socialSend']){const r=rect(e(id));guard(shown(e(id))&&inside(r,pane)&&r.height>=43,'chat action clipped '+id)}
     guard(!overlap(rect(e('cinemaSideClose')),rect(e('cinemaSidePlay'))),'chat controls overlap');
+    const feed=e('socialFeed');
+    for(let i=0;i<35;i++){const m=doc.createElement('div');m.className='social-message';m.textContent='Nombre largo · Mensaje de prueba '+i+' '+('texto '.repeat(20));feed.appendChild(m)}
+    const inputBefore=rect(e('socialText'));feed.scrollTop=feed.scrollHeight;
+    guard(feed.scrollHeight>feed.clientHeight&&feed.clientHeight>0,'message feed is not independently scrollable');
+    guard(Math.abs(rect(e('socialText')).top-inputBefore.top)<1,'scroll moved composer');
+    guard(inside(rect(e('socialText')),pane),'composer outside split after long history');
+    for(const id of ['cinemaCenterBack','cinemaCenterPlay','cinemaCenterForward','controlReveal']){
+     const r=rect(e(id));guard(shown(e(id))&&!overlap(r,pane)&&inside(r,viewport),'split player control clipped '+id);
+    }
+    const tab=e('sideMoments');guard(win.getComputedStyle(tab).whiteSpace==='nowrap','Moments label splits in the middle');
     panel.dataset.pane='moments';e('cinemaMoments').open=true;guard(shown(e('cinemaMoments'))&&shown(e('socialStatus'))&&!shown(e('socialForm')),'Moments tab loses feedback or leaks chat');
-    guard(inside(rect(e('sideMoments')),pane),'Moments tab clipped');
+    panel.dataset.pane='people';guard(shown(e('roomPeople'))&&!shown(e('socialSection')),'split people missing');
+    panel.dataset.pane='queue';guard(shown(e('queueSection'))&&!shown(e('socialSection')),'split queue missing');
     panel.dataset.pane='chat';guard(shown(e('socialForm'))&&!shown(e('cinemaMoments')),'chat leaks Moments');
+    // Simulate reduced visual viewport while the keyboard is present.
+    if(width<=430){
+     doc.body.classList.add('cinema-chat-keyboard');stage.style.setProperty('--cinema-visible-height','300px');
+     const shortPane=rect(dialog),shortVideo=rect(e('screen'));
+     guard(!overlap(shortPane,shortVideo)&&shortVideo.height>40,'keyboard hides the picture');
+     guard(inside(rect(e('socialSend')),shortPane),'keyboard hides send button');
+     stage.style.removeProperty('--cinema-visible-height');doc.body.classList.remove('cinema-chat-keyboard');
+    }
     dialog.close();anchor.parentNode.insertBefore(panel,anchor.nextSibling);doc.body.classList.remove('cinema-social-open');
+    guard(rect(e('screen')).width>=picture.width-1,'closing chat fails to restore picture');
+    checks.push(width+'px non-overlapping room split');
    }
    checks.push(width+'px theater');
    doc.body.classList.remove('theater-open');stage.classList.remove('controls-visible');

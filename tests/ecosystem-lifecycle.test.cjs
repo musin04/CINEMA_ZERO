@@ -28,6 +28,10 @@ async function main(){
  player.playingLocal();pending.shift().resolve();await Promise.resolve();await Promise.resolve();assert.equal(confirmed,1);
  assert(source.includes("!el('cinemaSocialSheet').open&&document.body.classList.contains('cinema-social-open')"));
  assert(source.includes("window.addEventListener('resize',syncSocialDialogMode)"));
+ assert(source.includes("window.visualViewport?.addEventListener('resize',syncSocialDialogMode)"));
+ const social=source.slice(source.indexOf('function cinemaOpenSocial(pane){'),source.indexOf("el('cinemaInviteMore').onclick"));
+ assert(!social.includes('showModal('),'room panel must never make playback inert');
+ assert(social.includes('enterCinema(false)')&&social.includes('cinemaCloseSocial'));
  assert(source.includes('const current=()=>pageActive&&livePc===peer&&liveGeneration===generation'));
  assert(source.includes('if(current())el(\'liveJoin\').textContent'));
  assert(source.includes('liveVideo.muted||liveVideo.volume===0'));

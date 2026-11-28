@@ -55,3 +55,10 @@ assert(verifyReport(report,raw,sha));
 for(const invalid of [{...report,commit:'b'.repeat(40)},{...report,mode:'release'},{...report,contractDigest:'bad'},{...report,passed:report.passed.slice(1)},{...report,physicalEvidence:[]},{...report,productionCertified:true}])assert.throws(()=>verifyReport(invalid,raw,sha));
 assert.throws(()=>candidateTag('invalid',sha));
 console.log('APK distribution contracts PASS (universal, ARM64, ARM32, R8, signing, hashes, immutable beta and evidence)');
+
+const updater=read('app/src/main/java/es/cinemazero/CinemaUpdateActivity.java'),manifestXml=read('app/src/main/AndroidManifest.xml');
+for(const contract of ['setInstanceFollowRedirects(false)','MessageDigest.getInstance("SHA-256")','getPackageArchiveInfo','FLAG_DEBUGGABLE','getApkContentsSigners','canRequestPackageInstalls','version(candidate)<=version(current)','expectedName.equals(candidate.versionName)','new ScrollView(this)'])assert(updater.includes(contract),'missing updater safeguard '+contract);
+assert(manifestXml.includes('android:name=".CinemaUpdateActivity" android:exported="false"'));
+assert(manifestXml.includes('android:authorities="${applicationId}.updates" android:exported="false"'));
+assert.match(read('app/src/main/res/xml/cinema_update_paths.xml'),/<cache-path name="verified_updates" path="cinema-updates\/"\s*\/>/);
+assert(read('app/src/main/java/es/cinemazero/MainActivity.java').includes('CinemaUpdateActivity.class'));

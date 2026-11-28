@@ -2112,6 +2112,9 @@ public final class MainActivity extends Activity {
                 "Formatos, señal y rendimiento.",CZ_GOLD,()->showOptionsCategory(2)),
             actionTile(R.drawable.cz_art_privacy,"Privacidad",
                 "PIN, invitados y seguridad.",CZ_LILAC,()->showOptionsCategory(3)));
+        Button updates=button("Buscar actualizaciones");
+        addButton(optionsHub,updates,false);
+        updates.setOnClickListener(v->startActivity(new Intent(this,CinemaUpdateActivity.class)));
         optionsPage.addView(optionsHub,0,new LinearLayout.LayoutParams(-1,-2));
         optionsDetailHost=new LinearLayout(this);
         optionsDetailHost.setOrientation(LinearLayout.VERTICAL);

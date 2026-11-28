@@ -120,4 +120,3 @@ function queueCommand(action,other={}){return roomQueue.queueCommand(action,othe
 function referenceConfirm(title,message,action){return roomQueue.referenceConfirm(title,message,action);}
 roomQueue.bind();
 
-let lastDiagnosticsPaint=0,serverDiagAt=0,serverDiagBusy=false,serverDiagnosis=null;

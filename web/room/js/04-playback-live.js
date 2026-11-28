@@ -399,7 +399,7 @@ el('liveJoin').onclick=()=>{
 };
 el('liveLeave').onclick=()=>{liveOptedOut=true;remember('cz_live_optout_'+token,'1');remember('cz_live_peer_'+token,'');leaveLive();liveState('Has salido del directo. Pulsa Ver pantalla si quieres volver a entrar.');};
 async function sampleRtcStats(){
- if(!diagOpen||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
+ if(!roomDiagnostics.isOpen()||!livePc||rtcStatsBusy||Date.now()-rtcSampleAt<1500)return;
  const peer=livePc;
  rtcStatsBusy=true;rtcSampleAt=Date.now();
  try{

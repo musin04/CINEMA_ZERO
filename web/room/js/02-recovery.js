@@ -86,7 +86,6 @@ function sampleAdaptiveMedia(){
  }
  mediaPolicy=next;
 }
-let diagOpen=false,frameSample=null;
 let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false,socialPulseTimer=null;
 let chatFingerprint=null,chatLastId=0,chatPending=0;
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;

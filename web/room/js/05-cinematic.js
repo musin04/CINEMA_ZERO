@@ -490,7 +490,7 @@ setInterval(()=>{
  if(roomAuthorized&&now-lastLiveProbe>(livePc||liveWasActive?900:2200)){
   lastLiveProbe=now;refreshLiveStatus()
  }
- if(livePc&&diagOpen)sampleRtcStats();
+ if(livePc&&roomDiagnostics.isOpen())sampleRtcStats();
  sampleAdaptiveMedia();updateProgress();sendPresence();refreshDiagnostics();refreshCompass();
 },500);
 activationPanel();

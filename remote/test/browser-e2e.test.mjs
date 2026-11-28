@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import {spawn} from 'node:child_process';
+import {terminateBrowser,removeBrowserProfile} from './browser-cleanup.mjs';
 import {createRequire} from 'node:module';
 import {setTimeout as delay} from 'node:timers/promises';
 const chrome=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -128,7 +129,6 @@ try{
  await ev('document.getElementById("exitScreen").click()');
  await ev('document.getElementById("disconnect").click()');
  await until(async()=>!(await request('GET',prefix+'/host/events?since='+cursor,ownerToken)).peers.includes(offer.id),'guest revocation');
- console.log('PASS real '+engine+' viewer + HTTP broker + native local WebRTC synthetic stream + chat + fullscreen + revocation');
 }catch(error){
  if(page){try{const diagnostic=await ev('(()=>({gate:document.getElementById("gateStatus")?.textContent,status:document.getElementById("status")?.textContent,guestConnection:window.__guestPeer?.connectionState,guestIce:window.__guestPeer?.iceConnectionState,hostConnection:window.__hostPeer?.connectionState,hostIce:window.__hostPeer?.iceConnectionState,videoWidth:document.getElementById("video")?.videoWidth,readyState:document.getElementById("video")?.readyState}))()');console.error('Browser state (no credentials): '+JSON.stringify(diagnostic));}catch{}}
  throw error;
@@ -136,9 +136,14 @@ try{
  if(pwBrowser){try{await pwBrowser.close()}catch{}}
  if(ws?.readyState===WebSocket.OPEN){try{await ev('clearInterval(window.__paint);window.__hostPeer?.close();window.__hostStream?.getTracks().forEach(t=>t.stop())')}catch{}ws.close();}
  for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Browser closed'));}
- if(browser&&browser.exitCode===null){browser.kill('SIGTERM');await Promise.race([new Promise(r=>browser.once('exit',r)),delay(2000)]);if(browser.exitCode===null)browser.kill('SIGKILL');}
- if(room&&ownerToken){try{await request('DELETE','/api/rooms/'+room+'/host',ownerToken)}catch{}}
- if(proxy){proxy.closeAllConnections();await new Promise(r=>proxy.close(r));}
- server.closeAllConnections();await new Promise(r=>server.close(r));
- fs.rmSync(temp,{recursive:true,force:true});
+ // Close network resources even if browser termination fails. A persistent
+ // cleanup failure still fails CI, and PASS is emitted only after teardown.
+ try{await terminateBrowser(browser);}
+ finally{
+  if(room&&ownerToken){try{await request('DELETE','/api/rooms/'+room+'/host',ownerToken)}catch{}}
+  if(proxy){proxy.closeAllConnections();await new Promise(r=>proxy.close(r));}
+  server.closeAllConnections();await new Promise(r=>server.close(r));
+  await removeBrowserProfile(temp);
+ }
 }
+console.log('PASS real '+engine+' viewer + HTTP broker + native local WebRTC synthetic stream + chat + fullscreen + revocation and cleanup');

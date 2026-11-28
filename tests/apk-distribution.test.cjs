@@ -70,3 +70,7 @@ assert(direct.includes('gh release create')&&direct.includes('--draft --prerelea
 assert(direct.includes('quality/release-policy.cjs')&&direct.includes('gh repo view')&&!direct.includes('upload-artifact'));
 assert(!direct.includes('NEXUS_KEYSTORE')&&!direct.includes('--clobber'));
 for(const workflow of [ci,publisher,sign,direct])for(const line of workflow.split('\n').filter(l=>l.trim().startsWith('uses:')||l.trim().startsWith('- uses:')))if(!line.includes('uses: ./'))assert(/@[a-f0-9]{40}(?:\s|$)/.test(line),'unpinned action '+line);
+
+for(const step of ['Preserve non-installable unsigned release for owner signing','Stage verified main installation artifacts','Publish installation APK']){
+ const at=ci.indexOf('- name: '+step);assert(at>=0);assert(ci.slice(at,ci.indexOf('\n',ci.indexOf('\n',at)+1)).includes('&& !(github.event_name == \'workflow_dispatch\' && inputs.publish_direct)'),step+' must not depend on artifact quota for direct beta');
+}

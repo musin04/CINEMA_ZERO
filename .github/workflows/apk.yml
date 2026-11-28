@@ -129,7 +129,7 @@ jobs:
             exit 1
           fi
       - name: Preserve non-installable unsigned release for owner signing
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.publish_direct)
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24
         with:
           name: NEXUS-RELEASE-UNSIGNED-DO-NOT-INSTALL
@@ -137,7 +137,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Stage verified main installation artifacts
-        if: success() && github.event_name != 'pull_request'
+        if: success() && github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.publish_direct)
         shell: bash
         run: |
           set -euo pipefail
@@ -146,7 +146,7 @@ jobs:
           cp .quality-report.json dist-ci/QUALITY-REPORT.json
           (cd dist-ci && sha256sum *.apk > SHA256SUMS.txt)
       - name: Publish installation APK
-        if: success() && github.event_name != 'pull_request'
+        if: success() && github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.publish_direct)
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24
         with:
           name: CINEMA-ZERO-APK

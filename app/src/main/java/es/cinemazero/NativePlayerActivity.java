@@ -472,7 +472,7 @@ public final class NativePlayerActivity extends Activity {
         String display="Subtítulo externo";
         try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
             if(c!=null&&c.moveToFirst())display=c.getString(0);
-        }catch(Exception ignored){}
+        }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         final String filename=display;
         String lower=display==null?"":display.toLowerCase(java.util.Locale.ROOT);
         if(!lower.endsWith(".srt")&&!lower.endsWith(".vtt")){

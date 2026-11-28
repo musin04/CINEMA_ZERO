@@ -23,7 +23,13 @@ public final class SharedRoom {
         expireClients(System.nanoTime());
         ClientPresence person=clients.get(client);
         if(person==null)throw new SecurityException("Dispositivo desconectado");
-        social.publish(session,person.name,kind,value);
+        if("moment".equals(kind)){
+            RoomQueue.View current=queue.view();
+            if(!Long.toString(current.epoch).equals(value))throw new IllegalArgumentException("El vídeo cambió");
+            if(!java.util.Arrays.asList("mp4","webm","mkv","ts","youtube").contains(current.source.format))
+                throw new IllegalArgumentException("Momentos solo para vídeos");
+            social.mark(session,person.name,current.source.id,current.source.title,positionNow());
+        }else social.publish(session,person.name,kind,value);
         return snapshot();
     }
     public synchronized Snapshot socialModerate(boolean enabled,boolean clear){

@@ -26,6 +26,9 @@ public final class RoomSocial {
     private final Deque<Event> messages=new ArrayDeque<>();
     private final Deque<Event> reactions=new ArrayDeque<>();
     private final Deque<Event> activity=new ArrayDeque<>();
+    public static final int MAX_MOMENTS=24;
+    private final Deque<Event> moments=new ArrayDeque<>();
+    private final Map<String,Long> lastMoment=new LinkedHashMap<>();
     private final Map<String,Long> lastChat=new LinkedHashMap<>();
     private final Map<String,Long> lastReaction=new LinkedHashMap<>();
     private long revision=0, nextEventId=0;
@@ -49,13 +52,18 @@ public final class RoomSocial {
         State(long revision,String json){this.revision=revision;this.json=json;}
     }
     private static final class Event {
-        final long id,at,elapsedAt;final String kind,name,text;
+        final long id,at,elapsedAt,sourceId,positionSeconds;final String kind,name,text;
         Event(long id,long at,long elapsedAt,String kind,String name,String text){
+            this(id,at,elapsedAt,kind,name,text,0,0);
+        }
+        Event(long id,long at,long elapsedAt,String kind,String name,String text,long sourceId,long positionSeconds){
             this.id=id;this.at=at;this.elapsedAt=elapsedAt;this.kind=kind;this.name=name;this.text=text;
+            this.sourceId=sourceId;this.positionSeconds=positionSeconds;
         }
         String toJson(){
             return "{\"id\":"+id+",\"at\":"+at+",\"kind\":"+json(kind)+
-                ",\"name\":"+json(name)+",\"text\":"+json(text)+"}";
+                ",\"name\":"+json(name)+",\"text\":"+json(text)+
+                ("moment".equals(kind)?",\"sourceId\":"+sourceId+",\"positionSeconds\":"+positionSeconds:"")+"}";
         }
     }
     /** Expensive Unicode controls, bidi overrides and invisible format chars are never broadcast. */
@@ -127,6 +135,22 @@ public final class RoomSocial {
         expireReactions(now);
         revision++;
     }
+    /** Session bookmark stamped from the authoritative room clock/source. */
+    public synchronized void mark(String session,String displayName,long sourceId,String sourceTitle,double position){
+        if(!enabled)throw new SecurityException("Interacción en pausa");
+        if(session==null||session.isEmpty())throw new SecurityException("Sesión no autorizada");
+        if(sourceId<1||!Double.isFinite(position)||position<0||position>86400)
+            throw new IllegalArgumentException("Momento inválido");
+        String name=clean(displayName),title=clean(sourceTitle);
+        if(name.isEmpty())name="Invitado";
+        if(name.codePointCount(0,name.length())>28)name=name.substring(0,name.offsetByCodePoints(0,28));
+        if(title.codePointCount(0,title.length())>72)title=title.substring(0,title.offsetByCodePoints(0,72));
+        long now=elapsedMillis.getAsLong();
+        checkRate(lastMoment,session,now,3500);
+        moments.addLast(new Event(++nextEventId,wallMillis.getAsLong(),now,"moment",name,title,sourceId,(long)Math.floor(position)));
+        while(moments.size()>MAX_MOMENTS)moments.removeFirst();
+        revision++;
+    }
     /** Server-generated, presence-verified notices; never accepts a client-supplied event. */
     public synchronized void presence(String kind,String rawName){
         if(!"join".equals(kind)&&!"leave".equals(kind))
@@ -144,14 +168,14 @@ public final class RoomSocial {
         if(enabled!=value){enabled=value;revision++;}
     }
     public synchronized void clear(){
-        messages.clear();reactions.clear();activity.clear();revision++;
+        messages.clear();reactions.clear();activity.clear();moments.clear();revision++;
     }
     public synchronized boolean enabled(){return enabled;}
     public synchronized State snapshot(){
         expireReactions(elapsedMillis.getAsLong());
         if(cachedState!=null&&cachedState.revision==revision)return cachedState;
-        List<Event> combined=new ArrayList<>(messages.size()+reactions.size()+activity.size());
-        combined.addAll(messages);combined.addAll(reactions);combined.addAll(activity);
+        List<Event> combined=new ArrayList<>(messages.size()+reactions.size()+activity.size()+moments.size());
+        combined.addAll(messages);combined.addAll(reactions);combined.addAll(activity);combined.addAll(moments);
         combined.sort((a,b)->Long.compare(a.id,b.id));
         StringBuilder json=new StringBuilder("{\"enabled\":").append(enabled)
             .append(",\"revision\":").append(revision).append(",\"events\":[");

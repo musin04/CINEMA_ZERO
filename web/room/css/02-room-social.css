@@ -373,7 +373,7 @@ body.tv-mode{background:#0c1117!important}
 #socialStatus{font-size:11px;color:#aab9c7;margin:8px 0 0}
 .social-moderation{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
  padding-top:12px;margin-top:13px;border-top:1px solid #354453}
-.social-moderation[hidden]{display:none!important}
+
 .social-moderation strong{color:#cad5de;font-size:12px;margin-right:auto}
 .social-moderation .btn{font-size:11px;min-height:40px}
 .room-shortcuts{flex-wrap:wrap}

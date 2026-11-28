@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');
-const policyModules=['policy.cjs','adaptive-policy.cjs','compass-policy.cjs'];
+const policyModules=['policy.cjs','adaptive-policy.cjs','compass-policy.cjs','presentation-policy.cjs'];
 const policyEntries=policyModules.flatMap(file=>Object.entries(require('../web/room/'+file)).map(([name,fn])=>({name,fn,file})));
 const file='app/src/main/assets/watch.html';
 function render(markup){
@@ -18,7 +18,7 @@ function render(markup){
 const path=require('node:path');
 const sources=path.resolve(__dirname,'../web/room');
 const cssOrder=['01-foundation.css','02-room-social.css','03-player.css','04-imperial.css','05-chat-layout.css'];
-const jsOrder=['01-bootstrap.js','02-recovery.js','03-room-social.js','04-playback-live.js','05-cinematic.js'];
+const jsOrder=['01-bootstrap.js','02-recovery.js','03-room-social.js','03-room-queue.js','03-room-diagnostics.js','03-live-layout.js','04-playback-live.js','04-player-state.js','04-player-decoders.js','04-room-sync.js','04-player-input.js','05-cinematic.js'];
 function assemble(){
  const read=name=>fs.readFileSync(path.join(sources,name),'utf8');
  const template=read('watch.template.html');

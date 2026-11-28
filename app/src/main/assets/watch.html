@@ -2892,6 +2892,7 @@ if(el('compassRepair'))el('compassRepair').onclick=()=>{
  openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
 };
 // Construct only a guest invitation from the current room, never from location.href.
+// @room-policy guestInvitation (generated; edit web/room/presentation-policy.cjs)
 function guestInvitation(origin,room,pin,companion=false){
  if(typeof origin!=='string'||!/^https?:\/\/[^\/?#@]+$/.test(origin)||typeof room!=='string'||!room||typeof pin!=='string'||!/^\d{6}$/.test(pin))return '';
  return origin+'/room/'+encodeURIComponent(room)+'#pin='+encodeURIComponent(pin)+(companion?'&view=companion':'');
@@ -3479,6 +3480,7 @@ el('queuePrevious').onclick=()=>queueCommand('previous');
 el('queueAuto').onclick=()=>queueCommand(lastState&&lastState.autoNext?'auto-off':'auto-on');
 
 let lastDiagnosticsPaint=0,serverDiagAt=0,serverDiagBusy=false,serverDiagnosis=null;
+// @room-policy diagnosticAdvice (generated; edit web/room/presentation-policy.cjs)
 function diagnosticAdvice(cause){
  if(!cause)return 'Sin incidentes recientes prioritarios';
  const actions={
@@ -4101,6 +4103,7 @@ function localState(){
  if(joined&&!pausedNow())return 'playing';
  return localVerified?'ready':'loading';
 }
+// @room-policy activationPresentation (generated; edit web/room/presentation-policy.cjs)
 function activationPresentation(s){
  if(s.companion||s.ended)return {hidden:true};
  if(s.error){
@@ -4205,6 +4208,7 @@ function finishLocal(force=false){
  endReportedRevision=lastState.revision;
  command('end',d,lastState.revision);
 }
+// @room-policy stamp (generated; edit web/room/presentation-policy.cjs)
 function stamp(time){
  if(!Number.isFinite(time))return '--:--';
  const sec=Math.floor(Math.max(0,time));
@@ -4925,6 +4929,7 @@ el('sound').onclick=()=>{
  el('sound').setAttribute('aria-pressed',muted?'true':'false');
  el('sound').setAttribute('aria-label',muted?'Activar sonido':'Silenciar sonido');
 };
+// @room-policy seekGestureCurrent (generated; edit web/room/presentation-policy.cjs)
 function seekGestureCurrent(gesture,current){
  return !!gesture&&!!current&&['page','decoder','source','epoch','generation'].every(key=>Object.is(gesture[key],current[key]));
 }

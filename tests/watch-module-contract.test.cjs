@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const policy={...require('../web/room/policy.cjs'),...require('../web/room/adaptive-policy.cjs'),...require('../web/room/compass-policy.cjs')},{render,assemble,cssOrder,jsOrder}=require('../quality/watch-modules.cjs');
+const policy={...require('../web/room/policy.cjs'),...require('../web/room/adaptive-policy.cjs'),...require('../web/room/compass-policy.cjs'),...require('../web/room/presentation-policy.cjs')},{render,assemble,cssOrder,jsOrder}=require('../quality/watch-modules.cjs');
 const html=fs.readFileSync('app/src/main/assets/watch.html','utf8');
 assert.equal(assemble(),html,'generated delivery must exactly match all editable source fragments');
 assert.equal(new Set(cssOrder).size,cssOrder.length);
@@ -18,6 +18,16 @@ for(const [name,fn] of Object.entries(policy)){
  assert.equal(html.slice(start,end),fn.toString());
  new vm.Script(html.slice(start,end));
 }
+assert.equal(policy.guestInvitation('http://192.168.1.1:8765','room','123456',true),'http://192.168.1.1:8765/room/room#pin=123456&view=companion');
+assert.equal(policy.guestInvitation('http://a@b','room','123456'),'');
+assert.equal(policy.stamp(3601),'1:00:01');
+assert.equal(policy.stamp(NaN),'--:--');
+assert(policy.activationPresentation({ended:true}).hidden);
+assert.equal(policy.activationPresentation({ready:true,authorized:true}).label,'▶ Empezar a ver');
+const gesture={page:1,decoder:2,source:3,epoch:4,generation:5};
+assert(policy.seekGestureCurrent(gesture,{...gesture}));
+for(const key of Object.keys(gesture))assert(!policy.seekGestureCurrent(gesture,{...gesture,[key]:99}));
+assert.match(policy.diagnosticAdvice({reason:'retry_exhausted'}),/recuperación agotada/);
 const css=html.slice(html.indexOf('<style>'),html.indexOf('</style>'));
 assert((css.match(/!important/g)||[]).length<=1135,'CSS override budget must not increase');
 console.log('PASS source-separated room policies, generated single-response HTML and drift detection');

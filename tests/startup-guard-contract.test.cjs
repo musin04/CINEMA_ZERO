@@ -34,5 +34,5 @@ assert.match(service,/CinemaLiveFinalCleanup/);
 assert.match(service,/CinemaRoomFinalCleanup/);
 assert.match(service,/HLS\.js bundle unavailable; continuing with other formats/);
 assert.match(service,/catch\(java\.io\.FileNotFoundException decoderMissing\)/);
-assert.match(read('app/build.gradle'),/versionName '3\.2\.11'/);
+assert(require('../quality/version.cjs').readVersion(read('app/build.gradle')).code>0);
 console.log('PASS startup crash containment: Application handler, inert native fallback, service queue shutdown');

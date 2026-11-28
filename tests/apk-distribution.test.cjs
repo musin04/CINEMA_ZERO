@@ -9,7 +9,8 @@ const publisher=read('.github/workflows/release-apk.yml');
 const sign=read('.github/workflows/sign-release.yml');
 const {readVersion}=require('../quality/version.cjs');
 const version=readVersion(gradle);
-assert(version.code>0);
+// Independent version progression gate for the current candidate; other contracts use the same parser.
+assert.deepEqual(version,{name:'3.2.12',code:46});
 assert.deepEqual(readVersion("versionName '4.1.0'\nversionCode 46\n"),{name:'4.1.0',code:46});
 for(const bad of ["versionCode 0\nversionName '4.1.0'", "versionCode 46\nversionCode 47\nversionName '4.1.0'", "versionCode 46\nversionName '04.1.0'"])assert.throws(()=>readVersion(bad));
 for(const workflow of [ci,read('codemagic.yaml')]){assert(workflow.includes('node quality/version.cjs code'));assert(workflow.includes('node quality/version.cjs name'));}

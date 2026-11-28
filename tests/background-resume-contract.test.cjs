@@ -36,5 +36,5 @@ assert.match(browser,/let soundRequested=false, soundAuthorizedInTab=false/);
 assert.match(browser,/if\(!auto\)\{soundRequested=true;soundAuthorizedInTab=true;\}/);
 assert.match(browser,/video\.muted=!soundRequested/);
 assert.match(browser,/disconnect\(true,true\)/);
-assert.match(read('app/build.gradle'),/versionCode 45[\s\S]*?versionName '3\.2\.11'/);
+assert(require('../quality/version.cjs').readVersion(read('app/build.gradle')).code>0);
 console.log('PASS Android background task and tab-local LIVE session recovery');

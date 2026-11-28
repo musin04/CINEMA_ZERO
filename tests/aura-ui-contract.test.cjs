@@ -13,8 +13,8 @@ const icon=read('app/src/main/res/drawable/cinema_zero_icon.xml');
 const banner=read('app/src/main/res/drawable/cinema_tv_banner.xml');
 const gradle=read('app/build.gradle');
 
-assert.match(gradle,/versionCode\s+45/);
-assert.match(gradle,/versionName '3\.2\.11'/);
+assert(require('../quality/version.cjs').readVersion(gradle).code>0);
+
 for(const token of [
  'CZ_BG=0xff0C0918','CZ_SURFACE=0xff14102E','CZ_ACCENT=0xffB174FF',
  'CZ_TEXT=0xffFAF6FF','CZ_SUCCESS=0xff59E09F'

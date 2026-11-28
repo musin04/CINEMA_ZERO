@@ -9,8 +9,8 @@ const manifest=read('app/src/main/AndroidManifest.xml');
 const engine=read('app/src/main/java/es/cinemazero/ShareService.java');
 const gradle=read('app/build.gradle');
 
-assert.match(gradle,/versionCode\s+45/);
-assert.match(gradle,/versionName '3\.2\.11'/);
+assert(require('../quality/version.cjs').readVersion(gradle).code>0);
+
 assert.ok(host.includes('String[] tabs={"Inicio","Salas","Actividad","Perfil"}'));
 assert.ok(host.includes('private void startGuidedScreenShare()'));
 assert.ok(host.includes('private void beginGuidedLiveConsent()'));

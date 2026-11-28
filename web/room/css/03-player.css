@@ -164,7 +164,7 @@ body:not(.theater-open) #stage:not(:fullscreen) .stage-head{
  grid-area:head;position:relative!important;inset:auto!important;margin:0!important;
  padding:12px 15px!important;background:#10101a;pointer-events:auto!important
 }
-body:not(.theater-open) #stage:not(:fullscreen) .stage-media{grid-area:picture!important;min-width:0}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-media{min-width:0}
 body:not(.theater-open) #stage:not(:fullscreen) .screen{border-radius:0;box-shadow:none}
 body:not(.theater-open) #stage:not(:fullscreen) #activateCard{grid-area:activation;margin:8px 10px}
 body:not(.theater-open) #stage:not(:fullscreen) #status{grid-area:status;margin:0!important;border-width:1px 0 0;border-radius:0;background:#10101a;box-shadow:none;padding:9px 14px}
@@ -245,7 +245,7 @@ body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#
 #stage #cinemaDock #sync{order:7}
 #stage #cinemaDock #full,#stage #cinemaDock #theaterExit{order:8}
 #stage #cinemaDock #fitMode,#stage #cinemaDock #dockPin,#stage #cinemaDock #dockLock{order:9}
-#stage #cinemaDock #back,#stage #cinemaDock #forward{font-size:10px!important;font-weight:650;padding-top:4px!important}
+#stage #cinemaDock #back,#stage #cinemaDock #forward{font-weight:650;padding-top:4px!important}
 #stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{position:absolute;inset:5px;width:34px;height:34px}
 #stage #cinemaDock .quality{
  flex:0 1 auto!important;width:auto!important;min-width:0;max-width:116px!important;min-height:44px!important;

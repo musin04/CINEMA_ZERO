@@ -1,5 +1,6 @@
 // Pure local controller. Unknown telemetry is not evidence of overload.
 // Two stressed samples lower the cap; six healthy samples restore one level.
+// @room-policy adaptiveMediaStep (generated; edit web/room/adaptive-policy.cjs)
 function adaptiveMediaStep(previous,sample){
  const n={...previous};
  const buffer=Number.isFinite(sample.buffer)&&sample.buffer>=0?sample.buffer:null;
@@ -26,11 +27,13 @@ function adaptiveMediaStep(previous,sample){
  }
  return n;
 }
+// @room-policy adaptivePollDelay (generated; edit web/room/adaptive-policy.cjs)
 function adaptivePollDelay(failures){
  return Math.min(4800,1200*2**Math.min(2,Math.max(0,failures)));
 }
 let mediaPolicy={buffer:null,bad:0,good:0,cap:-1,pressure:false};
 let policyFrame=null,policyAt=0,httpFailures=0;
+// @room-policy adaptiveLatencyStep (generated; edit web/room/adaptive-policy.cjs)
 function adaptiveLatencyStep(previous,rtt){
  if(!Number.isFinite(rtt)||rtt<0||rtt>30000)return previous;
  const mean=previous.mean===null?rtt:previous.mean*.8+rtt*.2;
@@ -110,6 +113,7 @@ function roomControlsAllowed(){
 
 /** The server broadcasts social updates inside the authenticated room snapshot. */
 // Pure health classifier. Unknown measurements are never treated as proof of health.
+// @room-policy compassStatus (generated; edit web/room/compass-policy.cjs)
 function compassStatus(s){
  if(!s.authorized)return {state:'access',title:'Acceso pendiente',advice:'Entra con el PIN privado de la sala.'};
  if(!s.fresh)return {state:'connection',title:'Recuperando conexión',advice:'Comprueba que ambos dispositivos pueden comunicarse por la misma red. No hace falta cerrar la sala.'};
@@ -123,6 +127,7 @@ function compassStatus(s){
 }
 // Monotonic, source-scoped stall observation. Background tabs, pause, seek and
 // missing samples cannot generate an automatic recovery. One attempt per 30 s.
+// @room-policy compassStall (generated; edit web/room/compass-policy.cjs)
 function compassStall(previous,s){
  const valid=s.active&&Number.isFinite(s.now)&&Number.isFinite(s.position)&&s.position>=0;
  if(!valid)return {source:null,position:null,since:null,lastAttempt:previous.lastAttempt,stalled:false,recover:false};
@@ -136,12 +141,14 @@ let compassObservation={source:null,position:null,since:null,lastAttempt:null,st
 let compassSampleAt=-Infinity,compassConfirmedAt=null,compassActionAt=-Infinity;
 let compassReloadedSource=null,compassCheckedSource=null;
 // A recovery plan is local, finite and only valid for a fresh authoritative source.
+// @room-policy compassRecoveryPlan (generated; edit web/room/compass-policy.cjs)
 function compassRecoveryPlan(s){
  if(!s.fresh||!s.active||!s.stalled||!s.recover||!s.source)return 'none';
  if(s.checked!==s.source)return 'check';
  if(s.reloaded===s.source||!['mp4','webm'].includes(s.format))return 'check';
  return 'reload';
 }
+// @room-policy compassFresh (generated; edit web/room/compass-policy.cjs)
 function compassFresh(at,now){
  return Number.isFinite(at)&&Number.isFinite(now)&&now>=at&&now-at<=12000;
 }
@@ -183,6 +190,7 @@ function refreshImperialHealth(report,fresh){
  setTextIfChanged(el('imperialConnection'),'Conexión: '+(fresh?'confirmada':'sin confirmar'));
  setTextIfChanged(el('imperialAdaptive'),'Adaptación: '+(!fresh?'sin medir':report.state==='adaptive'?'ajustando calidad':'sin alerta de presión'));
 }
+// @room-policy canRetryLocalSource (generated; edit web/room/compass-policy.cjs)
 function canRetryLocalSource(s){
  return !!(s.authorized&&s.active&&s.player&&s.error&&!s.ended&&s.fresh&&Number.isSafeInteger(s.id)&&s.id===s.source?.id&&Number.isSafeInteger(s.epoch)&&s.epoch===s.sourceEpoch&&['mp4','webm','hls','dash','youtube'].includes(s.format));
 }

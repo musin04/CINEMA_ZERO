@@ -125,7 +125,7 @@ body.theater-open .timeline,.stage:fullscreen .timeline{margin:0 0 5px}
  body.theater-open .controls .btn,.stage:fullscreen .controls .btn{min-height:32px;padding:5px 8px}
  body.theater-open .quality,.stage:fullscreen .quality{min-height:32px}
 }
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{}}
 
 /* CINEMA ZERO 0.6 — immersive, viewport-native theater.
    The rail and dock are separate siblings below the player, never overlays on
@@ -195,12 +195,12 @@ body.theater-open .stage #full,.stage:fullscreen #full{display:none!important}
 body.theater-open .stage .theater-extra,.stage:fullscreen .theater-extra{display:inline-flex!important;align-items:center;justify-content:center}
 body.theater-open .stage .status,.stage:fullscreen .status{display:none!important}
 body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
- display:flex!important;flex:0 0 34px!important;width:100%!important;
- min-height:34px!important;align-items:center!important;justify-content:center!important;
- gap:9px!important;padding:0 14px!important;margin:0!important;
- border:0!important;border-top:1px solid #262b35!important;border-radius:0!important;
+ flex:0 0 34px!important;width:100%!important;
+ min-height:34px!important;
+ gap:9px!important;padding:0 14px!important;
+ border-top:1px solid #262b35!important;border-radius:0!important;
  background:#05070b!important;color:#8792ab!important;
- box-shadow:none!important;font-size:11px!important;letter-spacing:.08em!important;
+ font-size:11px!important;letter-spacing:.08em!important;
  font-weight:750!important;line-height:1!important;touch-action:manipulation
 }
 .immersive-rail .rail-grip{

@@ -249,7 +249,7 @@ body{font-size:14px;line-height:1.55}
 .btn:disabled,.queue-item button:disabled{opacity:.5}
 :where(button,input,select,a,[tabindex]):focus-visible,
 body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
- outline:3px solid #dae5ed!important;outline-offset:3px!important;
+ outline:3px solid #dae5ed!important;
  box-shadow:0 0 0 5px #0c1117!important}
 .quality,select,input,.queue-host input,.gate-panel input{
  background:#111922;color:#edf3f7;border:1px solid #3a4856;border-radius:9px}

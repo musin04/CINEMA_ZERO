@@ -187,7 +187,7 @@ body:not(.theater-open) #stage:not(:fullscreen) #status.warn{background:#321e2d!
 }
 /* Keep the full set of immersive controls; settings is also available when
    YouTube requires the dock below its cross-origin picture. */
-body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{display:flex!important;flex-wrap:wrap!important;gap:5px!important}
+body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{gap:5px!important}
 body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex:1;min-width:0}
 body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{flex:0 0 auto}
 @media(prefers-reduced-motion:reduce){#stage .cinema-tool,#stage #cinemaDock .btn{transition:none!important}}

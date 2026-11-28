@@ -1,11 +1,12 @@
 'use strict';
 const fs=require('node:fs');
-const policy=require('../web/room/policy.cjs');
+const policyModules=['policy.cjs','adaptive-policy.cjs','compass-policy.cjs'];
+const policyEntries=policyModules.flatMap(file=>Object.entries(require('../web/room/'+file)).map(([name,fn])=>({name,fn,file})));
 const file='app/src/main/assets/watch.html';
 function render(markup){
  let result=markup;
- for(const [name,fn] of Object.entries(policy)){
-  const mark='// @room-policy '+name+' (generated; edit web/room/policy.cjs)\n';
+ for(const {name,fn,file} of policyEntries){
+  const mark='// @room-policy '+name+' (generated; edit web/room/'+file+')\n';
   const at=result.indexOf(mark),start=at+mark.length;
   if(at<0||result.indexOf(mark,at+1)>=0||!result.startsWith('function '+name+'(',start))throw Error('Missing or ambiguous room policy marker: '+name);
   const end=result.indexOf('\n}',start)+2;

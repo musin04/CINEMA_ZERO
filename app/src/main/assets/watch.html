@@ -133,7 +133,7 @@ body.theater-open .timeline,.stage:fullscreen .timeline{margin:0 0 5px}
  body.theater-open .controls .btn,.stage:fullscreen .controls .btn{min-height:32px;padding:5px 8px}
  body.theater-open .quality,.stage:fullscreen .quality{min-height:32px}
 }
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{}}
 
 /* CINEMA ZERO 0.6 — immersive, viewport-native theater.
    The rail and dock are separate siblings below the player, never overlays on
@@ -203,12 +203,12 @@ body.theater-open .stage #full,.stage:fullscreen #full{display:none!important}
 body.theater-open .stage .theater-extra,.stage:fullscreen .theater-extra{display:inline-flex!important;align-items:center;justify-content:center}
 body.theater-open .stage .status,.stage:fullscreen .status{display:none!important}
 body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
- display:flex!important;flex:0 0 34px!important;width:100%!important;
- min-height:34px!important;align-items:center!important;justify-content:center!important;
- gap:9px!important;padding:0 14px!important;margin:0!important;
- border:0!important;border-top:1px solid #262b35!important;border-radius:0!important;
+ flex:0 0 34px!important;width:100%!important;
+ min-height:34px!important;
+ gap:9px!important;padding:0 14px!important;
+ border-top:1px solid #262b35!important;border-radius:0!important;
  background:#05070b!important;color:#8792ab!important;
- box-shadow:none!important;font-size:11px!important;letter-spacing:.08em!important;
+ font-size:11px!important;letter-spacing:.08em!important;
  font-weight:750!important;line-height:1!important;touch-action:manipulation
 }
 .immersive-rail .rail-grip{
@@ -640,7 +640,7 @@ body{font-size:14px;line-height:1.55}
 .btn:disabled,.queue-item button:disabled{opacity:.5}
 :where(button,input,select,a,[tabindex]):focus-visible,
 body.tv-mode :is(button,a,input,select,[tabindex]):focus-visible{
- outline:3px solid #dae5ed!important;outline-offset:3px!important;
+ outline:3px solid #dae5ed!important;
  box-shadow:0 0 0 5px #0c1117!important}
 .quality,select,input,.queue-host input,.gate-panel input{
  background:#111922;color:#edf3f7;border:1px solid #3a4856;border-radius:9px}
@@ -1178,7 +1178,7 @@ body:not(.theater-open) #stage:not(:fullscreen) .stage-head{
  grid-area:head;position:relative!important;inset:auto!important;margin:0!important;
  padding:12px 15px!important;background:#10101a;pointer-events:auto!important
 }
-body:not(.theater-open) #stage:not(:fullscreen) .stage-media{grid-area:picture!important;min-width:0}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-media{min-width:0}
 body:not(.theater-open) #stage:not(:fullscreen) .screen{border-radius:0;box-shadow:none}
 body:not(.theater-open) #stage:not(:fullscreen) #activateCard{grid-area:activation;margin:8px 10px}
 body:not(.theater-open) #stage:not(:fullscreen) #status{grid-area:status;margin:0!important;border-width:1px 0 0;border-radius:0;background:#10101a;box-shadow:none;padding:9px 14px}
@@ -1259,7 +1259,7 @@ body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#
 #stage #cinemaDock #sync{order:7}
 #stage #cinemaDock #full,#stage #cinemaDock #theaterExit{order:8}
 #stage #cinemaDock #fitMode,#stage #cinemaDock #dockPin,#stage #cinemaDock #dockLock{order:9}
-#stage #cinemaDock #back,#stage #cinemaDock #forward{font-size:10px!important;font-weight:650;padding-top:4px!important}
+#stage #cinemaDock #back,#stage #cinemaDock #forward{font-weight:650;padding-top:4px!important}
 #stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{position:absolute;inset:5px;width:34px;height:34px}
 #stage #cinemaDock .quality{
  flex:0 1 auto!important;width:auto!important;min-width:0;max-width:116px!important;min-height:44px!important;
@@ -1497,7 +1497,7 @@ body:not(.theater-open) #stage:not(:fullscreen) #status.warn{background:#321e2d!
 }
 /* Keep the full set of immersive controls; settings is also available when
    YouTube requires the dock below its cross-origin picture. */
-body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{display:flex!important;flex-wrap:wrap!important;gap:5px!important}
+body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{gap:5px!important}
 body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex:1;min-width:0}
 body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{flex:0 0 auto}
 @media(prefers-reduced-motion:reduce){#stage .cinema-tool,#stage #cinemaDock .btn{transition:none!important}}
@@ -2666,6 +2666,7 @@ let realtime=null,realtimeOnline=false,lastRealtimeAt=0,realtimeRetry=0;
 let measuredHalfRttMs=0,lastTransportPing=0,reconnectTimer=null;
 // Pure local controller. Unknown telemetry is not evidence of overload.
 // Two stressed samples lower the cap; six healthy samples restore one level.
+// @room-policy adaptiveMediaStep (generated; edit web/room/adaptive-policy.cjs)
 function adaptiveMediaStep(previous,sample){
  const n={...previous};
  const buffer=Number.isFinite(sample.buffer)&&sample.buffer>=0?sample.buffer:null;
@@ -2692,11 +2693,13 @@ function adaptiveMediaStep(previous,sample){
  }
  return n;
 }
+// @room-policy adaptivePollDelay (generated; edit web/room/adaptive-policy.cjs)
 function adaptivePollDelay(failures){
  return Math.min(4800,1200*2**Math.min(2,Math.max(0,failures)));
 }
 let mediaPolicy={buffer:null,bad:0,good:0,cap:-1,pressure:false};
 let policyFrame=null,policyAt=0,httpFailures=0;
+// @room-policy adaptiveLatencyStep (generated; edit web/room/adaptive-policy.cjs)
 function adaptiveLatencyStep(previous,rtt){
  if(!Number.isFinite(rtt)||rtt<0||rtt>30000)return previous;
  const mean=previous.mean===null?rtt:previous.mean*.8+rtt*.2;
@@ -2776,6 +2779,7 @@ function roomControlsAllowed(){
 
 /** The server broadcasts social updates inside the authenticated room snapshot. */
 // Pure health classifier. Unknown measurements are never treated as proof of health.
+// @room-policy compassStatus (generated; edit web/room/compass-policy.cjs)
 function compassStatus(s){
  if(!s.authorized)return {state:'access',title:'Acceso pendiente',advice:'Entra con el PIN privado de la sala.'};
  if(!s.fresh)return {state:'connection',title:'Recuperando conexión',advice:'Comprueba que ambos dispositivos pueden comunicarse por la misma red. No hace falta cerrar la sala.'};
@@ -2789,6 +2793,7 @@ function compassStatus(s){
 }
 // Monotonic, source-scoped stall observation. Background tabs, pause, seek and
 // missing samples cannot generate an automatic recovery. One attempt per 30 s.
+// @room-policy compassStall (generated; edit web/room/compass-policy.cjs)
 function compassStall(previous,s){
  const valid=s.active&&Number.isFinite(s.now)&&Number.isFinite(s.position)&&s.position>=0;
  if(!valid)return {source:null,position:null,since:null,lastAttempt:previous.lastAttempt,stalled:false,recover:false};
@@ -2802,12 +2807,14 @@ let compassObservation={source:null,position:null,since:null,lastAttempt:null,st
 let compassSampleAt=-Infinity,compassConfirmedAt=null,compassActionAt=-Infinity;
 let compassReloadedSource=null,compassCheckedSource=null;
 // A recovery plan is local, finite and only valid for a fresh authoritative source.
+// @room-policy compassRecoveryPlan (generated; edit web/room/compass-policy.cjs)
 function compassRecoveryPlan(s){
  if(!s.fresh||!s.active||!s.stalled||!s.recover||!s.source)return 'none';
  if(s.checked!==s.source)return 'check';
  if(s.reloaded===s.source||!['mp4','webm'].includes(s.format))return 'check';
  return 'reload';
 }
+// @room-policy compassFresh (generated; edit web/room/compass-policy.cjs)
 function compassFresh(at,now){
  return Number.isFinite(at)&&Number.isFinite(now)&&now>=at&&now-at<=12000;
 }
@@ -2849,6 +2856,7 @@ function refreshImperialHealth(report,fresh){
  setTextIfChanged(el('imperialConnection'),'Conexión: '+(fresh?'confirmada':'sin confirmar'));
  setTextIfChanged(el('imperialAdaptive'),'Adaptación: '+(!fresh?'sin medir':report.state==='adaptive'?'ajustando calidad':'sin alerta de presión'));
 }
+// @room-policy canRetryLocalSource (generated; edit web/room/compass-policy.cjs)
 function canRetryLocalSource(s){
  return !!(s.authorized&&s.active&&s.player&&s.error&&!s.ended&&s.fresh&&Number.isSafeInteger(s.id)&&s.id===s.source?.id&&Number.isSafeInteger(s.epoch)&&s.epoch===s.sourceEpoch&&['mp4','webm','hls','dash','youtube'].includes(s.format));
 }

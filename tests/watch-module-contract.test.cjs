@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const policy=require('../web/room/policy.cjs'),{render,assemble,cssOrder,jsOrder}=require('../quality/watch-modules.cjs');
+const policy={...require('../web/room/policy.cjs'),...require('../web/room/adaptive-policy.cjs'),...require('../web/room/compass-policy.cjs')},{render,assemble,cssOrder,jsOrder}=require('../quality/watch-modules.cjs');
 const html=fs.readFileSync('app/src/main/assets/watch.html','utf8');
 assert.equal(assemble(),html,'generated delivery must exactly match all editable source fragments');
 assert.equal(new Set(cssOrder).size,cssOrder.length);
@@ -18,4 +18,6 @@ for(const [name,fn] of Object.entries(policy)){
  assert.equal(html.slice(start,end),fn.toString());
  new vm.Script(html.slice(start,end));
 }
+const css=html.slice(html.indexOf('<style>'),html.indexOf('</style>'));
+assert((css.match(/!important/g)||[]).length<=1135,'CSS override budget must not increase');
 console.log('PASS source-separated room policies, generated single-response HTML and drift detection');

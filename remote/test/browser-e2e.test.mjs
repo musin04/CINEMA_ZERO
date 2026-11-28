@@ -138,7 +138,11 @@ try{
     const NativeRTC=window.__NativeRTC||window.RTCPeerConnection;
     const host=window.__hostPeer=new NativeRTC(config);
     window.__hostIce=[];
-    host.onicecandidate=e=>{if(e.candidate)window.__hostIce.push(e.candidate.toJSON());};
+    host.onicecandidate=e=>{
+     // Firefox emits an empty candidate for end-of-gathering. The Android
+     // host protocol sends only actual candidate strings, never this marker.
+     if(e.candidate?.candidate)window.__hostIce.push(e.candidate.toJSON());
+    };
     const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
     // Keep synthetic source paintable even in engines that suspend fully occluded canvases.
     canvas.style.cssText='position:fixed;left:0;top:0;width:32px;height:18px;pointer-events:none;z-index:2147483647';document.body.appendChild(canvas);

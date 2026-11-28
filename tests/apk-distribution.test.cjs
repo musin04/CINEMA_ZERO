@@ -14,7 +14,7 @@ assert.deepEqual(version,{name:'3.2.12',code:46});
 assert.deepEqual(readVersion("versionName '4.1.0'\nversionCode 46\n"),{name:'4.1.0',code:46});
 for(const bad of ["versionCode 0\nversionName '4.1.0'", "versionCode 46\nversionCode 47\nversionName '4.1.0'", "versionCode 46\nversionName '04.1.0'"])assert.throws(()=>readVersion(bad));
 for(const workflow of [ci,read('codemagic.yaml')]){assert(workflow.includes('node quality/version.cjs code'));assert(workflow.includes('node quality/version.cjs name'));}
-assert(ci.includes('dist-pr/QUALITY-REPORT.json')&&ci.includes('dist-pr/BUILD-INFO.txt'),'PR candidate provenance retained');
+assert(ci.includes('dist-ci/QUALITY-REPORT.json')&&ci.includes('dist-ci/BUILD-INFO.txt'),'CI provenance retained');
 assert.match(gradle,/providers\.gradleProperty\('cinemaAbiSplits'\)/);
 assert.match(gradle,/universalApk true/);
 for(const arch of ['arm64-v8a','armeabi-v7a','x86','x86_64']) {
@@ -32,18 +32,14 @@ assert.match(ci,/app-armeabi-v7a-debug\.apk/);
 assert.match(ci,/app-x86_64-debug\.apk/);
 assert.match(ci,/apksigner|APKSIGNER/);
 assert.match(ci,/assembleRelease/);
-assert.match(ci,/NEXUS-RELEASE-UNSIGNED-DO-NOT-INSTALL/);
-assert.match(publisher,/github\.event\.workflow_run\.conclusion == 'success'/);
-assert.match(publisher,/app-debug\.apk/);
-assert.match(publisher,/app-arm64-v8a-debug\.apk/);
-assert.match(publisher,/app-armeabi-v7a-debug\.apk/);
-assert.match(publisher,/SHA256SUMS\.txt/);
+assert.match(ci,/app-release-unsigned\.apk/);
+assert.match(publisher,/Automatic debug publication disabled/);
+assert.match(publisher,/exit 1/);
+assert.doesNotMatch(publisher,/contents: write|gh release create|upload-artifact/);
 assert.match(sign,/:app:assembleRelease/);
 assert.ok(!sign.includes('cinemaAbiSplits=true'),'Signing workflow must stay universal');
 assert.match(ci,/cp \.quality-report\.json dist-ci\/QUALITY-REPORT\.json/);
-assert.match(publisher,/quality\/release-policy\.cjs/);
-assert.match(publisher,/--prerelease --latest=false/);
-assert.doesNotMatch(publisher,/--clobber/);
+assert.doesNotMatch(ci,/contents: write|direct-beta:|publish_direct|path: dist-ci\//);
 assert.match(sign,/github\.ref == 'refs\/heads\/main'/);
 assert.match(sign,/NEXUS_SIGNER_SHA256/);
 assert.match(sign,/--print-certs/);
@@ -65,29 +61,21 @@ assert.match(read('app/src/main/res/xml/cinema_update_paths.xml'),/<cache-path n
 assert(read('app/src/main/java/es/cinemazero/MainActivity.java').includes('CinemaUpdateActivity.class'));
 
 const direct=read('.github/workflows/candidate-direct.yml');
-assert(ci.includes('inputs.publish_direct')&&ci.includes("github.event_name == 'workflow_dispatch'"));
-assert(direct.includes('gh release create')&&direct.includes('--draft --prerelease --latest=false'));
-assert(direct.includes('quality/release-policy.cjs')&&direct.includes('gh repo view')&&!direct.includes('upload-artifact'));
-assert(!direct.includes('NEXUS_KEYSTORE')&&!direct.includes('--clobber'));
+assert.match(direct,/Public debug publication disabled/);
+assert.match(direct,/exit 1/);
+assert.doesNotMatch(direct,/contents: write|gh release create|upload-artifact|pull_request_target/);
+// CI still builds every debug ABI and the non-debuggable release, but
+// public repository artifacts contain only the verification report.
+const uploads=ci.split('\n').map((line,i,lines)=>line.includes('uses: actions/upload-artifact@')?lines.slice(i,i+11).join('\n'):null).filter(Boolean);
+assert.equal(uploads.length,1);
+assert(uploads[0].includes('dist-ci/QUALITY-REPORT.json')&&uploads[0].includes('dist-ci/BUILD-INFO.txt'));
+assert.doesNotMatch(uploads[0],/\.apk|dist-ci\/\s*$/m);
 for(const workflow of [ci,publisher,sign,direct])for(const line of workflow.split('\n').filter(l=>l.trim().startsWith('uses:')||l.trim().startsWith('- uses:')))if(!line.includes('uses: ./'))assert(/@[a-f0-9]{40}(?:\s|$)/.test(line),'unpinned action '+line);
-
-for(const step of ['Preserve non-installable unsigned release for owner signing','Stage verified main installation artifacts','Publish installation APK']){
- const at=ci.indexOf('- name: '+step);assert(at>=0);assert(ci.slice(at,ci.indexOf('\n',ci.indexOf('\n',at)+1)).includes('&& !(github.event_name == \'workflow_dispatch\' && inputs.publish_direct)'),step+' must not depend on artifact quota for direct beta');
-}
-
-assert(direct.includes("github.event_name == 'push'")&&direct.includes("contains(github.event.head_commit.message, '[publish-public-beta]')"));
-assert(direct.includes("github.repository == 'musin04/CINEMA_ZERO'")&&!direct.includes('pull_request:'));
-assert(direct.includes(':app:assembleRelease')&&direct.includes('app-release-unsigned.apk'),'direct public beta must also verify a Release build');
-
-assert.match(direct,/^    branches: \[feat\/cinema-pro-ecosystem-20261128\]$/m,'valid explicit candidate push filter');
-
-assert(direct.includes('--jq .isPrivate)" = false'),'publication must match the public repository');
-assert(direct.includes('fetch-depth: 0')&&direct.includes('bash quality/scan-git-secrets.sh'),'public publication requires a history scan');
-assert(!/\$\{\{\s*secrets(?:\.|\[)/.test(direct)&&!direct.includes('pull_request_target:'),'public beta must not access production secrets or run privileged fork PRs');
-
-for(const workflow of [ci,direct,sign]){
+for(const workflow of [ci,sign]){
  assert(workflow.includes('node quality/verify-gradle-wrapper.cjs'));
  assert(workflow.includes('./gradlew --no-daemon :app:lintDebug :app:lintRelease'));
  assert(!workflow.includes("gradle-version: '8.11.1'"));
 }
+assert.match(sign,/environment: production-signing/);
+assert.match(sign,/Refusing a debuggable production APK/);
 assert(sign.indexOf(':app:lintDebug')<sign.indexOf('Validate legitimate signing secrets'),'lint must run before signing secrets');

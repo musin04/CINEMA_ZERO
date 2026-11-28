@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "commit": null,
+  "apkSha256": null,
+  "environment": "physical",
+  "synthetic": false,
+  "reviewer": null,
+  "checks": [
+    {
+      "id": "android-device-matrix",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "two-hour-playback",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "network-reconnection",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "energy-cpu-memory-baseline",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "usability",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "signed-upgrade",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "chromecast-real",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "eight-hour-playback",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "twenty-four-hour-playback",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "remote-turn-real",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "browser-physical",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "accessibility-physical",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    },
+    {
+      "id": "imperial-visual-review",
+      "status": "not_verified",
+      "device": null,
+      "os": null,
+      "scenario": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "measurements": {},
+      "artifacts": []
+    }
+  ]
+}

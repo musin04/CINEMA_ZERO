@@ -116,6 +116,12 @@
     "energy-cpu-memory-baseline",
     "usability",
     "signed-upgrade",
-    "chromecast-real"
+    "chromecast-real",
+    "eight-hour-playback",
+    "twenty-four-hour-playback",
+    "remote-turn-real",
+    "browser-physical",
+    "accessibility-physical",
+    "imperial-visual-review"
   ]
 }

@@ -28,7 +28,7 @@ function validateContracts(manifest,ci,manual,exists){
   'tests/formal-room-model.test.cjs','tests/room-differential.test.cjs','tests/room-convergence.test.cjs',
   'tests/adaptive-resource-policy.test.cjs','tests/player-responsive.test.cjs','tests/live-lifecycle-contract.test.cjs'];
  for(const name of essential)if(!keys.includes(name))throw Error('Essential guarantee removed: '+name);
- const physical=['android-device-matrix','two-hour-playback','network-reconnection','energy-cpu-memory-baseline','usability','signed-upgrade','chromecast-real'];
+ const physical=['android-device-matrix','two-hour-playback','network-reconnection','energy-cpu-memory-baseline','usability','signed-upgrade','chromecast-real','eight-hour-playback','twenty-four-hour-playback','remote-turn-real','browser-physical','accessibility-physical','imperial-visual-review'];
  if(!Array.isArray(manifest.physicalEvidence)||[...manifest.physicalEvidence].sort().join(',')!==physical.sort().join(','))
   throw Error('Physical evidence inventory invalid');
  // One runner, one manifest. Workflows must not maintain shadow inventories.

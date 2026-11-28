@@ -21,13 +21,22 @@ function validate(report,{commit,apkSha256,root}){
   const start=Date.parse(row.startedAt),end=Date.parse(row.finishedAt);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end>Date.now()+60000)fail(row.id+': invalid time range');
   const m=row.measurements||{};
-  if(row.id==='two-hour-playback'&&!(end-start>=7200000&&m.crashes===0&&m.unexpectedDisconnects===0&&m.unexpectedRestarts===0))fail(row.id+': stability criteria unmet');
+  const hours={'two-hour-playback':2,'eight-hour-playback':8,'twenty-four-hour-playback':24}[row.id];
+  if(hours&&!(end-start>=hours*3600000&&m.crashes===0&&m.unexpectedDisconnects===0&&m.unexpectedRestarts===0&&Array.isArray(m.viewerCounts)&&[1,2,4].every(n=>m.viewerCounts.includes(n))))fail(row.id+': stability/viewer matrix criteria unmet');
   if(row.id==='network-reconnection'&&!(nonnegative(m.recoverySeconds)&&m.recoverySeconds<=5&&m.sessionRetained===true))fail(row.id+': recovery criteria unmet');
   if(row.id==='energy-cpu-memory-baseline'&&!(nonnegative(m.cpuPercent)&&positive(m.peakPssMiB)&&nonnegative(m.batteryDrainPercentPerHour)&&nonnegative(m.droppedFramesPercent)&&m.droppedFramesPercent<=1&&nonnegative(m.thermalStatus)&&positive(m.fps)&&positive(m.lanLatencyMs)&&m.lanLatencyMs<300&&nonnegative(m.syncP95Ms)&&m.syncP95Ms<250))fail(row.id+': incomplete or failing measured baseline');
   if(row.id==='signed-upgrade'&&!(m.sameSigner===true&&m.dataRetained===true&&m.versionAdvanced===true))fail(row.id+': upgrade criteria unmet');
-  if(row.id==='usability'&&!(Number.isInteger(m.participants)&&m.participants>=5&&m.criticalFailures===0))fail(row.id+': usability criteria unmet');
+  if(row.id==='usability'){
+   const tasks=['create-room','invite','join','play','chat','exit'];
+   const people=Array.isArray(m.observations)?m.observations:[];
+   if(!(Number.isInteger(m.participants)&&m.participants>=5&&m.criticalFailures===0&&people.length===m.participants&&new Set(people.map(x=>x?.participant)).size===people.length&&people.every(x=>typeof x?.participant==='string'&&x.participant.trim()&&x.firstTime===true&&x.assisted===false&&Array.isArray(x.completed)&&tasks.every(t=>x.completed.includes(t)))))fail(row.id+': usability observations incomplete');
+  }
   if(row.id==='chromecast-real'&&!(m.physicalReceiver===true&&m.playback===true&&m.controls===true))fail(row.id+': physical Cast criteria unmet');
   if(row.id==='android-device-matrix'&&!(Array.isArray(m.formFactors)&&['phone','tablet','tv'].every(f=>m.formFactors.includes(f))&&m.criticalFailures===0))fail(row.id+': device matrix incomplete');
+  if(row.id==='remote-turn-real'&&!(m.independentNetworks===true&&m.forcedRelay===true&&m.selectedRoute==='relay'&&m.videoReceived===true&&m.audioReceived===true))fail(row.id+': real TURN not demonstrated');
+  if(row.id==='browser-physical'&&!(Array.isArray(m.browsers)&&['Safari','Firefox'].every(b=>m.browsers.includes(b))&&m.actualDevices===true&&m.criticalFailures===0))fail(row.id+': actual browser/device matrix incomplete');
+  if(row.id==='accessibility-physical'&&!(m.talkBack===true&&m.tvDpad===true&&m.fontScalePercent>=200&&m.criticalFailures===0))fail(row.id+': accessibility evidence incomplete');
+  if(row.id==='imperial-visual-review'&&!(hex(m.approvedReferenceSha256,64)&&m.humanReviewed===true&&m.criticalDifferences===0))fail(row.id+': approved visual reference not reviewed');
   if(!Array.isArray(row.artifacts)||!row.artifacts.length){fail(row.id+': evidence file missing');continue;}
   for(const a of row.artifacts){
    try{

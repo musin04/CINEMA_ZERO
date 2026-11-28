@@ -152,7 +152,7 @@ public final class TvRoomActivity extends Activity {
         LinearLayout brandRow=new LinearLayout(this);brandRow.setGravity(Gravity.CENTER_VERTICAL);
         android.widget.ImageView brand=new android.widget.ImageView(this);brand.setImageResource(R.drawable.cz_pro_mark);brand.setContentDescription(null);
         brandRow.addView(brand,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        TextView wordmark=txt("CINEMA PRO  /  TV",20,true);brandRow.addView(wordmark,new LinearLayout.LayoutParams(0,-2,1));
+        TextView wordmark=txt("CINEMA PRO  /  TV",20,true);if(Build.VERSION.SDK_INT>=28)wordmark.setAccessibilityHeading(true);brandRow.addView(wordmark,new LinearLayout.LayoutParams(0,-2,1));
         add(sidebar,brandRow,10);
         add(sidebar,txt("Salas cercanas · solo la misma Wi-Fi",14,false),5);
         Button refresh=button("↻  Buscar salas");
@@ -160,8 +160,8 @@ public final class TvRoomActivity extends Activity {
         roomList=new LinearLayout(this);roomList.setOrientation(LinearLayout.VERTICAL);
         add(sidebar,roomList,12);
 
-        add(sidebar,txt("O pega el enlace privado de la invitación",14,true),4);
-        inviteInput=new EditText(this);
+        TextView inviteLabel=txt("O pega el enlace privado de la invitación",14,true);add(sidebar,inviteLabel,4);
+        inviteInput=new EditText(this);inviteInput.setId(View.generateViewId());inviteLabel.setLabelFor(inviteInput.getId());
         inviteInput.setTextSize(14);inviteInput.setTextColor(Color.WHITE);
         inviteInput.setHintTextColor(0xffBAACCD);inviteInput.setHint("http://192.168.1.2:8765/room/...");
         inviteInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
@@ -170,8 +170,8 @@ public final class TvRoomActivity extends Activity {
         inviteInput.setBackground(bg(0xff161129,0xff725095,12));
         add(sidebar,inviteInput,8);
 
-        add(sidebar,txt("PIN de seis números (solo lo facilita el anfitrión)",13,false),4);
-        pinInput=new EditText(this);pinInput.setTextSize(22);pinInput.setTextColor(Color.WHITE);
+        TextView pinLabel=txt("PIN de seis números (solo lo facilita el anfitrión)",13,false);add(sidebar,pinLabel,4);
+        pinInput=new EditText(this);pinInput.setId(View.generateViewId());pinLabel.setLabelFor(pinInput.getId());pinInput.setTextSize(22);pinInput.setTextColor(Color.WHITE);
         pinInput.setHint("000000");pinInput.setHintTextColor(0xffC6BBD6);
         pinInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         pinInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});

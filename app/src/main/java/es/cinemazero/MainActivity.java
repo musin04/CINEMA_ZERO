@@ -169,7 +169,7 @@ public final class MainActivity extends Activity {
     private String currentRoomUrl,ownerRoomUrl;
 
     private boolean isActiveRoom() {
-        android.content.SharedPreferences session=getSharedPreferences("session",MODE_PRIVATE);
+        android.content.SharedPreferences session=SessionVault.preferences(this);
         return "EMITIENDO".equals(session.getString("status","")) &&
             ShareService.isRoomServing(session.getString("token",""));
     }
@@ -181,7 +181,7 @@ public final class MainActivity extends Activity {
         final int originTab=currentTab;
         final int originStep=currentSessionStep;
         final String invite=currentRoomUrl;
-        final String token=getSharedPreferences("session",MODE_PRIVATE).getString("token","");
+        final String token=SessionVault.preferences(this).getString("token","");
         if(invite==null||!ShareService.isRoomServing(token)){
             CinemaNotice.makeText(this,"La sala no está conectada. Abre CINEMA ZERO y vuelve a iniciar la sala.",
                 Toast.LENGTH_LONG).show();
@@ -228,6 +228,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        SessionVault.migrate(this);
         CrashDiagnostics.install(getApplicationContext());
         selectedLiveQuality=Math.max(0,Math.min(2,
             getSharedPreferences("live_preferences",MODE_PRIVATE).getInt("quality",1)));
@@ -738,8 +739,8 @@ public final class MainActivity extends Activity {
                 Toast.LENGTH_LONG).show();
             return;
         }
-        String status=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
-        boolean alreadyLive=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
+        String status=SessionVault.preferences(this).getString("status","");
+        boolean alreadyLive=SessionVault.preferences(this).getBoolean("live",false);
         if("EMITIENDO".equals(status)&&isActiveRoom()){
             if(alreadyLive){
                 showTab(2);
@@ -1471,11 +1472,11 @@ public final class MainActivity extends Activity {
         tvDiscoveryButton=button("📺 Hacer visible esta sala para Android TV (5 min)");
         addButton(net,tvDiscoveryButton,false);
         tvDiscoveryButton.setOnClickListener(v->{
-            String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
+            String state=SessionVault.preferences(this).getString("status","");
             if(!isActiveRoom()){
                 CinemaNotice.makeText(this,"Primero inicia tu sala.",Toast.LENGTH_LONG).show();return;
             }
-            long expires=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
+            long expires=SessionVault.preferences(this).getLong("tvDiscoverUntil",0);
             boolean enable=expires<=System.currentTimeMillis();
             Intent action=new Intent(this,ShareService.class)
                 .setAction(ShareService.ACTION_TV_DISCOVERY)
@@ -1647,7 +1648,7 @@ public final class MainActivity extends Activity {
         stopLiveButton=button("■  Detener LIVE · conservar mi sala");
         addButton(cast,stopLiveButton,false);
         stopLiveButton.setOnClickListener(v->{
-            if(!getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false)){
+            if(!SessionVault.preferences(this).getBoolean("live",false)){
                 CinemaNotice.makeText(this,"No hay pantalla compartida. La sala sigue disponible.",Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -1715,7 +1716,7 @@ public final class MainActivity extends Activity {
         Button remoteStart=button("◎ Habilitar acceso remoto LIVE");
         addButton(remoteSettings,remoteStart,true);
         remoteStart.setOnClickListener(v->{
-            boolean activeLive=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
+            boolean activeLive=SessionVault.preferences(this).getBoolean("live",false);
             if(!activeLive){
                 CinemaNotice.makeText(this,"Inicia primero LIVE SHARE con consentimiento Android",Toast.LENGTH_LONG).show();
                 return;
@@ -1743,7 +1744,7 @@ public final class MainActivity extends Activity {
         addButton(remote,remoteCopyButton,false);
         remoteCopyButton.setEnabled(false);
         remoteCopyButton.setOnClickListener(v->{
-            String url=getSharedPreferences("session",MODE_PRIVATE).getString("remoteWatchUrl","");
+            String url=SessionVault.preferences(this).getString("remoteWatchUrl","");
             if(url.isEmpty())return;
             ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
                 .setPrimaryClip(ClipData.newPlainText("CINEMA ZERO remoto",url));
@@ -1762,7 +1763,7 @@ public final class MainActivity extends Activity {
         remoteChatSend.setOnClickListener(v->{
             String draft=remoteChatInput.getText().toString();
             if(ShareService.sendRemoteChat(draft)){
-                pendingRemoteDraft=draft;pendingRemoteInvite=getSharedPreferences("session",MODE_PRIVATE).getString("remoteWatchUrl","");
+                pendingRemoteDraft=draft;pendingRemoteInvite=SessionVault.preferences(this).getString("remoteWatchUrl","");
                 remoteChatSend.setEnabled(false);remoteChatStatus.setText("Enviando…");
             }else remoteChatStatus.setText("Escribe un mensaje y espera a que la sala esté disponible.");
         });
@@ -2005,7 +2006,7 @@ public final class MainActivity extends Activity {
         // The icon is a centered drawable; no platform text glyph or fake PIN.
         inviteCodeCopy.setForeground(new android.graphics.drawable.InsetDrawable(pinCopyArt,dp(13)));
         inviteCodeCopy.setOnClickListener(v->{
-            String pin=getSharedPreferences("session",MODE_PRIVATE).getString("pin","");
+            String pin=SessionVault.preferences(this).getString("pin","");
             if(!isActiveRoom()||pin.isEmpty())return;
             ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
                 .setPrimaryClip(ClipData.newPlainText("Código de sala",pin));
@@ -2463,7 +2464,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void startLiveShare(){
-        String state=getSharedPreferences("session",MODE_PRIVATE).getString("status","");
+        String state=SessionVault.preferences(this).getString("status","");
         if(!isActiveRoom()){
             CinemaNotice.makeText(this,"La sala no está disponible. Espera la recuperación o crea una nueva.",Toast.LENGTH_LONG).show();
             return;
@@ -2775,13 +2776,13 @@ public final class MainActivity extends Activity {
         if(!android.text.TextUtils.equals(view.getText(),value))view.setText(value);
     }
     private void updateStatus() {
-        String status = getSharedPreferences("session", MODE_PRIVATE).getString("status", "DETENIDO");
-        String token = getSharedPreferences("session",MODE_PRIVATE).getString("token","");
-        String pin = getSharedPreferences("session",MODE_PRIVATE).getString("pin","");
-        String owner = getSharedPreferences("session",MODE_PRIVATE).getString("ownerSecret","");
-        boolean live=getSharedPreferences("session",MODE_PRIVATE).getBoolean("live",false);
-        String liveError=getSharedPreferences("session",MODE_PRIVATE).getString("liveError","");
-        long tvUntil=getSharedPreferences("session",MODE_PRIVATE).getLong("tvDiscoverUntil",0);
+        String status = SessionVault.preferences(this).getString("status", "DETENIDO");
+        String token = SessionVault.preferences(this).getString("token","");
+        String pin = SessionVault.preferences(this).getString("pin","");
+        String owner = SessionVault.preferences(this).getString("ownerSecret","");
+        boolean live=SessionVault.preferences(this).getBoolean("live",false);
+        String liveError=SessionVault.preferences(this).getString("liveError","");
+        long tvUntil=SessionVault.preferences(this).getLong("tvDiscoverUntil",0);
         boolean tvVisible=tvUntil>System.currentTimeMillis();
         if(tvDiscoveryButton!=null)setTextIfChanged(tvDiscoveryButton,tvVisible?
             "■ Ocultar sala a televisores · visible "+
@@ -2842,7 +2843,7 @@ public final class MainActivity extends Activity {
         }
         if(homeContinueCard!=null){
             homeContinueCard.setVisibility(roomActive?View.VISIBLE:View.GONE);
-            if(roomActive){String actualTitle=getSharedPreferences("session",MODE_PRIVATE).getString("resumeTitle","");
+            if(roomActive){String actualTitle=SessionVault.preferences(this).getString("resumeTitle","");
                 setTextIfChanged(homeContinueTitle,actualTitle.isEmpty()?"Mi sala":actualTitle);
                 setTextIfChanged(homeContinueState,live?"Pantalla compartida · sala activa":"Sala privada activa");}
         }
@@ -2922,9 +2923,9 @@ public final class MainActivity extends Activity {
             if(inviteQrAction!=null)setTextIfChanged(inviteQrAction,"▧  Mostrar QR");
         }
         if(remoteStatusText!=null){
-            String state=getSharedPreferences("session",MODE_PRIVATE)
+            String state=SessionVault.preferences(this)
                 .getString("remoteState","Acceso remoto no configurado");
-            String invite=getSharedPreferences("session",MODE_PRIVATE)
+            String invite=SessionVault.preferences(this)
                 .getString("remoteWatchUrl","");
             setTextIfChanged(remoteStatusText,state);
             setTextIfChanged(remoteInviteText,invite.isEmpty()?
@@ -2991,7 +2992,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         // When Android killed the old service, restore the room without ever
         // reusing an old MediaProjection permission or opening a dead URL.
-        android.content.SharedPreferences session=getSharedPreferences("session",MODE_PRIVATE);
+        android.content.SharedPreferences session=SessionVault.preferences(this);
         if(session.getBoolean("resumeRoom",false)&&
             !ShareService.isRoomServing(session.getString("resumeToken",""))&&
             !ShareService.isPreparingRoom()){

@@ -200,7 +200,7 @@ public final class TabletCompanionActivity extends Activity {
     }
     @Override protected void onDestroy(){
         if(companion!=null){
-            try{companion.stopLoading();companion.loadUrl("about:blank");}catch(Exception ignored){}
+            try{companion.stopLoading();companion.loadUrl("about:blank");}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);}
             companion.destroy();
         }
         super.onDestroy();

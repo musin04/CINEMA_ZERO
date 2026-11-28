@@ -15,7 +15,10 @@ public final class CrashDiagnostics {
     private static final AtomicBoolean installed=new AtomicBoolean(false);
     private static final String STORAGE="diagnostics";
     private static final String LAST="lastFatalError";
+    private static final es.cinemazero.core.RoomDiagnostics NON_FATAL=new es.cinemazero.core.RoomDiagnostics();
     private CrashDiagnostics(){}
+    static void nonFatal(es.cinemazero.core.RoomDiagnostics.Code code){NON_FATAL.record(code);}
+    static String nonFatalReport(){return NON_FATAL.toJson();}
 
     public static void install(Context context){
         if(!installed.compareAndSet(false,true))return;

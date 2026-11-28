@@ -75,7 +75,8 @@
         "tests/core-mutation.test.cjs",
         "tests/apk-distribution.test.cjs",
         "tests/physical-evidence.test.cjs",
-        "remote/test/live-metrics.test.mjs"
+        "remote/test/live-metrics.test.mjs",
+        "tests/native-resource-lifecycle.test.cjs"
       ]
     },
     {

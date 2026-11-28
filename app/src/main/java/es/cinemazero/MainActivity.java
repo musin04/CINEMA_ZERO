@@ -7,9 +7,6 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Bitmap;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.MultiFormatWriter;
-import com.google.zxing.common.BitMatrix;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.*;
@@ -68,7 +65,7 @@ public final class MainActivity extends Activity {
             return false;
         }
     }
-    private final ExecutorService qrEncoder = Executors.newSingleThreadExecutor();
+    private CinemaQrController qrController;
     private final ExecutorService connectionProbe = Executors.newSingleThreadExecutor();
     // Each navigation invalidates stale asynchronous link/browser actions.
     // An old LAN probe must never open Chrome after a later Gestionar sala tap.
@@ -85,7 +82,8 @@ public final class MainActivity extends Activity {
     private String cachedLanIp;
     private long nextLanScanAt;
     private TextView homeNetworkInfo;
-    private boolean monitoringNetwork;
+    private boolean monitoringNetwork,screenResumed;
+    private final CinemaLanScanner lanScanner=new CinemaLanScanner(ui);
     private final android.net.ConnectivityManager.NetworkCallback lanChanges =
         new android.net.ConnectivityManager.NetworkCallback(){
             @Override public void onAvailable(android.net.Network network){refreshLanSoon();}
@@ -94,7 +92,7 @@ public final class MainActivity extends Activity {
                     android.net.LinkProperties properties){refreshLanSoon();}
         };
     private void refreshLanSoon(){
-        ui.post(()->{nextLanScanAt=0; if(!isFinishing()&&!isDestroyed())updateStatus();});
+        ui.post(()->{if(screenResumed&&!isFinishing()&&!isDestroyed()){nextLanScanAt=0; updateStatus();}});
     }
     private EditText urlInput;
     private TextView statusText, linkText, chosenText, joinCodeText, liveStateCard;
@@ -135,7 +133,6 @@ public final class MainActivity extends Activity {
     private static final String[] MAIN_AREAS={"Inicio","Salas","Compartir","Ajustes"};
 
     private ImageView qrView;
-    private String qrUrl;
     private volatile boolean importing;
     private boolean converting,shareOriginalOnce;
     private boolean projectionRequestPending;
@@ -1343,6 +1340,7 @@ public final class MainActivity extends Activity {
         TextView qrNotice=text("El QR incluye el código privado. Los invitados no podrán controlar la sala sin autorización.",12,CZ_MUTED);
         live.addView(qrNotice);
         qrView=new ImageView(this);
+        qrController=new CinemaQrController(qrView,ui);
         qrView.setVisibility(View.GONE);
         qrView.setPadding(dp(14),dp(14),dp(14),dp(14));
         qrView.setBackground(rounded(Color.WHITE,CZ_QR_BORDER,16));
@@ -2523,11 +2521,13 @@ public final class MainActivity extends Activity {
         if(!android.text.TextUtils.equals(view.getText(),value))view.setText(value);
     }
     private void updateStatus() {
-        String status = SessionVault.preferences(MainActivity.this).getString("status", "DETENIDO");
-        String token = SessionVault.preferences(MainActivity.this).getString("token","");
-        String pin = SessionVault.preferences(MainActivity.this).getString("pin","");
-        String owner = SessionVault.preferences(MainActivity.this).getString("ownerSecret","");
-        boolean live=SessionVault.preferences(MainActivity.this).getBoolean("live",false);
+        android.content.SharedPreferences session=SessionVault.preferences(MainActivity.this);
+        String status=session.getString("status","DETENIDO");
+        String token="EMITIENDO".equals(status)?session.getString("token",""):"";
+        boolean activeCredentials="EMITIENDO".equals(status)&&ShareService.isRoomServing(token);
+        String pin=activeCredentials?session.getString("pin",""):"";
+        String owner=activeCredentials?session.getString("ownerSecret",""):"";
+        boolean live=session.getBoolean("live",false);
         String liveError=SessionVault.preferences(MainActivity.this).getString("liveError","");
         long tvUntil=SessionVault.preferences(MainActivity.this).getLong("tvDiscoverUntil",0);
         boolean tvVisible=tvUntil>System.currentTimeMillis();
@@ -2605,9 +2605,13 @@ public final class MainActivity extends Activity {
             currentSessionStep==0?"Mira contenido con tus amigos en sincronía.":
                 "Aún no hay sala activa · completa los pasos para empezar.");
         long now=SystemClock.elapsedRealtime();
-        if(now>=nextLanScanAt){
-            cachedLanIp=NetAddresses.localAddress();
+        if(screenResumed&&now>=nextLanScanAt){
             nextLanScanAt=now+4000L;
+            lanScanner.request(address->{
+                if(screenResumed&&!isFinishing()&&!isDestroyed()&&!java.util.Objects.equals(cachedLanIp,address)){
+                    cachedLanIp=address;updateStatus();
+                }
+            });
         }
         String localIp=cachedLanIp;
         if(homeNetworkInfo!=null)setTextIfChanged(homeNetworkInfo,localIp==null?
@@ -2696,47 +2700,12 @@ public final class MainActivity extends Activity {
                 }
             }
         }
-        if (!java.util.Objects.equals(currentRoomUrl, qrUrl)) {
-            final String invite=currentRoomUrl;
-            final boolean changedBefore=qrUrl!=null;
-            qrUrl=invite;
-            if(invite==null){
-                qrView.setImageDrawable(null);
-                qrView.setVisibility(View.GONE);
-            }else{
-                // Encoding 440x440 bitmap off the main thread avoids a visible UI hitch.
-                try{qrEncoder.execute(()->{
-                    try{
-                        BitMatrix matrix=new MultiFormatWriter().encode(invite,
-                            BarcodeFormat.QR_CODE,440,440);
-                        int[] pixels=new int[440*440];
-                        for(int y=0;y<440;y++)for(int x=0;x<440;x++)
-                            pixels[y*440+x]=matrix.get(x,y)?Color.BLACK:Color.WHITE;
-                        Bitmap bitmap=Bitmap.createBitmap(pixels,440,440,Bitmap.Config.ARGB_8888);
-                        ui.post(()->{
-                            if(!isFinishing()&&!isDestroyed()&&invite.equals(qrUrl)){
-                                qrView.setImageBitmap(bitmap);
-                                qrView.setBackgroundColor(Color.WHITE);
-                                qrView.setVisibility(View.VISIBLE);
-                            }else bitmap.recycle();
-                        });
-                    }catch(Exception bad){
-                        ui.post(()->{
-                            if(invite.equals(qrUrl)&&!isFinishing())qrView.setVisibility(View.GONE);
-                        });
-                    }
-                });}catch(java.util.concurrent.RejectedExecutionException closing){
-                    // A network change racing with Activity destruction must
-                    // not restart a QR encoding job on a stopped executor.
-                    android.util.Log.d("CinemaOwner","QR generation skipped: UI already closing");
-                }
-            }
-            if(changedBefore&&invite!=null&&homeNetworkInfo!=null)
-                homeNetworkInfo.setText("La dirección de la sala cambió. Vuelve a compartir el QR.");
-        }
+        if(qrController!=null && qrController.update(currentRoomUrl)&&homeNetworkInfo!=null)
+            homeNetworkInfo.setText("La dirección de la sala cambió. Vuelve a compartir el QR.");
     }
     @Override protected void onResume() {
         super.onResume();
+        screenResumed=true;
         // When Android killed the old service, restore the room without ever
         // reusing an old MediaProjection permission or opening a dead URL.
         android.content.SharedPreferences session=SessionVault.preferences(MainActivity.this);
@@ -2766,6 +2735,8 @@ public final class MainActivity extends Activity {
         ui.post(ticker);
     }
     @Override protected void onPause() {
+        screenResumed=false;
+        lanScanner.invalidate();
         lanActionEpoch.incrementAndGet();
         ui.removeCallbacks(ticker);
         if(monitoringNetwork){
@@ -2786,7 +2757,11 @@ public final class MainActivity extends Activity {
         }
         cancelVideoConversion();
         ui.removeCallbacks(conversionProgress);
-        fileCopy.shutdownNow();qrEncoder.shutdownNow();connectionProbe.shutdownNow();
+        screenResumed=false;
+        ui.removeCallbacks(ticker);
+        if(qrController!=null)qrController.close();
+        lanScanner.close();
+        fileCopy.shutdownNow();connectionProbe.shutdownNow();
         super.onDestroy();
     }
 }

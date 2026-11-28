@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
 const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
+const qr=read('app/src/main/java/es/cinemazero/CinemaQrController.java');
 const seal=read('app/src/main/java/es/cinemazero/InviteSeal.java');
 const remote=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
 const native=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
@@ -48,8 +49,8 @@ assert.match(main,/setTextIfChanged\(inviteHeadline,roomActive\?/);
 assert.match(main,/share\.setText\("↗  Compartir invitación"\)/);
 assert.match(main,/open\.setText\("⚙  Gestionar sala"\)/);
 assert.match(main,/linkText\.setVisibility\(View\.GONE\)/);
-assert.match(main,/qrEncoder\.execute\(\(\)->/);
-assert.match(main,/if\(!isFinishing\(\)&&!isDestroyed\(\)&&invite\.equals\(qrUrl\)\)/);
+assert.match(qr,/qrEncoder\.execute\(\(\)->/);
+assert.match(qr,/if\(!closed&&requested==revision&&invite\.equals\(qrUrl\)\)/);
 assert.match(main,/row\.setMinimumHeight\(dp\(84\)\)/);
 assert.match(main,/row\.setContentDescription\(name\+/);
 for(const asset of ['play','home','profile','activity','folder','link','demo']){

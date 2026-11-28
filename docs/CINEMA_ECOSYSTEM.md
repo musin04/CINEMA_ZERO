@@ -46,3 +46,6 @@ The tablet login now scrolls independently on short displays and relinquishes it
 
 ## Compact access and modal verification
 The LAN access gate uses the same SVG mark and scrollable safe-area panel, settings and destructive confirmation remain bounded on short viewports, and remote controls have consistent keyboard focus and disabled styling. The native preview header uses the shared brand, reserves space for the lock, and gives exit/lock 48dp touch targets. The Chromium geometry suite now adds 13 short-height access/settings/confirmation fixtures to the previous 65 (78 cases). Actual Android keyboard and cutout behavior still requires device verification.
+
+## Chat reading continuity
+Chat updates are fingerprinted independently of reactions and Moments to avoid replacing unchanged content. If the bounded history removes earlier messages, the first visible surviving row anchors scrolling. New unread messages while reading older entries show a compact catch-up action; selecting the chat clears the room-entry unread indicator, while the catch-up action clears the reading backlog. The test checks geometry and scroll math; physical interaction and browser rendering remain necessary.

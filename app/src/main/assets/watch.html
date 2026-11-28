@@ -2045,6 +2045,10 @@ body.theater-open #imperialIntroduction{display:none!important}
 #referenceConfirm .confirm-actions{flex-wrap:wrap}
 #referenceConfirm .confirm-actions button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
 @media(max-height:440px){#accessGate .gate-panel{padding:12px;gap:7px}#accessGate .gate-panel h2{font-size:22px}#accessGate .gate-mark svg{width:28px;height:28px}}
+.social-catch-up{width:100%;min-height:44px!important;border-radius:12px!important;background:#342052!important;border-color:#9960d4!important;color:#f5eaff!important;font-size:12px!important}
+.social-catch-up[hidden]{display:none!important}
+#socialFeed:focus-visible{outline:2px solid #e1b8ff;outline-offset:-2px}
+#socialFeed{overflow-anchor:none}
 </style>
 </head>
 <body>
@@ -2268,9 +2272,10 @@ body.theater-open #imperialIntroduction{display:none!important}
     <p>Mensajes privados de esta sesión. Sin cuentas ni guardado permanente.</p></div>
    <span id="socialLiveChip" class="social-chip">● Disponible</span>
   </div>
-  <div id="socialFeed" class="social-feed" role="log" aria-label="Mensajes del grupo" aria-live="off" aria-relevant="additions text">
+  <div id="socialFeed" class="social-feed" tabindex="0" role="log" aria-label="Mensajes del grupo" aria-live="off" aria-relevant="additions text">
     <p class="social-empty">Los mensajes aparecerán aquí cuando alguien escriba.</p>
   </div>
+  <button id="socialCatchUp" class="btn btn-quiet social-catch-up" type="button" hidden>↓ Volver a los últimos mensajes</button>
   <div class="social-quick" role="group" aria-label="Reacciones para compartir">
     <button id="reactPartyHeart" type="button" class="social-react" aria-label="Me encanta">❤️</button>
     <button id="reactPartyLaugh" type="button" class="social-react" aria-label="Me hace reír">😂</button>
@@ -2432,6 +2437,7 @@ function setTextIfChanged(node,text){
   el(id).onclick=()=>{
    el('roomSide').setAttribute('data-pane',pane);
    if(pane==='moments')el('cinemaMoments').open=true;
+   if(pane==='chat'){unreadSocial=0;el('openParty').textContent='▤ Mi sala';}
    for(const [name,button] of Object.entries(sideTabs))
     el(button).setAttribute('aria-pressed',String(name===pane));
   };
@@ -2480,6 +2486,7 @@ function acceptRoomOrder(shared){
  if(g>acceptedStateGeneration&&acceptedStateGeneration!==0){
   compassConfirmedAt=null;compassCheckedSource=null;compassReloadedSource=null;
   lastRevision=-1;socialRevisionSeen=-1;socialEventSeen=0;unreadSocial=0;
+  chatFingerprint=null;chatLastId=0;chatPending=0;
   localEnded=false;localEndRevision=-1;endReportedRevision=-1;
  }
  acceptedStateGeneration=g;acceptedStateSequence=q;return true;
@@ -2602,6 +2609,7 @@ function sampleAdaptiveMedia(){
 }
 let diagOpen=false,frameSample=null;
 let socialRevisionSeen=-1,socialEventSeen=0,unreadSocial=0,socialSending=false,socialPulseTimer=null;
+let chatFingerprint=null,chatLastId=0,chatPending=0;
 let livePc=null,livePeerId='',liveAnswerSet=false,liveOfferAccepted=false;
 let liveAudioCtx=null,liveAudioNextAt=0;
 let livePendingLocal=[],livePendingRemote=[],livePolling=false,livePollTimer=null;
@@ -2762,6 +2770,25 @@ function updateMomentControls(shared){
   el(id).title=allowed?'Guardar el instante de la sala':'Disponible en vídeos compatibles cuando la interacción está activa';
  }
 }
+function chatIsNearBottom(metrics){
+ return Math.max(0,Number(metrics.scrollHeight)||0)-Math.max(0,Number(metrics.clientHeight)||0)-Math.max(0,Number(metrics.scrollTop)||0)<=36;
+}
+function chatScrollTarget({nearBottom,previousTop,height,clientHeight,anchorBefore,anchorAfter}){
+ const max=Math.max(0,height-clientHeight);
+ const target=nearBottom?height:Number.isFinite(anchorBefore)&&Number.isFinite(anchorAfter)?previousTop+anchorAfter-anchorBefore:previousTop;
+ return Math.max(0,Math.min(max,Number.isFinite(target)?target:0));
+}
+function updateChatCatchUp(){
+ const button=el('socialCatchUp');if(!button)return;
+ button.hidden=chatPending===0;
+ if(chatPending>0)setTextIfChanged(button,'↓ '+(chatPending>=99?'99+':chatPending)+' nuevos · Ir al final');
+}
+function readChatBottom(){
+ const feed=el('socialFeed');feed.scrollTop=feed.scrollHeight;
+ chatPending=0;updateChatCatchUp();
+}
+if(el('socialCatchUp'))el('socialCatchUp').onclick=()=>{readChatBottom();el('socialFeed').focus?.({preventScroll:true})};
+el('socialFeed').onscroll=()=>{if(chatIsNearBottom(el('socialFeed'))&&chatPending>0){chatPending=0;updateChatCatchUp()}};
 function renderSocial(shared){
  if(!shared||!shared.social||!Array.isArray(shared.social.events))return;
  const state=shared.social,revision=Number(state.revision),enabled=state.enabled!==false;
@@ -2776,13 +2803,17 @@ function renderSocial(shared){
  renderMoments(events,enabled);
  const chats=events.filter(item=>['chat','join','leave'].includes(item.kind)).slice(-96);
  const feed=el('socialFeed');
+ const chatKey=JSON.stringify(chats.map(item=>[item.id,item.kind,item.name,item.text,item.at]));
+ if(chatFingerprint!==chatKey){
+ const initial=chatFingerprint===null;chatFingerprint=chatKey;
  if(chats.length===0){
+  chatLastId=0;chatPending=0;updateChatCatchUp();
   const empty=document.createElement('p');empty.className='social-empty';
   empty.textContent='La conversación empieza cuando alguien escribe.';
   feed.replaceChildren(empty);
  }else{
   const rows=chats.map(item=>{
-   const row=document.createElement('div');row.className='social-message';
+   const row=document.createElement('div');row.className='social-message';row.setAttribute('data-chat-id',String(item.id));
    if(item.kind==='join'||item.kind==='leave'){
     row.className='social-activity';
     row.textContent=String(item.name||'Invitado').slice(0,28)+' · '+
@@ -2805,10 +2836,21 @@ function renderSocial(shared){
    body.textContent=String(item.text||'').slice(0,240);
    row.append(who,body);return row;
   });
-  // A new message must not pull a reader away from earlier messages.
-  const previousTop=feed.scrollTop,nearBottom=feed.scrollHeight-feed.clientHeight-previousTop<=36;
+  // Preserve the actual visible message, even when the bounded history drops older rows.
+  const previousTop=Number(feed.scrollTop)||0,nearBottom=initial||chatIsNearBottom(feed);
+  const frame=feed.getBoundingClientRect?.();
+  const oldRows=Array.from(feed.children||[]);
+  const surviving=new Set(chats.map(item=>String(item.id)));
+  const anchor=!nearBottom&&frame?oldRows.find(row=>surviving.has(row.getAttribute?.('data-chat-id'))&&row.getBoundingClientRect?.().bottom>frame.top+1):null;
+  const anchorId=anchor?.getAttribute('data-chat-id'),anchorBefore=anchor?.getBoundingClientRect().top;
   feed.replaceChildren(...rows);
-  feed.scrollTop=nearBottom?feed.scrollHeight:Math.max(0,Math.min(previousTop,feed.scrollHeight-feed.clientHeight));
+  const nextAnchor=anchorId?rows.find(row=>row.getAttribute('data-chat-id')===anchorId):null;
+  const anchorAfter=nextAnchor?.getBoundingClientRect?.().top;
+  // Replacing nodes can clamp scrollTop; use its current value for the delta.
+  feed.scrollTop=chatScrollTarget({nearBottom,previousTop:nextAnchor?Number(feed.scrollTop)||0:previousTop,height:Number(feed.scrollHeight)||0,clientHeight:Number(feed.clientHeight)||0,anchorBefore,anchorAfter});
+  if(nearBottom)chatPending=0;else chatPending=Math.min(99,chatPending+chats.filter(item=>item.kind==='chat'&&item.id>chatLastId).length);
+  chatLastId=Math.max(chatLastId,...chats.map(item=>item.id));updateChatCatchUp();
+ }
  }
  if(socialRevisionSeen>=0){
   const incoming=events.filter(item=>item.id>socialEventSeen);

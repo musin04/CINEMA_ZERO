@@ -43,5 +43,7 @@ assert(source.includes("if(epoch===pageEpoch)socialSending=false"));
 const handoff=source.slice(source.indexOf("if(el('compassCompanion'))el('compassCompanion').onclick"),source.indexOf('function momentTime'));
 assert(handoff.includes('&view=companion')&&!handoff.includes('ownerKey'));
 assert(source.includes("window.addEventListener('online'"));
-assert(source.includes('nearBottom?feed.scrollHeight'));
+assert(source.includes('chatScrollTarget({nearBottom,previousTop:'));
+assert(source.includes('surviving.has(row.getAttribute'));
+assert(source.includes('chatFingerprint!==chatKey'));
 console.log('PASS Cinema Compass: readiness, bounded stall recovery, source isolation, guest-only handoff, chat scroll');

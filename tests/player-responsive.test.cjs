@@ -98,6 +98,8 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
    guard(shown(social)&&inside(rect(feed),side),'desktop chat feed missing or clipped');
    guard(feed.scrollWidth<=feed.clientWidth+1,'desktop chat has horizontal overflow');
    guard(shown(e('socialForm'))&&inside(rect(e('socialSend')),side),'desktop send action clipped');
+   e('socialCatchUp').hidden=false;e('socialCatchUp').textContent='↓ 99+ nuevos · Ir al final';
+   guard(inside(rect(e('socialCatchUp')),rect(sidebar))&&rect(e('socialCatchUp')).height>=43,'catch-up action clipped');e('socialCatchUp').hidden=true;
    for(const id of ['sideChat','sidePeople','sideMoments','sideQueue'])guard(shown(e(id))&&inside(rect(e(id)),side)&&rect(e(id)).height>=43,'desktop tab clipped '+id);
    if(width>=1600){
     guard(side.left>=shell.right-1&&side.right<=panel.left+1,'reference social column overlaps adjacent panels');

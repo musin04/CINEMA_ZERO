@@ -60,3 +60,15 @@ All 13 physical evidence entries from quality/contracts.json remain unverified u
 
 - LAN LIVE now also merges independent media tracks; bounded early ICE and explicit cancellation of frame callbacks and data channels prevent stale receiver work. Source tests retain the previous stale-callback checks and add mixed-track cases.
 - Browser test mocks support keyboard listeners; WebKit synthetic capture fixture keeps the source paintable and requests frames where supported. The actual decoded-frame requirement is unchanged and aggregate RTP counters aid diagnosis if it still fails.
+
+## Fifth remediation iteration — targeted fixes and evidence
+
+Baseline `68d7a04f`: GitHub Android CI completed the 82 automated contracts and JVM coverage step, then failed Android Lint (44 errors, 224 warnings). The first reported error was RECORD_AUDIO permission handling in InternalAudioCapture. Firefox and Android instrumentation passed. WebKit passed the real LAN browser test but its remote native WebRTC test timed out: no decoded frames and no outbound RTP packets in the failure snapshot. These are execution results, not quota errors.
+
+- `bea73d2c`: explicit runtime recording permission, capture-generation ownership, bounded PCM read handling and independent JVM regression in the canonical inventory. PcmCaptureLoopTest was compiled and executed locally with javac/java successfully; Android-specific integration is not certified.
+- `86f3628b`: removed seven adjacent, identical CSS declarations (1,135 to 1,128); synchronized generated HTML and tightened the existing CSS budget. No selectors, priority values or layout values changed. Full visual matrix remains pending.
+- `a16793e6`: separated Android share-intent parsing from MainActivity; added instrumented valid and malformed intent cases. No new permission, exported component or navigation route. Device execution remains pending.
+- `baa9eb00`: retain complete Android Lint failure reports in logs and a seven-day CI artifact, without ignoring errors or bypassing the existing gate.
+- `cd5a583e`: signal the browser's installed local SDP instead of the earlier createOffer snapshot; update the existing viewer mocks with an assertion covering engine normalization. This is a targeted negotiation improvement, not evidence that the WebKit failure is resolved.
+
+The local environment could not resolve github.com for a full checkout and lacks the Android SDK/Gradle toolchain. The branch was modified through authenticated GitHub API calls. Full CI, remaining Lint remediation, WebKit media verification, wider Activity/JS/CSS decomposition, mutation expansion, measured performance and physical/owner-signed release gates remain outstanding. No main merge, production deployment, release, signing material change or physical certification.

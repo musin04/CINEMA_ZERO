@@ -24,7 +24,7 @@ function validateContracts(manifest,ci,manual,exists){
  if(new Set(keys).size!==keys.length)throw Error('Duplicate quality contract');
  // Minimum guarantees cannot disappear simply by editing both build inventories.
  const essential=['RoomAccessTest','OwnerControlRouteTest','RoomCheckpointTest','RoomQueueTest',
-  'RoomAdversarialTest','RoomRecoveryTest','ResourceBudgetTest','RoomDiagnosticsTest',
+  'RoomAdversarialTest','RoomRecoveryTest','ResourceBudgetTest','RoomDiagnosticsTest','UpdateTrustPolicyTest','RoomAccessConcurrentTest',
   'tests/formal-room-model.test.cjs','tests/room-differential.test.cjs','tests/room-convergence.test.cjs','tests/lan-browser-e2e.test.cjs',
   'tests/adaptive-resource-policy.test.cjs','tests/core-mutation.test.cjs','tests/player-responsive.test.cjs','tests/live-lifecycle-contract.test.cjs'];
  for(const name of essential)if(!keys.includes(name))throw Error('Essential guarantee removed: '+name);
@@ -95,7 +95,7 @@ function run(){
    command('node',['--check','remote/server.mjs']);command('node',['--check','remote/watch/viewer.js']);
    for(const entry of entries){
     if(entry.kind==='java')command('java',['-ea','-cp',classes,entry.name]);
-    else command('node',['tests/room-differential.test.cjs','tests/lan-browser-e2e.test.cjs'].includes(entry.name)?[entry.name,classes]:[entry.name]);
+    else command('node',['tests/room-differential.test.cjs','tests/lan-browser-e2e.test.cjs'].includes(entry.name)?[entry.name,classes]:[entry.name],entry.name==='tests/core-mutation.test.cjs'?420000:180000);
     passed.push({...entry,evidenceType:entry.kind==='java'?'jvm-executed':entry.name.endsWith('-contract.test.cjs')?'source-contract-or-mixed':'executed-script-not-necessarily-behavior'});
    }
   const report={schema:1,commit:sha.stdout.trim(),mode,contractDigest:crypto.createHash('sha256').update(raw).digest('hex'),

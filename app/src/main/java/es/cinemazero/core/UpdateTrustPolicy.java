@@ -7,8 +7,9 @@ import java.util.List;
 public final class UpdateTrustPolicy {
     private UpdateTrustPolicy(){}
     private static boolean valid(List<?> certificates){
-        return certificates!=null&&!certificates.isEmpty()&&!certificates.contains(null)
-            &&new HashSet<>(certificates).size()==certificates.size();
+        if(certificates==null||certificates.isEmpty())return false;
+        for(Object certificate:certificates)if(certificate==null)return false;
+        return new HashSet<>(certificates).size()==certificates.size();
     }
     public static <T> boolean compatible(List<T> current,List<T> candidate,
             boolean rotationAllowed,List<T> before,List<T> after){

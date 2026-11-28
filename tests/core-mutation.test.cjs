@@ -12,7 +12,22 @@ const cases=[
  ['RoomRecoveryPolicy','now<started||','false||'],
  ['ResourceBudget','if(thermal>=4)requested=3;','if(thermal>=5)requested=3;'],
  ['ResourceBudget','if(++healthy>=6)','if(++healthy>=5)'],
- ['ResourceBudget','2L*ceiling/Math.max(1,viewers)','4L*ceiling/Math.max(1,viewers)']
+ ['ResourceBudget','2L*ceiling/Math.max(1,viewers)','4L*ceiling/Math.max(1,viewers)'],
+ ["ConnectionRecovery","activeToken.equals(remoteToken)","true"],
+ ["ConnectionRecovery","TvRoomLink.privateIpv4(candidate)","true"],
+ ["RoomAccess","failures.count>=6","failures.count>=7"],
+ ["RoomAccess","if(token!=null)return null; // ambiguous","if(false)return null; // ambiguous"],
+ ["RoomAccess","if(!entry.getKey().equals(token)&&entry.getValue().contains(liveId))","if(false)"],
+ ["RoomAccess","return equalConstantTime(ownerSecret,candidate);","return true;"],
+ ["RoomSocial","if(!enabled)throw new SecurityException(\"La interacción está pausada por el anfitrión\");","if(false)throw new SecurityException(\"La interacción está pausada por el anfitrión\");"],
+ ["RoomSocial","now-reactions.peekFirst().elapsedAt>=REACTION_TTL_MS","now-reactions.peekFirst().elapsedAt>REACTION_TTL_MS"],
+ ["RoomDiagnostics","if(history.size()>=CAPACITY)","if(history.size()>CAPACITY)"],
+ ["RoomDiagnostics","event.code.severity<4&&now-event.at>=WINDOW","now-event.at>=WINDOW"],
+ ["CastTickets","now>=deadline","now>deadline"],
+ ["CastTickets","sourceId!=itemId||epoch!=sourceEpoch||","false||"],
+ ["TvRoomLink","if(pinSeen)throw","if(false)throw"],
+ ["UpdateTrustPolicy","if(!rotationAllowed||","if(false||"],
+ ["UpdateTrustPolicy","if(!before.get(i).equals(after.get(i)))return false;","if(false)return false;"]
 ];
 function run(cmd,args){
  const r=spawnSync(cmd,args,{encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024});
@@ -20,20 +35,24 @@ function run(cmd,args){
  return r;
 }
 try{
+ const baselineDir=path.join(root,'baseline');fs.mkdirSync(baselineDir);
+ const javaFiles=dir=>fs.readdirSync(dir).filter(n=>n.endsWith('.java')).map(n=>path.join(dir,n));
+ const compiled=run('javac',['-encoding','UTF-8','-d',baselineDir,...javaFiles(core),...javaFiles('tests')]);
+ assert.equal(compiled.status,0,'Baseline compilation must succeed: '+compiled.stderr);
+ const baselinePassed=new Set();
  let killed=0;
  for(const [name,from,to] of cases){
   const original=fs.readFileSync(core+name+'.java','utf8');
   assert.equal(original.split(from).length,2,'Mutation anchor must be unique: '+name);
-  const dir=fs.mkdtempSync(path.join(root,'case-')),src=path.join(dir,name+'.java'),test='tests/'+name+'Test.java';
-  const baseline=()=>{
-   const c=run('javac',['-encoding','UTF-8','-d',dir,src,test]);
-   assert.equal(c.status,0,'Compilation must succeed: '+c.stderr);
-   return run('java',['-ea','-cp',dir,name+'Test']);
-  };
-  fs.writeFileSync(src,original);
-  assert.equal(baseline().status,0,'Unmutated test must pass');
+  const dir=fs.mkdtempSync(path.join(root,'case-')),src=path.join(dir,name+'.java');
+  if(!baselinePassed.has(name)){
+   assert.equal(run('java',['-ea','-cp',baselineDir,name+'Test']).status,0,'Unmutated test must pass: '+name);
+   baselinePassed.add(name);
+  }
   fs.writeFileSync(src,original.replace(from,to));
-  const result=baseline();
+  const c=run('javac',['-encoding','UTF-8','-cp',baselineDir,'-d',dir,src]);
+  assert.equal(c.status,0,'Mutation must compile: '+c.stderr);
+  const result=run('java',['-ea','-cp',dir+path.delimiter+baselineDir,name+'Test']);
   assert.notEqual(result.status,0,'Surviving mutation: '+name+' '+from);
   assert.match(result.stderr,/AssertionError/,'Only an assertion failure kills a mutation');
   killed++;

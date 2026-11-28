@@ -108,8 +108,7 @@ body.theater-open.cinema-social-open #stage #cinemaSocialSheet[open]{
  gap:3px!important;margin:0!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
 }
 #cinemaSocialSheet .social-quick .social-react{
- flex:1 0 var(--social-target)!important;max-width:52px;min-width:var(--social-target)!important;min-height:var(--social-target)!important;
- height:var(--social-target)!important;padding:0!important;font-size:20px!important;
+ flex:1 0 var(--social-target)!important;max-width:52px;min-width:var(--social-target)!important;min-height:var(--social-target)!important;padding:0!important;font-size:20px!important;
 }
 #cinemaSocialSheet #socialForm{
  order:5;flex:none;position:relative!important;bottom:auto!important;margin:0!important;
@@ -117,8 +116,8 @@ body.theater-open.cinema-social-open #stage #cinemaSocialSheet[open]{
 }
 #cinemaSocialSheet #socialForm label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 #cinemaSocialSheet #socialForm>div{gap:5px!important}
-#cinemaSocialSheet #socialText{min-height:var(--social-target)!important;height:var(--social-target)!important;padding:8px!important;font-size:16px!important}
-#cinemaSocialSheet #socialSend{min-height:var(--social-target)!important;height:var(--social-target)!important;width:var(--social-target)!important;padding:0!important}
+#cinemaSocialSheet #socialText{min-height:var(--social-target)!important;padding:8px!important;font-size:16px!important}
+#cinemaSocialSheet #socialSend{min-height:var(--social-target)!important;width:var(--social-target)!important;padding:0!important}
 #cinemaSocialSheet #socialStatus{order:1;flex:none;margin:0!important;max-height:2.8em;overflow:auto;font-size:11px!important}
 #cinemaSocialSheet #socialModeration{order:0;flex:none;margin:0!important;padding:0!important;max-height:96px;overflow:auto}
 #cinemaSocialSheet #socialModeration summary{min-height:32px!important;font-size:11px!important}

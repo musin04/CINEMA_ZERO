@@ -241,7 +241,7 @@ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause{
  content:"";position:absolute!important;inset:50% auto auto 50%!important;
  width:36px!important;height:36px!important;margin:0!important;
  transform:translate(-50%,-50%)!important;background:currentColor!important;
- -webkit-mask:var(--skip-arc) center/contain no-repeat!important;mask:var(--skip-arc) center/contain no-repeat!important;
+ -webkit-mask:var(--skip-arc) center/contain no-repeat!important;
  pointer-events:none
 }
 #stage #cinemaCenterBack,#stage #cinemaCenterForward{width:48px;height:48px;font-weight:700}
@@ -273,7 +273,7 @@ body.theater-open #stage #cinemaPeople .cinema-action-label,#stage:fullscreen #c
 body.theater-open #stage #cinemaPeopleCount,#stage:fullscreen #cinemaPeopleCount{font-size:10px!important}
 body.theater-open #stage .stage-sub,#stage:fullscreen .stage-sub{gap:5px!important;font-size:10px!important}
 body.theater-open #stage .stage-sub #stageDevices,#stage:fullscreen .stage-sub #stageDevices{display:none!important}
-body.theater-open #stage #controlReveal,#stage:fullscreen #controlReveal{position:absolute!important;top:0;right:0;z-index:10!important;min-width:44px!important;width:44px!important;min-height:44px!important;height:44px!important}
+body.theater-open #stage #controlReveal,#stage:fullscreen #controlReveal{position:absolute!important;top:0;right:0;z-index:10!important;min-width:44px!important;min-height:44px!important;height:44px!important}
 body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{
  display:flex!important;justify-content:center!important;flex-wrap:wrap!important;gap:7px!important;overflow:visible!important
 }
@@ -444,7 +444,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 #stage #cinemaDock #back::before,#stage #cinemaDock #forward::before,#stage #cinemaCenterBack::before,#stage #cinemaCenterForward::before{
  position:absolute!important;inset:50% auto auto 50%!important;width:36px!important;height:36px!important;
  margin:0!important;transform:translate(-50%,-50%)!important;
- -webkit-mask:var(--skip-arc) center/contain no-repeat!important;mask:var(--skip-arc) center/contain no-repeat!important;
+ -webkit-mask:var(--skip-arc) center/contain no-repeat!important;
 }
 
 /* Consistent keyboard and accessibility feedback without changing approved geometry. */
@@ -514,7 +514,7 @@ body.cinema-social-open #roomSide[data-pane=moments]>#socialSection>:not(#cinema
 #roomSide .social-message-body{background:transparent!important;padding:4px 0!important;color:#f5edff}
 #roomSide .social-avatar,.cinema-person-avatar{background:linear-gradient(145deg,#8a45c6,#301a50);border-color:#8656bf}
 #roomSide .social-compose input{background:#201631!important;border:1px solid #64458b!important;border-radius:12px!important;font-size:16px}
-#roomSide .social-compose button{min-width:44px!important;width:44px!important;border-radius:12px!important;background:linear-gradient(145deg,#a65af8,#6122d6)!important;color:#fff!important}
+#roomSide .social-compose button{min-width:44px!important;border-radius:12px!important;background:linear-gradient(145deg,#a65af8,#6122d6)!important;color:#fff!important}
 #roomSide .social-quick{display:flex;flex-wrap:wrap;gap:4px}
 #roomSide .social-quick .social-react{border-radius:50%!important;background:#241835!important}
 #watchShortcuts{background:linear-gradient(135deg,#191128,#100b1d)!important;border-color:#4a336a!important}

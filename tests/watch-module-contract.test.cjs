@@ -29,5 +29,5 @@ assert(policy.seekGestureCurrent(gesture,{...gesture}));
 for(const key of Object.keys(gesture))assert(!policy.seekGestureCurrent(gesture,{...gesture,[key]:99}));
 assert.match(policy.diagnosticAdvice({reason:'retry_exhausted'}),/recuperación agotada/);
 const css=html.slice(html.indexOf('<style>'),html.indexOf('</style>'));
-assert((css.match(/!important/g)||[]).length<=1135,'CSS override budget must not increase');
+assert((css.match(/!important/g)||[]).length<=1128,'CSS override budget must not increase');
 console.log('PASS source-separated room policies, generated single-response HTML and drift detection');

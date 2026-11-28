@@ -78,3 +78,5 @@ for(const step of ['Preserve non-installable unsigned release for owner signing'
 assert(direct.includes("github.event_name == 'push'")&&direct.includes("contains(github.event.head_commit.message, '[publish-private-beta]')"));
 assert(direct.includes("github.repository == 'musin04/CINEMA_ZERO'")&&!direct.includes('pull_request:'));
 assert(direct.includes(':app:assembleRelease')&&direct.includes('app-release-unsigned.apk'),'direct private beta must also verify a Release build');
+
+assert.match(direct,/^    branches: \[feat\/cinema-pro-ecosystem-20261128\]$/m,'valid explicit candidate push filter');

@@ -2,7 +2,7 @@ name: CINEMA PRO | Direct private beta
 on:
   workflow_call:
   push:
-    branches: [feat/cinema-pro-ecosystem-20261128]:
+    branches: [feat/cinema-pro-ecosystem-20261128]
 permissions:
   contents: read
 jobs:

@@ -64,12 +64,40 @@ const direct=read('.github/workflows/candidate-direct.yml');
 assert.match(direct,/Public debug publication disabled/);
 assert.match(direct,/exit 1/);
 assert.doesNotMatch(direct,/contents: write|gh release create|upload-artifact|pull_request_target/);
-// CI still builds every debug ABI and the non-debuggable release, but
-// public repository artifacts contain only the verification report.
-const uploads=ci.split('\n').map((line,i,lines)=>line.includes('uses: actions/upload-artifact@')?lines.slice(i,i+11).join('\n'):null).filter(Boolean);
-assert.equal(uploads.length,1);
-assert(uploads[0].includes('dist-ci/QUALITY-REPORT.json')&&uploads[0].includes('dist-ci/BUILD-INFO.txt'));
-assert.doesNotMatch(uploads[0],/\.apk|dist-ci\/\s*$/m);
+// Every upload must have an explicit allowlist; diagnostic reports never
+// grant permission to upload an installable APK, key, or arbitrary directory.
+function verifyCiUploads(workflow){
+ const uploads=workflow.split(/^      - (?=name:|uses:)/m).filter(step=>step.includes('uses: actions/upload-artifact@'));
+ assert.equal(uploads.length,2,'only verification and Lint reports may be uploaded');
+ const expected={
+  'CINEMA-PRO-LINT-FAILURES':['app/build/reports/lint-results-*'],
+  'CINEMA-PRO-QUALITY-EVIDENCE':['dist-ci/QUALITY-REPORT.json','dist-ci/BUILD-INFO.txt','quality-jvm/build/reports/jacoco/']
+ };
+ const seen=new Set();
+ for(const step of uploads){
+  const name=step.match(/^          name: (\S+)$/m)?.[1];
+  assert(Object.hasOwn(expected,name)&&!seen.has(name),'unknown or duplicate artifact '+name);
+  seen.add(name);
+  const match=step.match(/^          path: (.*)$/m);
+  assert(match,'missing upload paths');
+  const paths=match[1]==='|'?step.slice(match.index+match[0].length).split('\n').slice(1).filter((line,i,lines)=>/^ {12}\S/.test(line)&&lines.slice(0,i).every(l=>/^ {12}\S/.test(l))).map(line=>line.trim()):[match[1]];
+  assert.deepEqual(paths,expected[name],'artifact path allowlist changed');
+  assert.equal((step.match(/^          path:/gm)||[]).length,1);
+  assert.doesNotMatch(step,/\.apk|\.jks|\.keystore/i);
+  if(name==='CINEMA-PRO-LINT-FAILURES'){
+   assert.match(step,/^        if: failure\(\) && steps\.android_lint\.outcome == 'failure'$/m);
+  }
+ }
+ assert.equal(seen.size,2);
+}
+verifyCiUploads(ci);
+for(const unsafe of [
+ ci.replace('app/build/reports/lint-results-*','app/build/outputs/'),
+ ci.replace('dist-ci/BUILD-INFO.txt','app-release.apk'),
+ ci.replace('CINEMA-PRO-LINT-FAILURES','CINEMA-PRO-QUALITY-EVIDENCE'),
+ ci.replace("if: failure() && steps.android_lint.outcome == 'failure'\n        uses:",'if: always()\n        uses:'),
+ ci.replace('            dist-ci/BUILD-INFO.txt','            dist-ci/BUILD-INFO.txt\n            app/build/outputs/')
+])assert.throws(()=>verifyCiUploads(unsafe),'unsafe artifact configuration accepted');
 for(const workflow of [ci,publisher,sign,direct])for(const line of workflow.split('\n').filter(l=>l.trim().startsWith('uses:')||l.trim().startsWith('- uses:')))if(!line.includes('uses: ./'))assert(/@[a-f0-9]{40}(?:\s|$)/.test(line),'unpinned action '+line);
 for(const workflow of [ci,sign]){
  assert(workflow.includes('node quality/verify-gradle-wrapper.cjs'));

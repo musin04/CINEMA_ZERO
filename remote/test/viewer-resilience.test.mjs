@@ -51,7 +51,7 @@ async function mockFetch(url,options={}){
   if(path.endsWith('/guest/leave')){oldLeavePosts++;return ok({ok:true});}
   if(path.endsWith('/guest/offer'))return ok({ok:true});
   if(path.endsWith('/guest/candidate'))return ok({ok:true});
-  if(path.endsWith('/guest/poll')){
+  if(path.split('?')[0].endsWith('/guest/poll')){
     pollAttempts++;
     if(pollFailure)return fail(pollFailure,'Temporary signaling failure');
     if(holdNextPoll){

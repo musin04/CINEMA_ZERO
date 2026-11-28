@@ -28,6 +28,7 @@ elements.get('pin').value='123456';
 const callbacks={};
 let candidatePosts=0,successfulCandidates=0,leavePosts=0,joinPosts=0,interval=null;
 let rejectCandidate=0;
+let remoteBatch=[],remoteAnswer='',remotePolls=[];
 let instance;
 const tabMemory=new Map();
 const sessionStorage={
@@ -48,7 +49,7 @@ class FakePeer{
     }}));
   }
   async setRemoteDescription(){}
-  async addIceCandidate(){}
+  async addIceCandidate(entry){(this.receivedIce??=[]).push(entry);}
   getStats(){
     return Promise.resolve(new Map([
       ['transport',{type:'transport',selectedCandidatePairId:'pair'}],
@@ -78,9 +79,10 @@ async function fetchMock(url,opts={}){
     if(rejectCandidate){const status=rejectCandidate;rejectCandidate=0;return {ok:false,status,json:async()=>({error:'Rejected candidate'})};}
     successfulCandidates++;return ok({ok:true});
   }
-  if(endpoint.endsWith('/guest/poll'))return ok({
-    answer:'v=0\r\nm=video 9 RTP/SAVPF 96',candidates:[],error:''
-  });
+  if(endpoint.split('?')[0].endsWith('/guest/poll')){
+    remotePolls.push(endpoint);
+    return ok({answer:remoteAnswer||'v=0\r\nm=video 9 RTP/SAVPF 96',candidates:remoteBatch,error:''});
+  }
   if(endpoint.endsWith('/guest/leave')){leavePosts++;return ok({ok:true});}
   throw Error('Unexpected request '+method+' '+url);
 }
@@ -152,6 +154,15 @@ assert(vm.runInContext('nextIceAt-Date.now()',ctx)>50000);
 vm.runInContext('nextIceAt=Date.now()-1',ctx);
 await interval();
 assert.equal(successfulCandidates,3,'ICE candidate lost after cooldown');
+remoteBatch=[{seq:1,mid:'0',line:0,data:btoa('candidate:remote 1 udp 123 203.0.113.9 5000 typ host')}];
+await interval();assert.equal(instance.receivedIce.length,1);
+assert.equal(vm.runInContext('remoteIceAck',ctx),1);
+await interval();assert(remotePolls.at(-1).endsWith('?iceAck=1'),'next poll must acknowledge processed ICE');
+assert.equal(instance.receivedIce.length,1,'replayed ICE applied twice');
+remoteBatch=[{...remoteBatch[0],seq:2}];await interval();
+assert.equal(instance.receivedIce.length,2);
+assert.equal(vm.runInContext('remoteIceAck',ctx),2);
+remoteBatch=[];
 instance.connectionState='connected';
 instance.onconnectionstatechange();
 await new Promise(resolve=>setImmediate(resolve));

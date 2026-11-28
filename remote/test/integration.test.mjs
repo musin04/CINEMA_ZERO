@@ -86,10 +86,23 @@ try{
   check((await call('POST',prefix+'/host/peer',ownerToken,{
     id:second.peerId,candidates:candidateBatch.slice(32)})).status===200,
     'remainder candidate batch rejected');
-  check((await call('GET',prefix+'/guest/poll',second.token)).data.candidates.length===32,
-    'first ICE batch incomplete');
-  check((await call('GET',prefix+'/guest/poll',second.token)).data.candidates.length===1,
-    'queued ICE remainder lost');
+  const firstBatch=(await call('GET',prefix+'/guest/poll',second.token)).data.candidates;
+  check(firstBatch.length===32&&firstBatch[0].seq===1&&firstBatch[31].seq===32,'first ICE batch incomplete');
+  // Simulate discarding an HTTP response: retry without ACK must replay it.
+  const replay=(await call('GET',prefix+'/guest/poll',second.token)).data.candidates;
+  check(JSON.stringify(replay)===JSON.stringify(firstBatch),'unacknowledged ICE batch lost');
+  for(const ack of ['33','-1','1.5','999','1&iceAck=2']){
+    check((await call('GET',prefix+'/guest/poll?iceAck='+ack,second.token)).status===400,'future/malformed ACK accepted');
+  }
+  check((await call('POST',prefix+'/host/peer',ownerToken,{id:second.peerId,candidates:candidateBatch.slice(0,32)})).status===200,'idempotent host retry rejected');
+  const remainder=(await call('GET',prefix+'/guest/poll?iceAck=32',second.token)).data.candidates;
+  check(remainder.length===1&&remainder[0].seq===33,'queued ICE remainder lost');
+  check((await call('GET',prefix+'/guest/poll?iceAck=32',second.token)).data.candidates[0].seq===33,'lost ACK response dropped next batch');
+  check((await call('GET',prefix+'/guest/poll?iceAck=1',second.token)).data.candidates[0].seq===33,'stale ACK regressed cursor');
+  check((await call('GET',prefix+'/guest/poll?iceAck=33',second.token)).data.candidates.length===0,'acknowledged candidates retained');
+  check((await call('POST',prefix+'/host/peer',ownerToken,{id:second.peerId,candidates:candidateBatch})).status===413,'oversized replay accepted');
+  check((await call('POST',prefix+'/host/peer',ownerToken,{id:second.peerId,candidates:candidateBatch.slice(0,32)})).status===200,'old host retry rejected');
+  check((await call('GET',prefix+'/guest/poll',second.token)).data.candidates.length===0,'acknowledged duplicate re-enqueued');
   const first=viewers[0];
   check(first.iceServers.some(s=>s.urls.some(u=>u.startsWith('turn:'))),'TURN urls not provided');
   const turn=first.iceServers.find(s=>s.username);
@@ -110,15 +123,24 @@ try{
   const ice=await call('GET',prefix+'/host/events?since=1',ownerToken);
   check(ice.data.events.length===1&&ice.data.events[0].candidate===candidate,
     'host ICE bridge broken');
-  const hostPayload={id:first.peerId,answer:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96',
+  const validSdp='v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=mid:0\r\n';
+  for(const answer of [null,7,'','v=0','v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96','x'.repeat(14001),validSdp.replace('m=video','m=audio'),validSdp.replace('video 9','video 99999'),validSdp+'a=mid:0\r\n',validSdp.replace('t=0 0','t=invalid')]){
+    check((await call('POST',prefix+'/host/peer',ownerToken,{id:first.peerId,answer,error:'must not commit',candidates:[candidateBatch[0]]})).status===400,'invalid answer accepted');
+    const unchanged=(await call('GET',prefix+'/guest/poll',first.token)).data;
+    check(unchanged.answer===''&&unchanged.error===''&&unchanged.candidates.length===0,'invalid SDP committed partial state');
+  }
+  const hostPayload={id:first.peerId,answer:validSdp,
     candidates:[{mid:'0',line:0,data:Buffer.from(candidate).toString('base64')}]};
   check((await call('POST',prefix+'/host/peer',ownerToken,hostPayload)).status===200,
     'host answer delivery rejected');
   const response=await call('GET',prefix+'/guest/poll',first.token);
   check(response.data.answer===hostPayload.answer&&response.data.candidates.length===1,
     'guest answer or ICE missing');
-  check((await call('GET',prefix+'/guest/poll',first.token)).data.candidates.length===0,
-    'ICE retransmitted after delivery');
+  check(response.data.candidates[0].seq===1,'first peer sequence must start independently');
+  check((await call('POST',prefix+'/host/peer',ownerToken,hostPayload)).status===200,'identical host answer retry failed');
+  check((await call('POST',prefix+'/host/peer',ownerToken,{...hostPayload,answer:validSdp.replace('o=- 1 2','o=- 1 3')})).status===409,'conflicting answer overwrote accepted answer');
+  check((await call('GET',prefix+'/guest/poll',first.token)).data.candidates.length===1,'unconfirmed ICE was removed or duplicated');
+  check((await call('GET',prefix+'/guest/poll?iceAck=1',first.token)).data.candidates.length===0,'confirmed ICE not retired');
   // A host must be able to resume its session after being offline >45s.
   // Unauthenticated guests stay blocked until owner token is verified.
   const realClock=Date.now;

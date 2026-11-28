@@ -1,7 +1,7 @@
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
-COPY --chown=node:node server.mjs update-manifest.mjs ./
+COPY --chown=node:node server.mjs update-manifest.mjs signaling.mjs ./
 COPY --chown=node:node watch/ ./watch/
 USER node
 EXPOSE 3000

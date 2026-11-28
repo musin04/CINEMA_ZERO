@@ -6,6 +6,7 @@ const info = element('status'),video=element('video'),stage=element('stage');
 let rotation=0,receiverAudio=null;
 let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
+let remoteIceAck=0;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let iceFailures=0,nextIceAt=0;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
@@ -380,7 +381,7 @@ async function poll(){
   const current=()=>epoch===connectionEpoch&&peer===connection&&!closed;
   pollBusy=true;
   try{
-    const data=await api('guest/poll',{authToken:token});
+    const data=await api('guest/poll'+(remoteIceAck?'?iceAck='+remoteIceAck:''),{authToken:token});
     if(!current())return;
     renderRemoteChat(data.chat);
     if(pollFailures>0&&connection.connectionState==='connected'&&!missingVideoTooLong())describeRoute(connection);
@@ -403,9 +404,27 @@ async function poll(){
     }
     for(const c of data.candidates||[]){
       if(!current())return;
-      const entry={candidate:atob(c.data),sdpMid:c.mid||null,sdpMLineIndex:c.line};
-      if(seenAnswer)await connection.addIceCandidate(entry).catch(()=>{});
-      else if(pending.length<128)pending.push(entry);
+      // Legacy brokers have no sequence. Preserve their existing early ICE
+      // handling; the current broker retains numbered entries until acknowledged.
+      const sequenced=Number.isSafeInteger(c.seq)&&c.seq>0;
+      if(sequenced){
+        if(c.seq<=remoteIceAck)continue;
+        if(c.seq!==remoteIceAck+1)throw Error('Secuencia ICE incompleta');
+        if(!seenAnswer)break; // leave on broker until the SDP is installed
+        const entry={candidate:atob(c.data),sdpMid:c.mid||null,sdpMLineIndex:c.line};
+        try{await connection.addIceCandidate(entry);}
+        catch(error){
+          if(!current())return;
+          message('Candidato ICE incompatible. Recuperando negociación…');
+          disconnect(true,false,true);queueRecovery(2500);return;
+        }
+        if(!current())return;
+        remoteIceAck=c.seq;
+      }else{
+        const entry={candidate:atob(c.data),sdpMid:c.mid||null,sdpMLineIndex:c.line};
+        if(seenAnswer)await connection.addIceCandidate(entry).catch(()=>{});
+        else if(pending.length<128)pending.push(entry);
+      }
     }
     if(current())await flushIce(epoch);
     // ICE can say connected while no remote video track or decoder ever
@@ -612,7 +631,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   video.pause();video.srcObject=null;
   updateVideoLayout();
   const oldToken=viewerToken;
-  viewerToken='';peerId='';remoteReady=false;pending=[];seenAnswer=false;
+  viewerToken='';peerId='';remoteReady=false;pending=[];seenAnswer=false;remoteIceAck=0;
   // Never delay the user's UI by waiting for an unreachable network. An
   // authenticated resumeToken lets the server reclaim the old slot on retry.
   const leaving=send?revokeSessionToken(oldToken):Promise.resolve();

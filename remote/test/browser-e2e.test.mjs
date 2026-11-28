@@ -73,7 +73,7 @@ try{
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
    res.end('<!doctype html><html><body></body></html>');return;
   }
-  if(interruptPoll&&req.method==='GET'&&req.url.endsWith('/guest/poll')){
+  if(interruptPoll&&req.method==='GET'&&req.url.split('?')[0].endsWith('/guest/poll')){
    failedPolls++;res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});
    res.end(JSON.stringify({error:'isolated test signaling outage'}));return;
   }

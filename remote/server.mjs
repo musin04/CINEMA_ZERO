@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { readFile } from 'node:fs/promises';
 import { stableUpdateManifest } from './update-manifest.mjs';
+import { validAnswer, MAX_HOST_ICE, candidateKey } from './signaling.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const ORIGIN = (process.env.PUBLIC_ORIGIN || '').replace(/\/$/, '');
@@ -371,7 +372,7 @@ const server=http.createServer(async(req,res)=>{
           if(turnUsername){r.turnUsers.delete(turnUsername);revokeTurn(turnUsername);}
           fail(410,'Sala cerrada durante la negociación');
         }
-        r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,iceCount:0,error:'',turnUsername});
+        r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],iceKeys:new Set(),iceSeq:0,iceDelivered:0,iceAck:0,offer:false,offerSdp:'',iceCount:0,error:'',turnUsername});
         reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
       }finally{r.pendingJoins--;}
     }
@@ -411,22 +412,37 @@ const server=http.createServer(async(req,res)=>{
       if(typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{12,64}$/.test(b.id))fail(400,'Peer inválido');
       const target=r.peers.get(b.id);
       if(!target)fail(404,'Peer caducado');
-      // Validate the entire batch before committing any answer or candidate.
+      // Validate the entire request before mutating peer state. An identical
+      // answer or ICE batch may be retried after losing the HTTP response.
+      if(Object.hasOwn(b,'answer')){
+        if(!target.offer||!validAnswer(b.answer,target.offerSdp))fail(400,'Respuesta SDP inválida');
+        if(target.answer&&target.answer!==b.answer)fail(409,'Respuesta SDP ya establecida');
+      }
+      if(Object.hasOwn(b,'error')&&(typeof b.error!=='string'||!b.error.length||b.error.length>=160))
+        fail(400,'Error de señalización inválido');
+      if(Object.hasOwn(b,'candidates')&&!Array.isArray(b.candidates))fail(400,'Lote ICE inválido');
+      const additions=new Map();
       if(Array.isArray(b.candidates)){
         if(b.candidates.length>32)fail(413,'Demasiados candidatos');
         for(const c of b.candidates){
           if(!c||typeof c!=='object'||Array.isArray(c)||!Number.isInteger(c.line)||c.line<0||c.line>32||
              typeof c.mid!=='string'||c.mid.length>16||
-             typeof c.data!=='string'||c.data.length>4000)fail(400,'ICE no válido');
+             typeof c.data!=='string'||!c.data.length||c.data.length>4000||
+             !/^[A-Za-z0-9+/]+={0,2}$/.test(c.data))fail(400,'ICE no válido');
+          const decoded=Buffer.from(c.data,'base64');
+          if(decoded.toString('base64')!==c.data||!decoded.toString('utf8').startsWith('candidate:')||
+             /[\r\n\u0000]/.test(decoded.toString('utf8')))fail(400,'ICE no válido');
+          const key=candidateKey(c);
+          if(!target.iceKeys.has(key))additions.set(key,{line:c.line,mid:c.mid,data:c.data});
         }
       }
-      if(rooms.get(id)!==r||r.expires<now())fail(410,'Sala cerrada durante la solicitud');
-      if(typeof b.answer==='string'&&b.answer.length<=14_000&&b.answer.length)target.answer=b.answer;
-      if(typeof b.error==='string'&&b.error.length<160)target.error=b.error;
-      if(Array.isArray(b.candidates)){
-        for(const c of b.candidates){
-          if(target.candidates.length<128)target.candidates.push({line:c.line,mid:c.mid,data:c.data});
-        }
+      if(target.iceKeys.size+additions.size>MAX_HOST_ICE)fail(429,'Límite ICE del anfitrión alcanzado');
+      if(rooms.get(id)!==r||r.expires<now()||r.peers.get(b.id)!==target)fail(410,'Sala cerrada durante la solicitud');
+      if(Object.hasOwn(b,'answer'))target.answer=b.answer;
+      if(Object.hasOwn(b,'error'))target.error=b.error;
+      for(const [key,candidate] of additions){
+        target.iceKeys.add(key);
+        target.candidates.push({...candidate,seq:++target.iceSeq});
       }
       reply(res,200,{ok:true});return;
     }
@@ -459,7 +475,7 @@ const server=http.createServer(async(req,res)=>{
       if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
       if(v.offer||typeof b.sdp!=='string'||b.sdp.length>32_000||
          !b.sdp.startsWith('v=0')||!b.sdp.includes('m=video'))fail(400,'SDP inválido o repetido');
-      v.offer=true;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
+      v.offer=true;v.offerSdp=b.sdp;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
       reply(res,200,{ok:true});return;
     }
     if(action==='guest/candidate'&&req.method==='POST'){
@@ -477,7 +493,22 @@ const server=http.createServer(async(req,res)=>{
       reply(res,200,{ok:true});return;
     }
     if(action==='guest/poll'&&req.method==='GET'){
-      const v=peer(req,r);const candidates=v.candidates.splice(0,32);
+      const v=peer(req,r);
+      const ackValues=url.searchParams.getAll('iceAck');
+      if(ackValues.length){
+        const raw=ackValues[0];
+        if(ackValues.length!==1||!/^(0|[1-9][0-9]{0,2})$/.test(raw)||Number(raw)>v.iceDelivered)
+          fail(400,'Confirmación ICE inválida');
+        const ack=Number(raw);
+        if(ack>v.iceAck){
+          v.iceAck=ack;
+          v.candidates=v.candidates.filter(c=>c.seq>ack);
+        }
+      }
+      // Never consume a candidate on GET. Only an authenticated cumulative
+      // acknowledgement of a previously delivered sequence retires entries.
+      const candidates=v.candidates.slice(0,32);
+      if(candidates.length)v.iceDelivered=Math.max(v.iceDelivered,candidates.at(-1).seq);
       reply(res,200,{active:true,answer:v.answer,candidates,error:v.error,chat:r.chat,viewers:r.peers.size});return;
     }
     if(action==='guest/leave'&&req.method==='POST'){

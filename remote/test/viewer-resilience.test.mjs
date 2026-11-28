@@ -22,7 +22,7 @@ for(const id of ids)elements.set(id,{
   play:async()=>{},pause(){},videoWidth:0,videoHeight:0
 });
 const callbacks={},pendingTimers=new Map(),peers=[];
-let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false,rejectNextJoin=false;
+let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false,rejectNextJoin=false,pollAttempts=0,pollFailure=0;
 const ok=data=>({ok:true,status:200,json:async()=>data});
 const fail=(status,error)=>({ok:false,status,json:async()=>({error})});
 class Peer{
@@ -52,6 +52,8 @@ async function mockFetch(url,options={}){
   if(path.endsWith('/guest/offer'))return ok({ok:true});
   if(path.endsWith('/guest/candidate'))return ok({ok:true});
   if(path.endsWith('/guest/poll')){
+    pollAttempts++;
+    if(pollFailure)return fail(pollFailure,'Temporary signaling failure');
     if(holdNextPoll){
       holdNextPoll=false;
       return new Promise(resolve=>{heldPoll=resolve});
@@ -183,4 +185,32 @@ elements.get('pin').value='123';
 await vm.runInContext('connect(false)',context);
 assert(elements.get('gateStatus').textContent.includes('PIN incorrecto'),'invalid PIN feedback must be visible outside hidden video');
 assert.equal(elements.get('gateStatus').textContent,elements.get('status').textContent,'gate and stage diagnostics agree');
-console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation and explicit exit');
+// A functioning stream is not torn down during a signaling outage, and polling backs off.
+await vm.runInContext('connect(false)',context); // invalid PIN stays on gate
+elements.get('pin').value='123456';await vm.runInContext('connect(false)',context);
+const livePeer=peers.at(-1);livePeer.connectionState='connected';
+elements.get('video').srcObject={};elements.get('video').readyState=3;
+pollFailure=503;await vm.runInContext('poll()',context);
+const attemptsBefore=pollAttempts;
+await vm.runInContext('poll()',context);
+assert.equal(pollAttempts,attemptsBefore,'poll bypassed backoff');
+assert.equal(vm.runInContext('peer',context),livePeer,'signaling failure destroyed working media');
+pollFailure=0;vm.runInContext('nextPollAt=0',context);await vm.runInContext('poll()',context);
+assert.equal(vm.runInContext('pollFailures',context),0,'successful poll did not reset backoff');
+assert.equal(vm.runInContext('signalingBackoff(10,503)',context),8000);
+assert.equal(vm.runInContext('signalingBackoff(1,429)',context),60000);
+assert.equal(vm.runInContext('pcmVolume(.5)',context),.5);
+assert.equal(vm.runInContext('pcmVolume(0)',context),0);
+assert.equal(vm.runInContext('negotiationTimedOut("connecting",35000,true)',context),false);
+assert.equal(vm.runInContext('negotiationTimedOut("connected",90000,false)',context),false);
+livePeer.connectionState='connecting';
+vm.runInContext('peerCreatedAt=Date.now()-36000',context);
+await vm.runInContext('poll()',context);
+assert.equal(vm.runInContext('peer',context),null,'stuck negotiation never recovered');
+assert(pendingTimers.size>0,'watchdog failed to schedule recovery');
+let fullscreenExits=0;
+document.fullscreenElement=elements.get('stage');
+document.exitFullscreen=async()=>{fullscreenExits++;document.fullscreenElement=null};
+elements.get('disconnect').listeners.get('click')();
+assert.equal(fullscreenExits,1,'leaving LIVE did not exit fullscreen');
+console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation, negotiation watchdog, signaling backoff and explicit exit');

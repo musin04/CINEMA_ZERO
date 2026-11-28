@@ -10,6 +10,7 @@ let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
 let peerCreatedAt=0,suppressAutoResume=false,retryNotBefore=0;
 let soundRequested=false, soundAuthorizedInTab=false;
+let pollFailures=0,nextPollAt=0;
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
 const resumeKey='cz_remote_pin_'+room,peerKey='cz_remote_session_'+room;
@@ -38,6 +39,18 @@ function queueRecovery(delay=4200){
   if(recoveryTimer!==null)clearTimeout(recoveryTimer);
   recoveryTimer=setTimeout(()=>{recoveryTimer=null;maybeRecover();},
     Math.max(delay,retryNotBefore-Date.now()));
+}
+// A failed signaling path and a failed media path are separate conditions.
+// Never tear down a working stream solely because its signaling request failed.
+function negotiationTimedOut(state,age,hidden){
+  return !hidden&&['new','connecting'].includes(state)&&Number.isFinite(age)&&age>=35000;
+}
+function signalingBackoff(failures,status){
+  if(status===429)return 60000;
+  return Math.min(8000,1000*Math.pow(2,Math.max(0,Math.min(3,failures-1))));
+}
+function pcmVolume(volume){
+  return Number.isFinite(volume)?Math.max(0,Math.min(1,volume)):1;
 }
 function missingVideoTooLong(){
   const bad=!video.srcObject||
@@ -82,7 +95,7 @@ function maybeRecover(){
   }).finally(()=>{recovering=false;});
 }
 
-function message(s){info.textContent=s;const gateStatus=element('gateStatus');if(gateStatus)gateStatus.textContent=s;}
+function message(s){if(info.textContent!==s)info.textContent=s;const gateStatus=element('gateStatus');if(gateStatus&&gateStatus.textContent!==s)gateStatus.textContent=s;}
 /** Display rotation is local to this viewer: it never rotates the host's device. */
 function updateVideoLayout(){
   const width=Number(video.videoWidth)||16,height=Number(video.videoHeight)||9;
@@ -155,11 +168,12 @@ async function togglePip(){
   }catch{message('El navegador no ha permitido la ventana flotante.');}
 }
 function decodePcm(bytes) {
-  if (video.muted || !audioCtx || audioCtx.state!=='running' || !(bytes instanceof ArrayBuffer) ||
+  if (video.muted || pcmVolume(video.volume)===0 || !audioCtx || audioCtx.state!=='running' || !(bytes instanceof ArrayBuffer) ||
       !bytes.byteLength || bytes.byteLength>4096 || (bytes.byteLength&1))return;
   const view=new DataView(bytes),count=bytes.byteLength/2,buf=audioCtx.createBuffer(1,count,48000);
   const out=buf.getChannelData(0);
-  for(let i=0;i<count;i++)out[i]=view.getInt16(2*i,true)/32768;
+  const gain=pcmVolume(video.volume);
+  for(let i=0;i<count;i++)out[i]=view.getInt16(2*i,true)/32768*gain;
   const now=audioCtx.currentTime;
   if(audioAt<now+0.02||audioAt>now+0.3)audioAt=now+0.08;
   const source=audioCtx.createBufferSource();
@@ -226,7 +240,8 @@ async function describeRoute(connection){
         pair=item;
     });
     const local=pair&&stats.get(pair.localCandidateId);
-    const viaRelay=!!local&&local.candidateType==='relay';
+    const remote=pair&&stats.get(pair.remoteCandidateId);
+    const viaRelay=local?.candidateType==='relay'||remote?.candidateType==='relay';
     message('● DIRECTO CONECTADO · '+(viaRelay?'TURN RELÉ':'WebRTC cifrado'+
       (local?' · '+local.candidateType:' · ruta por confirmar')));
   }catch{
@@ -235,12 +250,19 @@ async function describeRoute(connection){
 }
 async function poll(){
   if(!peer||closed||!viewerToken||pollBusy)return;
+  if(Date.now()<nextPollAt)return;
+  if(negotiationTimedOut(peer.connectionState,Date.now()-peerCreatedAt,document.hidden===true)){
+    message('La negociación no ha terminado. Recuperando el directo…');
+    disconnect(true,false,true);queueRecovery(2500);return;
+  }
   const epoch=connectionEpoch,connection=peer,token=viewerToken;
   const current=()=>epoch===connectionEpoch&&peer===connection&&!closed;
   pollBusy=true;
   try{
     const data=await api('guest/poll',{authToken:token});
     if(!current())return;
+    if(pollFailures>0&&connection.connectionState==='connected'&&!missingVideoTooLong())describeRoute(connection);
+    pollFailures=0;nextPollAt=0;
     if(data.error){
       message('Error de negociación del anfitrión: '+String(data.error));
       disconnect(false,false,true);
@@ -274,7 +296,11 @@ async function poll(){
     }
   }catch(e){
     if(!current())return;
-    message('Señalización interrumpida: '+e.message);
+    pollFailures=Math.min(8,pollFailures+1);
+    const delay=signalingBackoff(pollFailures,e.status);
+    nextPollAt=Date.now()+delay;
+    if(e.status===429)retryNotBefore=Math.max(retryNotBefore,nextPollAt);
+    message(connection.connectionState==='connected'&&video.srcObject?'Imagen conectada · recuperando señalización…':'Señalización interrumpida: '+e.message);
     if(e.status===403){
       // Server discarded the peer while Android throttled this background tab.
       disconnect(false,false,true);
@@ -425,9 +451,14 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   // Never delay the user's UI by waiting for an unreachable network. An
   // authenticated resumeToken lets the server reclaim the old slot on retry.
   const leaving=send?revokeSessionToken(oldToken):Promise.resolve();
-  iceQueue=[];iceSending=false;pollBusy=false;
+  iceQueue=[];iceSending=false;pollBusy=false;pollFailures=0;nextPollAt=0;
   element('join').disabled=false;
   if(!preserveScreen){
+    // Leave fullscreen/theater/PiP before showing the PIN form.
+    if(document.fullscreenElement===stage&&document.exitFullscreen){try{Promise.resolve(document.exitFullscreen()).catch(()=>{});}catch{}}
+    if(document.pictureInPictureElement===video&&document.exitPictureInPicture){try{Promise.resolve(document.exitPictureInPicture()).catch(()=>{});}catch{}}
+    if(video.webkitDisplayingFullscreen&&typeof video.webkitExitFullscreen==='function'){try{video.webkitExitFullscreen();}catch{}}
+    clearTheater();
     element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;
   }
   return leaving;

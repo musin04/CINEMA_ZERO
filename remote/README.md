@@ -90,3 +90,5 @@ El límite de vídeo configurado por emisor se reparte entre espectadores, con u
 
 ## Robustez de la señalización
 El broker acepta únicamente objetos JSON con tipo de contenido application/json, exige PIN de tipo cadena, valida los lotes ICE completos antes de mutar la sesión y vuelve a comprobar la identidad de espectadores después de leer el cuerpo. La tabla de intentos se limita a 4096 entradas: si se llena de contadores vigentes, se rechazan nuevas entradas hasta su caducidad; no se expulsan contadores activos para evitar reiniciar ventanas de fuerza bruta. No sustituye un límite de tráfico en el proveedor ni evita todos los ataques de disponibilidad.
+
+The browser receiver backs off failed signaling polls while preserving a connected video, and recovers a negotiation stuck in new/connecting after 35 seconds in the foreground. This does not guarantee seamless media delivery during an actual outage. Internal PCM respects volume and mute for newly scheduled samples; already scheduled audio can drain briefly.

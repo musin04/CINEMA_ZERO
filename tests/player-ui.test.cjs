@@ -346,7 +346,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  y.element('activateNow').onclick();
  await tick();await tick();
  assert(!y.element('activateCard').hidden,'autoplay block must reopen local activation');
- assert(y.element('activateTitle').textContent.includes('bloqueada'),'blocked state is visible');
+ assert(y.element('activateTitle').textContent.includes('Toca para ver'),'blocked state offers a clear next action');
  assert(y.presence.some(x=>x.status==='blocked'),'presence reports blocked browser');
  const seeksAtBlock=y.getSeekCalls();
  y.element('sync').onclick();

@@ -2051,6 +2051,9 @@ body.theater-open #imperialIntroduction{display:none!important}
 #socialFeed{overflow-anchor:none}
  #accessGate input[aria-invalid=true]{border-color:#ed9ca8!important;outline-color:#ed9ca8}
  #accessGate button[aria-busy=true]{cursor:progress;opacity:.8}
+ #activateCard[data-state=error]{border-color:#a86fbd;background:linear-gradient(145deg,#2c1b42,#171126)}
+ #activateCard .activation-copy{min-width:0;overflow-wrap:anywhere}
+ #activateCard #activateNow{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -2119,7 +2122,7 @@ body.theater-open #imperialIntroduction{display:none!important}
   </div>
  </div>
  <div id="activateCard" class="activation-card">
-  <div class="activation-copy">
+  <div class="activation-copy" role="status" aria-live="polite">
    <strong id="activateTitle">Preparar este dispositivo</strong>
    <small id="activateHint">Por seguridad del navegador, cada móvil debe activar una vez su vídeo y sonido.</small>
   </div>
@@ -2709,14 +2712,23 @@ function refreshImperialHealth(report,fresh){
  setTextIfChanged(el('imperialConnection'),'Conexión: '+(fresh?'confirmada':'sin confirmar'));
  setTextIfChanged(el('imperialAdaptive'),'Adaptación: '+(!fresh?'sin medir':report.state==='adaptive'?'ajustando calidad':'sin alerta de presión'));
 }
+function canRetryLocalSource(s){
+ return !!(s.authorized&&s.active&&s.player&&s.error&&!s.ended&&s.fresh&&Number.isSafeInteger(s.id)&&s.id===s.source?.id&&Number.isSafeInteger(s.epoch)&&s.epoch===s.sourceEpoch&&['mp4','webm','hls','dash','youtube'].includes(s.format));
+}
+function retryLocalPlayback(){
+ if(!roomAuthorized||!pageActive||currentScreen!=='player'||localEnded||lastState?.ended)return;
+ const now=performance.now();if(now-compassActionAt<3000)return;compassActionAt=now;
+ if(canRetryLocalSource({authorized:roomAuthorized,active:pageActive,player:true,error:!!mediaError,ended:localEnded||!!lastState?.ended,fresh:compassFresh(compassConfirmedAt,now),id:activeSourceId,epoch:activeSourceEpoch,source:lastState?.source,sourceEpoch:lastState?.sourceEpoch,format})){
+  // Explicit retry rebuilds only this receiver, never the room's playhead.
+  switchSource(lastState.source,true);activationPanel();
+ }
+ openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
+}
 if(el('compassRepair'))el('compassRepair').onclick=()=>{
  if(!roomAuthorized||!pageActive)return;
+ if(mediaError&&currentScreen==='player'){retryLocalPlayback();return;}
  if(localBlocked){activateHere();return;}
  const now=performance.now();if(now-compassActionAt<3000)return;compassActionAt=now;
- if(mediaError&&currentScreen==='player'&&compassFresh(compassConfirmedAt,now)&&!lastState?.ended&&lastState?.source?.id===activeSourceId&&lastState.sourceEpoch===activeSourceEpoch&&['mp4','webm','hls','dash','youtube'].includes(format)){
-  // Explicit retry rebuilds only this receiver.
-  switchSource(lastState.source,true);
- }
  openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
 };
 if(el('compassCompanion'))el('compassCompanion').onclick=async()=>{
@@ -3898,28 +3910,26 @@ function localState(){
  if(joined&&!pausedNow())return 'playing';
  return localVerified?'ready':'loading';
 }
+function activationPresentation(s){
+ if(s.companion||s.ended)return {hidden:true};
+ if(s.error){
+  if(!['mp4','webm','hls','dash','youtube'].includes(s.format))
+   return {hidden:false,disabled:true,state:'error',title:'Este dispositivo no admite el vídeo',hint:'Prueba en la aplicación Android o pide al anfitrión otro formato.',label:'Vídeo no compatible'};
+  return {hidden:false,disabled:!s.authorized,state:'error',title:'No se pudo reproducir el vídeo',hint:'Reintenta aquí sin interrumpir la sala. Si persiste, pide ayuda al anfitrión.',label:'↻ Reintentar vídeo'};
+ }
+ if(!s.ready)return {hidden:false,disabled:true,state:'loading',title:'Preparando vídeo…',hint:'El contenido aparecerá cuando esté listo.',label:'Esperando vídeo…'};
+ if(s.blocked)return {hidden:false,disabled:!s.authorized,state:'activate',title:'Toca para ver el vídeo',hint:'Tu navegador necesita permiso para iniciar imagen y sonido.',label:'▶ Activar aquí'};
+ if(s.verified)return {hidden:true};
+ return {hidden:false,disabled:!s.authorized,state:'activate',title:'Todo listo para ver juntos',hint:'Activa imagen y sonido una vez en cada teléfono.',label:'▶ Empezar a ver'};
+}
 function activationPanel(){
  const card=el('activateCard'),cta=el('activateNow'),title=el('activateTitle'),hint=el('activateHint');
- if(mediaError){card.hidden=true;return}
- if(!mediaReady){
-  card.hidden=false;cta.disabled=true;
-  title.textContent='Cargando el reproductor…';
-  hint.textContent='Preparando la fuente en este dispositivo.';
-  return;
- }
- cta.disabled=false;
- if(localBlocked){
-  card.hidden=false;
-  title.textContent='Este móvil tiene la reproducción bloqueada';
-  hint.textContent='Chrome/YouTube requiere que toques Reproducir aquí. No significa que el otro móvil esté detenido.';
-  cta.textContent='▶ Activar aquí';
-  return;
- }
- if(localVerified){card.hidden=true;return}
- card.hidden=false;
- title.textContent='Activa este móvil una vez';
- hint.textContent='Para reproducir con sonido, cada teléfono necesita una pulsación propia. Después los controles se sincronizan.';
- cta.textContent='▶ Preparar vídeo y sonido';
+ const view=activationPresentation({companion:currentScreen==='companion',ended:localEnded||!!lastState?.ended,error:!!mediaError,format,ready:mediaReady,blocked:localBlocked,verified:localVerified,authorized:roomAuthorized});
+ if(card.hidden!==view.hidden)card.hidden=view.hidden;
+ if(view.hidden)return;
+ if(cta.disabled!==view.disabled)cta.disabled=view.disabled;
+ if(card.getAttribute('data-state')!==view.state)card.setAttribute('data-state',view.state);
+ setTextIfChanged(title,view.title);setTextIfChanged(hint,view.hint);setTextIfChanged(cta,view.label);
 }
 function sendPresence(force=false){
  if(!roomAuthorized||!pageActive)return Promise.resolve(false);
@@ -4017,7 +4027,7 @@ function show(text,warn=false){
 }
 function setMediaError(text){
  mediaError=text;
- show(text,true);
+ show(text,true);activationPanel();
 }
 function timeNow(){
  try{return isYouTube?(yt&&mediaReady?yt.getCurrentTime()||0:0):(video.currentTime||0)}
@@ -4613,6 +4623,7 @@ async function command(action,t,revision=null){
 }
 function activateHere(){
  if(!roomAuthorized||!pageActive||currentScreen==='companion')return;
+ if(mediaError){retryLocalPlayback();return;}
  if(lastState&&lastState.ended){
   show('El vídeo ha terminado. Pulsa Reproducir de nuevo para iniciar otra vez.');
   return;
@@ -4642,8 +4653,9 @@ function activateHere(){
 el('join').onclick=activateHere;
 el('activateNow').onclick=activateHere;
 el('play').onclick=()=>{
+ if(mediaError){retryLocalPlayback();return;}
  if(!roomControlsAllowed()&&!lastState?.playing){
-  show('La sala está en pausa. El anfitrión debe pulsar Reproducir desde Salas → Abrir mando para reproducir, o activar los controles de invitados.',true);
+  show('La sala está en pausa. El anfitrión puede iniciar el vídeo o darte permiso para controlarlo.',true);
   return;
  }
  if(!mediaReady){activationPanel();show('Vídeo todavía no disponible.',true);return}

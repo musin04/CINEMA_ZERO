@@ -1,0 +1,119 @@
+// Real Chromium DOM, broker HTTP and native WebRTC using synthetic local media.
+// Does not certify Android capture, TURN, or independent physical networks.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import {spawn} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+const chrome=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+ '/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].filter(Boolean).find(p=>fs.existsSync(p));
+assert(chrome,'Chromium required for remote browser integration');
+process.env.PORT='0';
+process.env.PUBLIC_ORIGIN='https://cinema.test.example';
+process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);
+process.env.STUN_URL='stun:127.0.0.1:9';
+delete process.env.TURN_AUTH_SECRET;delete process.env.TURN_URLS;
+const {server}=await import('../server.mjs');
+if(!server.listening)await new Promise(r=>server.once('listening',r));
+const base='http://127.0.0.1:'+server.address().port;
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-browser-'));
+let browser,ws,proxy,room,ownerToken;
+const pending=new Map();let sequence=0;
+async function until(fn,label,timeout=12000){
+ const deadline=Date.now()+timeout;
+ while(Date.now()<deadline){const result=await fn();if(result)return result;await delay(100);}
+ throw Error('Timed out: '+label);
+}
+async function request(method,route,token,body){
+ const res=await fetch(base+route,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(6000)});
+ const data=await res.json();assert(res.ok,'HTTP '+res.status+' '+route+': '+JSON.stringify(data));return data;
+}
+function cdp(method,params={}){
+ return new Promise((resolve,reject)=>{
+  const id=++sequence,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method));},12000);
+  pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));
+ });
+}
+async function ev(expression){
+ const reply=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});
+ if(reply.exceptionDetails)throw Error(reply.exceptionDetails.exception?.description||reply.exceptionDetails.text);
+ return reply.result.value;
+}
+try{
+ const created=await request('POST','/api/rooms',process.env.CZ_ENROLLMENT_KEY,{});room=created.room;ownerToken=created.ownerToken;
+ const prefix='/api/rooms/'+room;
+ // Test-only loopback proxy translates the browser's local HTTP origin to
+ // the configured HTTPS test origin. The production broker is unmodified;
+ // cross-origin rejection is covered independently by integration tests.
+ proxy=http.createServer((req,res)=>{
+  const headers={...req.headers};if(headers.origin)headers.origin=process.env.PUBLIC_ORIGIN;
+  const upstream=http.request(base+req.url,{method:req.method,headers},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
+  upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});req.pipe(upstream);
+ });
+ await new Promise(r=>proxy.listen(0,'127.0.0.1',r));
+ browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+temp,'--window-size=1280,800','about:blank'],{stdio:'ignore'});
+ const port=await until(()=>{if(browser.exitCode!==null)throw Error('Chromium exited');try{return fs.readFileSync(path.join(temp,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}},'Chromium DevTools');
+ const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
+ ws.addEventListener('message',e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(m.error.message));else p.resolve(m.result);});
+ await cdp('Page.enable');
+ // No external ICE servers: both native peers run on this one test browser.
+ await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'window.__NativeRTC=window.RTCPeerConnection;window.RTCPeerConnection=class extends window.__NativeRTC{constructor(c={}){super({...c,iceServers:[]});window.__guestPeer=this;}};'});
+ await cdp('Page.navigate',{url:'http://127.0.0.1:'+proxy.address().port+'/watch/'+room+'#pin='+created.pin});
+ await until(()=>ev('document.readyState==="complete" && !!document.getElementById("join") && document.getElementById("pin").value.length===6'),'viewer ready');
+ await ev('document.getElementById("join").click()');
+ const offer=await until(async()=>{const d=await request('GET',prefix+'/host/events?since=0',ownerToken);return d.events.find(e=>e.type==='offer')},'real browser SDP offer');
+ const answer=await ev('('+async function(sdp){
+   const host=window.__hostPeer=new window.__NativeRTC({iceServers:[]});
+   window.__hostIce=[];
+   host.onicecandidate=e=>{if(e.candidate)window.__hostIce.push(e.candidate.toJSON());};
+   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+   const ctx=canvas.getContext('2d');let n=0;
+   window.__paint=setInterval(()=>{ctx.fillStyle=n++%2?'#7755cc':'#272345';ctx.fillRect(0,0,320,180);},66);
+   ctx.fillRect(0,0,320,180);
+   const stream=window.__hostStream=canvas.captureStream(15);
+   await host.setRemoteDescription({type:'offer',sdp});
+   host.addTrack(stream.getVideoTracks()[0],stream);
+   await host.setLocalDescription(await host.createAnswer());
+   return host.localDescription.sdp;
+ }.toString()+')('+JSON.stringify(offer.sdp)+')');
+ await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,answer});
+ let cursor=offer.seq;
+ await until(async()=>{
+  const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);
+  for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id)await ev('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}
+  const ice=await ev('window.__hostIce.splice(0,32)');
+  if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
+  return ev('window.__guestPeer.connectionState==="connected" && document.getElementById("video").videoWidth>0');
+ },'native WebRTC video',20000);
+ await ev('document.getElementById("video").muted=true;window.__originalStream=document.getElementById("video").srcObject;window.__originalPeer=window.__guestPeer;document.getElementById("remoteFullChat").click()');
+ assert(await ev('!document.getElementById("remoteChat").hidden && document.getElementById("remoteFullChat").getAttribute("aria-expanded")==="true"'));
+ await ev('document.getElementById("remoteChatText").value="Browser integration";document.getElementById("remoteChatForm").requestSubmit()');
+ await until(async()=>{const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);return d.chat.some(m=>m.text==='Browser integration')},'browser chat delivered to owner');
+ const hostile='<img src=x onerror=alert(1)>';
+ await request('POST',prefix+'/host/chat',ownerToken,{text:hostile});
+ await until(()=>ev('document.getElementById("remoteChatFeed").textContent.includes('+JSON.stringify(hostile)+')'),'owner chat rendered');
+ assert(await ev('!document.getElementById("remoteChatFeed").querySelector("img")'));
+ await ev('document.getElementById("remoteChatClose").click()');
+ assert(await ev('document.getElementById("remoteChat").hidden && document.getElementById("video").srcObject===window.__originalStream && window.__guestPeer===window.__originalPeer'));
+ await cdp('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false});
+ await ev('document.getElementById("fullscreen").click()');
+ await until(()=>ev('!!document.fullscreenElement || document.getElementById("stage").classList.contains("theater")'),'fullscreen');
+ await ev('document.getElementById("remoteFullChat").click()');
+ assert(await ev('!document.getElementById("remoteChat").hidden && document.getElementById("video").srcObject===window.__originalStream && window.__guestPeer===window.__originalPeer'));
+ await ev('document.getElementById("exitScreen").click()');
+ await ev('document.getElementById("disconnect").click()');
+ await until(async()=>!(await request('GET',prefix+'/host/events?since='+cursor,ownerToken)).peers.includes(offer.id),'guest revocation');
+ console.log('PASS real Chromium viewer + HTTP broker + native local WebRTC synthetic stream + chat + fullscreen + revocation');
+}finally{
+ if(ws?.readyState===WebSocket.OPEN){try{await ev('clearInterval(window.__paint);window.__hostPeer?.close();window.__hostStream?.getTracks().forEach(t=>t.stop())')}catch{}ws.close();}
+ for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Browser closed'));}
+ if(browser&&browser.exitCode===null){browser.kill('SIGTERM');await Promise.race([new Promise(r=>browser.once('exit',r)),delay(2000)]);if(browser.exitCode===null)browser.kill('SIGKILL');}
+ if(room&&ownerToken){try{await request('DELETE','/api/rooms/'+room+'/host',ownerToken)}catch{}}
+ if(proxy){proxy.closeAllConnections();await new Promise(r=>proxy.close(r));}
+ server.closeAllConnections();await new Promise(r=>server.close(r));
+ fs.rmSync(temp,{recursive:true,force:true});
+}

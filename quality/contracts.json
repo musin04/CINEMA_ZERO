@@ -101,7 +101,8 @@
         "tests/internal-audio.test.cjs",
         "remote/test/viewer.test.mjs",
         "tests/imperial-reference.test.cjs",
-        "remote/test/chat.test.mjs"
+        "remote/test/chat.test.mjs",
+        "remote/test/browser-e2e.test.mjs"
       ]
     }
   ],

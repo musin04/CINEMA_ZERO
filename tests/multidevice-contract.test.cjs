@@ -44,6 +44,7 @@ check(/function moveRemoteFocus\(/.test(html),'web remote can move focus');
 check(/body\.tv-mode.*focus-visible/.test(html),'TV focus clearly highlighted');
 check(/min-width:731px/.test(html),'tablet responsive breakpoint');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const conversion=read('app/src/main/java/es/cinemazero/CinemaVideoConversion.java');
 const gradle=read('app/build.gradle');
 check(/roomAdvertiser\.close\(\);roomAdvertiser=null;/.test(host),
  'TV discovery explicit teardown closes advertiser');
@@ -60,13 +61,13 @@ check(/onPermissionRequest\(/.test(tv)&&/req\.deny\(\)/.test(tv),
  'TV web receiver does not request camera or microphone');
 check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tv),
  'TV web playback cannot silently autoplay privileged sources');
-check(/media3-transformer/.test(gradle)&&/new Transformer\.Builder\(this\)/.test(main),
+check(/media3-transformer/.test(gradle)&&/new Transformer\.Builder\(activity\)/.test(conversion)&&/videoConversion\.start\(startAfter\)/.test(main),
  'Media3 automatic remux/transcode engine linked');
-check(/MimeTypes\.VIDEO_H264/.test(main)&&/MimeTypes\.AUDIO_AAC/.test(main),
+check(/MimeTypes\.VIDEO_H264/.test(conversion)&&/MimeTypes\.AUDIO_AAC/.test(conversion),
  'Export requests interoperable H.264 and AAC');
-check(/compatibleMp4\(output\)/.test(main)&&/getUsableSpace\(\)/.test(main),
+check(/compatibleMp4\(output\)/.test(conversion)&&/getUsableSpace\(\)/.test(conversion),
  'Export verifies codecs and spare storage before sharing');
-check(/cancelVideoConversion\(\)/.test(main)&&/mediaTransformer\.cancel\(\)/.test(main),
+check(/cancelVideoConversion\(\)/.test(main)&&/retired\.cancel\(\)/.test(conversion)&&/videoConversion\.close\(\)/.test(main)&&/attempt!=epoch/.test(conversion),
  'Export supports explicit cancellation and original preservation');
 const rtc=read('app/src/main/java/es/cinemazero/LiveRtcHost.java');
 const audioCapture=read('app/src/main/java/es/cinemazero/InternalAudioCapture.java');

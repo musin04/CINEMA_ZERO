@@ -19,16 +19,7 @@ import java.io.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import es.cinemazero.core.FormatSupport;
-import androidx.media3.common.MediaItem;
-import androidx.media3.common.MimeTypes;
-import androidx.media3.transformer.Composition;
-import androidx.media3.transformer.ExportException;
-import androidx.media3.transformer.ExportResult;
-import androidx.media3.transformer.ProgressHolder;
-import androidx.media3.transformer.Transformer;
 
-// Media3's pinned playback/transformer APIs explicitly require consumer opt-in.
-@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class MainActivity extends Activity {
     // AURA 3.1 — reference-matched ultraviolet cinema design.
     // UI assets are local, accessible and lightweight; player/room logic is untouched.
@@ -139,31 +130,28 @@ public final class MainActivity extends Activity {
 
     private ImageView qrView;
     private volatile boolean importing;
-    private boolean converting,shareOriginalOnce;
+    private boolean shareOriginalOnce;
     private boolean projectionRequestPending;
     private String failedConversionSource;
-    private File conversionOutput;
-    private Transformer mediaTransformer;
-    private final Runnable conversionProgress=new Runnable(){
-        @Override public void run(){
-            if(!converting||mediaTransformer==null)return;
-            if(conversionOutput!=null&&
-               (conversionOutput.length()>1_500_000_000L||
-                getCacheDir().getUsableSpace()<64_000_000L)){
-                cancelVideoConversion();
-                chosenText.setText("Conversión detenida: límite de 1,5 GB o reserva mínima de 64 MB alcanzados. Original conservado.");
-                return;
-            }
-            ProgressHolder progress=new ProgressHolder();
-            try{
-                int state=mediaTransformer.getProgress(progress);
-                if(state==Transformer.PROGRESS_STATE_AVAILABLE)
-                    chosenText.setText("Adaptando vídeo para invitados: "+progress.progress+"% · cancelar disponible");
-                else chosenText.setText("Adaptando vídeo para invitados · el tiempo depende del códec");
-            }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
-            ui.postDelayed(this,650);
+    private final CinemaVideoConversion videoConversion=new CinemaVideoConversion(this,ui,new CinemaVideoConversion.Host(){
+        public boolean importing(){return importing;}
+        public String sourcePath(){return localPath;}
+        public void setBusy(boolean busy){
+            if(browseButton!=null)browseButton.setEnabled(!busy);
+            if(convertButton!=null)convertButton.setEnabled(!busy);
+            setImportCancelVisible(busy);
         }
-    };
+        public void status(String message){if(chosenText!=null)chosenText.setText(message);}
+        public void alreadyBusy(){CinemaNotice.makeText(MainActivity.this,"Ya hay una importación o conversión en curso",Toast.LENGTH_SHORT).show();}
+        public void completed(File output,boolean startAfter){
+            localPath=output.getAbsolutePath();
+            localMp4NeedsAdaptation=false;failedConversionSource=null;
+            status("✓ MP4 H.264/AAC preparado · "+output.length()/1_000_000L+" MB · original conservado");
+            updateSourceMode();
+            if(startAfter&&!isFinishing()&&!isDestroyed())startRoom();
+        }
+        public void failed(String reason,boolean startAfter){conversionFailed(reason,startAfter);}
+    });
     private String localPath;
     private String localTitle;
     private String currentRoomUrl,ownerRoomUrl;
@@ -322,6 +310,8 @@ public final class MainActivity extends Activity {
         }else chosenText.setText(incoming.message);
     }
     private final CinemaUiFactory design=new CinemaUiFactory(this);
+    private final CinemaNavigationMenu navigationMenuController=new CinemaNavigationMenu(this,design,
+        ()->currentTab,()->currentRoomUrl,this::showTab,this::showSession,this::showOptionsCategory);
     private int dp(float number){return design.dp(number);}
     private TextView text(String content,int size,int color){return design.text(content,size,color);}
     private Button button(String title){return design.button(title);}
@@ -465,7 +455,7 @@ public final class MainActivity extends Activity {
      * The permission token is NEVER cached or reused.
      */
     private void startGuidedScreenShare(){
-        if(importing||converting){
+        if(importing||videoConversion.isConverting()){
             CinemaNotice.makeText(this,"Se está preparando un vídeo. Termina o cancela la importación primero.",
                 Toast.LENGTH_LONG).show();
             return;
@@ -543,7 +533,7 @@ public final class MainActivity extends Activity {
     /** The picker makes only one source visible and marks the selected mode. */
     /** Main path: select a source, validate it and open the room automatically. */
     private void startOneTap(){
-        if(importing||converting){
+        if(importing||videoConversion.isConverting()){
             CinemaNotice.makeText(this,"Termina la preparación actual antes de empezar otra.",Toast.LENGTH_SHORT).show();
             return;
         }
@@ -615,7 +605,7 @@ public final class MainActivity extends Activity {
 
     /** Visible quick-source cards use the same real import/URL/demo workflows. */
     private void quickSource(int mode){
-        if(importing||converting){
+        if(importing||videoConversion.isConverting()){
             CinemaNotice.makeText(this,"La preparación del vídeo aún está en marcha",Toast.LENGTH_SHORT).show();
             return;
         }
@@ -697,100 +687,7 @@ public final class MainActivity extends Activity {
         // reentry without replaying its launch UI or stopping a foreground LIVE.
         if(!moveTaskToBack(false))finish();
     }
-    private PopupWindow navigationMenu;
-    private void openNavigationMenu(View anchor){
-        if(isFinishing()||isDestroyed()||!anchor.isAttachedToWindow())return;
-        if(navigationMenu!=null&&navigationMenu.isShowing()){navigationMenu.dismiss();return;}
-        LinearLayout menu=new LinearLayout(this);
-        menu.setOrientation(LinearLayout.VERTICAL);
-        menu.setPadding(dp(8),dp(7),dp(8),dp(9));
-        menu.setBackground(gradient(new int[]{0xff211638,0xff14102E,0xff0C0918},18,0xff7650A1));
-        ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
-        scroll.addView(menu,new ScrollView.LayoutParams(-1,-2));
-        int width=Math.min(dp(320),getResources().getDisplayMetrics().widthPixels-dp(24));
-        PopupWindow popup=new PopupWindow(scroll,width,-2,true);
-        popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        popup.setOutsideTouchable(true);popup.setElevation(dp(14));
-        popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
-        popup.setAnimationStyle(R.style.CinemaObsidianDialogAnimation);
-        navigationMenu=popup;
-        anchor.setSelected(true);
-        anchor.setBackground(gradient(new int[]{0xff57347A,0xff2C1A43},28,0));
-        popup.setOnDismissListener(()->{if(navigationMenu==popup)navigationMenu=null;
-            anchor.setSelected(false);anchor.setBackground(null);});
-        addNavigationMenuRow(menu,popup,R.drawable.cz_pro_mark,"Cinema Pro",()->showTab(0));
-        LinearLayout productRow=(LinearLayout)menu.getChildAt(menu.getChildCount()-1);
-        TextView proBadge=text("PRO",10,CZ_TEXT);proBadge.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        proBadge.setGravity(Gravity.CENTER);proBadge.setPadding(dp(8),dp(4),dp(8),dp(4));
-        proBadge.setBackground(gradient(new int[]{0xffC17DFF,0xff8D3BDF},14,0));
-        proBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);productRow.addView(proBadge);
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_home,"Inicio",()->showTab(0));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_room,"Mis salas",()->showTab(1));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_folder,"Explorar contenido",()->showSession(0));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_activity,"Actividad",()->showTab(2));
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_privacy,"Configuración",()->{showTab(3);showOptionsCategory(-1);});
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_diagnostics,"Ayuda y soporte",()->new CinemaDialog.Builder(this)
-            .setTitle("Ayuda y soporte")
-            .setMessage("Para ver juntos: elige un vídeo, crea la sala y comparte el enlace o QR. Los invitados de una sala local deben estar en la misma Wi-Fi. LIVE Share requiere permiso de captura de Android. Puedes consultar los diagnósticos desde Perfil.")
-            .setNegativeButton("Cerrar",null).setPositiveButton("Diagnóstico",(dialog,which)->{showTab(3);showOptionsCategory(2);}).show());
-        View divider=new View(this);divider.setBackgroundColor(0xff564064);
-        LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));
-        line.setMargins(dp(9),dp(6),dp(9),dp(6));menu.addView(divider,line);
-        LinearLayout shortcuts=new LinearLayout(this);
-        shortcuts.setOrientation(LinearLayout.VERTICAL);shortcuts.setVisibility(View.GONE);
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_activity,"Accesos rápidos",()->{
-            boolean expanded=shortcuts.getVisibility()!=View.VISIBLE;
-            shortcuts.setVisibility(expanded?View.VISIBLE:View.GONE);
-            sizeNavigationPopup(anchor,menu,popup,width);
-            popup.update(width,popup.getHeight());
-        },false);
-        menu.addView(shortcuts,new LinearLayout.LayoutParams(-1,-2));
-        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_room,"Mis salas",()->showTab(1));
-        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_folder,"Elegir contenido",()->showSession(0));
-        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_live,"Crear o detener sala",()->showSession(1));
-        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_invite,"Invitar personas",()->showSession(2));
-        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_activity,"Actividad",()->showTab(2));
-        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_tv,"Abrir receptor Android TV",()->{
-            Intent guest=new Intent(this,TvRoomActivity.class);
-            if(currentRoomUrl!=null)guest.setData(Uri.parse(currentRoomUrl));
-            startActivity(guest);
-        });
-        addNavigationMenuRow(shortcuts,popup,R.drawable.cz_art_wifi,"Wi-Fi / punto de acceso",()->{
-            try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}
-            catch(Exception e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}
-        });
-        sizeNavigationPopup(anchor,menu,popup,width);
-        popup.showAsDropDown(anchor,dp(-5),dp(3),Gravity.END);
-    }
-    private void sizeNavigationPopup(View anchor,LinearLayout menu,PopupWindow popup,int width){
-        android.graphics.Rect visible=new android.graphics.Rect();
-        anchor.getWindowVisibleDisplayFrame(visible);
-        int maxHeight=Math.max(dp(96),Math.min(dp(450),visible.height()-dp(112)));
-        menu.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
-        popup.setHeight(Math.min(menu.getMeasuredHeight(),maxHeight));
-    }
-    private void addNavigationMenuRow(LinearLayout parent,PopupWindow popup,int icon,String title,Runnable action){
-        addNavigationMenuRow(parent,popup,icon,title,action,true);
-    }
-    private void addNavigationMenuRow(LinearLayout parent,PopupWindow popup,int icon,String title,Runnable action,boolean dismiss){
-
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(12),dp(7),dp(10),dp(7));row.setMinimumHeight(dp(48));
-        boolean active=(currentTab==0&&title.equals("Inicio"))||(currentTab==1&&title.equals("Mis salas"))||(currentTab==2&&title.equals("Actividad"))||(currentTab==3&&title.equals("Configuración"));
-        row.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x55B174FF),active?gradient(new int[]{0xff7434C0,0xff4A208F},10,0xffA86AEF):rounded(Color.TRANSPARENT,0,10),rounded(Color.WHITE,0,10)));
-        row.setSelected(active);
-        ImageView image=new ImageView(this);image.setImageResource(icon);
-        if(icon!=R.drawable.cz_pro_mark)image.setImageTintList(android.content.res.ColorStateList.valueOf(0xffE4D4F9));
-        row.addView(image,new LinearLayout.LayoutParams(dp(22),dp(22)));
-        TextView label=text(title,14,CZ_TEXT);label.setPadding(dp(12),0,0,0);
-        row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-        row.setContentDescription(title);row.setFocusable(true);row.setClickable(true);
-        row.setOnClickListener(v->{if(dismiss)popup.dismiss();action.run();});
-        parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
-    }
+    private void openNavigationMenu(View anchor){navigationMenuController.openNavigationMenu(anchor);}
     private android.graphics.drawable.GradientDrawable gradient(int[] colors,int radius,int border){return design.gradient(colors,radius,border);}
     private void updateSourceMode() {
         if (sourceMode == null || urlInput == null) return;
@@ -1041,7 +938,7 @@ public final class MainActivity extends Activity {
         addButton(content,cancelImportButton,false);
         setImportCancelVisible(false);
         cancelImportButton.setOnClickListener(v->{
-            if(converting){
+            if(videoConversion.isConverting()){
                 cancelVideoConversion();
             }else{
                 cancelImport=true;
@@ -2298,27 +2195,9 @@ public final class MainActivity extends Activity {
         }
     }
     private static boolean compatibleMp4(File file)throws IOException{return CinemaMediaInspector.compatibleMp4(file);}
-    private void cancelVideoConversion(){
-        if(!converting)return;
-        converting=false;
-        ui.removeCallbacks(conversionProgress);
-        if(mediaTransformer!=null){mediaTransformer.cancel();mediaTransformer=null;}
-        if(conversionOutput!=null){conversionOutput.delete();conversionOutput=null;}
-        if(browseButton!=null)browseButton.setEnabled(true);
-        if(convertButton!=null)convertButton.setEnabled(true);
-        if(cancelImportButton!=null)setImportCancelVisible(false);
-        chosenText.setText("Conversión cancelada: se conserva el vídeo original.");
-    }
-
+    private void cancelVideoConversion(){videoConversion.cancel();}
+    private void convertLocalVideo(boolean startAfter){videoConversion.start(startAfter);}
     private void conversionFailed(String reason,boolean startAfter){
-        if(!converting)return;
-        converting=false;
-        ui.removeCallbacks(conversionProgress);
-        mediaTransformer=null;
-        if(conversionOutput!=null){conversionOutput.delete();conversionOutput=null;}
-        if(browseButton!=null)browseButton.setEnabled(true);
-        if(convertButton!=null)convertButton.setEnabled(true);
-        if(cancelImportButton!=null)setImportCancelVisible(false);
         failedConversionSource=localPath;
         chosenText.setText("No se pudo crear MP4 compatible: "+reason+" · el original sigue disponible.");
         if(startAfter&&!isFinishing()){
@@ -2331,69 +2210,6 @@ public final class MainActivity extends Activity {
                 }).show();
         }
     }
-
-    private void convertLocalVideo(boolean startAfter){
-        if(importing||converting){
-            CinemaNotice.makeText(this,"Ya hay una importación o conversión en curso",Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if(localPath==null||!new File(localPath).isFile()){
-            chosenText.setText("Importa primero un vídeo local para adaptarlo.");return;
-        }
-        final File input=new File(localPath);
-        if(!FormatSupport.canImportLocal(FormatSupport.detect(input.getName()))){
-            chosenText.setText("Este formato no admite la conversión local de archivos.");return;
-        }
-        try{
-            if(!input.getCanonicalFile().getParentFile().equals(getCacheDir().getCanonicalFile()))
-                throw new IOException("El archivo debe estar importado en la aplicación.");
-            long required=Math.max(128_000_000L,input.length()+64_000_000L);
-            if(getCacheDir().getUsableSpace()<required)
-                throw new IOException("Espacio insuficiente para crear una copia MP4.");
-            final File output=new File(getCacheDir(),
-                "cinema-video-compatible-"+SystemClock.elapsedRealtime()+".mp4");
-            conversionOutput=output;converting=true;
-            browseButton.setEnabled(false);
-            convertButton.setEnabled(false);
-            setImportCancelVisible(true);
-            chosenText.setText("Preparando MP4 H.264/AAC · no cierres la aplicación durante el proceso");
-            mediaTransformer=new Transformer.Builder(this)
-                .setVideoMimeType(MimeTypes.VIDEO_H264)
-                .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                .addListener(new Transformer.Listener(){
-                    @Override public void onCompleted(Composition composition,ExportResult result){
-                        if(!converting)return;
-                        try{
-                            if(!output.isFile()||output.length()==0||output.length()>1_500_000_000L)
-                                throw new IOException("Tamaño de MP4 incompatible o fuera de límite");
-                            if(!compatibleMp4(output))
-                                throw new IOException("El resultado no tiene pistas H.264/AAC compatibles");
-                            converting=false;
-                            mediaTransformer=null;conversionOutput=null;
-                            ui.removeCallbacks(conversionProgress);
-                            localPath=output.getAbsolutePath();
-                            localMp4NeedsAdaptation=false;
-                            failedConversionSource=null;
-                            browseButton.setEnabled(true);
-                            convertButton.setEnabled(true);
-                            setImportCancelVisible(false);
-                            chosenText.setText("✓ MP4 H.264/AAC preparado · "+output.length()/1_000_000L+" MB · original conservado");
-                            updateSourceMode();
-                            if(startAfter&&!isFinishing())startRoom();
-                        }catch(IOException bad){conversionFailed(bad.getMessage(),startAfter);}
-                    }
-                    @Override public void onError(Composition composition,ExportResult result,ExportException error){
-                        conversionFailed(error.getMessage()==null?"Códec no compatible":error.getMessage(),startAfter);
-                    }
-                }).build();
-            mediaTransformer.start(MediaItem.fromUri(Uri.fromFile(input)),output.getAbsolutePath());
-            ui.post(conversionProgress);
-        }catch(Exception error){
-            if(converting)conversionFailed(error.getMessage(),startAfter);
-            else chosenText.setText("Conversión no iniciada: "+error.getMessage());
-        }
-    }
-
     private void startRoom() {
         if(NetAddresses.localAddress()==null){
             statusText.setText("No hay Wi-Fi o punto de acceso con dirección local.");
@@ -2405,7 +2221,7 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Más tarde",null).show();
             return;
         }
-        if(importing||converting) { CinemaNotice.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
+        if(importing||videoConversion.isConverting()) { CinemaNotice.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
         if(sourcePickerMode==0&&localPath!=null&&!shareOriginalOnce){
             FormatSupport.Kind kind=FormatSupport.detect(localPath);
             if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS||
@@ -2715,13 +2531,12 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
-        if(navigationMenu!=null)navigationMenu.dismiss();
+        navigationMenuController.close();
         if(Build.VERSION.SDK_INT>=33&&platformBackCallback!=null){
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(platformBackCallback);
             platformBackCallback=null;
         }
-        cancelVideoConversion();
-        ui.removeCallbacks(conversionProgress);
+        videoConversion.close();
         screenResumed=false;
         ui.removeCallbacks(ticker);
         if(qrController!=null)qrController.close();

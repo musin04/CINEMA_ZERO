@@ -177,7 +177,7 @@ try{
   check((await call('DELETE',rp+'/host',recover.data.ownerToken)).status===200,
     'independent test room was not released');
   // Hold all HTTP bodies until each request has crossed the initial limiter.
-  // Count expensive verification calls, not merely the eventual HTTP status.
+  // Count actual PIN verification calls, not merely the eventual HTTP status.
   const concurrent=await call('POST','/api/rooms',admin,{});
   check(concurrent.status===201,'concurrent test room created');
   const cp='/api/rooms/'+concurrent.data.room;
@@ -189,8 +189,16 @@ try{
   });
   const observe=req=>{if(req.url===cp+'/join'&&++arrived===12)release();};
   server.on('request',observe);
-  const originalScrypt=crypto.scryptSync;let verifications=0;
-  crypto.scryptSync=function(...args){verifications++;return originalScrypt.apply(this,args);};
+  const originalHmac=crypto.createHmac,originalScrypt=crypto.scryptSync;let verifications=0;
+  crypto.scryptSync=()=>{throw Error('Blocking PIN KDF invoked');};
+  crypto.createHmac=function(...args){
+    const hmac=originalHmac.apply(this,args),update=hmac.update;
+    hmac.update=function(value,...rest){
+      if(typeof value==='string'&&value.startsWith('cinema-pin-v1:'))verifications++;
+      return update.call(this,value,...rest);
+    };
+    return hmac;
+  };
   try{
     const responses=Array.from({length:12},()=>new Promise((resolve,reject)=>{
       const req=http.request(base+cp+'/join',{method:'POST',agent:false,headers:{
@@ -207,7 +215,7 @@ try{
     check(statuses.filter(s=>s===429).length===6,'remaining concurrent attempts throttled');
     check(verifications===6,'concurrent attempts cannot bypass the cryptographic work budget');
   }finally{
-    clearTimeout(timeout);server.off('request',observe);crypto.scryptSync=originalScrypt;
+    clearTimeout(timeout);server.off('request',observe);crypto.scryptSync=originalScrypt;crypto.createHmac=originalHmac;
     for(const req of held)req.destroy();
   }
   check((await call('DELETE',cp+'/host',concurrent.data.ownerToken)).status===200,'concurrent test room released');

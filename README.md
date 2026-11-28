@@ -4,6 +4,8 @@ Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, 
 
 **Instalación de prueba:** [Codemagic](https://codemagic.io/apps) → CINEMA_ZERO → `feat/cinema-pro-reference-fidelity-3211` → CINEMA PRO - Android ARM64. Descarga la APK y consulta BUILD-INFO.txt y SHA256SUMS.txt. No desinstales una versión previa por un conflicto de firma sin respaldar datos.
 
+**Ecosistema Cinema Pro (candidata):** Cinema Moments comparte instantes, Cinema Compass explica el estado local y recupera la sincronización de forma limitada, y la invitación Companion conecta una segunda pantalla sin duplicar la reproducción. [Arquitectura y límites](docs/CINEMA_ECOSYSTEM.md).
+
 [Guía de aceptación y publicación](docs/PRODUCTION_READINESS.md) · [Código en revisión](https://github.com/musin04/CINEMA_ZERO/pull/50)
 
 ---

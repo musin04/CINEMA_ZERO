@@ -49,3 +49,7 @@ Estado de pruebas físicas: **pendiente**. Registrar resultados reales antes de 
 ### Evidencia exigida (no ejecutada por esta modificación)
 
 Registrar en cada prueba el SHA candidato, APK y firma, modelo/API, red, duración, resultado y evidencia redactada. Medir sesiones de 2 h con 1/2/4 espectadores y red interrumpida; comparar batería, CPU, memoria y frames perdidos con la versión anterior en el mismo dispositivo. Verificar anchos 280/320/360/412/768/1440, texto ampliado y TV con mando; probar cinco usuarios nuevos sin instrucciones. Comprobar ICE directo y relay entre dos redes y revisar gasto real del proveedor. No publicar como estable si queda una prueba crítica sin evidencia.
+
+## Ecosystem candidate
+
+Cinema Compass provides a local-only, evidence-based state summary, manual connection check, bounded playback stall detection and a private second-screen invitation. Its recovery only requests the existing authoritative room state; it does not restart the decoder or alter group playback. The LAN chat preserves scroll position while reading. Cinema Moments and the production-hardening branch are consolidated. Physical, accessibility, network, energy and usability evidence remains mandatory. No new infrastructure or external telemetry has been introduced.

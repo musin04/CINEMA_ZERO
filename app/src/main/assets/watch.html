@@ -1778,6 +1778,13 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 .cinema-moment-time{font-variant-numeric:tabular-nums;color:#e0bbff;font-weight:750;flex:none}
 .cinema-moment-label{min-width:0;overflow-wrap:anywhere;font-size:12px}
 .cinema-moment-action{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+/* Cinema Compass: local-only guidance and explicit companion handoff. */
+.cinema-compass{margin:12px 0 0;padding:10px 12px;border:1px solid #55436b;border-radius:13px;min-width:0;background:#171023}
+.cinema-compass summary{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:750;cursor:pointer;flex-wrap:wrap}
+.cinema-compass-state{margin-left:auto;font-size:12px;color:#dfc4f6;overflow-wrap:anywhere}
+.cinema-compass p{font-size:12px;line-height:1.55;margin:5px 0 10px;overflow-wrap:anywhere}
+.cinema-compass-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cinema-compass-actions button{flex:1 1 136px;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1899,6 +1906,15 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
    <button class="btn btn-quiet" type="button" id="openParty">▤ Mi sala</button>
    <button class="btn btn-quiet" type="button" id="openDirect">◎ Ver directo</button>
   </div>
+  <details class="cinema-compass" id="cinemaCompass">
+   <summary>✦ Cinema Compass <span id="compassState" class="cinema-compass-state">Comprobando…</span></summary>
+   <p id="compassAdvice" role="status" aria-live="polite">La sala comprobará su estado al conectar.</p>
+   <div class="cinema-compass-actions">
+    <button id="compassRepair" type="button" class="btn btn-quiet">Comprobar conexión</button>
+    <button id="compassCompanion" type="button" class="btn btn-quiet" hidden>Invitar segunda pantalla</button>
+   </div>
+   <p id="compassTransport" class="cz-muted">Diagnóstico local, sin enviar estadísticas a terceros.</p>
+  </details>
   <div class="social-watch-bar" role="group" aria-label="Reaccionar juntos">
    <button id="reactWatchHeart" type="button" class="social-react" aria-label="Enviar corazón">❤️</button>
    <button id="reactWatchLaugh" type="button" class="social-react" aria-label="Enviar risa">😂</button>
@@ -2320,6 +2336,60 @@ function roomControlsAllowed(){
 }
 
 /** The server broadcasts social updates inside the authenticated room snapshot. */
+// Pure health classifier. Unknown measurements are never treated as proof of health.
+function compassStatus(s){
+ if(!s.authorized)return {state:'access',title:'Acceso pendiente',advice:'Entra con el PIN privado de la sala.'};
+ if(!s.fresh)return {state:'connection',title:'Recuperando conexión',advice:'Comprueba que ambos dispositivos pueden comunicarse por la misma red. No hace falta cerrar la sala.'};
+ if(s.error)return {state:'source',title:'Fuente no disponible',advice:'Comprueba el archivo o enlace y la compatibilidad del dispositivo.'};
+ if(s.companion)return {state:'companion',title:'Segunda pantalla',advice:'Chat y cola disponibles sin reproducir otra copia del vídeo.'};
+ if(s.blocked)return {state:'activate',title:'Activación necesaria',advice:'Toca Activar para permitir la reproducción en este dispositivo.'};
+ if(!s.ready)return {state:'loading',title:'Preparando vídeo',advice:'Esperando al reproductor. Si no avanza, comprueba la fuente.'};
+ if(s.stalled)return {state:'stall',title:'Imagen sin avance',advice:'Se está comprobando la sincronización local. No se pausa ni cambia el vídeo del grupo.'};
+ if(s.pressure)return {state:'adaptive',title:'Calidad adaptativa',advice:'Se ha detectado presión de red o del decodificador. Cinema Pro ajusta la calidad cuando la fuente lo permite.'};
+ return {state:'ready',title:'Sala conectada',advice:s.playing?'Reproducción solicitada; la conexión está confirmada.':'Sala preparada o en pausa.'};
+}
+// Monotonic, source-scoped stall observation. Background tabs, pause, seek and
+// missing samples cannot generate an automatic recovery. One attempt per 30 s.
+function compassStall(previous,s){
+ const valid=s.active&&Number.isFinite(s.now)&&Number.isFinite(s.position)&&s.position>=0;
+ if(!valid)return {source:null,position:null,since:null,lastAttempt:previous.lastAttempt,stalled:false,recover:false};
+ if(previous.source!==s.source||!Number.isFinite(previous.position)||s.now<previous.since||Math.abs(s.position-previous.position)>.12)
+  return {source:s.source,position:s.position,since:s.now,lastAttempt:previous.lastAttempt,stalled:false,recover:false};
+ const stalled=s.now-previous.since>=8000;
+ const recover=stalled&&(!Number.isFinite(previous.lastAttempt)||s.now-previous.lastAttempt>=30000);
+ return {...previous,stalled,recover,lastAttempt:recover?s.now:previous.lastAttempt};
+}
+let compassObservation={source:null,position:null,since:null,lastAttempt:null,stalled:false,recover:false};
+let compassSampleAt=-Infinity,compassConfirmedAt=0,compassActionAt=-Infinity;
+function refreshCompass(){
+ if(!el('compassState')||document.hidden||!pageActive)return;
+ const now=performance.now();if(now-compassSampleAt<1000)return;
+ compassSampleAt=now;
+ const active=currentScreen==='player'&&roomAuthorized&&joined&&mediaReady&&!!lastState?.playing&&!lastState.ended&&!mediaError&&!localBlocked&&!localEnded&&!isYouTube&&!video.paused&&!video.seeking&&!dragging&&!liveNow();
+ compassObservation=compassStall(compassObservation,{active,now,position:video.currentTime,source:String(activeSourceEpoch)+'/'+String(activeSourceId)});
+ if(compassObservation.recover)poll(true); // State recheck only; no shared command or decoder teardown.
+ const fresh=compassConfirmedAt>0&&Date.now()-compassConfirmedAt<=12000;
+ const report=compassStatus({authorized:roomAuthorized,fresh,error:!!mediaError,companion:currentScreen==='companion',blocked:localBlocked,ready:mediaReady,stalled:compassObservation.stalled,pressure:mediaPolicy.pressure||latencyPolicy.pressure,playing:!!lastState?.playing});
+ setTextIfChanged(el('compassState'),report.title);
+ setTextIfChanged(el('compassAdvice'),report.advice);
+ setTextIfChanged(el('compassTransport'),(realtimeOnline?'WebSocket activo':'HTTP local de respaldo')+' · '+(format==='youtube'?'YouTube necesita Internet':format==='hls'||format==='dash'?'La fuente puede necesitar Internet':'Un archivo local no requiere Internet exterior')+' · sin telemetría externa');
+ el('compassCompanion').hidden=!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||'');
+ setTextIfChanged(el('compassRepair'),report.state==='activate'?'Activar este dispositivo':'Comprobar conexión');
+}
+if(el('compassRepair'))el('compassRepair').onclick=()=>{
+ if(!roomAuthorized||!pageActive)return;
+ if(localBlocked){activateHere();return;}
+ const now=performance.now();if(now-compassActionAt<3000)return;compassActionAt=now;
+ openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
+};
+if(el('compassCompanion'))el('compassCompanion').onclick=async()=>{
+ if(!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||''))return;
+ // Exactly the private guest invitation; never include host credentials.
+ const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin)+'&view=companion';
+ try{if(typeof navigator.share==='function'){await navigator.share({title:'CINEMA PRO · Segunda pantalla',url});return;}}catch(e){if(e?.name==='AbortError')return;}
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);show('Invitación de segunda pantalla copiada.');return;}}catch(e){}
+ if(typeof window.prompt==='function')window.prompt('Abre este enlace en la segunda pantalla de confianza',url);
+};
 function momentTime(seconds){
  const value=Math.floor(seconds),h=Math.floor(value/3600),m=Math.floor(value/60)%60,s=value%60;
  return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
@@ -2383,8 +2453,10 @@ function renderSocial(shared){
    body.textContent=String(item.text||'').slice(0,240);
    row.append(who,body);return row;
   });
+  // A new message must not pull a reader away from earlier messages.
+  const previousTop=feed.scrollTop,nearBottom=feed.scrollHeight-feed.clientHeight-previousTop<=36;
   feed.replaceChildren(...rows);
-  feed.scrollTop=feed.scrollHeight;
+  feed.scrollTop=nearBottom?feed.scrollHeight:Math.max(0,Math.min(previousTop,feed.scrollHeight-feed.clientHeight));
  }
  if(socialRevisionSeen>=0){
   const incoming=events.filter(item=>item.id>socialEventSeen);
@@ -3897,6 +3969,7 @@ async function apply(shared,force=false){
  }
  const wasEnded=localEnded;
  lastState=shared;
+ compassConfirmedAt=Date.now();
  if(shared.source?.title)setTextIfChanged(el('cinemaSourceTitle'),String(shared.source.title).slice(0,120));
  if(el('cinemaSettingsSheet').open)cinemaRenderDevices();
  const revisionChanged=shared.revision!==lastRevision;
@@ -4618,9 +4691,14 @@ window.addEventListener('pagehide',()=>{
 // Android browser tab suspension does not necessarily emit pagehide.
  // Resume state/presence immediately without rebuilding a healthy decoder.
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden||!pageActive||!roomAuthorized)return;
+  if(document.hidden){compassObservation=compassStall(compassObservation,{active:false});return;}
+  if(!pageActive||!roomAuthorized)return;
   openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
   updateProgress();
+ });
+ window.addEventListener('online',()=>{
+  if(document.hidden||!pageActive||!roomAuthorized)return;
+  openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
  });
 setInterval(()=>{
  if(document.hidden||!pageActive)return;
@@ -4635,7 +4713,7 @@ setInterval(()=>{
   lastLiveProbe=now;refreshLiveStatus()
  }
  if(livePc&&diagOpen)sampleRtcStats();
- sampleAdaptiveMedia();updateProgress();sendPresence();refreshDiagnostics();
+ sampleAdaptiveMedia();updateProgress();sendPresence();refreshDiagnostics();refreshCompass();
 },500);
 activationPanel();
 if(joinPin){el('pinInput').value=joinPin;enterPrivateRoom(joinPin)}

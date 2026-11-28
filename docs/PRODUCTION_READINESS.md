@@ -5,7 +5,7 @@ Esta revisión conserva el diseño Imperial y los protocolos de sala. No implica
 ## Puertas de aceptación
 | Área | Prueba | Criterio de aceptación |
 | --- | --- | --- |
-| Diseño web | Chromium, 280–1440 CSS px, retrato y cine, LIVE vertical, 5/10/30 segundos | Sin recortes, superposiciones ni pérdida de controles |
+| Diseño web | Chromium, 280–1920 CSS px, retrato y cine, LIVE vertical, 5/10/30 segundos | Sin recortes, superposiciones ni pérdida de controles |
 | Diseño Android | Móvil estrecho y grande, fuente del sistema normal y ampliada, orientación vertical/horizontal | Texto legible, acciones accesibles, sin desplazamiento horizontal involuntario |
 | Experiencia | 5 personas nuevas, sin explicación previa | Crear sala local, invitar, ver y salir; anotar tiempo y errores, no sustituir observaciones por estimaciones |
 | Estabilidad | Reproducir dos horas, 20 recargas de navegador, 10 cambios de orientación y 10 reconexiones de Wi-Fi | Sin bloqueo, sala recuperable, sin reproducir contenido distinto ni exposición de credenciales |
@@ -53,3 +53,6 @@ Registrar en cada prueba el SHA candidato, APK y firma, modelo/API, red, duraci�
 ## Ecosystem candidate
 
 Cinema Compass provides a local-only, evidence-based state summary, manual connection check, bounded playback stall detection and a private second-screen invitation. Its recovery only requests the existing authoritative room state; it does not restart the decoder or alter group playback. The LAN chat preserves scroll position while reading. Cinema Moments and the production-hardening branch are consolidated. Physical, accessibility, network, energy and usability evidence remains mandatory. No new infrastructure or external telemetry has been introduced.
+
+## Commercial acceptance — candidate
+The remote broker rejects non-object JSON, incorrect MIME and numeric PINs, validates ICE batches before changing peer state, bounds rate-limit storage and revalidates guest identity after body reads. HTTP integration tests include malformed objects and atomic ICE rejection. Security documentation now describes the current authentication and transport rather than the obsolete 0.2.0 prototype. The 78-case Chromium suite covers geometry, not all browser behaviors; signing, real devices, security review, network and usability acceptance remain independent gates. No deployment or paid infrastructure was changed.

@@ -18,6 +18,7 @@ const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
 const PEER_TTL_MS = 60_000;
 const rooms = new Map();
 const attempts = new Map();
+const MAX_RATE_ENTRIES=4096;
 const random = n => crypto.randomBytes(n).toString('hex');
 const now = () => Date.now();
 
@@ -70,22 +71,31 @@ function ip(req){
 }
 function rateLimit(req,scope,max=8,period=60_000){
   const key=scope+':'+ip(req);
+  const time=now();
   const old=attempts.get(key);
-  const current=!old||old.until<now()?{count:0,until:now()+period}:old;
-  current.count++;
+  if(!old&&attempts.size>=MAX_RATE_ENTRIES){
+    for(const [id,entry] of attempts)if(entry.until<time)attempts.delete(id);
+    // Never evict live counters: doing so reopens a brute-force window.
+    if(attempts.size>=MAX_RATE_ENTRIES)fail(429,'Capacidad temporal de acceso agotada');
+  }
+  const current=!old||old.until<time?{count:0,until:time+period}:old;
+  current.count=Math.min(max+1,current.count+1);
   attempts.set(key,current);
   if(current.count>max)fail(429,'Demasiados intentos; vuelve más tarde');
 }
 async function body(req,max=16_384){
-  if(!String(req.headers['content-type']||'').startsWith('application/json'))fail(415,'Solo JSON');
+  if(String(req.headers['content-type']||'').split(';',1)[0].trim().toLowerCase()!=='application/json')fail(415,'Solo JSON');
   let size=0,chunks=[];
   for await(const chunk of req){
     size+=chunk.length;
     if(size>max)fail(413,'Solicitud demasiado grande');
     chunks.push(chunk);
   }
-  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+  let parsed;
+  try{parsed=JSON.parse(Buffer.concat(chunks).toString('utf8'));}
   catch{fail(400,'JSON inválido');}
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))fail(400,'Se requiere un objeto JSON');
+  return parsed;
 }
 function roomById(id,allowHostResume=false){
   const r=rooms.get(id);
@@ -247,7 +257,8 @@ const server=http.createServer(async(req,res)=>{
       if(failures&&failures.until>=now()&&failures.count>=6)
         fail(429,'Demasiados PIN incorrectos; inténtalo después');
       const b=await body(req,256);
-      if(!/^\d{6}$/.test(b.pin||'')||
+      if(rooms.get(id)!==r||r.expires<now()||r.hostSeen+45_000<now())fail(410,'Sala no disponible');
+      if(typeof b.pin!=='string'||!/^\d{6}$/.test(b.pin)||
          !crypto.timingSafeEqual(crypto.scryptSync(b.pin,id,32),r.pinDigest)){
         rateLimit(req,'join-invalid:'+id,6,60_000);
         fail(403,'PIN incorrecto');
@@ -288,18 +299,24 @@ const server=http.createServer(async(req,res)=>{
     if(action==='host/peer'&&req.method==='POST'){
       owner(req,r);r.hostSeen=now();
       const b=await body(req,80_000);
-      if(!/^[a-zA-Z0-9_-]{12,64}$/.test(b.id||''))fail(400,'Peer inválido');
+      if(typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{12,64}$/.test(b.id))fail(400,'Peer inválido');
       const target=r.peers.get(b.id);
       if(!target)fail(404,'Peer caducado');
-      if(typeof b.answer==='string'&&b.answer.length<=14_000&&b.answer.length)target.answer=b.answer;
-      if(typeof b.error==='string'&&b.error.length<160)target.error=b.error;
+      // Validate the entire batch before committing any answer or candidate.
       if(Array.isArray(b.candidates)){
         if(b.candidates.length>32)fail(413,'Demasiados candidatos');
         for(const c of b.candidates){
-          if(!Number.isInteger(c.line)||c.line<0||c.line>32||
+          if(!c||typeof c!=='object'||Array.isArray(c)||!Number.isInteger(c.line)||c.line<0||c.line>32||
              typeof c.mid!=='string'||c.mid.length>16||
              typeof c.data!=='string'||c.data.length>4000)fail(400,'ICE no válido');
-          if(target.candidates.length<128)target.candidates.push(c);
+        }
+      }
+      if(rooms.get(id)!==r||r.expires<now())fail(410,'Sala cerrada durante la solicitud');
+      if(typeof b.answer==='string'&&b.answer.length<=14_000&&b.answer.length)target.answer=b.answer;
+      if(typeof b.error==='string'&&b.error.length<160)target.error=b.error;
+      if(Array.isArray(b.candidates)){
+        for(const c of b.candidates){
+          if(target.candidates.length<128)target.candidates.push({line:c.line,mid:c.mid,data:c.data});
         }
       }
       reply(res,200,{ok:true});return;
@@ -328,6 +345,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='guest/offer'&&req.method==='POST'){
       const v=peer(req,r);const b=await body(req,40_000);
+      if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
       if(v.offer||typeof b.sdp!=='string'||b.sdp.length>32_000||
          !b.sdp.startsWith('v=0')||!b.sdp.includes('m=video'))fail(400,'SDP inválido o repetido');
       v.offer=true;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
@@ -337,6 +355,8 @@ const server=http.createServer(async(req,res)=>{
       const v=peer(req,r);if(!v.offer)fail(409,'ICE antes de oferta');
       if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
       const b=await body(req,4_000);
+      if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
+      if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
       if(typeof b.candidate!=='string'||!b.candidate.startsWith('candidate:')||
          b.candidate.length>2048||!Number.isInteger(b.line)||b.line<0||b.line>32||
          typeof b.mid!=='string'||b.mid.length>16)fail(400,'ICE inválido');

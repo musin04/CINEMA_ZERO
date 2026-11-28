@@ -87,3 +87,6 @@ Cloudflare Realtime TURN requiere claves privadas del proveedor y su propia pol�
 ## Presupuesto operativo
 
 El límite de vídeo configurado por emisor se reparte entre espectadores, con un objetivo agregado de dos flujos ajustados al perfil y al estado térmico. Esto no es una cuota de proveedor: audio, retransmisiones, sobrecarga, credenciales TURN vigentes y tráfico en otros servicios pueden aumentar el consumo. Para una estimación decimal de salida de relay: GB ≈ Mbps medios agregados × horas × 0,45. Por ejemplo, 7 Mbps durante una hora ≈ 3,15 GB de vídeo, sin sobrecarga. Configurar alertas y límites en el proveedor antes de activar TURN de pago. No se han contratado servicios ni activado credenciales en esta revisión.
+
+## Robustez de la señalización
+El broker acepta únicamente objetos JSON con tipo de contenido application/json, exige PIN de tipo cadena, valida los lotes ICE completos antes de mutar la sesión y vuelve a comprobar la identidad de espectadores después de leer el cuerpo. La tabla de intentos se limita a 4096 entradas: si se llena de contadores vigentes, se rechazan nuevas entradas hasta su caducidad; no se expulsan contadores activos para evitar reiniciar ventanas de fuerza bruta. No sustituye un límite de tráfico en el proveedor ni evita todos los ataques de disponibilidad.

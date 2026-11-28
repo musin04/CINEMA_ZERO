@@ -1,36 +1,21 @@
-# Política y límites de seguridad — CINEMA ZERO 0.2.0
-CINEMA ZERO es un prototipo para una **red doméstica confiable**, no un producto de exposición pública.
+# Política de seguridad — Cinema Pro Imperial (candidata 3.2.11)
 
-## Modelo de amenazas
-- Cada sala tiene un token aleatorio nuevo de 160 bits. El enlace permite ver el vídeo **y** usar los controles compartidos. Evita enviarlo fuera de tu casa.
-- El protocolo local es **HTTP sin cifrado**. Cualquier equipo capaz de interceptar el tráfico de la Wi-Fi podría ver el contenido o enlace. Usa hotspot/WPA2/WPA3 y no emplees redes Wi-Fi públicas.
-- El puerto 8765 escucha en todas las interfaces de red disponibles durante una sala. Detén la sesión al terminar. No abras puertos en el router ni publiques túneles.
-- El token por sí solo no autentica identidades individuales. No existe control de permisos por invitado ni revocación sin cerrar/reabrir la sala.
-- Las órdenes mutables requieren cabecera personalizada y rechazan orígenes ajenos. Esto reduce ataques desde páginas web, pero **no protege de un atacante que conoce el token**.
-- La URL HTTPS directa se solicita desde el móvil anfitrión. Verifica que confías en su servidor; puede consumir tus datos móviles. No introduzcas URLs con secretos de acceso.
-- No se descifra DRM, no se capturan otras aplicaciones y no se eluden restricciones del contenido.
+## Uso previsto y límites
+- Las salas LAN están destinadas a redes de confianza (WPA2/WPA3 o hotspot). HTTP local no cifra vídeo ni mensajes; el PIN no protege contra un atacante capaz de interceptar tráfico. No publiques el puerto 8765 ni abras túneles al servidor local.
+- Las salas usan identificadores aleatorios, PIN de seis cifras, credenciales de sesión y credencial separada del anfitrión. El anfitrión controla permisos compartidos y puede revocar invitados. No compartas la URL del propietario, PIN ni cookies fuera del grupo de confianza.
+- Las órdenes mutables requieren autenticación, origen permitido y cabeceras de control. Hay límites de solicitudes, tamaños y participantes. No constituyen una certificación ni protección absoluta frente a ataques distribuidos.
+- Android solicita consentimiento del sistema para MediaProjection; el audio interno depende del permiso de captura de la aplicación de origen. No se elude DRM ni FLAG_SECURE. La vista complementaria no requiere cámara ni micrófono.
+- Android Auto Backup está desactivado; la configuración de extracción excluye session.xml. La recuperación de sesión usa datos locales. El receptor remoto utiliza sessionStorage para recuperar la sesión en esa pestaña; al salir explícitamente se borran sus credenciales.
 
-## Comprobaciones automatizadas
-- Acceso sin token denegado.
-- Respuestas HTTP Range y errores 416.
-- Rechazo de formularios externos sin cabecera de control.
-- Rechazo de cabecera Origin de un origen ajeno mediante socket HTTP real.
-- Reproducción compartida, estado y revisión.
-- Compilación de APK en CI.
+## LIVE remoto
+- Señalización HTTPS autenticada, WebRTC con DTLS/SRTP y TURN opcional. El servidor de señalización no recibe el vídeo. TURN no garantiza conectividad ni constituye una auditoría de cifrado extremo a extremo.
+- Salas efímeras en una sola instancia de servidor; el reinicio del proceso elimina sesiones. Se aplican límites a PIN, tamaño de solicitudes, SDP/ICE y tabla de intentos. El proveedor TURN requiere configuración privada y verificación real.
+- No introduzcas URLs de contenido con secretos. Proveedores externos (incluidos YouTube y servidores de vídeo) pueden recibir datos de conexión según su propio servicio.
 
-## Lo que aún falta verificar en dispositivos
-Permisos y servicio en segundo plano para Android 15/realme UI, compatibilidad entre marcas, alcance Wi-Fi, sincronía real, consumo de batería, múltiples usuarios, entradas malformadas y calidad de la retransmisión. El éxito de compilación no demuestra estos escenarios.
+## YouTube
+El modo YouTube utiliza el reproductor oficial IFrame: no descarga ni proxifica YouTube, no evita publicidad ni restricciones del contenido y requiere Internet. Se valida el identificador de vídeo; CSP y política de referer específicas permiten el reproductor oficial. La compatibilidad real con navegadores y políticas de YouTube necesita validación.
 
-## Informe de vulnerabilidades
-No publiques enlaces privados, vídeos personales ni secretos en incidencias de GitHub. Para reportar vulnerabilidades del repositorio privado utiliza un canal privado con el mantenedor.
+## Verificación y comunicación de vulnerabilidades
+Los contratos de autorización, revocación, Range, origen, estado, recuperación y compilación se ejecutan en CI. Las pruebas físicas, auditoría independiente y exposición pública no están certificadas. Consulta docs/PRODUCTION_READINESS.md y remote/README.md.
 
-## YouTube Watch Party — 0.4.0
-
-- El modo YouTube **no** proxifica ni descarga audiovisuales; cada navegador usa el IFrame Player oficial de YouTube.
-- El contenido, anuncios y datos de reproducción son servidos por YouTube, sujetos a su política de privacidad y condiciones.
-- Se usa `Referrer-Policy: strict-origin-when-cross-origin` exclusivamente en salas YouTube, para identificar la página al reproductor (evita el caso típico de error 153).
-- El Content-Security-Policy de salas YouTube autoriza únicamente el origen externo necesario para el reproductor oficial. Otras salas mantienen la política restrictiva anterior.
-- El identificador de vídeo se valida como una cadena de 11 caracteres permitidos antes de insertarlo en HTML; no se aceptan dominios impostores.
-- Ningún archivo YouTube se expone en la ruta `/media/` del servidor local.
-- **El invitado necesita Internet real, compartido por tethering, para llegar a YouTube.** No se eluden protecciones DRM ni derechos de contenido.
-- Verifica el comportamiento real de YouTube en Chrome Android y Safari iOS: puede existir error por autorrestricción, navegador, HTTP Referer u otras políticas externas.
+Comunica vulnerabilidades al mantenedor mediante un canal privado. Incluye versión, SHA, pasos de reproducción y evidencia redactada, nunca secretos de inscripción, cookies, PIN ni contenido privado. No se declara un plazo de respuesta ni una política de recompensas.

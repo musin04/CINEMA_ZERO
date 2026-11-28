@@ -21,6 +21,10 @@ async function call(method,path,token,body,origin){
   });
   return {status:response.status,data:await response.json()};
 }
+async function raw(path,token,body,contentType='application/json'){
+  const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':contentType,...(token?{Authorization:'Bearer '+token}:{})},body});
+  return {status:response.status,data:await response.json()};
+}
 try{
   check((await call('GET','/health')).data.turnConfigured===true,'TURN not configured');
   check((await call('POST','/api/rooms','wrong')).status===403,'room created without secret');
@@ -47,9 +51,16 @@ try{
   // Regression 1.7: the broker rejects 33 ICE candidates at once. Android
   // must submit them in <=32 chunks or the queue stalls indefinitely.
   const second=viewers[1];
+  for(const payload of ['null','[]','42','"texto"','{'])check((await raw(prefix+'/host/peer',ownerToken,payload)).status===400,'malformed JSON shape was not rejected');
+  check((await raw(prefix+'/host/peer',ownerToken,'{}','application/json-other')).status===415,'invalid MIME accepted');
+  check((await call('POST',prefix+'/join',null,{pin:123456})).status===403,'numeric PIN must be rejected cleanly');
   const candidateBatch=Array.from({length:33},(_,i)=>({
     mid:'0',line:0,data:Buffer.from('candidate:'+i+' 1 UDP 123 203.0.113.1 5000 typ srflx').toString('base64')
   }));
+  check((await call('POST',prefix+'/host/peer',ownerToken,{
+    id:second.peerId,answer:'uncommitted',error:'uncommitted',candidates:[candidateBatch[0],null]})).status===400,'null ICE item was not rejected');
+  const untouched=(await call('GET',prefix+'/guest/poll',second.token)).data;
+  check(untouched.answer===''&&untouched.error===''&&untouched.candidates.length===0,'invalid batch partially changed peer');
   check((await call('POST',prefix+'/host/peer',ownerToken,{
     id:second.peerId,candidates:candidateBatch})).status===413,
     'broker incorrectly accepted oversize ICE batch');

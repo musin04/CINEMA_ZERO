@@ -41,8 +41,14 @@ check(native.includes('setTextIfChanged(homePrimaryButton,'),
  'home primary action should react to active room state');
 check(native.includes('showSourcePicker(0);')&&native.includes('showSourcePicker(1);'),
  'imported files and shared links should activate the matching content picker');
-for(const page of ['panel(libraryPage)','panel(roomPage)','panel(livePage)','panel(optionsPage)'])
- check(native.includes(page),'Android feature panel not routed to correct page '+page);
+for(const [page,implementation,wiring] of [
+ ['panel(libraryPage)',source,'sourceView.build(libraryPage)'],
+ ['panel(roomPage)',native,'LinearLayout live=panel(roomPage)'],
+ ['panel(livePage)',remoteLive,'remoteLiveView.build(livePage)'],
+ ['panel(optionsPage)',settings,'settingsView.build(optionsPage)']
+])check(implementation.includes(page)&&native.includes(wiring),'Android feature panel not routed to correct page '+page);
+check(native.includes('remoteLiveView.attachTeaser(livePage)')&&native.includes('remoteLiveView.render()'),'remote panel must remain reachable and receive state');
+check(native.includes('invitationView.render(status,roomActive,preparing,live,pin,currentRoomUrl,ownerRoomUrl)'),'invitation must receive authoritative credentials and state');
 check(source.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
 check(remoteLive.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
 check(native.includes('qrDrawer.setVisibility(View.GONE)')&&native.includes('live.indexOfChild(stop)+1'),'room QR QR should be collapsible and host entrance near start');

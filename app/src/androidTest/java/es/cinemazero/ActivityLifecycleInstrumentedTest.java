@@ -44,4 +44,24 @@ public final class ActivityLifecycleInstrumentedTest {
             scenario.onActivity(ActivityLifecycleInstrumentedTest::assertContent);
         }
     }
+    @Test public void ownerControllerSurvivesRecreation()throws Exception{
+        Context context=ApplicationProvider.getApplicationContext();
+        String address=NetAddresses.localAddress();
+        assertNotNull("Test device must expose a private LAN address",address);
+        java.io.File media=java.io.File.createTempFile("controller-fixture",".mp4",context.getCacheDir());
+        try{
+            try(java.io.FileOutputStream out=new java.io.FileOutputStream(media)){out.write(new byte[]{1,2,3,4});}
+            es.cinemazero.core.SharedRoom room=new es.cinemazero.core.SharedRoom("Controller fixture",media,null);
+            try(es.cinemazero.core.RoomHttpServer server=new es.cinemazero.core.RoomHttpServer(room,8765,"<html></html>")){
+                server.start();
+                String invite="http://"+address+":8765"+server.path()+"#pin="+room.access.pin+"&owner="+room.access.ownerSecret;
+                Intent intent=new Intent(context,RemoteControlActivity.class).putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,invite);
+                try(ActivityScenario<RemoteControlActivity> scenario=ActivityScenario.launch(intent)){
+                    scenario.onActivity(ActivityLifecycleInstrumentedTest::assertContent);
+                    scenario.recreate();
+                    scenario.onActivity(ActivityLifecycleInstrumentedTest::assertContent);
+                }
+            }
+        }finally{media.delete();}
+    }
 }

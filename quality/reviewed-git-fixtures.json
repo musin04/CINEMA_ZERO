@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "reviewed": [
+    {
+      "rule": "generic-api-key",
+      "commit": "f122b3d6703da0a8a73d554302aac86298e41e62",
+      "file": "tests/ConnectionRecoveryTest.java",
+      "line": 13,
+      "reason": "Synthetic sequential room token in a pure Java host-switch unit test"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "f122b3d6703da0a8a73d554302aac86298e41e62",
+      "file": "tests/ConnectionRecoveryTest.java",
+      "line": 16,
+      "reason": "Different synthetic sequential room token for negative host-switch test"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "03deb293882f024f1b0dcb1686285fdd4c13d226",
+      "file": "remote/test/cloudflare.test.mjs",
+      "line": 24,
+      "reason": "Fake TURN credential in intercepted fetch response; not issued by Cloudflare"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "468ac403474dcb8a9bccd429e07fba7fb538aac8",
+      "file": "remote/test/cloudflare.test.mjs",
+      "line": 19,
+      "reason": "Fake TURN credential in older intercepted fetch response"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "08c38d2ed4609d1923cfa3e11abdeaa4bbe76bab",
+      "file": "remote/.env.example",
+      "line": 10,
+      "reason": "Explicit REPLACE_WITH_ placeholder in example configuration"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "fef7a5f1db7d646de1e960b2725d598689859a45",
+      "file": "tests/RoomWebSocketTest.java",
+      "line": 32,
+      "reason": "RFC 6455 example client nonce; not an authentication key"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "d9c2b2bb12adab8e4bd5bda956d3c1d64e3e8e1a",
+      "file": "tests/RoomWebSocketTest.java",
+      "line": 32,
+      "reason": "Same RFC 6455 handshake example nonce in an older immutable commit"
+    }
+  ]
+}

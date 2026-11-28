@@ -83,4 +83,4 @@ assert.match(direct,/^    branches: \[feat\/cinema-pro-ecosystem-20261128\]$/m,'
 
 assert(direct.includes('--jq .isPrivate)" = false'),'publication must match the public repository');
 assert(direct.includes('fetch-depth: 0')&&direct.includes('bash quality/scan-git-secrets.sh'),'public publication requires a history scan');
-assert(!direct.includes('secrets.')&&!direct.includes('pull_request_target:'),'public beta must not access production secrets or run privileged fork PRs');
+assert(!/\$\{\{\s*secrets(?:\.|\[)/.test(direct)&&!direct.includes('pull_request_target:'),'public beta must not access production secrets or run privileged fork PRs');

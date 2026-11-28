@@ -19,20 +19,4 @@ if [ "$rc" -ne 0 ] && [ "$rc" -ne 17 ]; then
   echo 'Git history scan failed to complete; no clean result claimed.' >&2
   exit "$rc"
 fi
-node - "$dir/report.json" "$rc" <<'NODE'
-const fs=require('node:fs');
-const filename=process.argv[2],exit=Number(process.argv[3]);
-const report=JSON.parse(fs.readFileSync(filename,'utf8'));
-if(!Array.isArray(report))throw Error('Missing or invalid secret scan report');
-console.log('Reachable Git history: '+report.length+' potential credential findings (raw values withheld).');
-// Only coordinates: no Match, Secret, entropy, commit message or author.
-// Restrict paths to ordinary source/config locations before displaying them.
-for(const finding of report){
- const file=typeof finding.File==='string'&&/^[A-Za-z0-9_./-]{1,220}$/.test(finding.File)&&!finding.File.split('/').some(s=>/[A-Za-z0-9_-]{48,}/.test(s))?finding.File:'[path withheld]';
- const rule=typeof finding.RuleID==='string'&&/^[a-z0-9_-]{1,80}$/.test(finding.RuleID)?finding.RuleID:'unknown';
- const commit=typeof finding.Commit==='string'&&/^[a-f0-9]{40}$/.test(finding.Commit)?finding.Commit:'unknown';
- const line=Number.isSafeInteger(finding.StartLine)&&finding.StartLine>0?finding.StartLine:null;
- console.log('CREDENTIAL_LOCATION '+JSON.stringify({rule,commit,file,line}));
-}
-if(report.length||exit===17){console.error('Review and rotate any genuine exposed credentials; do not publish a new beta until resolved.');process.exitCode=1;}
-NODE
+node quality/git-secret-policy.cjs "$dir/report.json" "$rc"

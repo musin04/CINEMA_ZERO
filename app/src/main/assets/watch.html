@@ -1668,19 +1668,19 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
    Black margins stay outside the content instead of isolating the timeline.
    Keep the original video element and its aspect ratio; no forced cropping. */
 @media(max-width:620px) and (orientation:portrait){
- body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover),
- #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover){
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover),
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover){
   --portrait-theater-media-height:min(65dvh,calc(100vw / var(--cinema-source-aspect,1.777778)));
   justify-content:center!important;align-items:stretch!important;gap:0!important
  }
- body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media,
- #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media{
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media{
   flex:0 1 var(--portrait-theater-media-height)!important;
   min-height:0!important;max-height:var(--portrait-theater-media-height)!important;
   height:var(--portrait-theater-media-height)!important
  }
- body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock,
- #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock{
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock{
   position:relative!important;left:auto;right:auto;bottom:auto;
   flex:0 0 auto!important;max-height:none!important;
   background:linear-gradient(180deg,#14101c,#0b0912)!important;
@@ -1696,15 +1696,15 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 
 /* Reserve actual heading space in short portrait windows and browser zoom. */
 @media(max-width:620px) and (orientation:portrait){
- body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-head,
- #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-head{
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-head,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-head{
   position:relative!important;flex:0 0 auto!important;order:-1!important;
   inset:auto!important;max-width:100%;width:100%;padding-top:max(12px,env(safe-area-inset-top))!important
  }
- body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media,
- #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media{margin-top:auto!important}
- body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock,
- #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock{margin-bottom:auto!important}
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media{margin-top:auto!important}
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock{margin-bottom:auto!important}
 }
 #liveSection .live-view-options:not([open]) .live-secondary-actions,
 #liveSection .live-view-options:not([open]) .live-help{display:none!important}
@@ -2042,7 +2042,7 @@ body.theater-open #imperialIntroduction{display:none!important}
    Fullscreen root stays #stage; no modal backdrop, no viewport-fixed overlay.
    The stage padding reserves the chat's rectangle BEFORE media layout. */
 body.theater-open.cinema-social-open #stage{
- --social-side:0px;--social-bottom:clamp(0px,57%,calc(100% - 88px));
+ --social-side:0px;
  --social-vh:var(--cinema-visible-height,100dvh);
  --social-bottom:clamp(0px,calc(var(--social-vh) * .57),calc(var(--social-vh) - 88px));
  box-sizing:border-box!important;top:var(--cinema-visible-top,0px)!important;
@@ -2056,11 +2056,13 @@ body.theater-open.cinema-social-open #stage{
  }
 }
 body.theater-open.cinema-social-open #stage .stage-media{
- flex:1 1 0%!important;width:100%!important;height:auto!important;min-height:0!important;
- max-height:none!important;margin:0!important;align-self:stretch!important;position:relative!important;
+ position:absolute!important;inset:0 var(--social-side) var(--social-bottom) 0!important;
+ flex:none!important;width:auto!important;height:auto!important;min-height:0!important;
+ max-width:none!important;max-height:none!important;margin:0!important;align-self:stretch!important;
 }
 body.theater-open.cinema-social-open #stage .screen{
- width:100%!important;height:100%!important;max-height:100%!important;aspect-ratio:auto!important;
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ min-width:0!important;min-height:0!important;max-height:100%!important;aspect-ratio:auto!important;
 }
 body.theater-open.cinema-social-open #stage .stage-head{
  position:absolute!important;inset:0 var(--social-side) auto 0!important;width:auto!important;
@@ -2174,6 +2176,12 @@ body.cinema-social-open.cinema-chat-keyboard #stage{--social-bottom:clamp(0px,ca
 }
 body.cinema-social-open.cinema-chat-keyboard #cinemaSocialSheet #socialFeed{padding:2px!important}
 body.cinema-social-open.cinema-chat-keyboard #stage #cinemaDock{max-height:36%!important}
+/* When a very short soft-keyboard viewport is present, let the film use its
+   entire reserved rectangle. Play/pause remains available in the room header. */
+body.theater-open.cinema-social-open.cinema-chat-keyboard #stage .stage-head,
+body.theater-open.cinema-social-open.cinema-chat-keyboard #stage #cinemaDock{visibility:hidden!important}
+body.theater-open.cinema-social-open.cinema-chat-keyboard #stage #controlReveal{visibility:hidden!important}
+body.theater-open.cinema-social-open.cinema-chat-keyboard #stage .cinema-center{visibility:hidden!important}
 
 </style>
 </head>

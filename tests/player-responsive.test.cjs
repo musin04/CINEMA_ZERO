@@ -146,6 +146,8 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
     guard(Math.abs(media.bottom-toolbar.top)<=4,'portrait video and timeline detached');
    }
    {
+    const savedHeight=iframe.style.height;
+    if(width<560)iframe.style.height='720px';else if(width<=844)iframe.style.height='360px';
     const dialog=e('cinemaSocialSheet'),panel=e('roomSide'),anchor=e('cinemaSocialAnchor');
     doc.body.classList.add('cinema-social-open');panel.dataset.pane='chat';dialog.appendChild(panel);dialog.show();
     const landscape=win.innerWidth>=560&&win.innerWidth>win.innerHeight;
@@ -153,7 +155,7 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
     const picture=rect(e('screen')),playerDock=rect(e('cinemaDock'));
     guard(inside(pane,viewport),'split chat outside viewport');
     guard(!dialog.matches(':modal'),'split chat blocks playback');
-    guard(picture.width>80&&picture.height>40&&inside(picture,viewport),'split picture collapsed');
+    guard(picture.width>80&&picture.height>40&&inside(picture,viewport),'split picture collapsed '+JSON.stringify(picture.toJSON()));
     guard(!overlap(pane,picture)&&!overlap(pane,playerDock),'chat covers video or transport');
     guard(landscape?picture.right<=pane.left+1:picture.bottom<=pane.top+1,'incorrect split orientation');
     for(const id of ['cinemaSideClose','cinemaSidePlay','socialText','socialSend']){const r=rect(e(id));guard(shown(e(id))&&inside(r,pane)&&r.height>=43,'chat action clipped '+id)}
@@ -176,13 +178,15 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
     if(width<=430){
      doc.body.classList.add('cinema-chat-keyboard');stage.style.setProperty('--cinema-visible-height','300px');
      const shortPane=rect(dialog),shortVideo=rect(e('screen'));
-     guard(!overlap(shortPane,shortVideo)&&shortVideo.height>40,'keyboard hides the picture');
+     guard(!overlap(shortPane,shortVideo)&&shortVideo.height>40,'keyboard hides the picture '+JSON.stringify({video:shortVideo.toJSON(),pane:shortPane.toJSON()}));
+     guard(inside(rect(e('cinemaSidePlay')),shortPane),'keyboard hides room playback toggle');
      guard(inside(rect(e('socialSend')),shortPane),'keyboard hides send button');
      stage.style.removeProperty('--cinema-visible-height');doc.body.classList.remove('cinema-chat-keyboard');
     }
     dialog.close();anchor.parentNode.insertBefore(panel,anchor.nextSibling);doc.body.classList.remove('cinema-social-open');
     guard(rect(e('screen')).width>=picture.width-1,'closing chat fails to restore picture');
     checks.push(width+'px non-overlapping room split');
+    iframe.style.height=savedHeight;
    }
    checks.push(width+'px theater');
    doc.body.classList.remove('theater-open');stage.classList.remove('controls-visible');
@@ -301,9 +305,9 @@ async function main(){
  // Never turn a failed or incomplete layout assertion into a passing test.
  if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
  if(marker&&marker[1].startsWith('PASS ')){
-  assert(/^PASS 78 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  assert(/^PASS 91 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
   console.log(marker[1]);
-  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 78 passing layouts.');
+  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 91 passing layouts.');
   return;
  }
  if(optionalBrowser&&(run.timedOut||run.error||run.signal)){

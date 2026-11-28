@@ -148,9 +148,13 @@ const beforeAudio=peers.length;
 const slowAudio=vm.runInContext('connect(false)',context);
 await flush();
 assert.equal(typeof resumeAudio,'function');
+await slowAudio;
+assert.equal(peers.length,beforeAudio+1,'blocked audio resume must not block WebRTC negotiation');
+const peerBeforeExit=vm.runInContext('peer',context);assert(peerBeforeExit,'peer should exist before audio resumes');
 elements.get('disconnect').listeners.get('click')();
-resumeAudio();await slowAudio;
-assert.equal(peers.length,beforeAudio,'old audio resume allocated an orphan WebRTC peer');
+resumeAudio();await flush();
+assert.equal(peers.length,beforeAudio+1,'late audio resume allocated an orphan WebRTC peer');
+assert.equal(vm.runInContext('peer',context),null,'late audio resume survived explicit exit');
 // A real 429 must not be bypassed by focus/online/manual reconnect.
 delete context.window.AudioContext;
 store.set(key,'123456');elements.get('pin').value='123456';

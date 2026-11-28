@@ -440,6 +440,9 @@ async function connect(auto=false){
   // A fresh tab resumes silently; a reconnect within this tab preserves a prior choice.
   if(!auto){soundRequested=true;soundAuthorizedInTab=true;}
   video.muted=!soundRequested;
+  // Start audio from the actual gesture, but never block signaling on autoplay policy.
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!auto&&AudioContextClass&&!audioCtx){try{audioCtx=new AudioContextClass({sampleRate:48000});Promise.resolve(audioCtx.resume()).catch(()=>{});}catch{}}
   try{
     message('Conectando con el directo…');
     const registration=await api('join',{method:'POST',
@@ -454,11 +457,10 @@ async function connect(auto=false){
     keepTabPin(pin);
     rememberPeerToken(registration.token);
     // AudioContext is enabled by the deliberate click, and closed at disconnect.
-    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-    if(AudioContextClass&&(!auto||soundAuthorizedInTab&&soundRequested)){
+    if(!audioCtx&&AudioContextClass&&(!auto||soundAuthorizedInTab&&soundRequested)){
       try{
         audioCtx=new AudioContextClass({sampleRate:48000});
-        if(auto){Promise.resolve(audioCtx.resume()).catch(()=>{});}else await audioCtx.resume();
+        Promise.resolve(audioCtx.resume()).catch(()=>{});
       }
       catch{
         if(epoch===connectionEpoch&&audioCtx){
@@ -468,8 +470,9 @@ async function connect(auto=false){
       if(epoch!==connectionEpoch)return;
     }
     turnAvailable=registration.turnConfigured===true;
-    if(element('forceRelay')){element('forceRelay').disabled=!turnAvailable;element('forceRelay').setAttribute('aria-pressed',String(relayDiagnostic));}
-    if(relayDiagnostic&&!turnAvailable)throw Error('TURN no configurado');
+    const relayUnavailable=relayDiagnostic&&!turnAvailable;
+    if(relayUnavailable)relayDiagnostic=false;
+    if(element('forceRelay')){element('forceRelay').disabled=!turnAvailable;element('forceRelay').setAttribute('aria-pressed',String(relayDiagnostic));element('forceRelay').textContent=relayDiagnostic?'Volver a conexión automática':'Probar conexión por TURN';}
     const connection=new RTCPeerConnection(rtcConfig(registration,relayDiagnostic));
     peer=connection;
     peerCreatedAt=Date.now();
@@ -524,7 +527,7 @@ async function connect(auto=false){
     element('gate').hidden=true;
     stage.hidden=false;
     element('actions').hidden=false;
-    element('quality').textContent=registration.turnConfigured?
+    element('quality').textContent=relayUnavailable?'TURN ya no está disponible. Conexión automática; la prueba de relay no es válida.':registration.turnConfigured?
       'TURN configurado: se usará si la conexión directa falla.':
       'Solo STUN: algunos tipos de NAT impedirán la conexión; pide TURN al anfitrión.';
     timer=setInterval(poll,750);
@@ -549,8 +552,8 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
   metricsBusy=false;
   if(element('exportLiveMetrics'))element('exportLiveMetrics').disabled=false;
-  if(element('forceRelay'))element('forceRelay').disabled=true;
   if(forget){relayDiagnostic=false;turnAvailable=false;}
+  if(element('forceRelay')){element('forceRelay').disabled=!relayDiagnostic;element('forceRelay').setAttribute('aria-pressed',String(relayDiagnostic));element('forceRelay').textContent=relayDiagnostic?'Volver a conexión automática':'Probar conexión por TURN';}
   remoteChatBusy=false;
   if(element('remoteChatSend'))element('remoteChatSend').disabled=false;
   if(element('remoteChatStatus'))element('remoteChatStatus').textContent='';
@@ -639,7 +642,7 @@ element('disconnect').addEventListener('click',()=>{
 });
 element('exportLiveMetrics')?.addEventListener('click',exportLiveMetrics);
 element('forceRelay')?.addEventListener('click',()=>{
-  if(!turnAvailable||closed||connecting||Date.now()<retryNotBefore)return;
+  if((!turnAvailable&&!relayDiagnostic)||connecting||Date.now()<retryNotBefore)return;
   relayDiagnostic=!relayDiagnostic;
   element('forceRelay').setAttribute('aria-pressed',String(relayDiagnostic));
   element('forceRelay').textContent=relayDiagnostic?'Volver a conexión automática':'Probar conexión por TURN';
@@ -660,7 +663,7 @@ element('activate').addEventListener('click',async()=>{
   if(!audioCtx&&AudioContextClass){
     try{audioCtx=new AudioContextClass({sampleRate:48000});}catch{}
   }
-  if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});
+  if(audioCtx&&audioCtx.state!=='running')try{Promise.resolve(audioCtx.resume()).catch(()=>{});}catch{}
   if(epoch!==connectionEpoch||peer!==connection||closed)return;
   video.muted=false;
   await video.play().catch(()=>{

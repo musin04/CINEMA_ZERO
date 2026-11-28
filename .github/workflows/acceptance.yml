@@ -59,6 +59,9 @@ jobs:
       - name: Resolve Android production and offline web dependencies
         run: |
           set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0'
           export CINEMA_DEPENDENCY_INVENTORY="$RUNNER_TEMP/cinema-maven.json"
           gradle --no-daemon -I quality/dependency-inventory.gradle :app:cinemaDependencyInventory
           mkdir -p "$RUNNER_TEMP/cinema-vendor-audit"

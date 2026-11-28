@@ -84,12 +84,15 @@ try{
    window.__hostIce=[];
    host.onicecandidate=e=>{if(e.candidate)window.__hostIce.push(e.candidate.toJSON());};
    const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+   canvas.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;pointer-events:none;z-index:-1';document.body.appendChild(canvas);
    const ctx=canvas.getContext('2d');let n=0;
    window.__paint=setInterval(()=>{ctx.fillStyle=n++%2?'#7755cc':'#272345';ctx.fillRect(0,0,320,180);},66);
    ctx.fillRect(0,0,320,180);
    const stream=window.__hostStream=canvas.captureStream(15);
    await host.setRemoteDescription({type:'offer',sdp});
-   host.addTrack(stream.getVideoTracks()[0],stream);
+   const tx=host.getTransceivers().find(t=>t.receiver?.track?.kind==='video');
+   if(tx){await tx.sender.replaceTrack(stream.getVideoTracks()[0]);tx.sender.setStreams?.(stream);tx.direction='sendonly';}
+   else host.addTrack(stream.getVideoTracks()[0],stream);
    await host.setLocalDescription(await host.createAnswer());
    return host.localDescription.sdp;
  }.toString()+')('+JSON.stringify(offer.sdp)+')');
@@ -100,7 +103,7 @@ try{
   for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id)await ev('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}
   const ice=await ev('window.__hostIce.splice(0,32)');
   if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
-  return ev('window.__guestPeer.connectionState==="connected" && document.getElementById("video").videoWidth>0');
+  return ev('(window.__guestPeer.connectionState==="connected" || ["connected","completed"].includes(window.__guestPeer.iceConnectionState)) && document.getElementById("video").videoWidth>0');
  },'native WebRTC video',20000);
  await ev('document.getElementById("video").muted=true;window.__originalStream=document.getElementById("video").srcObject;window.__originalPeer=window.__guestPeer;document.getElementById("remoteFullChat").click()');
  assert(await ev('!document.getElementById("remoteChat").hidden && document.getElementById("remoteFullChat").getAttribute("aria-expanded")==="true"'));
@@ -126,6 +129,9 @@ try{
  await ev('document.getElementById("disconnect").click()');
  await until(async()=>!(await request('GET',prefix+'/host/events?since='+cursor,ownerToken)).peers.includes(offer.id),'guest revocation');
  console.log('PASS real '+engine+' viewer + HTTP broker + native local WebRTC synthetic stream + chat + fullscreen + revocation');
+}catch(error){
+ if(page){try{const diagnostic=await ev('(()=>({gate:document.getElementById("gateStatus")?.textContent,status:document.getElementById("status")?.textContent,guestConnection:window.__guestPeer?.connectionState,guestIce:window.__guestPeer?.iceConnectionState,hostConnection:window.__hostPeer?.connectionState,hostIce:window.__hostPeer?.iceConnectionState,videoWidth:document.getElementById("video")?.videoWidth,readyState:document.getElementById("video")?.readyState}))()');console.error('Browser state (no credentials): '+JSON.stringify(diagnostic));}catch{}}
+ throw error;
 }finally{
  if(pwBrowser){try{await pwBrowser.close()}catch{}}
  if(ws?.readyState===WebSocket.OPEN){try{await ev('clearInterval(window.__paint);window.__hostPeer?.close();window.__hostStream?.getTracks().forEach(t=>t.stop())')}catch{}ws.close();}

@@ -1,4 +1,4 @@
-# CINEMA PRO 3.2.11 — Imperial (candidato de madurez)
+# CINEMA PRO 3.2.12 — Imperial (candidato de madurez, versionCode 46)
 
 Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, Cast compatible y LIVE Share. Esta rama contiene el rediseño Imperial y las correcciones de estabilidad y rendimiento. No se considera una publicación final hasta validar los dispositivos físicos y la firma.
 

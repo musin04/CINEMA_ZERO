@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
 process.env.PORT='0';
+process.env.RAILWAY_GIT_COMMIT_SHA='e'.repeat(40);
 process.env.PUBLIC_ORIGIN='https://cinema.test.example';
 process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);
 process.env.TURN_AUTH_SECRET='b'.repeat(64);
@@ -227,6 +228,14 @@ try{
     Date.now=()=>time()+250_000;
     check((await call('GET',ep+'/host/events?since=0',expiring.data.ownerToken)).status===404,'host grace expiry enforced without prune');
   }finally{Date.now=time;}
+  const checkClock=Date.now;
+  try{Date.now=()=>checkClock()+600_000;
+  const {checkDeployment}=await import('../../quality/remote-deployment.mjs');
+  const deployment=await checkDeployment({origin:base,commit:'e'.repeat(40),expectedTurn:true,local:true});
+  check(deployment.health&&deployment.viewer&&!deployment.physicalRelayVerified,'deployment verification must not claim physical TURN');
+  await assert.rejects(()=>checkDeployment({origin:base,commit:'f'.repeat(40),expectedTurn:true,local:true}),/Deployment commit differs/);
+  await assert.rejects(()=>checkDeployment({origin:base,commit:'e'.repeat(40),expectedTurn:true}),/HTTPS required/);
+  }finally{Date.now=checkClock;}
   console.log('PASS CINEMA ZERO remote broker '+assertions+' contract checks');
 }finally{
   await new Promise(resolve=>server.close(resolve));

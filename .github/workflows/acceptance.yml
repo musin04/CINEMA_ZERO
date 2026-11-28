@@ -68,3 +68,31 @@ jobs:
           printf '{"private":true,"dependencies":{"hls.js":"1.7.3","dashjs":"5.3.0"}}\n' > "$RUNNER_TEMP/cinema-vendor-audit/package.json"
           npm install --prefix "$RUNNER_TEMP/cinema-vendor-audit" --package-lock-only --ignore-scripts --no-audit --no-fund
           node quality/dependency-audit.cjs "$CINEMA_DEPENDENCY_INVENTORY" "$RUNNER_TEMP/cinema-vendor-audit/package-lock.json" "$RUNNER_TEMP/cinema-osv.json"
+
+  container-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Build and verify deployable non-root signaling container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --tag cinema-signal-test remote
+          test "$(docker image inspect --format '{{.Config.User}}' cinema-signal-test)" = node
+          docker run --detach --rm --name cinema-signal-test --read-only --cap-drop=ALL --security-opt no-new-privileges --pids-limit 100 --memory 256m --publish 127.0.0.1::3000 \
+            -e PORT=3000 -e PUBLIC_ORIGIN=https://cinema.test.example \
+            -e CZ_ENROLLMENT_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+            -e RAILWAY_GIT_COMMIT_SHA="$GITHUB_SHA" cinema-signal-test
+          trap 'docker rm -f cinema-signal-test >/dev/null 2>&1 || true' EXIT
+          ORIGIN="http://$(docker port cinema-signal-test 3000/tcp)"
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 "$ORIGIN/health" >/dev/null; then break; fi
+            sleep 1
+          done
+          node quality/remote-deployment.mjs "$ORIGIN" "$GITHUB_SHA" off --local

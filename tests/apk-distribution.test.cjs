@@ -74,3 +74,7 @@ for(const workflow of [ci,publisher,sign,direct])for(const line of workflow.spli
 for(const step of ['Preserve non-installable unsigned release for owner signing','Stage verified main installation artifacts','Publish installation APK']){
  const at=ci.indexOf('- name: '+step);assert(at>=0);assert(ci.slice(at,ci.indexOf('\n',ci.indexOf('\n',at)+1)).includes('&& !(github.event_name == \'workflow_dispatch\' && inputs.publish_direct)'),step+' must not depend on artifact quota for direct beta');
 }
+
+assert(direct.includes("github.event_name == 'push'")&&direct.includes("contains(github.event.head_commit.message, '[publish-private-beta]')"));
+assert(direct.includes("github.repository == 'musin04/CINEMA_ZERO'")&&!direct.includes('pull_request:'));
+assert(direct.includes(':app:assembleRelease')&&direct.includes('app-release-unsigned.apk'),'direct private beta must also verify a Release build');

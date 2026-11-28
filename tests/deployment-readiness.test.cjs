@@ -9,3 +9,8 @@ for(const match of server.matchAll(/from '\.\/([^']+)'/g)){
 assert(compose.includes('./watch:/app/watch:ro'));
 assert(server.includes('protocolRevision:2')&&server.includes('stableUpdateAvailable:updateManifest.available===true'));
 console.log('PASS deployment module inventory and explicit health protocol');
+
+const docker=fs.readFileSync('remote/Dockerfile','utf8');
+assert(docker.includes('USER node')&&docker.includes('server.mjs update-manifest.mjs')&&docker.includes('COPY --chown=node:node watch/'));
+assert(!docker.includes('COPY . ')&&!docker.includes('CZ_ENROLLMENT_KEY'));
+assert(fs.readFileSync('remote/.dockerignore','utf8').includes('.env'));

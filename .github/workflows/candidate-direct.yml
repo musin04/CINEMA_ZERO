@@ -1,11 +1,15 @@
-name: CINEMA PRO | Direct private beta (manual)
+name: CINEMA PRO | Direct private beta
 on:
   workflow_call:
+  push:
+    branches: [feat/cinema-pro-ecosystem-20261128]:
 permissions:
   contents: read
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/cinema-pro-ecosystem-20261128'
+    # A branch push must explicitly request a private debug publication.
+    # Never publish on a pull_request or on main.
+    if: github.repository == 'musin04/CINEMA_ZERO' && github.ref == 'refs/heads/feat/cinema-pro-ecosystem-20261128' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-private-beta]')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -42,6 +46,11 @@ jobs:
           test -s app/src/main/assets/hls.min.js
           test -s app/src/main/assets/dash.min.js
           gradle --no-daemon -PcinemaAbiSplits=true :app:assembleDebug
+          gradle --no-daemon :app:assembleRelease
+          RELEASE=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$RELEASE"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$RELEASE" > "$RUNNER_TEMP/cinema-release-badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/cinema-release-badging.txt"; then exit 1; fi
           APK=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/cinema-certs.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/cinema-badging.txt"

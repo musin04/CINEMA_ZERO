@@ -45,5 +45,4 @@ import android.view.View;
             else{paint.setStrokeWidth(3.5f);canvas.drawCircle(0,0,15,paint);}
             canvas.restore();
         }
-    }
 }

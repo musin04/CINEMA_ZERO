@@ -186,7 +186,7 @@ await vm.runInContext('connect(false)',context);
 assert(elements.get('gateStatus').textContent.includes('PIN incorrecto'),'invalid PIN feedback must be visible outside hidden video');
 assert.equal(elements.get('gateStatus').textContent,elements.get('status').textContent,'gate and stage diagnostics agree');
 // A functioning stream is not torn down during a signaling outage, and polling backs off.
-await vm.runInContext('connect(false)',context); // invalid PIN stays on gate
+delete context.window.AudioContext; // Release the deliberately stalled audio fixture before the next connection.
 elements.get('pin').value='123456';await vm.runInContext('connect(false)',context);
 const livePeer=peers.at(-1);livePeer.connectionState='connected';
 elements.get('video').srcObject={};elements.get('video').readyState=3;

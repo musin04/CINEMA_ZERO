@@ -2,7 +2,7 @@
 
 Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, Cast compatible y LIVE Share. Esta rama contiene el rediseño Imperial y las correcciones de estabilidad y rendimiento. No se considera una publicación final hasta validar los dispositivos físicos y la firma.
 
-**Instalación de prueba:** [Codemagic](https://codemagic.io/apps) → CINEMA_ZERO → `feat/cinema-pro-reference-fidelity-3211` → CINEMA PRO - Android ARM64. Descarga la APK y consulta BUILD-INFO.txt y SHA256SUMS.txt. No desinstales una versión previa por un conflicto de firma sin respaldar datos.
+**Instalación de prueba:** [Codemagic](https://codemagic.io/apps) → CINEMA_ZERO → `feat/cinema-pro-ecosystem-20261128` → CINEMA PRO - Android ARM64. Descarga la APK y consulta BUILD-INFO.txt y SHA256SUMS.txt. No desinstales una versión previa por un conflicto de firma sin respaldar datos.
 
 **Ecosistema Cinema Pro (candidata):** Cinema Moments comparte instantes, Cinema Compass explica el estado local y recupera la sincronización de forma limitada, y la invitación Companion conecta una segunda pantalla sin duplicar la reproducción. [Arquitectura y límites](docs/CINEMA_ECOSYSTEM.md).
 
@@ -14,7 +14,7 @@ Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, 
 
 **Corrección del botón «▶ Reproducir» desactivado.** Android TV ahora permite activar el vídeo local cuando la sala ya está reproduciendo y explica cómo obtener permiso cuando está pausada. Los invitados web ven instrucciones en vez de un botón gris. Desde **Salas → Abrir mando para reproducir**, el anfitrión puede iniciar la película y permitir/restringir controles de invitados con confirmación. Conserva por defecto las restricciones de acceso, PIN, LIVE Share, Cast y todo el diseño AURA 3.1.
 
-[Detalles y pruebas de permisos](docs/PLAYBACK_CONTROLS_3_1_1.md) · [APK más reciente](https://github.com/musin0402/CINEMA_ZERO/releases/latest)
+[Detalles y pruebas de permisos](docs/PLAYBACK_CONTROLS_3_1_1.md) · [APK más reciente](https://github.com/musin04/CINEMA_ZERO/releases)
 
 ---
 
@@ -22,7 +22,7 @@ Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, 
 
 **Nuevo diseño violeta y negro aprobado**: portada de cine original offline, cabecera «CINEMA ZERO», botón «Ver juntos», tarjetas directas **Vídeo local / Enlace / Demostración**, navegación inferior **Inicio / Salas / Actividad / Perfil**, invitación con QR real y PIN privado, selector de TV/Cast y vista de autorreparación. El reproductor Media3 y las vistas Android TV/web comparten la paleta. Conserva todas las funciones y flujos ONE TAP 3.0.
 
-**Versión Android:** `3.1.0` / `versionCode 31` · [Documentación y límites](docs/AURA_PREMIUM_3_1.md) · [Últimas APK](https://github.com/musin0402/CINEMA_ZERO/releases/latest).
+**Versión Android:** `3.1.0` / `versionCode 31` · [Documentación y límites](docs/AURA_PREMIUM_3_1.md) · [Últimas APK](https://github.com/musin04/CINEMA_ZERO/releases).
 
 Los instaladores automáticos de GitHub son APK Debug de prueba. Una Release de producción requiere firma estable y pruebas físicas de Cast, Android TV y distintas pantallas.
 
@@ -42,7 +42,7 @@ Versión Android `3.0.0` · versionCode `30`. [Detalles técnicos y límites de 
 
 **Tres instaladores sin eliminar funcionalidades:** ARM64 ligera, ARM32 ligera y universal para máxima compatibilidad. La CI verifica las firmas, versión, bibliotecas nativas y tamaño real; el compilado Release también tiene R8 y reducción de recursos. Mantiene WebRTC, Cast, HLS/DASH, Android TV, Tablet Companion, PIN, chat, cola y LIVE Share.
 
-**Descarga:** [última versión](https://github.com/musin0402/CINEMA_ZERO/releases/latest) · [Guía técnica y límites de la optimización](docs/APK_SIZE_2_6_1.md). La APK automatizada sigue siendo de pruebas (Debug); el Release optimizado requiere firma legítima del propietario.
+**Descarga:** [última versión](https://github.com/musin04/CINEMA_ZERO/releases) · [Guía técnica y límites de la optimización](docs/APK_SIZE_2_6_1.md). La APK automatizada sigue siendo de pruebas (Debug); el Release optimizado requiere firma legítima del propietario.
 
 ---
 
@@ -182,17 +182,17 @@ Documentación detallada: [NEXUS 1.4 — arquitectura, cambios, seguridad, prueb
 
 Para instalar CINEMA ZERO en Android, entra en:
 
-**[Última versión de la APK (GitHub Releases)](https://github.com/musin0402/CINEMA_ZERO/releases/latest)**
+**[Última versión de la APK (GitHub Releases)](https://github.com/musin04/CINEMA_ZERO/releases)**
 
 Dentro de **Assets**, pulsa `CINEMA-ZERO-vX.Y.Z.apk`. El archivo se descarga directamente en formato `.apk`: no hay que extraer ningún ZIP.
 
-Después de cada compilación verde de `main`, el workflow `.github/workflows/release-apk.yml` publica automáticamente el instalador como un asset de GitHub Releases y adjunta su suma SHA-256. El artifact de GitHub Actions seguirá disponible en ZIP para depuración, pero **no es necesario utilizarlo para instalar la app**.
+Después de cada compilación verde de `main`, el workflow `.github/workflows/release-apk.yml` publica una **beta Debug por commit**, con SHA-256, informe de calidad y procedencia. No sobrescribe versiones anteriores ni se marca como Release estable. El artifact de GitHub Actions seguirá disponible en ZIP para depuración, pero **no es necesario utilizarlo para instalar la app**.
 
 **Ten en cuenta:**
 - El repositorio es privado: en el teléfono debes iniciar sesión en GitHub con una cuenta autorizada.
 - Por ahora la APK es **debug**, firmada durante GitHub Actions: una compilación nueva puede usar una firma diferente, y Android puede solicitar desinstalar la versión anterior antes de instalarla (con pérdida de sus ajustes locales). La distribución profesional requerirá una clave estable de firma protegida como secreto.
 - Instala únicamente APKs que procedan de tu repositorio y activa el permiso de instalación desde esa fuente solo cuando Android lo solicite.
-- El enlace `/releases/latest` apuntará a la última versión **cuando haya una publicación exitosa**. Si no hay ningún release todavía, consulta las ejecuciones de GitHub Actions.
+- Consulta `/releases` para las betas por commit. Las versiones históricas pueden ser Debug incluso si aparecen como últimas. No se declara una versión estable firmada hasta completar la verificación física.
 
 
 Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sola APK instalada en el **anfitrión**. Los invitados entran desde su navegador escaneando el **QR**, aunque no dispongan de datos móviles ni de acceso a Internet.

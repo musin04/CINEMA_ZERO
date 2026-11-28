@@ -1,4 +1,4 @@
-name: CINEMA ZERO | APK directa en Releases
+name: CINEMA PRO | APK beta directa en Releases
 
 # Read-only CI remains isolated. This publisher runs only on successful
 # push-to-main builds from this exact repository.
@@ -45,11 +45,14 @@ jobs:
             exit 1
           fi
           echo "name=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version-beta.${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
           echo "apk=CINEMA-ZERO-v$version.apk" >> "$GITHUB_OUTPUT"
           echo "arm64=CINEMA-ZERO-v$version-arm64.apk" >> "$GITHUB_OUTPUT"
           echo "arm32=CINEMA-ZERO-v$version-arm32.apk" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Retrieve APK produced by successful CI
         shell: bash
         env:
@@ -65,13 +68,17 @@ jobs:
           test -s release/app-debug.apk
           test -s release/app-arm64-v8a-debug.apk
           test -s release/app-armeabi-v7a-debug.apk
+          test -s release/QUALITY-REPORT.json
+          test -s release/SHA256SUMS.txt
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          test "$(node quality/release-policy.cjs release/QUALITY-REPORT.json '${{ github.event.workflow_run.head_sha }}' '${{ steps.version.outputs.name }}')" = '${{ steps.version.outputs.tag }}'
           mv release/app-debug.apk "release/${{ steps.version.outputs.apk }}"
           mv release/app-arm64-v8a-debug.apk "release/${{ steps.version.outputs.arm64 }}"
           mv release/app-armeabi-v7a-debug.apk "release/${{ steps.version.outputs.arm32 }}"
-          sha256sum "release/${{ steps.version.outputs.apk }}" \
-            "release/${{ steps.version.outputs.arm64 }}" \
-            "release/${{ steps.version.outputs.arm32 }}" \
-            | tee release/SHA256SUMS.txt
+          (cd release && sha256sum "${{ steps.version.outputs.apk }}" \
+            "${{ steps.version.outputs.arm64 }}" \
+            "${{ steps.version.outputs.arm32 }}" > SHA256SUMS.txt)
+          printf 'version=%s\ncommit=%s\nchannel=beta-debug\nproductionCertified=false\n' '${{ steps.version.outputs.name }}' '${{ github.event.workflow_run.head_sha }}' > release/BUILD-INFO.txt
 
       - name: Publish downloadable APK to GitHub Releases
         shell: bash
@@ -86,26 +93,23 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" \
-              "release/$RELEASE_ASSET" \
-              "release/$RELEASE_ARM64" \
-              "release/$RELEASE_ARM32" \
-              "release/SHA256SUMS.txt" \
-              --clobber --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$RELEASE_TAG" \
-              "release/$RELEASE_ASSET" \
-              "release/$RELEASE_ARM64" \
-              "release/$RELEASE_ARM32" \
-              "release/SHA256SUMS.txt" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$VERIFIED_SHA" \
-              --title "CINEMA ZERO $RELEASE_VERSION · APK Android" \
-              --notes "Tres instaladores Android de pruebas: ARM64 ligero (recomendado para móviles modernos), ARM32 (32 bits) y universal (compatibilidad amplia). Todos incluyen Cast, WebRTC y Media3. Son APK Debug: la firma puede cambiar entre compilaciones y requerir desinstalar una versión anterior. No se ha realizado prueba física con todos los dispositivos." \
-              --latest
+            echo "::notice::La beta de este commit ya existe; no se sobrescribe."
+            exit 0
           fi
+          gh release create "$RELEASE_TAG" \
+            "release/$RELEASE_ASSET" \
+            "release/$RELEASE_ARM64" \
+            "release/$RELEASE_ARM32" \
+            "release/SHA256SUMS.txt" \
+            "release/QUALITY-REPORT.json" \
+            "release/BUILD-INFO.txt" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$VERIFIED_SHA" \
+            --title "CINEMA PRO $RELEASE_VERSION · Beta Debug" \
+            --notes "Candidata de pruebas para el commit $VERIFIED_SHA. APK Debug; la firma puede cambiar y no acredita una actualización de producción. No se han certificado las pruebas físicas." \
+            --prerelease --latest=false
           echo "### APK directa" >> "$GITHUB_STEP_SUMMARY"
           echo "ARM64 ligero: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ARM64" >> "$GITHUB_STEP_SUMMARY"
           echo "ARM32 ligero: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ARM32" >> "$GITHUB_STEP_SUMMARY"
           echo "Universal: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ASSET" >> "$GITHUB_STEP_SUMMARY"
-          echo "Vista de versiones: https://github.com/$GITHUB_REPOSITORY/releases/latest" >> "$GITHUB_STEP_SUMMARY"
+          echo "Vista de versiones de prueba: https://github.com/$GITHUB_REPOSITORY/releases" >> "$GITHUB_STEP_SUMMARY"

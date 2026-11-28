@@ -12,6 +12,7 @@ permissions:
 jobs:
   signed-release:
     name: Compilar APK Release firmada con credenciales del propietario
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production-signing
@@ -58,10 +59,16 @@ jobs:
           STORE_PASSWORD: ${{ secrets.NEXUS_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.NEXUS_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.NEXUS_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.NEXUS_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
           if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
             echo "::error::Faltan secretos de firma del propietario. No se generará una APK Release."
+            exit 1
+          fi
+          expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Configura NEXUS_SIGNER_SHA256 con la huella SHA-256 del certificado de distribución autorizado."
             exit 1
           fi
           umask 077
@@ -74,19 +81,29 @@ jobs:
           NEXUS_KEYSTORE_PASSWORD: ${{ secrets.NEXUS_KEYSTORE_PASSWORD }}
           NEXUS_KEY_ALIAS: ${{ secrets.NEXUS_KEY_ALIAS }}
           NEXUS_KEY_PASSWORD: ${{ secrets.NEXUS_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.NEXUS_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
           gradle --no-daemon :app:assembleRelease
           test -s app/build/outputs/apk/release/app-release.apk
           APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
-          "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/nexus-certs.txt"
+          actual="$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F:]+)$/\1/p' "$RUNNER_TEMP/nexus-certs.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [[ "$actual" != "$expected" || ! "$actual" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::La huella de firma no coincide con el certificado autorizado. No se distribuirá esta APK."
+            exit 1
+          fi
           AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
           if "$AAPT" dump badging app/build/outputs/apk/release/app-release.apk | grep -q application-debuggable; then
             echo "::error::Refusing a debuggable production APK"; exit 1
           fi
           unzip -Z -1 app/build/outputs/apk/release/app-release.apk | grep -Fx assets/hls.min.js
           unzip -Z -1 app/build/outputs/apk/release/app-release.apk | grep -Fx assets/dash.min.js
-          sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/SHA256SUMS.txt
+          (cd app/build/outputs/apk/release && sha256sum app-release.apk > SHA256SUMS.txt)
+          version="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle)"
+          versionCode="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p' app/build.gradle)"
+          printf 'version=%s\nversionCode=%s\ncommit=%s\nsigner_sha256=%s\nchannel=signed-candidate\nproductionCertified=false\n' "$version" "$versionCode" "$(git rev-parse HEAD)" "$actual" > app/build/outputs/apk/release/BUILD-INFO.txt
       - name: Upload signed APK privately for owner verification
         uses: actions/upload-artifact@v4
         with:
@@ -94,6 +111,7 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/apk/release/SHA256SUMS.txt
+            app/build/outputs/apk/release/BUILD-INFO.txt
             .quality-report.json
           if-no-files-found: error
           include-hidden-files: true

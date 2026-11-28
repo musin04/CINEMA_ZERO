@@ -126,16 +126,21 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Stage verified main installation artifacts
+        if: success() && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-ci
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-arm64-v8a-debug.apk app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk app/build/outputs/apk/debug/app-x86_64-debug.apk dist-ci/
+          cp .quality-report.json dist-ci/QUALITY-REPORT.json
+          (cd dist-ci && sha256sum *.apk > SHA256SUMS.txt)
       - name: Publish installation APK
         if: success() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: CINEMA-ZERO-APK
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
-            app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
-            app/build/outputs/apk/debug/app-x86_64-debug.apk
+          path: dist-ci/
           if-no-files-found: error
           retention-days: 14
 

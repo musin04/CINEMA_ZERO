@@ -218,6 +218,38 @@ try{
     clearTimeout(timeout);server.off('request',observe);crypto.scryptSync=originalScrypt;crypto.createHmac=originalHmac;
     for(const req of held)req.destroy();
   }
+  // Trusted proxy mode is enabled ONLY in this isolated HTTP test.
+  // Exercise actual requests, not source regexes.
+  process.env.TRUST_PROXY_CLIENT_IP='1';
+  async function from(ip,pin,rawBody){
+    const res=await fetch(base+cp+'/join',{method:'POST',headers:{'Content-Type':'application/json','X-Real-IP':ip},
+      body:rawBody??JSON.stringify({pin})});
+    await res.text();return res.status;
+  }
+  try{
+    for(let i=1;i<=6;i++)check(await from('2001:db8:abcd:42::'+i,wrong)===403,'IPv6 prefix attempt '+i);
+    check(await from('2001:0db8:abcd:0042:0000:0000:0000:abcd',wrong)===429,'rotating IPv6 suffix bypassed /64');
+    for(let i=0;i<6;i++)check(await from(i%2?'::ffff:c000:201':'192.0.2.1',wrong)===403,'mapped IPv4 attempt '+i);
+    check(await from('::ffff:192.0.2.1',wrong)===429,'mapped IPv4 bypassed canonical counter');
+    // Fill the join request table with malformed JSON, not PIN failures.
+    for(let i=1;i<=300;i++)check(await from('2001:db8:'+i.toString(16)+'::1',wrong,'{')===400,'full rate table rejected unrelated request '+i);
+    check(await from('2001:db8:ffff:ffff::1',concurrent.data.pin)===200,'table saturation denied a new legitimate viewer');
+    check(await from('2001:db8:abcd:42::a',wrong)===429,'live PIN counter lost under table pressure');
+    // Six local + six IPv6 + six IPv4 failures already charged.
+    for(let i=1;i<=12;i++)check(await from('2001:db8:ff00:'+i.toString(16)+'::1',wrong)===403,'room-wide attempt '+i);
+    check(await from('198.51.100.10',wrong)===429,'distributed room PIN budget bypassed');
+    const limited=await call('GET',cp+'/host/events?since=0',concurrent.data.ownerToken);
+    check(limited.status===200&&limited.data.pinAccessLimitedUntil>Date.now(),'host cannot observe PIN budget lock');
+    const realTime=Date.now;
+    try{
+      for(let elapsed=120_000;elapsed<=600_000;elapsed+=120_000){
+        Date.now=()=>realTime()+elapsed;
+        check((await call('GET',cp+'/host/events?since=0',concurrent.data.ownerToken)).status===200,'host heartbeat during PIN lock');
+      }
+      Date.now=()=>realTime()+601_000;
+      check(await from('198.51.100.10',concurrent.data.pin)===200,'room PIN budget did not recover after expiry');
+    }finally{Date.now=realTime;}
+  }finally{delete process.env.TRUST_PROXY_CLIENT_IP;}
   check((await call('DELETE',cp+'/host',concurrent.data.ownerToken)).status===200,'concurrent test room released');
   // A token must expire even between periodic prune ticks. Refreshing the
   // host must not revive an expired guest.

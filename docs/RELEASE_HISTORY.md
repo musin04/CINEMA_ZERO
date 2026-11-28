@@ -4,9 +4,9 @@ Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, 
 
 **Instalación de prueba:** [Codemagic](https://codemagic.io/apps) → CINEMA_ZERO → `feat/cinema-pro-ecosystem-20261128` → CINEMA PRO - Android ARM64. Descarga la APK y consulta BUILD-INFO.txt y SHA256SUMS.txt. No desinstales una versión previa por un conflicto de firma sin respaldar datos.
 
-**Ecosistema Cinema Pro (candidata):** Cinema Moments comparte instantes, Cinema Compass explica el estado local y recupera la sincronización de forma limitada, y la invitación Companion conecta una segunda pantalla sin duplicar la reproducción. [Arquitectura y límites](docs/CINEMA_ECOSYSTEM.md).
+**Ecosistema Cinema Pro (candidata):** Cinema Moments comparte instantes, Cinema Compass explica el estado local y recupera la sincronización de forma limitada, y la invitación Companion conecta una segunda pantalla sin duplicar la reproducción. [Arquitectura y límites](CINEMA_ECOSYSTEM.md).
 
-[Guía de aceptación y publicación](docs/PRODUCTION_READINESS.md) · [Código en revisión](https://github.com/musin04/CINEMA_ZERO/pull/50)
+[Guía de aceptación y publicación](PRODUCTION_READINESS.md) · [Código en revisión](https://github.com/musin04/CINEMA_ZERO/pull/50)
 
 ---
 
@@ -14,7 +14,7 @@ Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, 
 
 **Corrección del botón «▶ Reproducir» desactivado.** Android TV ahora permite activar el vídeo local cuando la sala ya está reproduciendo y explica cómo obtener permiso cuando está pausada. Los invitados web ven instrucciones en vez de un botón gris. Desde **Salas → Abrir mando para reproducir**, el anfitrión puede iniciar la película y permitir/restringir controles de invitados con confirmación. Conserva por defecto las restricciones de acceso, PIN, LIVE Share, Cast y todo el diseño AURA 3.1.
 
-[Detalles y pruebas de permisos](docs/PLAYBACK_CONTROLS_3_1_1.md) · [APK más reciente](https://github.com/musin04/CINEMA_ZERO/releases)
+[Detalles y pruebas de permisos](PLAYBACK_CONTROLS_3_1_1.md) · [APK más reciente](https://github.com/musin04/CINEMA_ZERO/releases)
 
 ---
 
@@ -22,7 +22,7 @@ Android anfitrión, sala privada LAN, reproductor web sincronizado, Android TV, 
 
 **Nuevo diseño violeta y negro aprobado**: portada de cine original offline, cabecera «CINEMA ZERO», botón «Ver juntos», tarjetas directas **Vídeo local / Enlace / Demostración**, navegación inferior **Inicio / Salas / Actividad / Perfil**, invitación con QR real y PIN privado, selector de TV/Cast y vista de autorreparación. El reproductor Media3 y las vistas Android TV/web comparten la paleta. Conserva todas las funciones y flujos ONE TAP 3.0.
 
-**Versión Android:** `3.1.0` / `versionCode 31` · [Documentación y límites](docs/AURA_PREMIUM_3_1.md) · [Últimas APK](https://github.com/musin04/CINEMA_ZERO/releases).
+**Versión Android:** `3.1.0` / `versionCode 31` · [Documentación y límites](AURA_PREMIUM_3_1.md) · [Últimas APK](https://github.com/musin04/CINEMA_ZERO/releases).
 
 Los instaladores automáticos de GitHub son APK Debug de prueba. Una Release de producción requiere firma estable y pruebas físicas de Cast, Android TV y distintas pantallas.
 
@@ -34,7 +34,7 @@ Los instaladores automáticos de GitHub son APK Debug de prueba. Una Release de 
 
 **Se mantienen** Cast HLS/DASH compatible sin DRM, WebRTC LIVE Share, PIN, cola, chat, tablet Companion, Android TV y la distribución de APKs ligeras ARM64/ARM32. La conexión remota TURN sigue requiriendo una infraestructura real; no se eluden los permisos Android ni las restricciones de reproducción.
 
-Versión Android `3.0.0` · versionCode `30`. [Detalles técnicos y límites de ONE TAP](docs/ONE_TAP_3_0.md).
+Versión Android `3.0.0` · versionCode `30`. [Detalles técnicos y límites de ONE TAP](ONE_TAP_3_0.md).
 
 ---
 
@@ -42,7 +42,7 @@ Versión Android `3.0.0` · versionCode `30`. [Detalles técnicos y límites de 
 
 **Tres instaladores sin eliminar funcionalidades:** ARM64 ligera, ARM32 ligera y universal para máxima compatibilidad. La CI verifica las firmas, versión, bibliotecas nativas y tamaño real; el compilado Release también tiene R8 y reducción de recursos. Mantiene WebRTC, Cast, HLS/DASH, Android TV, Tablet Companion, PIN, chat, cola y LIVE Share.
 
-**Descarga:** [última versión](https://github.com/musin04/CINEMA_ZERO/releases) · [Guía técnica y límites de la optimización](docs/APK_SIZE_2_6_1.md). La APK automatizada sigue siendo de pruebas (Debug); el Release optimizado requiere firma legítima del propietario.
+**Descarga:** [última versión](https://github.com/musin04/CINEMA_ZERO/releases) · [Guía técnica y límites de la optimización](APK_SIZE_2_6_1.md). La APK automatizada sigue siendo de pruebas (Debug); el Release optimizado requiere firma legítima del propietario.
 
 ---
 
@@ -54,7 +54,7 @@ Versión Android `3.0.0` · versionCode `30`. [Detalles técnicos y límites de 
 
 **Cómo probar:** crea una sala MP4/H.264/AAC, abre **Inicio → Ecosistema → Mando**, pulsa el nuevo icono Google Cast, elige tu Chromecast y comprueba la reproducción. El móvil y el receptor deben compartir Wi-Fi y poder comunicarse entre sí. Un televisor sin Cast necesita un receptor compatible; esta función no añade hardware inalámbrico.
 
-Versión Android `2.5.0` · versionCode `26`. [Arquitectura, seguridad y matriz de pruebas](docs/NEXUS_2_5_CAST.md).
+Versión Android `2.5.0` · versionCode `26`. [Arquitectura, seguridad y matriz de pruebas](NEXUS_2_5_CAST.md).
 
 **Límites:** no se garantizan DRM/YouTube, todos los códecs, salida Cast desde HLS/DASH privado, ni sincronización bidireccional inmediata desde el mando físico del Chromecast. Compilación CI ≠ prueba física. La APK publicada automáticamente es Debug; la firma permanente exige clave del propietario. El servidor Railway actual sigue pendiente de alineación (#21).
 
@@ -66,7 +66,7 @@ Versión Android `2.5.0` · versionCode `26`. [Arquitectura, seguridad y matriz 
 
 **Cómo empezar:** inicia una sala con el Android anfitrión, abre **Inicio → Ecosistema**, activa si quieres descubrimiento Android TV, une el receptor con el PIN y toca **Continuar en TV**. Comparte después el enlace **Tablet Companion** desde el mismo mando. Todo funciona en la misma red local, sin hosting adicional.
 
-Versión Android `2.4.0` · versionCode `25`. [Guía técnica, pruebas, seguridad y límites](docs/NEXUS_2_4_ECOSISTEMA_MULTIDISPOSITIVO.md).
+Versión Android `2.4.0` · versionCode `25`. [Guía técnica, pruebas, seguridad y límites](NEXUS_2_4_ECOSISTEMA_MULTIDISPOSITIVO.md).
 
 **Importante:** la TV debe tener Android TV/Google TV y un receptor compatible; no equivale a Cast universal. El Android anfitrión debe mantener la sala activa. El APK automático es Debug, por lo que una firma distinta puede impedir actualizar una instalación previa sin desinstalar.
 
@@ -78,7 +78,7 @@ Versión Android `2.4.0` · versionCode `25`. [Guía técnica, pruebas, segurida
 
 **Menos desplazamiento y menos ruido:** Inicio ofrece cuatro tarjetas interactivas; Más presenta cuatro categorías visuales, cada una abre exclusivamente sus controles reales; las opciones remotas se despliegan solo cuando se solicitan. La sala web tiene galería de herramientas con modo diagnóstico, calidad y TV. No se alteran WebRTC, PIN, cola, chat ni sincronización.
 
-Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](docs/NEXUS_2_3_LUMEN_VISUAL_ARCHITECTURE.md).
+Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](NEXUS_2_3_LUMEN_VISUAL_ARCHITECTURE.md).
 
 **Importante:** la APK CI es Debug y el visor remoto alojado en Railway no se actualiza automáticamente al modificar GitHub. Todavía hace falta validación visual en dispositivos físicos.
 
@@ -90,7 +90,7 @@ Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](do
 
 **Límites:** solo salas LAN (no el servidor remoto de Railway), historial temporal en memoria, sin cifrado extremo a extremo, validación física pendiente. La firma Debug puede impedir actualizar sobre instalaciones firmadas de otro modo.
 
-[Especificaciones, seguridad y pruebas de Sala Viva 2.2](docs/NEXUS_2_2_SALA_VIVA.md).
+[Especificaciones, seguridad y pruebas de Sala Viva 2.2](NEXUS_2_2_SALA_VIVA.md).
 
 ---
 
@@ -98,7 +98,7 @@ Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](do
 
 **Versión Android 2.1.0 (versionCode 22).** No es otro retoque de colores. El flujo se ha reestructurado en **Inicio / Mi sesión / Directo / Más**, con una única sesión guiada **Elegir → Crear → Invitar** y un selector exclusivo **Archivo / Enlace**. La sala web reúne lista e invitados en «Mi sala» y ofrece accesos directos desde el reproductor; el visor remoto solicita el PIN antes de mostrar el vídeo. Los controles anteriores se conservan, sin cambiar WebRTC, sincronización, PIN ni formatos.
 
-[Diseño y pruebas de la experiencia 2.1](docs/NEXUS_2_1_TASK_FIRST_UX.md). El backend Railway actualmente no se actualiza automáticamente con el código del repositorio (issue #21).
+[Diseño y pruebas de la experiencia 2.1](NEXUS_2_1_TASK_FIRST_UX.md). El backend Railway actualmente no se actualiza automáticamente con el código del repositorio (issue #21).
 
 ---
 
@@ -108,7 +108,7 @@ Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](do
 
 **No se cambia:** sincronización, permisos, PIN, MediaProjection/WebRTC, capacidades de códecs ni configuración TURN. La versión del visor remoto en el repositorio no se publica automáticamente en el servidor Railway activo, cuya fuente todavía está desacoplada del repositorio (véase issue #21). La validación visual en dispositivos físicos sigue siendo necesaria.
 
-[Documento del sistema visual 2.0](docs/NEXUS_2_0_VISUAL_SYSTEM.md) · [Seguimiento del servidor Railway](https://github.com/musin04/CINEMA_ZERO/issues/21).
+[Documento del sistema visual 2.0](NEXUS_2_0_VISUAL_SYSTEM.md) · [Seguimiento del servidor Railway](https://github.com/musin04/CINEMA_ZERO/issues/21).
 
 ---
 
@@ -120,7 +120,7 @@ Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](do
 
 **Importante:** bloquear la orientación de un dispositivo ajeno no siempre es posible por políticas del navegador; se ofrece alternativa de rotación manual. La señalización HTTPS remota permanece en Railway. TURN externo sigue sin activarse y el paso por redes muy restrictivas necesita proveedor de relay. No se ha demostrado reproducción entre dispositivos físicos ni captura de contenido protegido.
 
-[Auditoría estructural 1.9](docs/NEXUS_1_9_DESIGN_AUDIT.md) · [Auditoría técnica 1.8](docs/NEXUS_1_8_AUDIT.md).
+[Auditoría estructural 1.9](NEXUS_1_9_DESIGN_AUDIT.md) · [Auditoría técnica 1.8](NEXUS_1_8_AUDIT.md).
 
 ---
 
@@ -130,7 +130,7 @@ Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](do
 
 **Servidor HTTPS realmente desplegado:** https://cinema-zero-https-production.up.railway.app/health. Esta señalización remota usa Railway con PIN, registro privado del anfitrión y cuatro invitados máximos; no utiliza CASA360. El servidor TURN todavía **NO está activado** porque faltan credenciales de un proveedor. No debe confundirse una prueba de CI verde con vídeo verificado entre redes físicas.
 
-[Manual actualizado de redes remotas y TURN](remote/README.md) · [Auditoría técnica 1.7](docs/NEXUS_1_7_AUDIT.md).
+[Manual actualizado de redes remotas y TURN](remote/README.md) · [Auditoría técnica 1.7](NEXUS_1_7_AUDIT.md).
 
 ---
 
@@ -141,7 +141,7 @@ Esta versión amplía NEXUS 1.4.0 con conversión local MP4 H.264/AAC para MKV/M
 
 **Estado:** integración en revisión y pruebas CI; no significa que estén completadas las pruebas físicas. El canal de audio PCM/SCTP no es una pista RTP sincronizada, el receptor TV para YouTube/LIVE no es enteramente nativo y **no existe aún infraestructura pública STUN/TURN ni señalización inter-red operativa**. No hay promesa de extraer audio/vídeo de contenidos protegidos.
 
-Documentación de cambios, restricciones y lista de pruebas: [Iteración 1.5 candidata](docs/NEXUS_1_5_CANDIDATE.md).
+Documentación de cambios, restricciones y lista de pruebas: [Iteración 1.5 candidata](NEXUS_1_5_CANDIDATE.md).
 
 ---
 
@@ -162,7 +162,7 @@ Documentación de cambios, restricciones y lista de pruebas: [Iteración 1.5 can
 
 **No implementado / no demostrado:** remux/transcodificación automática, reproducción remota entre redes con STUN/TURN, audio interno de otras apps inyectado a WebRTC, expulsión permanente entre redes o cambios de IP, YouTube y WebRTC en reproductor nativo TV, compatibilidad física de todos los formatos. Nunca se deben tratar como completados.
 
-Documentación detallada: [NEXUS 1.4 — arquitectura, cambios, seguridad, pruebas e instalación](docs/NEXUS_1_4.md).
+Documentación detallada: [NEXUS 1.4 — arquitectura, cambios, seguridad, pruebas e instalación](NEXUS_1_4.md).
 
 ## Base anterior: CINEMA ZERO 1.3 — Experiencia multidispositivo
 
@@ -174,7 +174,7 @@ Documentación detallada: [NEXUS 1.4 — arquitectura, cambios, seguridad, prueb
 - **Sin perder lo anterior:** sala QR/PIN, cola, WebSocket, YouTube oficial, HLS y Live Share siguen en la aplicación y la web.
 - **Límites reales:** el receptor TV **nativo** todavía no integra reproducción YouTube ni WebRTC Live Share. No se prometen esas fuentes en televisores sin navegador compatible.
 - **Privacidad:** mDNS está desactivado por defecto. El anfitrión debe pulsar **Hacer visible para TV (5 min)**; durante ese intervalo se publica el identificador de ruta (no el PIN). Úsala solo en una Wi-Fi confiable.
-- **Guía y checklist:** [docs/MULTIDEVICE_1_3.md](docs/MULTIDEVICE_1_3.md).
+- **Guía y checklist:** [docs/MULTIDEVICE_1_3.md](MULTIDEVICE_1_3.md).
 
 
 
@@ -233,7 +233,7 @@ Prototipo Android para ver **un vídeo MP4 juntos por Wi-Fi local**, con una sol
 - Muestra fuente, dimensiones decodificadas, FPS estimados, frames perdidos (si Chrome lo permite), duración del búfer, bitrate del nivel HLS, transporte HTTP/WebSocket, RTT, estado y revisión, además de estadísticas WebRTC cuando esté conectado.
 - Los datos imposibles de medir aparecen como **—**; los niveles HLS no son mediciones reales de tráfico ni se inventan FPS de YouTube.
 - No sustituye las pruebas reales en dos móviles: también debe verificarse giro de pantalla, desconexión, cambio de hotspot, bloqueo de audio, cese de proyección desde Android y compatibilidad de códecs.
-- Diseño detallado: [docs/LIVE_SHARE_1_2.md](docs/LIVE_SHARE_1_2.md).
+- Diseño detallado: [docs/LIVE_SHARE_1_2.md](LIVE_SHARE_1_2.md).
 
 ## NUEVO 1.1 — Cola inteligente y sincronización WebSocket
 

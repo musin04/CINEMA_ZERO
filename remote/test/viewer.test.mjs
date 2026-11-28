@@ -85,7 +85,14 @@ doc={
   async exitFullscreen(){this.fullscreenElement=null;},
   async exitPictureInPicture(){this.pictureInPictureElement=null;}
 };
+class FakeMediaStream{
+  constructor(){this.tracks=[];}
+  getTracks(){return this.tracks.slice();}
+  addTrack(track){this.tracks.push(track);}
+  removeTrack(track){this.tracks=this.tracks.filter(item=>item!==track);}
+}
 const ctx=vm.createContext({
+  MediaStream:FakeMediaStream,
   document:doc,
   location:{pathname:'/watch/'+'a'.repeat(40),hash:'#pin=123456'},
   history:{replaceState(){}},
@@ -126,7 +133,7 @@ assert.match(elements.get('status').textContent,/TURN RELÉ/,'actual selected re
 // Real video resizes must recalculate aspect without reestablishing RTC.
 elements.get('video').videoWidth=1920;
 elements.get('video').videoHeight=1080;
-instance.ontrack({streams:[{id:'stream-landscape'}]});
+instance.ontrack({track:{id:'video-landscape',kind:'video',readyState:'live'},streams:[{id:'stream-landscape'}]});
 elements.get('video').listeners.get('resize')();
 assert.equal(elements.get('stage').style.aspectRatio,'1920/1080',
   'landscape stream ratio not reflected in viewer');

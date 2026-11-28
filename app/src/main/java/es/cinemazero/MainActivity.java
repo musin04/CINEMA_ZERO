@@ -66,7 +66,10 @@ public final class MainActivity extends Activity {
         }
     }
     private CinemaQrController qrController;
-    private final ExecutorService connectionProbe = Executors.newSingleThreadExecutor();
+    // A rapid series of invite taps keeps only the newest waiting probe.
+    private final java.util.concurrent.ThreadPoolExecutor connectionProbe =
+        new java.util.concurrent.ThreadPoolExecutor(1,1,0,java.util.concurrent.TimeUnit.MILLISECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(1),new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
     // Each navigation invalidates stale asynchronous link/browser actions.
     // An old LAN probe must never open Chrome after a later Gestionar sala tap.
     private final java.util.concurrent.atomic.AtomicInteger lanActionEpoch=
@@ -183,6 +186,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if(isFinishing()||isDestroyed())return;
+        connectionProbe.getQueue().clear();
         try{connectionProbe.execute(()->{
             boolean reachable=false;
             java.net.HttpURLConnection connection=null;
@@ -196,7 +200,7 @@ public final class MainActivity extends Activity {
                 connection.setUseCaches(false);
                 reachable=connection.getResponseCode()==200;
             }catch(Exception problem){
-                android.util.Log.w("CinemaLive","LAN invite health check failed",problem);
+                CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.NETWORK_MONITOR_FAILURE);
             }finally{
                 if(connection!=null)connection.disconnect();
             }
@@ -311,7 +315,7 @@ public final class MainActivity extends Activity {
             if("text/plain".equals(intent.getType())){
                 String text=intent.getStringExtra(Intent.EXTRA_TEXT);
                 String youtube=es.cinemazero.core.YouTubeSource.findSharedUrl(text);
-                String candidate=youtube!=null?youtube:findSupportedLink(text);
+                String candidate=youtube!=null?youtube:es.cinemazero.core.MediaShareLink.findSupportedLink(text);
                 if(candidate!=null){
                     urlInput.setText(candidate);
                     chosenText.setText("✓ Enlace recibido desde Compartir · "+
@@ -346,24 +350,6 @@ public final class MainActivity extends Activity {
         }
         chosenText.setText("No se reconoce este tipo de contenido. Comparte un archivo local o enlace HTTPS directo.");
     }
-    private String findSupportedLink(String message){
-        if(message==null||message.length()>6000)return null;
-        java.util.regex.Matcher links=java.util.regex.Pattern.compile("https://[^\\s<>]+").matcher(message);
-        while(links.find()){
-            String candidate=links.group();
-            while(candidate.endsWith(".")||candidate.endsWith(",")||candidate.endsWith(")")||
-                candidate.endsWith(";")||candidate.endsWith("!"))
-                candidate=candidate.substring(0,candidate.length()-1);
-            try{
-                if(FormatSupport.nativePreviewCandidate(FormatSupport.detect(candidate))){
-                    es.cinemazero.core.HlsRelay.validateUri(candidate);
-                    return candidate;
-                }
-            }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
-        }
-        return null;
-    }
-
     private final CinemaUiFactory design=new CinemaUiFactory(this);
     private int dp(float number){return design.dp(number);}
     private TextView text(String content,int size,int color){return design.text(content,size,color);}
@@ -2744,6 +2730,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         screenResumed=false;
         lanScanner.invalidate();
+        connectionProbe.getQueue().clear();
         lanActionEpoch.incrementAndGet();
         ui.removeCallbacks(ticker);
         if(monitoringNetwork){

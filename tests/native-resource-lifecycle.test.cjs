@@ -12,6 +12,8 @@ assert.match(qr,/requested==revision&&invite\.equals\(qrUrl\)/);
 assert.match(qr,/else bitmap\.recycle\(\)/);
 assert.match(lan,/!closed&&current==revision/);
 assert.match(main,/lanScanner\.invalidate\(\)/);
+assert.match(main,/connectionProbe\.getQueue\(\)\.clear\(\)/);
+assert.match(main,/new java\.util\.concurrent\.ArrayBlockingQueue<>\(1\)/);
 assert.match(main,/lanScanner\.close\(\)/);
 assert.match(main,/qrController\.close\(\)/);
 assert(!main.includes('cachedLanIp=NetAddresses.localAddress()'),'Do not enumerate networks on the UI thread');

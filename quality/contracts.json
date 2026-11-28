@@ -95,7 +95,8 @@
         "DashHttpTest",
         "EcosystemHandoffTest",
         "CastReceiverEventsTest",
-        "CastManifestUrlsTest"
+        "CastManifestUrlsTest",
+        "MediaShareLinkTest"
       ],
       "js": [
         "tests/playback-controls-contract.test.cjs",

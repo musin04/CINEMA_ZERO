@@ -46,3 +46,14 @@ All 13 physical evidence entries from quality/contracts.json remain unverified u
 - JaCoCo expanded to all canonical JVM contracts; 24 compiled targeted mutants configured. No measured aggregate coverage or mutation pass count yet.
 - Programmatic input labels and keyboard tabs added; LAN browser regression includes label and navigation assertions. Physical accessibility remains a separate gate.
 - Maintenance documentation consolidated. No changes to main, deployment, signing material or physical certification.
+
+
+## Fourth remediation iteration
+
+- Verified the previous candidate `47fc6f9e` with eight passing Android instrumentation tests and a successful Firefox job. WebKit LAN passed but its synthetic remote WebRTC video failed to arrive; the matrix remains mandatory.
+- The next Android CI run on `3db66ad3` confirmed 24/24 compiled mutation cases, the expanded JVM tests and receiver resilience. It stopped later at an outdated textual QR contract, now aligned with the actual controller.
+- Receiver-owned media stream merges independent audio/video track events and ignores late callbacks after closing. The ICE-connected WebKit failure is not claimed resolved until the real test succeeds.
+- Reviewed the additional historical synthetic fixture and generate fresh test tokens at runtime. Secret scan protections remain enabled.
+- LAN invitation checks keep one running and one pending job; direct media share parsing is tested independently.
+- 12 ordered browser implementation fragments and 20 independently importable policies. The concatenated runtime has the same evaluation order. No functionality removed.
+- No signing, production deployment, merge or physical certification was performed.

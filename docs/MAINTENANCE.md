@@ -2,8 +2,8 @@
 
 ## Fuentes de interfaz
 
-- Android: `MainActivity` coordina navegación y servicios; `CinemaUiFactory` dibuja controles, `CinemaMediaInspector` analiza archivos, `InviteSeal` representa estado, `CinemaQrController` controla un trabajo QR activo y uno pendiente, `CinemaLanScanner` busca red en segundo plano.
-- Web LAN: editar `web/room/watch.template.html`, `web/room/css/` y `web/room/js/`. Las políticas puras viven en `policy.cjs`, `adaptive-policy.cjs` y `compass-policy.cjs`. Ejecutar `node quality/watch-modules.cjs --write`; el único HTML autocontenido se conserva para el servidor LAN.
+- Android: `MainActivity` coordina navegación y servicios; `CinemaUiFactory` dibuja controles, `CinemaMediaInspector` analiza archivos, `InviteSeal` representa estado, `CinemaQrController` controla un trabajo QR activo y uno pendiente, `CinemaLanScanner` busca red en segundo plano y `core/MediaShareLink` analiza enlaces compartidos sin depender de Android.
+- Web LAN: editar `web/room/watch.template.html`, `web/room/css/` y `web/room/js/`. Las políticas puras viven en `policy.cjs`, `adaptive-policy.cjs`, `compass-policy.cjs` y `presentation-policy.cjs`. Los 12 fragmentos JS mantienen orden de evaluación; están separados por arranque, recuperación, chat, cola, diagnóstico, LIVE, estado, decodificadores, sincronización, entrada y cine. Ejecutar `node quality/watch-modules.cjs --write`; el único HTML autocontenido se conserva para el servidor LAN.
 - No añadir overrides CSS sin comprobar las reglas actuales; el contrato impone un presupuesto máximo de !important. Reducir la cascada por cambios pequeños con revisión real de geometría, no mediante eliminación indiscriminada.
 - El broker remoto sigue siendo una instancia con estado efímero. Mantener el límite de salas y la autenticación; nunca exponer credenciales ni confiar en X-Real-IP sin un proxy que sobrescriba la cabecera y bloquee acceso directo.
 

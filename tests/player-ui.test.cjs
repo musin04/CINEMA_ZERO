@@ -25,7 +25,7 @@ assert(html.includes('min-width:44px!important'),'player controls retain accessi
 assert(html.includes('grid-template-areas:"head" "picture" "dock" "status"'),'compact layout keeps controls inside player frame without obscuring video');
 assert(html.includes('function updateCinemaTransport()'),'transport visibility follows actual playback');
 assert(html.includes('function paintCinemaProgress(position,duration)'),'timeline fill follows media position');
-for(const id of ['cinemaSettingsSheet','cinemaCenterPlay','cinemaCenterBack','cinemaCenterForward','cinemaSocialSheet','cinemaPeople','cinemaChat','cinemaSideClose','cinemaInviteMore','cinemaVolume','cinemaBrightness','cinemaSubtitles']){
+for(const id of ['cinemaSettingsSheet','cinemaCenterPlay','cinemaCenterBack','cinemaCenterForward','cinemaSocialSheet','cinemaPeople','cinemaChat','cinemaSideClose','cinemaSidePlay','cinemaInviteMore','cinemaVolume','cinemaBrightness','cinemaSubtitles']){
  assert(ids.includes(id),'missing real Imperial control '+id);
 }
 assert(html.includes("if(roomControlsAllowed()&&!liveNow()&&mediaReady)"),'seek gestures obey owner permissions');

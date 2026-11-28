@@ -13,9 +13,10 @@ const source=fs.readFileSync('app/src/main/assets/watch.html','utf8')
  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
  .replace(/__ROOM_TITLE__/g,'Pantalla compartida');
 const fixture=JSON.stringify(source).replace(/</g,'\\u003c');
+const remoteFixture=JSON.stringify(fs.readFileSync('remote/watch/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')).replace(/</g,'\\u003c');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-layout-'));
 const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><script>'+
- 'const fixture='+fixture+';('+function(){
+ 'const fixture='+fixture+';const remoteFixture='+remoteFixture+';('+function(){
  const widths=[280,320,360,393,430,620,768,844,1024,1440];
  const result=document.getElementById('result'),failures=[],checks=[];
  const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
@@ -112,6 +113,16 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
     const media=rect(stage.querySelector('.stage-media')),toolbar=rect(e('cinemaDock'));
     guard(Math.abs(media.bottom-toolbar.top)<=4,'portrait video and timeline detached');
    }
+   if(width>=768){
+    const dialog=e('cinemaSocialSheet'),panel=e('roomSide'),anchor=e('cinemaSocialAnchor');
+    doc.body.classList.add('cinema-social-open');panel.dataset.pane='chat';dialog.appendChild(panel);dialog.show();
+    const pane=rect(dialog),viewport={left:0,top:0,right:width,bottom:win.innerHeight};
+    guard(inside(pane,viewport),'landscape chat outside viewport');
+    guard(!dialog.matches(':modal'),'landscape chat blocks playback');
+    for(const id of ['cinemaSideClose','cinemaSidePlay']){const r=rect(e(id));guard(shown(e(id))&&inside(r,pane)&&r.width>=43&&r.height>=43,'chat header action clipped '+id)}
+    guard(!overlap(rect(e('cinemaSideClose')),rect(e('cinemaSidePlay'))),'chat controls overlap');
+    dialog.close();anchor.parentNode.insertBefore(panel,anchor.nextSibling);doc.body.classList.remove('cinema-social-open');
+   }
    checks.push(width+'px theater');
    doc.body.classList.remove('theater-open');stage.classList.remove('controls-visible');
    stage.classList.add('cz-not-current');e('roomMain').classList.remove('pro-player');
@@ -136,8 +147,28 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   }
   iframe.remove();
  }
+ async function checkRemote(width){
+  const frame=document.createElement('iframe');frame.style.cssText='display:block;border:0;width:'+width+'px;height:'+(width>=768?420:850)+'px';
+  const loaded=new Promise(resolve=>frame.onload=resolve);frame.srcdoc=remoteFixture;document.body.appendChild(frame);await loaded;
+  const d=frame.contentDocument,e=id=>d.getElementById(id),rect=node=>node.getBoundingClientRect();
+  const guard=(ok,message)=>{if(!ok)failures.push('remote '+width+'px '+message)};
+  const withinX=r=>r.left>=-1&&r.right<=width+1;
+  e('gateStatus').textContent='No hay señal temporalmente. Comprueba el PIN y vuelve a intentar la conexión.';
+  for(const id of ['gate','pin','join','gateStatus'])guard(withinX(rect(e(id)))&&rect(e(id)).width>0,'gate clipped '+id);
+  guard(rect(e('join')).height>=43,'PIN action too small');
+  e('gate').hidden=true;e('stage').hidden=false;e('actions').hidden=false;e('advancedMenu').open=true;
+  for(const id of ['stage','actions','activate','fullscreen','disconnect','landscape','rotate','fit','pip','reconnect']){
+   const r=rect(e(id));guard(withinX(r)&&r.height>=43,'receiver control clipped '+id);
+  }
+  const actions=['activate','fullscreen','disconnect'].map(id=>rect(e(id)));
+  for(let i=0;i<actions.length;i++)for(let j=i+1;j<actions.length;j++)guard(!overlap(actions[i],actions[j]),'receiver actions overlap');
+  e('stage').classList.add('theater');
+  guard(inside(rect(e('exitScreen')),rect(e('stage'))),'fullscreen exit clipped');
+  guard(!overlap(rect(e('exitScreen')),rect(e('status'))),'fullscreen status overlaps exit');
+  checks.push('remote '+width+'px');frame.remove();
+ }
  (async()=>{
-  for(const width of widths){await check(width,false,false);await check(width,true,true)}
+  for(const width of widths){await check(width,false,false);await check(width,true,true);await checkRemote(width)}
   result.textContent=failures.length?'FAIL '+failures.join(' | '):'PASS '+checks.length+' responsive layouts: '+checks.join(', ');
  })().catch(error=>{result.textContent='FAIL '+String(error.stack||error)});
 }.toString()+')();</script>';
@@ -179,7 +210,7 @@ async function main(){
  // Never turn a failed or incomplete layout assertion into a passing test.
  if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
  if(marker&&marker[1].startsWith('PASS ')){
-  assert(/^PASS 40 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  assert(/^PASS 50 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
   console.log(marker[1]);
   if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 40 passing layouts.');
   return;

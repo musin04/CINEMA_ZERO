@@ -1807,6 +1807,9 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
  .cinema-social-dialog .social-quick .social-react{min-width:44px!important}
 }
 @media(max-width:360px){.cinema-compass-state{margin-left:0}.cinema-compass summary{justify-content:space-between}.cinema-compass-actions button{flex-basis:100%}}
+.cinema-side-transport{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.cinema-side-transport .cinema-tool{min-height:44px!important;min-width:44px!important;width:44px;font-size:19px!important;display:grid;place-items:center}
+.cinema-side-heading strong{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1991,7 +1994,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
  <button id="companionWatchHere" class="btn btn-quiet" type="button">▶ Ver en este dispositivo</button>
 </section>
 <span id="cinemaSocialAnchor" hidden></span><aside id="roomSide" data-pane="chat" aria-label="Actividad de la sala">
- <div class="cinema-side-heading"><strong>Mi sala</strong><button id="cinemaSideClose" type="button" class="cinema-tool" aria-label="Cerrar panel de sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+ <div class="cinema-side-heading"><strong>Mi sala</strong><div class="cinema-side-transport"><button id="cinemaSidePlay" class="cinema-tool" type="button" aria-label="Reproducir" disabled>▶</button><button id="cinemaSideClose" type="button" class="cinema-tool" aria-label="Cerrar panel de sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></div>
  <nav class="room-side-tabs" aria-label="Panel lateral de la sala">
   <button id="sideChat" class="btn btn-quiet" type="button" aria-controls="socialSection" aria-pressed="true">Chat</button>
   <button id="sidePeople" class="btn btn-quiet" type="button" aria-controls="roomPeople" aria-pressed="false">Participantes</button>
@@ -3720,6 +3723,8 @@ function updateCinemaTransport(){
  const centerLabel=showPause?'Pausar':label;
  if(center.getAttribute('aria-label')!==centerLabel)center.setAttribute('aria-label',centerLabel);
  center.disabled=showPause?pause.disabled:play.disabled;
+ const sidePlay=el('cinemaSidePlay');
+ if(sidePlay){setTextIfChanged(sidePlay,showPause?'Ⅱ':'▶');if(sidePlay.getAttribute('aria-label')!==centerLabel)sidePlay.setAttribute('aria-label',centerLabel);sidePlay.disabled=center.disabled;}
  el('cinemaCenterBack').disabled=el('back').disabled;
  el('cinemaCenterForward').disabled=el('forward').disabled;
 }
@@ -4365,6 +4370,7 @@ function cinemaCenterToggle(){
  cinemaInvoke(stage.classList.contains('cinema-pause-visible')?'pause':'play');
 }
 el('cinemaCenterPlay').onclick=event=>{event?.stopPropagation?.();cinemaCenterToggle();cinemaScheduleHide()};
+if(el('cinemaSidePlay'))el('cinemaSidePlay').onclick=event=>{event?.stopPropagation?.();cinemaCenterToggle();};
 el('cinemaCenterBack').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('back');cinemaScheduleHide()};
 el('cinemaCenterForward').onclick=event=>{event?.stopPropagation?.();cinemaInvoke('forward');cinemaScheduleHide()};
 function cinemaOpenSocial(pane){
@@ -4383,6 +4389,7 @@ function cinemaOpenSocial(pane){
    if(sideBySide&&typeof dialog.show==='function')dialog.show();else dialog.showModal();
   }
  }else if(focusActive)exitCinema();
+ updateCinemaTransport();
  el('cinemaSideClose').focus?.({preventScroll:true});
 }
 function cinemaCloseSocial(restoreFocus=true){

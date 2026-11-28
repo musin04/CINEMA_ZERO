@@ -131,7 +131,7 @@ public final class TvRoomActivity extends Activity {
             try{
                 TvRoomLink.Endpoint parsed=TvRoomLink.parse(link);
                 if(!parsed.pin.isEmpty())pinInput.setText(parsed.pin);
-            }catch(IllegalArgumentException ignored){}
+            }catch(IllegalArgumentException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         }
     }
     private void buildLayout(){
@@ -380,10 +380,10 @@ public final class TvRoomActivity extends Activity {
                                         found.put(s.getServiceName(),e);showRooms();
                                         message("Sala encontrada. Selecciónala y escribe el PIN.");
                                     });
-                                }catch(IllegalArgumentException ignored){}
+                                }catch(IllegalArgumentException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
                             }
                         });
-                    }catch(RuntimeException ignored){}
+                    }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
                 }
                 @Override public void onServiceLost(NsdServiceInfo info){
                     ui.post(()->{found.remove(info.getServiceName());showRooms();});
@@ -406,10 +406,10 @@ public final class TvRoomActivity extends Activity {
     private void stopDiscovery(){
         NsdManager.DiscoveryListener current=discovery;discovery=null;
         if(current!=null&&discoveryManager!=null){
-            try{discoveryManager.stopServiceDiscovery(current);}catch(RuntimeException ignored){}
+            try{discoveryManager.stopServiceDiscovery(current);}catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         }
         if(multicastLock!=null){
-            try{if(multicastLock.isHeld())multicastLock.release();}catch(RuntimeException ignored){}
+            try{if(multicastLock.isHeld())multicastLock.release();}catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
             multicastLock=null;
         }
     }
@@ -544,7 +544,7 @@ public final class TvRoomActivity extends Activity {
                     presence.put("status",playbackState);
                     presence.put("caps","engine=media3,device=tv,mp4=probe,webm=probe,mkv=probe,ts=probe,dash=probe,hls=probe");
                     try{post(target.baseUrl()+"/api/presence/"+target.token,session,presence);}
-                    catch(IOException ignored){}
+                    catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
                 }
                 ui.post(()->{
                     if(myGeneration!=generation||!active)return;

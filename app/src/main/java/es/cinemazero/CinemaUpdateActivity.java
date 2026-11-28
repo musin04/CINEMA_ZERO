@@ -81,6 +81,33 @@ public final class CinemaUpdateActivity extends Activity {
         conn.setUseCaches(false);
         return conn;
     }
+    /** The feed is pinned to its configured endpoint. Only an APK download may
+     * follow one HTTPS redirect on the exact same host and port.
+     */
+    private static HttpsURLConnection openDownload(String url)throws Exception{
+        HttpsURLConnection first=open(url);
+        try{
+            int status=first.getResponseCode();
+            if(status!=301&&status!=302&&status!=303&&status!=307&&status!=308)return first;
+            String location=first.getHeaderField("Location");
+            if(location==null||location.isEmpty())throw new IOException("Redirección sin destino");
+            URL source=first.getURL(),next=new URL(source,location);
+            int sourcePort=source.getPort()==-1?443:source.getPort(),nextPort=next.getPort()==-1?443:next.getPort();
+            if(!"https".equals(next.getProtocol())||!source.getHost().equalsIgnoreCase(next.getHost())||
+                sourcePort!=nextPort||next.getUserInfo()!=null||next.getRef()!=null)
+                throw new IOException("Redirección de descarga no autorizada");
+            HttpsURLConnection redirected=open(next.toExternalForm());
+            first.disconnect();
+            return redirected;
+        }catch(Exception e){first.disconnect();throw e;}
+    }
+    private void cleanStaleDownloads(){
+        File dir=new File(getCacheDir(),"cinema-updates");
+        File[] stale=dir.listFiles();
+        if(stale!=null)for(File old:stale)if(old.isFile()&&
+            System.currentTimeMillis()-old.lastModified()>86400000L&&!old.delete())
+            android.util.Log.w("CinemaUpdate","Could not remove expired update cache file");
+    }
     private static byte[] readFeed() throws Exception{
         HttpsURLConnection conn=open(FEED);
         try{
@@ -107,6 +134,7 @@ public final class CinemaUpdateActivity extends Activity {
         offer=null;verified=null;download.setText("Descargar e instalar");busy("Consultando canal estable…");
         worker.execute(()->{
             try{
+                cleanStaleDownloads();
                 JSONObject data=new JSONObject(new String(readFeed(),java.nio.charset.StandardCharsets.UTF_8));
                 if(!data.optBoolean("available",false)){ui(()->result("No hay una actualización estable publicada."));return;}
                 long code=data.getLong("versionCode"),size=data.getLong("size");
@@ -133,10 +161,9 @@ public final class CinemaUpdateActivity extends Activity {
                 File dir=new File(getCacheDir(),"cinema-updates");
                 if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Sin espacio de actualización");
                 // Only this activity uses this private cache. Remove stale previous downloads.
-                File[] stale=dir.listFiles();
-                if(stale!=null)for(File old:stale)if(old.isFile()&&System.currentTimeMillis()-old.lastModified()>86400000L)old.delete();
+                cleanStaleDownloads();
                 target=File.createTempFile("cinema-",".apk",dir);
-                HttpsURLConnection conn=open(selected.getString("url"));
+                HttpsURLConnection conn=openDownload(selected.getString("url"));
                 MessageDigest sha=MessageDigest.getInstance("SHA-256");
                 long total=0,expected=selected.getLong("size");
                 long deadline=android.os.SystemClock.elapsedRealtime()+180000;
@@ -178,9 +205,24 @@ public final class CinemaUpdateActivity extends Activity {
             (candidate.applicationInfo.flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0)
             throw new IOException("Paquete, versión o canal no válidos");
         Signature[] a=signers(current),b=signers(candidate);
-        if(a==null||b==null||a.length==0||b.length==0||
-            !new HashSet<>(Arrays.asList(a)).equals(new HashSet<>(Arrays.asList(b))))
+        if(!compatibleSigners(current,candidate,a,b))
             throw new IOException("La firma no coincide con la instalada; no se modificaron tus datos");
+    }
+    private static boolean compatibleSigners(PackageInfo current,PackageInfo candidate,Signature[] a,Signature[] b){
+        if(a==null||b==null||a.length==0||b.length==0)return false;
+        if(new HashSet<>(Arrays.asList(a)).equals(new HashSet<>(Arrays.asList(b))))return true;
+        // API 28+ exposes the verified signing lineage for single-signer
+        // APKs. Accept a forward extension only; no rollback to an ancestor,
+        // no unrelated key, and no rotation of a multi-signer set.
+        if(Build.VERSION.SDK_INT<28||a.length!=1||b.length!=1||
+            current.signingInfo==null||candidate.signingInfo==null||
+            current.signingInfo.hasMultipleSigners()||candidate.signingInfo.hasMultipleSigners())return false;
+        Signature[] before=current.signingInfo.getSigningCertificateHistory();
+        Signature[] after=candidate.signingInfo.getSigningCertificateHistory();
+        if(before==null||after==null||before.length==0||after.length<=before.length||
+            !a[0].equals(before[before.length-1])||!b[0].equals(after[after.length-1]))return false;
+        for(int i=0;i<before.length;i++)if(!before[i].equals(after[i]))return false;
+        return true;
     }
     @SuppressWarnings("deprecation")
     private static Signature[] signers(PackageInfo p){

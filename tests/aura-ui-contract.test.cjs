@@ -3,6 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
+const seal=read('app/src/main/java/es/cinemazero/InviteSeal.java');
 const remote=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
 const native=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
@@ -18,7 +20,7 @@ assert(require('../quality/version.cjs').readVersion(gradle).code>0);
 for(const token of [
  'CZ_BG=0xff0C0918','CZ_SURFACE=0xff14102E','CZ_ACCENT=0xffB174FF',
  'CZ_TEXT=0xffFAF6FF','CZ_SUCCESS=0xff59E09F'
-])assert.ok(main.includes(token),'Missing AURA design token: '+token);
+])assert.ok(design.includes(token),'Missing AURA design token: '+token);
 assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
 assert.match(main,/wordmark\.setSpan\(/);
 assert.match(main,/headline\("Bienvenido a\\nCinema Pro",30\)/);
@@ -83,9 +85,9 @@ assert.match(main,/setTextIfChanged\(joinCodeText,!roomActive\|\|pin\.isEmpty\(\
 assert.match(main,/inviteShareAction\.setEnabled\(currentRoomUrl!=null\)/);
 assert.match(main,/invitePlaybackAction\.setEnabled\(roomActive&&ownerRoomUrl!=null\)/);
 assert.match(main,/inviteMark\.setState\(visual\)/);
-assert.match(main,/boolean checked=state==1\|\|state==2/);
-assert.match(main,/mark\.lineTo\(17,-15\)/);
-assert.match(main,/canvas\.drawCircle\(0,0,46,paint\)/);
+assert.match(seal,/boolean checked=state==1\|\|state==2/);
+assert.match(seal,/mark\.lineTo\(17,-15\)/);
+assert.match(seal,/canvas\.drawCircle\(0,0,46,paint\)/);
 assert.match(main,/styleInviteAction\(share,true,48,R\.drawable\.cz_invite_share\)/);
 assert.match(main,/styleInviteAction\(openOwnerPlayback,false,46,R\.drawable\.cz_invite_play\)/);
 assert.match(main,/styleInviteAction\(open,false,46,R\.drawable\.cz_invite_manage\)/);
@@ -102,7 +104,7 @@ assert.match(main,/invitePinCard\.setVisibility\(roomActive&&!pin\.isEmpty\(\)\?
 assert.match(main,/inviteShareAction\.setVisibility\(inviteLinkReady\?View\.VISIBLE:View\.GONE\)/);
 assert.match(main,/invitePlaybackAction\.setVisibility\(inviteOwnerReady\?View\.VISIBLE:View\.GONE\)/);
 assert.match(main,/inviteProgressRow\.setVisibility\(preparing\|\|roomActive&&!inviteLinkReady\?View\.VISIBLE:View\.GONE\)/);
-assert.match(main,/DynamicDrawableSpan\.ALIGN_CENTER/);
+assert.match(design,/DynamicDrawableSpan\.ALIGN_CENTER/);
 assert.match(remote,/new LinearLayout\.LayoutParams\(0,-1,1\)/);
 assert.match(remote,/R\.drawable\.cz_skip_back/);
 assert.match(remote,/minus\.setOnClickListener\(v->seek\(-15\)\)/);

@@ -122,6 +122,12 @@ function makeMock(format, options={}) {
   };
  }
  if(options.liveWebRTC){
+  window.MediaStream=class{
+   constructor(){this.tracks=[];}
+   getTracks(){return this.tracks.slice();}
+   addTrack(track){this.tracks.push(track);}
+   removeTrack(track){this.tracks=this.tracks.filter(item=>item!==track);}
+  };
   window.RTCPeerConnection=class{
    constructor(config){this.config=config;this.connectionState='connecting';this.transceivers=[];
     this.remoteDescription=null;this.localDescription=null;this.ice=[];rtcPeers.push(this)}
@@ -842,8 +848,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(liveRtc.rtcPeers[0].remoteDescription.type,'answer',
   'guest installs host SDP answer');
  assert(liveRtc.rtcPeers[0].ice.length>0,'guest installs host trickle ICE');
- liveRtc.rtcPeers[0].ontrack({streams:[{id:'video-stream'}]});
- assert.equal(liveRtc.element('liveVideo').srcObject.id,'video-stream','guest attaches received stream');
+ const track={id:'video-stream',kind:'video',readyState:'live'};
+ liveRtc.rtcPeers[0].ontrack({track,streams:[{id:'video-stream'}]});
+ const stableMedia=liveRtc.element('liveVideo').srcObject;
+ assert.equal(stableMedia.getTracks()[0].id,'video-stream','guest attaches received video');
+ liveRtc.rtcPeers[0].ontrack({track:{id:'audio-stream',kind:'audio',readyState:'live'},streams:[{id:'audio-stream'}]});
+ liveRtc.rtcPeers[0].ontrack({track,streams:[]});
+ assert.equal(liveRtc.element('liveVideo').srcObject,stableMedia,'separate audio does not replace the picture');
+ assert.deepEqual(stableMedia.getTracks().map(t=>t.id),['video-stream','audio-stream']);
  assert(!liveRtc.element('liveVideo').hidden,'LIVE video visible after remote track');
  assert(!liveRtc.element('liveFrame').hidden,'responsive LIVE viewport shown with track');
  liveRtc.element('liveVideo').videoWidth=1920;
@@ -894,11 +906,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await liveRtc.element('liveJoin').onclick();await tick();await tick();
  assert.equal(liveRtc.rtcPeers.length,2,'reentry creates one fresh receiver');
  assert.equal(liveRtc.rtcPeers[1].connectionState,'connecting','fresh receiver remains active');
- liveRtc.rtcPeers[0].ontrack({streams:[{id:'stale-frame'}]});
- assert.notEqual(liveRtc.element('liveVideo').srcObject?.id,'stale-frame',
+ liveRtc.rtcPeers[0].ontrack({track:{id:'stale-frame',kind:'video',readyState:'live'},streams:[]});
+ assert(!liveRtc.element('liveVideo').srcObject?.getTracks().some(t=>t.id==='stale-frame'),
   'closed old track cannot overwrite the new session');
- liveRtc.rtcPeers[1].ontrack({streams:[{id:'fresh-frame'}]});
- assert.equal(liveRtc.element('liveVideo').srcObject.id,'fresh-frame',
+ liveRtc.rtcPeers[1].ontrack({track:{id:'fresh-frame',kind:'video',readyState:'live'},streams:[]});
+ assert.equal(liveRtc.element('liveVideo').srcObject.getTracks()[0].id,'fresh-frame',
   'second session attaches the new stream');
  await liveRtc.element('liveRetry').onclick();await tick();
  assert.equal(liveRtc.rtcPeers.length,3,'retry releases old peer and creates replacement');

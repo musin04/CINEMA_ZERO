@@ -1,3 +1,4 @@
+let liveFrameCallbackId=null,liveAudioChannel=null;
 // Internal audio is optional PCM16 mono 48k over the authenticated RTC
 // DataChannel. It is not an RTP audio track, and cannot bypass Android's
 // capture restrictions or guarantee A/V sync on all browsers.
@@ -239,17 +240,21 @@ async function joinLive(automatic=false){
  try{pc.addTransceiver('audio',{direction:'recvonly'})}catch(e){}
  if(typeof pc.createDataChannel==='function')try{
   const pcm=pc.createDataChannel('cz-internal-pcm',{ordered:false,maxRetransmits:0});
+  liveAudioChannel=pcm;
   pcm.binaryType='arraybuffer';
   pcm.onmessage=event=>{if(current())playLiveInternalPcm(event.data)};
  }catch(e){}
  pc.ontrack=event=>{
   if(!current())return;
-  if(event.streams&&event.streams[0])liveVideo.srcObject=event.streams[0];
-  else{
-   let stream=liveVideo.srcObject;
-   if(!stream&&typeof window.MediaStream==='function')stream=new window.MediaStream();
-   if(stream&&stream.addTrack){stream.addTrack(event.track);liveVideo.srcObject=stream}
-  }
+  // Keep the receiver's media stream stable when separate audio/video tracks arrive.
+  if(typeof window.MediaStream==='function'&&event.track){
+   const stream=liveVideo.srcObject||new window.MediaStream();
+   if(!stream.getTracks().some(track=>track.id===event.track.id)){
+    for(const track of stream.getTracks())if(track.kind===event.track.kind&&track.readyState==='ended')stream.removeTrack(track);
+    stream.addTrack(event.track);
+   }
+   if(liveVideo.srcObject!==stream)liveVideo.srcObject=stream;
+  }else if(event.streams&&event.streams[0])liveVideo.srcObject=event.streams[0];
   liveVideo.hidden=false;liveFrame.hidden=false;
   updateLiveLayout();
   liveVideo.play().catch(()=>{if(current())liveState('Imagen recibida. Pulsa Activar sonido para permitir la reproducción aquí.')});
@@ -258,8 +263,9 @@ async function joinLive(automatic=false){
    videoFrameWatcherStarted=true;
    const watchFrames=()=>{
     if(!current())return;
-    liveVideo.requestVideoFrameCallback((_,meta)=>{
+    liveFrameCallbackId=liveVideo.requestVideoFrameCallback((_,meta)=>{
      if(!current())return;
+     liveFrameCallbackId=null;
      if(meta&&meta.presentedFrames>0){
       const first=!liveReceivedFirstFrame;
       liveReceivedFirstFrame=true;liveMissingFrameWarned=false;
@@ -275,7 +281,7 @@ async function joinLive(automatic=false){
  };
  pc.onicecandidate=event=>{
   if(!event.candidate||!current())return;
-  if(!liveOfferAccepted)livePendingLocal.push(event.candidate);
+  if(!liveOfferAccepted){if(livePendingLocal.length<128)livePendingLocal.push(event.candidate);}
   else sendLiveCandidate(event.candidate,id);
  };
  pc.onconnectionstatechange=()=>{
@@ -337,6 +343,11 @@ function leaveLive(send=true){
  ++liveGeneration;liveJoining=false;livePolling=false;
  if(liveReconnectTimer!==null){clearTimeout(liveReconnectTimer);liveReconnectTimer=null}
  if(livePollTimer!==null){clearInterval(livePollTimer);livePollTimer=null}
+ if(liveFrameCallbackId!==null&&typeof liveVideo.cancelVideoFrameCallback==='function'){
+  try{liveVideo.cancelVideoFrameCallback(liveFrameCallbackId)}catch(e){}
+ }
+ liveFrameCallbackId=null;
+ if(liveAudioChannel){liveAudioChannel.onmessage=null;try{liveAudioChannel.close()}catch(e){}liveAudioChannel=null;}
  if(livePc){try{livePc.close()}catch(e){}livePc=null}
  if(liveAudioCtx){try{liveAudioCtx.close()}catch(e){}liveAudioCtx=null;}
  liveAudioNextAt=0;

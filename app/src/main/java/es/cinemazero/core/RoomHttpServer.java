@@ -149,7 +149,7 @@ public final class RoomHttpServer implements AutoCloseable {
                     if(!running)break;
                     synchronized(this){
                         running=false;
-                        try{listening.close();}catch(IOException ignored){}
+                        try{listening.close();}catch(IOException ignored){room.diagnostics.record(RoomDiagnostics.Code.CLEANUP_FAILURE);}
                     }
                     room.diagnostics.record(RoomDiagnostics.Code.LISTENER_EXHAUSTED);
                     System.err.println("CinemaZero HTTP listener recovery exhausted");
@@ -483,7 +483,7 @@ public final class RoomHttpServer implements AutoCloseable {
                                 bridge.offer(id,sdp);
                             }catch(RuntimeException failure){
                                 room.access.removeLivePeer(headers.get("cookie"),id);
-                                try{bridge.leave(id);}catch(RuntimeException ignored){}
+                                try{bridge.leave(id);}catch(RuntimeException ignored){room.diagnostics.record(RoomDiagnostics.Code.CLEANUP_FAILURE);}
                                 throw failure;
                             }
                         }else if("ice".equals(action)){
@@ -536,7 +536,7 @@ public final class RoomHttpServer implements AutoCloseable {
                         }
                     }
                     LiveSession live=liveSession;
-                    if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){}}
+                    if(live!=null)for(String peer:peers){try{live.leave(peer);}catch(RuntimeException ignored){room.diagnostics.record(RoomDiagnostics.Code.CLEANUP_FAILURE);}}
                 }
                 if(result==null){
                     respondText(output,404,"Not Found","Invitado no conectado o no expulsable");return;
@@ -1263,7 +1263,7 @@ public final class RoomHttpServer implements AutoCloseable {
         running = false;
         liveSession=null;
         room.access.clearLivePeers();
-        try { if (listening != null) listening.close(); } catch (IOException ignored) {}
+        try { if (listening != null) listening.close(); } catch (IOException ignored) {room.diagnostics.record(RoomDiagnostics.Code.CLEANUP_FAILURE);}
         if(listener!=null)listener.interrupt();
         // Interrupt alone cannot unblock socket reads or streaming writes.
         for(Socket socket:acceptedSockets)closeQuietly(socket);

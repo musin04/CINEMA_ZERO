@@ -14,10 +14,24 @@ function render(markup){
  }
  return result;
 }
-if(require.main===module){
- const input=fs.readFileSync(file,'utf8'),output=render(input);
- if(process.argv[2]==='--write')fs.writeFileSync(file,output);
- else if(input!==output){console.error('Embedded room policy drift: run node quality/watch-modules.cjs --write');process.exitCode=1;}
- else console.log('PASS generated room policies are synchronized');
+const path=require('node:path');
+const sources=path.resolve(__dirname,'../web/room');
+const cssOrder=['01-foundation.css','02-room-social.css','03-player.css','04-imperial.css','05-chat-layout.css'];
+const jsOrder=['01-bootstrap.js','02-recovery.js','03-room-social.js','04-playback-live.js','05-cinematic.js'];
+function assemble(){
+ const read=name=>fs.readFileSync(path.join(sources,name),'utf8');
+ const template=read('watch.template.html');
+ for(const mark of ['__CINEMA_CSS_SOURCE__','__CINEMA_JS_SOURCE__']){
+  if(template.split(mark).length!==2)throw Error('Missing or ambiguous source placeholder: '+mark);
+ }
+ const css=cssOrder.map(name=>read('css/'+name)).join('');
+ const js=jsOrder.map(name=>read('js/'+name)).join('');
+ return render(template.replace('__CINEMA_CSS_SOURCE__',()=>css).replace('__CINEMA_JS_SOURCE__',()=>js));
 }
-module.exports={render};
+if(require.main===module){
+ const input=fs.readFileSync(file,'utf8'),output=assemble();
+ if(process.argv[2]==='--write')fs.writeFileSync(file,output);
+ else if(input!==output){console.error('Embedded room source drift: run node quality/watch-modules.cjs --write');process.exitCode=1;}
+ else console.log('PASS generated room markup, stylesheet and script sources are synchronized');
+}
+module.exports={render,assemble,cssOrder,jsOrder};

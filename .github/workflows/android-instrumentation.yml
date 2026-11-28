@@ -12,6 +12,8 @@ jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: ${{ runner.temp }}/cinema-avds
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -35,11 +37,15 @@ jobs:
           "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'emulator' 'system-images;android-34;google_apis;x86_64'
           test -e /dev/kvm
           sudo setfacl -m "u:$USER:rw" /dev/kvm
-          echo no | "$AVDMANAGER" create avd --force --name cinema-ci --package 'system-images;android-34;google_apis;x86_64'
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$AVDMANAGER" create avd --force --name cinema-ci --path "$ANDROID_AVD_HOME/cinema-ci.avd" --package 'system-images;android-34;google_apis;x86_64'
+          test -s "$ANDROID_AVD_HOME/cinema-ci.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx cinema-ci
       - name: Run real Android tests and collect coverage
         shell: bash
         run: |
           set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx cinema-ci
           "$ANDROID_HOME/emulator/emulator" -avd cinema-ci -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/cinema-emulator.log" 2>&1 &
           EMULATOR_PID=$!
           trap 'kill "$EMULATOR_PID" 2>/dev/null || true' EXIT

@@ -4,7 +4,7 @@ const token='__ROOM_TOKEN__';
 let format='__ROOM_FORMAT__',youtubeId='__YOUTUBE_ID__';
 let isYouTube=format==='youtube';
 // Source ID is embedded atomically with its format in the HTML response.
-let activeSourceId=Number('__SOURCE_ID__'),activeSourceEpoch=Number('__SOURCE_EPOCH__'),sourceGeneration=0,lastQueueFingerprint='';
+let activeSourceId=Number('__SOURCE_ID__'),activeSourceEpoch=Number('__SOURCE_EPOCH__'),sourceGeneration=0;
 function sourceQuery(){return '?source='+String(activeSourceId||'initial')+(Number.isSafeInteger(activeSourceEpoch)&&activeSourceEpoch>0?'&epoch='+activeSourceEpoch:'');}
 const el=id=>document.getElementById(id);
 function setTextIfChanged(node,text){

@@ -42,7 +42,8 @@
         "tests/formal-room-model.test.cjs",
         "tests/room-differential.test.cjs",
         "tests/adversarial-schedule-model.test.cjs",
-        "tests/room-convergence.test.cjs"
+        "tests/room-convergence.test.cjs",
+        "tests/room-queue-controller.test.cjs"
       ]
     },
     {

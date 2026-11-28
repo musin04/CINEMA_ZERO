@@ -4,11 +4,11 @@ const read=path=>fs.readFileSync(path,'utf8');
 const native=read('app/src/main/java/es/cinemazero/MainActivity.java');
 const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
 const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
-check(native.includes('navigationMenuController.openNavigationMenu(anchor)')&&native.includes('navigationMenuController.close()'),'popup lifecycle must be delegated');
-check(popup.includes('popup.showAsDropDown(anchor,dp(-5),dp(3),Gravity.END)')&&popup.includes('anchor.setSelected(false);anchor.setBackground(null)'),'popup appearance and dismissal must remain intact');
 const local=read('app/src/main/assets/watch.html');
 const remote=read('remote/watch/index.html');
 let count=0;function check(ok,reason){assert(ok,reason);count++;}
+check(native.includes('navigationMenuController.openNavigationMenu(anchor)')&&native.includes('navigationMenuController.close()'),'popup lifecycle must be delegated');
+check(popup.includes('popup.showAsDropDown(anchor,dp(-5),dp(3),Gravity.END)')&&popup.includes('anchor.setSelected(false);anchor.setBackground(null)'),'popup appearance and dismissal must remain intact');
 for(const name of ['navigationPages','navigationTabs','navigationScroll','showTab(int selected)',
  'navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE)',
  'shell.addView(header,0','shell.addView(bottom','showTab(Math.max',

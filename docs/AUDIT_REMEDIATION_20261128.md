@@ -20,3 +20,15 @@ No merge, production deployment, signing credential change or APK release is aut
 Validation: run the existing quality verifier and Android build/Lint in CI, run connectedDebugAndroidTest and createDebugAndroidTestCoverageReport with an emulator, then verify signed upgrade using scripts/verify-signed-upgrade.ps1. The LAN browser test requires Chromium and the compiled JVM fixture. Source checks are not equivalent to behavioral tests.
 
 All 13 physical evidence entries from quality/contracts.json remain unverified until real observations are recorded with commit, device and OS. No production certification is claimed. Outstanding: CSS/JS and Activity decomposition, remaining diagnostics, coverage thresholds/mutation testing, real-device and TURN/Cast measurement, accessibility, privacy policy, external review, release strategy. Do not mark this candidate commercially ready based on code changes alone.
+
+
+## Second remediation iteration
+
+- Candidate version 3.2.13 / code 47 permits a higher-version signed upgrade from 3.2.12 / 46; it does not guarantee certificate compatibility.
+- Source-separated HTML: five ordered CSS files, five ordered script fragments, template and generator; initially byte-identical, then three redundant rules removed and chat layout tokens consolidated. Remaining cascade debt is deliberate pending actual browser evidence.
+- MainActivity delegates palette/widgets, invitation seal and media inspection. Other application responsibilities remain in the Activity.
+- Core policies have JaCoCo thresholds (85% line, 80% branch per selected class) and nine targeted compiled mutation cases. This is not whole-app coverage.
+- Instrumented Android tests now exercise Main, owner controller, TV and real LAN WebView; Firefox/WebKit jobs complement Chromium. Runner AVD creation and execution use explicit matching paths.
+- More Android nonfatal diagnostics, authenticated broker aggregate counters, interval WebRTC packet loss, ADB raw measurement script, privacy notice, quick start and physical validation runbook. No device evidence is invented.
+- Owner-controlled signed candidate build can be run locally using the existing authorized signing environment. No keystore was created, rotated or uploaded.
+- Full production, physical, independent-review and legal/privacy publication gates remain open. No merge or deployment performed.

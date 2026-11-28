@@ -47,6 +47,8 @@ jobs:
           node-version: '22'
       - name: Run shared quality contracts
         run: node quality/verify.cjs --candidate
+      - name: Enforce JVM core coverage thresholds
+        run: ./gradlew --no-daemon :quality-jvm:check
       - name: Validate optional VPS Docker deployment syntax
         shell: bash
         run: |
@@ -139,5 +141,6 @@ jobs:
           path: |
             dist-ci/QUALITY-REPORT.json
             dist-ci/BUILD-INFO.txt
+            quality-jvm/build/reports/jacoco/
           if-no-files-found: error
           retention-days: 7

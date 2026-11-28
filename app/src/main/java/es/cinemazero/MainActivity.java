@@ -35,25 +35,25 @@ import androidx.media3.transformer.Transformer;
 public final class MainActivity extends Activity {
     // AURA 3.1 — reference-matched ultraviolet cinema design.
     // UI assets are local, accessible and lightweight; player/room logic is untouched.
-    private static final int CZ_BG=0xff0C0918;
-    private static final int CZ_HEADER=0xff100B20;
-    private static final int CZ_SURFACE=0xff14102E;
-    private static final int CZ_RAISED=0xff211836;
-    private static final int CZ_INPUT=0xff161129;
-    private static final int CZ_BORDER=0xff42305F;
-    private static final int CZ_BORDER_SOFT=0xff352848;
-    private static final int CZ_TEXT=0xffFAF6FF;
-    private static final int CZ_MUTED=0xffC6BBD6;
-    private static final int CZ_ACCENT=0xffB174FF;
-    private static final int CZ_SUCCESS=0xff59E09F;
-    private static final int CZ_ERROR=0xffFF9EAF;
-    private static final int CZ_PRIMARY_INK=0xff190D29;
-    private static final int CZ_QR_BORDER=0xffE4D7F6;
-    private static final int CZ_GOLD=0xffFFCC82;
-    private static final int CZ_MINT=0xff82E9BA;
-    private static final int CZ_LILAC=0xffD99AFF;
-    private static final int CZ_CORAL=0xffFF9EBF;
-    private static final int CZ_BLUE=0xffC597FF;
+    private static final int CZ_BG=CinemaUiFactory.CZ_BG;
+    private static final int CZ_HEADER=CinemaUiFactory.CZ_HEADER;
+    private static final int CZ_SURFACE=CinemaUiFactory.CZ_SURFACE;
+    private static final int CZ_RAISED=CinemaUiFactory.CZ_RAISED;
+    private static final int CZ_INPUT=CinemaUiFactory.CZ_INPUT;
+    private static final int CZ_BORDER=CinemaUiFactory.CZ_BORDER;
+    private static final int CZ_BORDER_SOFT=CinemaUiFactory.CZ_BORDER_SOFT;
+    private static final int CZ_TEXT=CinemaUiFactory.CZ_TEXT;
+    private static final int CZ_MUTED=CinemaUiFactory.CZ_MUTED;
+    private static final int CZ_ACCENT=CinemaUiFactory.CZ_ACCENT;
+    private static final int CZ_SUCCESS=CinemaUiFactory.CZ_SUCCESS;
+    private static final int CZ_ERROR=CinemaUiFactory.CZ_ERROR;
+    private static final int CZ_PRIMARY_INK=CinemaUiFactory.CZ_PRIMARY_INK;
+    private static final int CZ_QR_BORDER=CinemaUiFactory.CZ_QR_BORDER;
+    private static final int CZ_GOLD=CinemaUiFactory.CZ_GOLD;
+    private static final int CZ_MINT=CinemaUiFactory.CZ_MINT;
+    private static final int CZ_LILAC=CinemaUiFactory.CZ_LILAC;
+    private static final int CZ_CORAL=CinemaUiFactory.CZ_CORAL;
+    private static final int CZ_BLUE=CinemaUiFactory.CZ_BLUE;
     private static final int REQUEST_VIDEO = 1001;
     private static final int REQUEST_PROJECTION=1002, REQUEST_MICROPHONE=1003;
     private int selectedLiveQuality=1; // Balanced preview; HD is selectable per device.
@@ -369,245 +369,24 @@ public final class MainActivity extends Activity {
         return null;
     }
 
-    private int dp(float number) { return Math.round(number * getResources().getDisplayMetrics().density); }
-    private TextView text(String content, int size, int color) {
-        TextView v = new TextView(this);
-        v.setText(content); v.setTextSize(size); v.setTextColor(color);
-        v.setPadding(0, dp(5), 0, dp(5));
-        return v;
-    }
-    private Button button(String title) {
-        Button b = new Button(this); b.setText(title); b.setAllCaps(false);
-        b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
-        b.setGravity(Gravity.CENTER);b.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
-        return b;
-    }
-
-    private android.graphics.drawable.GradientDrawable rounded(int fill, int border, int radius) {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setColor(fill);
-        d.setCornerRadius(dp(radius));
-        if(border != 0) d.setStroke(dp(1),border);
-        return d;
-    }
-    private TextView kicker(String label) {
-        TextView t=text(label,11,CZ_MUTED);
-        t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        t.setLetterSpacing(.14f);
-        return t;
-    }
-    private TextView headline(String label,int size) {
-        TextView t=text(label,size,CZ_TEXT);
-        t.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        t.setLineSpacing(dp(2),1.04f);
-        return t;
-    }
-    private void gap(LinearLayout parent, int amount) {
-        Space space=new Space(this);
-        parent.addView(space,new LinearLayout.LayoutParams(1,dp(amount)));
-    }
-    private LinearLayout panel(LinearLayout parent) {
-        LinearLayout card=new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(20),dp(18),dp(20),dp(20));
-        card.setBackground(gradient(new int[]{0xff211731,CZ_SURFACE},16,CZ_BORDER_SOFT));
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
-        params.bottomMargin=dp(14);
-        parent.addView(card,params);
-        return card;
-    }
-    private void styleButton(Button b, boolean accent) {
-        b.setAllCaps(false);
-        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        b.setTextSize(accent?15:14);
-        b.setTextColor(new android.content.res.ColorStateList(
-            new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},
-            new int[]{CZ_MUTED,CZ_TEXT}));
-        b.setMinHeight(dp(accent?56:52));
-        b.setPadding(dp(14),dp(10),dp(14),dp(10));
-        android.graphics.drawable.StateListDrawable background=new android.graphics.drawable.StateListDrawable();
-        background.addState(new int[]{-android.R.attr.state_enabled},rounded(CZ_INPUT,CZ_BORDER_SOFT,15));
-        background.addState(new int[]{},accent?gradient(new int[]{0xff812EED,0xff5314CB},12,0):
-            rounded(CZ_RAISED,CZ_BORDER_SOFT,11));
-        b.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x44C896FF),
-            background,null));
-        b.setElevation(0);
-        b.setStateListAnimator(null);
-    }
-    private void addButton(LinearLayout card,Button b,boolean accent) {
-        styleButton(b,accent);
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
-        params.topMargin=dp(8);
-        card.addView(b,params);
-    }
-    private void styleRoomAction(Button b,boolean primary,int height){
-        styleButton(b,primary);b.setMinHeight(dp(height));b.setMinimumHeight(dp(height));
-        b.setTextSize(primary?15:14);b.setPadding(dp(10),dp(9),dp(10),dp(9));
-        android.graphics.drawable.StateListDrawable colors=new android.graphics.drawable.StateListDrawable();
-        colors.addState(new int[]{-android.R.attr.state_enabled},rounded(0xff191624,0xff3E344A,14));
-        colors.addState(new int[]{},primary?
-            gradient(new int[]{0xffCF80FC,0xffA046ED,0xff6815CE},14,0xffC17DFA):
-            gradient(new int[]{0xff292337,0xff1A1725},14,0xff41354D));
-        b.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x44FFFFFF),colors,null));
-    }
-    /** Reference-specific vector surface. The check means the create request was
-     * accepted (preparing) or completed (active); only an active room exposes its PIN. */
-    private final class InviteSeal extends View {
-        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path mark=new android.graphics.Path();
-        private int state=0;
-        InviteSeal(){super(MainActivity.this);}
-        void setState(int next){if(state!=next){state=next;invalidate();}}
-        @Override protected void onDraw(android.graphics.Canvas canvas){
-            super.onDraw(canvas);
-            float unit=Math.min(getWidth()/180f,getHeight()/148f);
-            if(unit<=0)return;
-            canvas.save();canvas.translate(getWidth()/2f,getHeight()/2f);canvas.scale(unit,unit);
-            boolean checked=state==1||state==2;
-            int bright=state==3?0xffFF9EAF:0xffF0B9FF;
-            int middle=state==3?0xffC04A71:0xffB25BFA;
-            paint.setStyle(android.graphics.Paint.Style.FILL);
-            paint.setShader(new android.graphics.RadialGradient(0,0,73,
-                new int[]{0x884A236C,0x553F2263,0x2C4E286F,0x003F2263},
-                new float[]{0f,.5f,.82f,1f},android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawCircle(0,0,73,paint);
-            paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.STROKE);
-            paint.setColor(0x424F2B70);paint.setStrokeWidth(.8f);canvas.drawCircle(0,0,72,paint);
-            paint.setStyle(android.graphics.Paint.Style.FILL);
-            paint.setShader(new android.graphics.RadialGradient(0,0,66,
-                new int[]{0x004B286B,0x0A7B34D3,0xB29F40FF,0x4C8C32E7,0x004C246B},
-                new float[]{0f,.55f,.70f,.79f,1f},android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawCircle(0,0,66,paint);
-            paint.setShader(new android.graphics.RadialGradient(-13,-19,74,
-                new int[]{0xff57317C,0xff3A1D59,0xff20132F},new float[]{0f,.48f,1f},android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawCircle(0,0,46,paint);
-            paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(1.8f);
-            paint.setShader(new android.graphics.LinearGradient(-26,-45,26,45,
-                new int[]{bright,middle,bright},null,android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawCircle(0,0,46,paint);
-            paint.setShader(null);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-            paint.setColor(bright);paint.setStrokeWidth(8f);
-            mark.reset();
-            if(checked){mark.moveTo(-15,1);mark.lineTo(-5,12);mark.lineTo(17,-15);canvas.drawPath(mark,paint);}
-            else if(state==3){canvas.drawLine(0,-15,0,5,paint);canvas.drawPoint(0,17,paint);}
-            else{paint.setStrokeWidth(3.5f);canvas.drawCircle(0,0,15,paint);}
-            canvas.restore();
-        }
-    }
-    private void styleInviteAction(Button b,boolean primary,int height,int icon){
-        styleRoomAction(b,primary,height);
-        b.setTextSize(primary?14:13);b.setGravity(Gravity.CENTER);
-        b.setMinHeight(dp(height));b.setMinimumHeight(dp(height));
-        b.setPadding(dp(10),dp(7),dp(10),dp(7));
-        b.setIncludeFontPadding(false);
-        String original=b.getText().toString();
-        String label=original.substring(original.indexOf("  ")+2);
-        b.setContentDescription(label);
-        android.graphics.drawable.Drawable art=getDrawable(icon).mutate();
-        art.setBounds(0,0,dp(primary?23:20),dp(primary?23:20));
-        art.setTintList(new android.content.res.ColorStateList(
-            new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},
-            new int[]{0xffA99BBB,primary?Color.WHITE:0xffD7C9E7}));
-        android.text.SpannableString inline=new android.text.SpannableString("■   "+label);
-        inline.setSpan(new android.text.style.ImageSpan(art,android.text.style.DynamicDrawableSpan.ALIGN_CENTER),
-            0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        b.setText(inline);
-        android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();
-        states.addState(new int[]{-android.R.attr.state_enabled},gradient(
-            primary?new int[]{0xff654080,0xff4B246E}:new int[]{0xff251D31,0xff191521},16,0xff594367));
-        states.addState(new int[]{},primary?
-            gradient(new int[]{0xffCF81FA,0xffA13BE7,0xff6810C9},16,0xffC57CFA):
-            gradient(new int[]{0xff2B2538,0xff1A1625},16,0xff45374F));
-        b.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x44FFFFFF),states,null));
-        LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)b.getLayoutParams();
-        lp.topMargin=dp(7);b.setLayoutParams(lp);
-    }
-    private int mixColor(int base,int accent,float weight){
-        float a=Math.max(0,Math.min(1,weight)),b=1-a;
-        return Color.rgb(Math.round(Color.red(base)*b+Color.red(accent)*a),
-            Math.round(Color.green(base)*b+Color.green(accent)*a),
-            Math.round(Color.blue(base)*b+Color.blue(accent)*a));
-    }
-    /** Local vector illustration with color-coded background; no online images. */
-    private FrameLayout iconArt(int vector,int accent,int size){
-        FrameLayout badge=new FrameLayout(this);
-        badge.setBackground(rounded(mixColor(CZ_RAISED,accent,.16f),
-            mixColor(CZ_BORDER,accent,.42f),15));
-        ImageView image=new ImageView(this);
-        image.setImageResource(vector);
-        image.setImageTintList(android.content.res.ColorStateList.valueOf(accent));
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        FrameLayout.LayoutParams picture=new FrameLayout.LayoutParams(dp(size-21),dp(size-21),Gravity.CENTER);
-        badge.addView(image,picture);
-        badge.setContentDescription(null);
-        return badge;
-    }
-    /** One recognizable pictogram, one clear purpose, one touch target. */
-    private LinearLayout actionTile(int vector,String title,String description,
-                                    int accent,Runnable action){
-        LinearLayout tile=new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.TOP);
-        tile.setPadding(dp(15),dp(14),dp(13),dp(15));
-        tile.setMinimumHeight(dp(148));
-        tile.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x44BB69FF),
-            gradient(new int[]{mixColor(CZ_SURFACE,accent,.11f),
-                CZ_SURFACE},18,mixColor(CZ_BORDER_SOFT,accent,.25f)),null));
-        tile.addView(iconArt(vector,accent,49),new LinearLayout.LayoutParams(dp(49),dp(49)));
-        gap(tile,9);
-        TextView name=headline(title,15);
-        name.setPadding(0,0,0,dp(2));
-        tile.addView(name);
-        TextView sub=text(description,12,CZ_MUTED);
-        sub.setMaxLines(3);
-        sub.setLineSpacing(0,1.03f);
-        tile.addView(sub);
-        tile.setClickable(true);tile.setFocusable(true);
-        tile.setContentDescription(title+". "+description);
-        tile.setOnClickListener(v->action.run());
-        return tile;
-    }
-    private void sectionLead(LinearLayout parent,int art,String overline,
-                             String title,String subtitle,int accent){
-        LinearLayout row=new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout illustration=iconArt(art,accent,52);
-        LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(dp(52),dp(52));
-        artParams.setMargins(0,0,dp(13),0);
-        row.addView(illustration,artParams);
-        LinearLayout info=new LinearLayout(this);
-        info.setOrientation(LinearLayout.VERTICAL);
-        TextView eyebrow=kicker(overline);
-        eyebrow.setTextColor(accent);
-        info.addView(eyebrow);
-        info.addView(headline(title,20));
-        row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-        parent.addView(row);
-        if(subtitle!=null&&!subtitle.isEmpty()){
-            gap(parent,7);
-            parent.addView(text(subtitle,13,CZ_MUTED));
-        }
-        gap(parent,9);
-    }
-    private void tilePair(LinearLayout parent,LinearLayout first,LinearLayout second){
-        LinearLayout row=new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-2,1);
-        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-2,1);
-        left.setMargins(0,0,dp(6),0);
-        right.setMargins(dp(6),0,0,0);
-        row.addView(first,left);
-        row.addView(second,right);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.bottomMargin=dp(12);
-        parent.addView(row,p);
-    }
+    private final CinemaUiFactory design=new CinemaUiFactory(this);
+    private int dp(float number){return design.dp(number);}
+    private TextView text(String content,int size,int color){return design.text(content,size,color);}
+    private Button button(String title){return design.button(title);}
+    private android.graphics.drawable.GradientDrawable rounded(int fill,int border,int radius){return design.rounded(fill,border,radius);}
+    private TextView kicker(String label){return design.kicker(label);}
+    private TextView headline(String label,int size){return design.headline(label,size);}
+    private void gap(LinearLayout parent,int amount){design.gap(parent,amount);}
+    private LinearLayout panel(LinearLayout parent){return design.panel(parent);}
+    private void styleButton(Button b,boolean accent){design.styleButton(b,accent);}
+    private void addButton(LinearLayout card,Button b,boolean accent){design.addButton(card,b,accent);}
+    private void styleRoomAction(Button b,boolean primary,int height){design.styleRoomAction(b,primary,height);}
+    private void styleInviteAction(Button b,boolean primary,int height,int icon){design.styleInviteAction(b,primary,height,icon);}
+    private int mixColor(int base,int accent,float weight){return design.mixColor(base,accent,weight);}
+    private FrameLayout iconArt(int vector,int accent,int size){return design.iconArt(vector,accent,size);}
+    private LinearLayout actionTile(int vector,String title,String description,int accent,Runnable action){return design.actionTile(vector,title,description,accent,action);}
+    private void sectionLead(LinearLayout parent,int art,String overline,String title,String subtitle,int accent){design.sectionLead(parent,art,overline,title,subtitle,accent);}
+    private void tilePair(LinearLayout parent,LinearLayout first,LinearLayout second){design.tilePair(parent,first,second);}
     private void showOptionsCategory(int category){
         if(optionsPanels==null||optionsHub==null||optionsDetailHost==null)return;
         currentOptionsCategory=category;
@@ -1059,13 +838,7 @@ public final class MainActivity extends Activity {
         row.setOnClickListener(v->{if(dismiss)popup.dismiss();action.run();});
         parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
-    private android.graphics.drawable.GradientDrawable gradient(int[] colors, int radius, int border) {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors);
-        d.setCornerRadius(dp(radius));
-        if (border != 0) d.setStroke(dp(1), border);
-        return d;
-    }
+    private android.graphics.drawable.GradientDrawable gradient(int[] colors,int radius,int border){return design.gradient(colors,radius,border);}
     private void updateSourceMode() {
         if (sourceMode == null || urlInput == null) return;
         String raw = sourcePickerMode==1?urlInput.getText().toString().trim():"";
@@ -1950,7 +1723,7 @@ public final class MainActivity extends Activity {
         invite.setBackground(gradient(new int[]{0xff20132F,0xff130D20,0xff100D18},25,0xff63408B));
         // Vector-drawn neon seal: concentric halo, luminous ring and rounded check,
         // matching the approved reference rather than using a system font glyph.
-        InviteSeal successMark=new InviteSeal();
+        InviteSeal successMark=new InviteSeal(this);
         inviteMark=successMark;
         successMark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams glowLayout=new LinearLayout.LayoutParams(dp(152),dp(125));
@@ -2338,31 +2111,7 @@ public final class MainActivity extends Activity {
     private volatile boolean cancelImport;
     private Button cancelImportButton;
     private void setImportCancelVisible(boolean active){if(cancelImportButton!=null){cancelImportButton.setEnabled(active);cancelImportButton.setVisibility(active?View.VISIBLE:View.GONE);}}
-    private String inspectLocalMedia(File file){
-        android.media.MediaExtractor extractor=new android.media.MediaExtractor();
-        String video="—",audio="—",size="—",fps="—";
-        try{
-            extractor.setDataSource(file.getAbsolutePath());
-            int tracks=extractor.getTrackCount();
-            for(int i=0;i<Math.min(32,tracks);i++){
-                android.media.MediaFormat track=extractor.getTrackFormat(i);
-                String mime=track.containsKey(android.media.MediaFormat.KEY_MIME)?
-                    track.getString(android.media.MediaFormat.KEY_MIME):"";
-                if(mime!=null&&mime.startsWith("video/")){
-                    video=mime;
-                    if(track.containsKey(android.media.MediaFormat.KEY_WIDTH)&&
-                        track.containsKey(android.media.MediaFormat.KEY_HEIGHT))
-                        size=track.getInteger(android.media.MediaFormat.KEY_WIDTH)+"×"+
-                            track.getInteger(android.media.MediaFormat.KEY_HEIGHT);
-                    if(track.containsKey(android.media.MediaFormat.KEY_FRAME_RATE))
-                        fps=track.getInteger(android.media.MediaFormat.KEY_FRAME_RATE)+" fps";
-                }else if(mime!=null&&mime.startsWith("audio/"))audio=mime;
-            }
-        }catch(Exception unsupported){
-            return "Pistas no identificadas; el archivo puede requerir otro decodificador.";
-        }finally{try{extractor.release();}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}}
-        return "Vídeo "+video+" · audio "+audio+" · "+size+" · "+fps;
-    }
+    private String inspectLocalMedia(File file){return CinemaMediaInspector.inspectLocalMedia(file);}
     private void importMediaUri(Uri uri){
         final boolean autoStart=oneTapPending;
         oneTapPending=false;
@@ -2578,26 +2327,7 @@ public final class MainActivity extends Activity {
             requestProjection();
         }
     }
-    private static boolean compatibleMp4(File file) throws IOException {
-        MediaExtractor extractor=new MediaExtractor();
-        try {
-            extractor.setDataSource(file.getAbsolutePath());
-            boolean hasVideo=false;
-            for(int n=0;n<extractor.getTrackCount();n++){
-                MediaFormat track=extractor.getTrackFormat(n);
-                String mime=track.getString(MediaFormat.KEY_MIME);
-                if(mime==null)continue;
-                if(mime.startsWith("video/")){
-                    hasVideo=true;
-                    if(!"video/avc".equals(mime))return false;
-                }else if(mime.startsWith("audio/")&&!"audio/mp4a-latm".equals(mime)){
-                    return false;
-                }
-            }
-            return hasVideo;
-        } finally {extractor.release();}
-    }
-
+    private static boolean compatibleMp4(File file)throws IOException{return CinemaMediaInspector.compatibleMp4(file);}
     private void cancelVideoConversion(){
         if(!converting)return;
         converting=false;

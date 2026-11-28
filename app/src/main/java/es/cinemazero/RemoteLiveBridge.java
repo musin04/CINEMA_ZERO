@@ -64,7 +64,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
     }
 
     private SharedPreferences session(){
-        return context.getSharedPreferences("session",Context.MODE_PRIVATE);
+        return SessionVault.preferences(context);
     }
     private synchronized void state(String message){
         if(!closed)session().edit().putString("remoteState",message).apply();

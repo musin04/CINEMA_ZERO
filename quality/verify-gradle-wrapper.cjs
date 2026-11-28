@@ -1,0 +1,12 @@
+'use strict';
+const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const jar='gradle/wrapper/gradle-wrapper.jar';
+const actual=crypto.createHash('sha256').update(fs.readFileSync(jar)).digest('hex');
+assert.equal(actual,'2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046','Gradle Wrapper JAR differs from official Gradle 8.11.1 checksum');
+const properties=fs.readFileSync('gradle/wrapper/gradle-wrapper.properties','utf8');
+const entries=Object.fromEntries(properties.trim().split(/\r?\n/).map(line=>line.split(/=(.*)/s).slice(0,2)));
+assert.equal(entries.distributionUrl,'https\\://services.gradle.org/distributions/gradle-8.11.1-bin.zip');
+assert.equal(entries.distributionSha256Sum,'f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6');
+assert.equal(entries.validateDistributionUrl,'true');
+assert(fs.existsSync('gradlew')&&fs.existsSync('gradlew.bat'));
+console.log('PASS verified official Gradle 8.11.1 wrapper JAR and pinned distribution SHA-256');

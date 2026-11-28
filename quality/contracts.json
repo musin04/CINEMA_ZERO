@@ -21,7 +21,8 @@
         "remote/test/update-manifest.test.mjs",
         "tests/deployment-readiness.test.cjs",
         "tests/dependency-audit.test.cjs",
-        "tests/git-secret-policy.test.cjs"
+        "tests/git-secret-policy.test.cjs",
+        "quality/verify-gradle-wrapper.cjs"
       ]
     },
     {

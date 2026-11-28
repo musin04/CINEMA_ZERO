@@ -36,9 +36,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify Gradle Wrapper integrity
+        run: node quality/verify-gradle-wrapper.cjs
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6, Node 24
-        with:
-          gradle-version: '8.11.1'
       - name: Install Android SDK 36
         shell: bash
         run: |
@@ -75,8 +75,10 @@ jobs:
           test -s app/src/main/assets/dash.min.js
           test "$(stat -c %s app/src/main/assets/dash.min.js)" -le 4000000
           sha256sum app/src/main/assets/dash.min.js
+      - name: Android Lint (Debug and Release, fail on errors)
+        run: ./gradlew --no-daemon :app:lintDebug :app:lintRelease --stacktrace
       - name: Build Android 15 compatible debug APK with API 36 tooling
-        run: gradle --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
+        run: ./gradlew --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
       - name: Verify ABI-specific APKs, signatures and reduction
         shell: bash
         run: |
@@ -115,7 +117,7 @@ jobs:
           # Keep the historical unqualified filename and corresponding link.
           cp "$UNIVERSAL" "$APK_DIR/app-debug.apk"
       - name: Build non-debuggable unsigned Release APK
-        run: gradle --no-daemon :app:assembleRelease --stacktrace
+        run: ./gradlew --no-daemon :app:assembleRelease --stacktrace
       - name: Validate release build is non-debuggable
         shell: bash
         run: |

@@ -108,7 +108,7 @@ Versión Android `2.3.0`, código `24`. [Ver diseño, pruebas y limitaciones](do
 
 **No se cambia:** sincronización, permisos, PIN, MediaProjection/WebRTC, capacidades de códecs ni configuración TURN. La versión del visor remoto en el repositorio no se publica automáticamente en el servidor Railway activo, cuya fuente todavía está desacoplada del repositorio (véase issue #21). La validación visual en dispositivos físicos sigue siendo necesaria.
 
-[Documento del sistema visual 2.0](docs/NEXUS_2_0_VISUAL_SYSTEM.md) · [Seguimiento del servidor Railway](https://github.com/musin0402/CINEMA_ZERO/issues/21).
+[Documento del sistema visual 2.0](docs/NEXUS_2_0_VISUAL_SYSTEM.md) · [Seguimiento del servidor Railway](https://github.com/musin04/CINEMA_ZERO/issues/21).
 
 ---
 
@@ -579,3 +579,6 @@ powershell -ExecutionPolicy Bypass -File .\PUBLICAR_GITHUB.ps1
 El script comprueba Git, busca o instala GitHub CLI mediante `winget`, abre la autorización de GitHub en el navegador cuando es necesaria, crea **un repositorio privado nuevo** `CINEMA_ZERO`, sube el proyecto e indica dónde se descarga la APK tras la compilación. Por seguridad, **no modifica un repositorio remoto si ya existe** y no almacena contraseñas ni tokens propios. La instalación y autorización de GitHub CLI requieren intervención del propietario.
 
 Si quieres que ChatGPT pueda mantener el nuevo repositorio a través de la integración GitHub, ve a https://github.com/settings/installations y concede acceso a `CINEMA_ZERO` en la instalación correspondiente. Por defecto, crear un repositorio privado no implica que las integraciones de terceros autorizadas solo para repositorios seleccionados tengan permiso para acceder a él.
+
+### Compilación reproducible y análisis Android
+El Wrapper oficial fija Gradle 8.11.1 y el SHA-256 de su distribución. Verifica su JAR antes de ejecutarlo: `node quality/verify-gradle-wrapper.cjs`. Con JDK 17 y Android SDK 36 instalados, en Windows ejecuta `./gradlew.bat :app:lintDebug :app:lintRelease :app:assembleDebug`; en Linux/macOS utiliza `./gradlew`. La CI bloquea los errores Lint sin desactivar reglas globalmente. Las APK Debug siguen siendo solo para pruebas.

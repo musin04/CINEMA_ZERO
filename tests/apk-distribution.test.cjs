@@ -84,3 +84,10 @@ assert.match(direct,/^    branches: \[feat\/cinema-pro-ecosystem-20261128\]$/m,'
 assert(direct.includes('--jq .isPrivate)" = false'),'publication must match the public repository');
 assert(direct.includes('fetch-depth: 0')&&direct.includes('bash quality/scan-git-secrets.sh'),'public publication requires a history scan');
 assert(!/\$\{\{\s*secrets(?:\.|\[)/.test(direct)&&!direct.includes('pull_request_target:'),'public beta must not access production secrets or run privileged fork PRs');
+
+for(const workflow of [ci,direct,sign]){
+ assert(workflow.includes('node quality/verify-gradle-wrapper.cjs'));
+ assert(workflow.includes('./gradlew --no-daemon :app:lintDebug :app:lintRelease'));
+ assert(!workflow.includes("gradle-version: '8.11.1'"));
+}
+assert(sign.indexOf(':app:lintDebug')<sign.indexOf('Validate legitimate signing secrets'),'lint must run before signing secrets');

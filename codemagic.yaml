@@ -28,18 +28,9 @@ workflows:
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
-          TOOL_DIR="$HOME/.cinema-build-tools"
-          mkdir -p "$TOOL_DIR"
-          cd "$TOOL_DIR"
-          if [ ! -x gradle-8.11.1/bin/gradle ]; then
-            curl --fail --location --retry 3 -o gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
-            curl --fail --location --retry 3 -o gradle.sha256 https://services.gradle.org/distributions/gradle-8.11.1-bin.zip.sha256
-            EXPECTED="$(tr -d '[:space:]' < gradle.sha256)"
-            printf "%s  gradle.zip\n" "$EXPECTED" | shasum -a 256 -c -
-            unzip -q gradle.zip
-            rm gradle.zip gradle.sha256
-          fi
-          "$TOOL_DIR/gradle-8.11.1/bin/gradle" --version
+          cd "$CM_BUILD_DIR"
+          node quality/verify-gradle-wrapper.cjs
+          ./gradlew --version
       - name: Run JVM and JavaScript regressions
         script: |
           #!/usr/bin/env bash
@@ -64,7 +55,8 @@ workflows:
           #!/usr/bin/env bash
           set -euo pipefail
           cd "$CM_BUILD_DIR"
-          "$HOME/.cinema-build-tools/gradle-8.11.1/bin/gradle" --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
+          ./gradlew --no-daemon :app:lintDebug :app:lintRelease --stacktrace
+          ./gradlew --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
           APK=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
           test -s "$APK"
           TOOLS="$ANDROID_SDK_ROOT/build-tools/36.0.0"

@@ -2,6 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const read=path=>fs.readFileSync(path,'utf8');
 const native=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
 const local=read('app/src/main/assets/watch.html');
 const remote=read('remote/watch/index.html');
 let count=0;function check(ok,reason){assert(ok,reason);count++;}
@@ -70,7 +71,7 @@ check(remote.indexOf('id="gate"')<remote.indexOf('id="stage" hidden')&&
  'remote login must be PIN-first instead of an empty video-first screen');
 // Design-system guards: prevent accidentally restoring the old saturated gradients.
 check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
- native.includes('new android.graphics.drawable.RippleDrawable('),
+ design.includes('new android.graphics.drawable.RippleDrawable('),
  'native quiet theme or press feedback missing');
 check(native.includes('homePrimaryButton=watchTogether')&&
  native.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
@@ -118,7 +119,7 @@ const contrast=(fg,bg)=>{
  return (high+.05)/(low+.05);
 };
 const nativeColor=token=>{
- const result=native.match(new RegExp('private static final int '+token+'=0xff([0-9a-fA-F]{6})'));
+ const result=design.match(new RegExp('static final int '+token+'=0xff([0-9a-fA-F]{6})'));
  assert(result,'missing Android design token '+token);
  return result[1];
 };
@@ -132,7 +133,7 @@ for(const [foreground,background] of [
  check(contrast(nativeColor(foreground),nativeColor(background))>=4.5,
    'insufficient text contrast '+foreground+' against '+background);
 }
-check(native.includes('b.setMinHeight(dp(accent?56:52))')&&
+check(design.includes('b.setMinHeight(dp(accent?56:52))')&&
  native.includes('nav.setMinHeight(dp(56))')&&
  remote.includes('min-height:47px'),
  'tap targets reduced below comfortable mobile sizes');

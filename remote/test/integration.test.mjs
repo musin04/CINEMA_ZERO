@@ -54,6 +54,16 @@ try{
   // Regression 1.7: the broker rejects 33 ICE candidates at once. Android
   // must submit them in <=32 chunks or the queue stalls indefinitely.
   const second=viewers[1];
+  check((await call('POST',prefix+'/guest/chat',null,{text:'no'})).status===403,'anonymous remote chat denied');
+  check((await call('POST',prefix+'/host/chat',second.token,{text:'no'})).status===403,'guest cannot impersonate host');
+  check((await call('POST',prefix+'/guest/chat',second.token,{text:'x'.repeat(161)})).status===400,'chat length bounded');
+  check((await call('POST',prefix+'/guest/chat',second.token,{text:'Hola <img onerror=alert(1)>'})).status===200,'authenticated remote chat');
+  check((await call('POST',prefix+'/guest/chat',second.token,{text:'spam'})).status===429,'chat sender throttled');
+  check((await call('POST',prefix+'/host/chat',ownerToken,{text:'Bienvenido'})).status===200,'authenticated host chat');
+  const conversation=(await call('GET',prefix+'/guest/poll',viewers[0].token)).data.chat;
+  check(conversation.length===2&&conversation[0].seq===1&&conversation[1].name==='Anfitrión','ordered conversation');
+  check(!JSON.stringify(conversation).includes(second.token),'chat never leaks token');
+  check((await call('GET',prefix+'/host/events?since=0',ownerToken)).data.chat.length===2,'host can read conversation');
   for(const payload of ['null','[]','42','"texto"','{'])check((await raw(prefix+'/host/peer',ownerToken,payload)).status===400,'malformed JSON shape was not rejected');
   check((await raw(prefix+'/host/peer',ownerToken,'{}','application/json-other')).status===415,'invalid MIME accepted');
   check((await call('POST',prefix+'/join',null,{pin:123456})).status===403,'numeric PIN must be rejected cleanly');

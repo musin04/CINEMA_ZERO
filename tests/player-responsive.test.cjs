@@ -201,6 +201,11 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   e('stage').classList.add('theater');
   guard(inside(rect(e('exitScreen')),rect(e('stage'))),'fullscreen exit clipped');
   guard(!overlap(rect(e('exitScreen')),rect(e('status'))),'fullscreen status overlaps exit');
+  e('remoteChat').hidden=false;e('stage').classList.add('chat-open');
+  const chat=rect(e('remoteChat')),picture=rect(e('remotePicture'));
+  guard(inside(chat,rect(e('stage')))&&inside(picture,rect(e('stage')))&&!overlap(chat,picture),'fullscreen chat must share space without covering video');
+  guard(rect(e('remoteChatSend')).height>=43&&rect(e('remoteChatClose')).height>=43,'chat targets too small');
+  guard(withinX(rect(e('remoteChatText')))&&withinX(rect(e('remoteChatSend'))),'chat composer exceeds viewport');
   checks.push('remote '+width+'px');frame.remove();
  }
  async function checkDialogs(width){

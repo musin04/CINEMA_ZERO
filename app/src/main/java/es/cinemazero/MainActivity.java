@@ -102,7 +102,10 @@ public final class MainActivity extends Activity {
     private TextView statusText, linkText, chosenText, joinCodeText, liveStateCard;
     private EditText roomNameInput,remoteOriginInput,remoteKeyInput;
     private TextView remoteStatusText,remoteInviteText;
-    private Button remoteCopyButton;
+    private Button remoteCopyButton,remoteChatSend;
+    private TextView remoteChatFeed,remoteChatStatus;
+    private EditText remoteChatInput;
+    private String pendingRemoteDraft=null,pendingRemoteInvite="",lastRemoteChat="";
     private Button copyButton, browseButton,tvDiscoveryButton,convertButton,stopLiveButton;
     private TextView sourceMode;
     private LinearLayout[] navigationPages;
@@ -1746,6 +1749,23 @@ public final class MainActivity extends Activity {
                 .setPrimaryClip(ClipData.newPlainText("CINEMA ZERO remoto",url));
             CinemaNotice.makeText(this,"Enlace remoto privado copiado (incluye PIN)",Toast.LENGTH_SHORT).show();
         });
+        remote.addView(kicker("CHAT DEL DIRECTO REMOTO"));
+        remoteChatFeed=text("Sin mensajes",13,CZ_TEXT);
+        ScrollView chatScroll=new ScrollView(this);chatScroll.addView(remoteChatFeed);
+        remote.addView(chatScroll,new LinearLayout.LayoutParams(-1,dp(180)));
+        remoteChatInput=new EditText(this);remoteChatInput.setTextColor(CZ_TEXT);remoteChatInput.setHintTextColor(CZ_MUTED);
+        remoteChatInput.setHint("Escribe a los espectadores");remoteChatInput.setSingleLine(true);
+        remoteChatInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
+        remote.addView(remoteChatInput);
+        remoteChatSend=button("Enviar mensaje");addButton(remote,remoteChatSend,false);remoteChatSend.setEnabled(false);
+        remoteChatStatus=text("",12,CZ_MUTED);remote.addView(remoteChatStatus);
+        remoteChatSend.setOnClickListener(v->{
+            String draft=remoteChatInput.getText().toString();
+            if(ShareService.sendRemoteChat(draft)){
+                pendingRemoteDraft=draft;pendingRemoteInvite=getSharedPreferences("session",MODE_PRIVATE).getString("remoteWatchUrl","");
+                remoteChatSend.setEnabled(false);remoteChatStatus.setText("Enviando…");
+            }else remoteChatStatus.setText("Escribe un mensaje y espera a que la sala esté disponible.");
+        });
         remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,CZ_MUTED));
         gap(body,10);
         LinearLayout compatibilityPanel=panel(optionsPage);
@@ -2910,6 +2930,23 @@ public final class MainActivity extends Activity {
             setTextIfChanged(remoteInviteText,invite.isEmpty()?
                 "Sin enlace remoto. Conecta el servidor HTTPS después de iniciar LIVE.":invite);
             remoteCopyButton.setEnabled(!invite.isEmpty());
+            if(remoteChatSend!=null){
+                boolean busy=ShareService.remoteChatBusy();String chatState=ShareService.remoteChatStatus();
+                remoteChatSend.setEnabled(!invite.isEmpty()&&!busy);
+                setTextIfChanged(remoteChatStatus,chatState);
+                if(pendingRemoteDraft!=null&&!busy){
+                    if(invite.equals(pendingRemoteInvite)&&"Mensaje enviado".equals(chatState)&&pendingRemoteDraft.equals(remoteChatInput.getText().toString()))remoteChatInput.getText().clear();
+                    pendingRemoteDraft=null;pendingRemoteInvite="";
+                }
+                String snapshot=ShareService.remoteChatSnapshot();
+                if(!snapshot.equals(lastRemoteChat)){
+                    lastRemoteChat=snapshot;StringBuilder messages=new StringBuilder();
+                    try{org.json.JSONArray chat=new org.json.JSONArray(snapshot);for(int i=0;i<chat.length();i++){
+                        org.json.JSONObject item=chat.optJSONObject(i);if(item!=null)messages.append(item.optString("name")).append(": ").append(item.optString("text")).append('\n');
+                    }}catch(org.json.JSONException ignored){}
+                    setTextIfChanged(remoteChatFeed,messages.length()==0?"Sin mensajes":messages.toString());
+                }
+            }
         }
         if (!java.util.Objects.equals(currentRoomUrl, qrUrl)) {
             final String invite=currentRoomUrl;

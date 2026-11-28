@@ -59,6 +59,14 @@ public final class ShareService extends Service {
                 service.roomServer!=null&&service.roomServer.isServing();
         }
     }
+    private static RemoteLiveBridge currentRemote(){
+        ShareService service=activeService;if(service==null)return null;
+        synchronized(service){return service.remoteBridge;}
+    }
+    public static String remoteChatSnapshot(){RemoteLiveBridge b=currentRemote();return b==null?"[]":b.chatSnapshot();}
+    public static String remoteChatStatus(){RemoteLiveBridge b=currentRemote();return b==null?"Sala remota cerrada":b.chatStatus();}
+    public static boolean remoteChatBusy(){RemoteLiveBridge b=currentRemote();return b!=null&&b.chatBusy();}
+    public static boolean sendRemoteChat(String text){RemoteLiveBridge b=currentRemote();return b!=null&&b.sendChat(text);}
     public static boolean isPreparingRoom() {
         ShareService service=activeService;
         return service!=null&&service.preparingRoom;

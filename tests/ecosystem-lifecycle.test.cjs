@@ -28,6 +28,9 @@ async function main(){
  player.playingLocal();pending.shift().resolve();await Promise.resolve();await Promise.resolve();assert.equal(confirmed,1);
  assert(source.includes("!el('cinemaSocialSheet').open&&document.body.classList.contains('cinema-social-open')"));
  assert(source.includes("window.addEventListener('resize',syncSocialDialogMode)"));
+ assert(source.includes('const current=()=>pageActive&&livePc===peer&&liveGeneration===generation'));
+ assert(source.includes('if(current())el(\'liveJoin\').textContent'));
+ assert(source.includes('liveVideo.muted||liveVideo.volume===0'));
  console.log('PASS ecosystem lifecycle: coalesced presence, stale decoder promises, pause, abort and orientation guards');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

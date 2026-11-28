@@ -3129,12 +3129,13 @@ updateLiveLayout();
 // capture restrictions or guarantee A/V sync on all browsers.
 function playLiveInternalPcm(raw){
  const ctx=liveAudioCtx;
- if(!ctx||ctx.state!=='running'||!(raw instanceof ArrayBuffer))return;
+ if(liveVideo.muted||liveVideo.volume===0||!ctx||ctx.state!=='running'||!(raw instanceof ArrayBuffer))return;
  const length=raw.byteLength>>>1;
  if(!length||length>4096||raw.byteLength%2)return;
  const decoded=ctx.createBuffer(1,length,48000);
  const samples=decoded.getChannelData(0),pcm=new DataView(raw);
- for(let i=0;i<length;i++)samples[i]=pcm.getInt16(i*2,true)/32768;
+ const volume=Number.isFinite(liveVideo.volume)?Math.max(0,Math.min(1,liveVideo.volume)):1;
+ for(let i=0;i<length;i++)samples[i]=pcm.getInt16(i*2,true)/32768*volume;
  const now=ctx.currentTime;
  if(liveAudioNextAt<now+0.025||liveAudioNextAt>now+0.32)
   liveAudioNextAt=now+0.08;
@@ -3313,13 +3314,15 @@ async function joinLive(automatic=false){
     leaveLive(true);
     return joinLive(false);
    }
+   const peer=livePc,generation=liveGeneration;
+   const current=()=>pageActive&&livePc===peer&&liveGeneration===generation;
    enableLiveAudio();
    liveVideo.muted=false;
    // Android WebView/audio autoplay policies require a receiver gesture.
    if(liveAudioCtx&&liveAudioCtx.state!=='running')liveAudioCtx.resume().catch(()=>{});
-   try{await liveVideo.play();liveState('● Imagen activa · sonido desbloqueado en este dispositivo')}
-   catch(e){liveState('Toca de nuevo Activar sonido; el navegador bloqueó el audio')}
-   el('liveJoin').textContent='🔊 Activar sonido';
+   try{await liveVideo.play();if(current())liveState('● Imagen activa · sonido desbloqueado en este dispositivo')}
+   catch(e){if(current()){liveVideo.muted=true;liveState('Toca de nuevo Activar sonido; el navegador bloqueó el audio')}}
+   if(current())el('liveJoin').textContent='🔊 Activar sonido';
   }
   return;
  }

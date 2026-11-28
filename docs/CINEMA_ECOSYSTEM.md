@@ -25,3 +25,5 @@ The LAN social panel opens non-modally on landscape screens >=560 CSS px when na
 
 ## Lifecycle refinement
 Social sends now await an actual authenticated presence request, even when one is already in flight. Late native play promises and YouTube autoplay errors cannot mark a newer source blocked; intentional aborts are ignored. Explicit Compass retry rebuilds a supported source locally only when current state is fresh. Chat changes modal mode on rotation without moving or discarding its contents and ignores obsolete close events. Added deterministic behavioral tests; actual devices and browser policy remain necessary acceptance gates.
+
+- LAN LIVE PCM respects receiver mute and volume, and pending audio activation is guarded by the active WebRTC generation. Already scheduled audio may last until the short PCM buffer drains. Added audio tests for mute, zero and half volume.

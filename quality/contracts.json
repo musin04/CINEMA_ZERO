@@ -68,7 +68,8 @@
       ],
       "js": [
         "tests/adaptive-resource-policy.test.cjs",
-        "tests/apk-distribution.test.cjs"
+        "tests/apk-distribution.test.cjs",
+        "tests/physical-evidence.test.cjs"
       ]
     },
     {

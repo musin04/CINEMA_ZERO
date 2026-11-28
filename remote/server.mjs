@@ -115,7 +115,7 @@ function pinDigest(pin,key){
 }
 function roomPinBudget(r){
   const time=now();
-  if(r.pinFailures.until<=time)r.pinFailures={count:0,until:time+PIN_FAILURE_WINDOW};
+  if(r.pinFailures.until<=time)r.pinFailures={count:0,until:0};
   return r.pinFailures;
 }
 async function body(req,max=16_384){
@@ -311,7 +311,9 @@ const server=http.createServer(async(req,res)=>{
       checkPinLimit();
       if(typeof b.pin!=='string'||!/^\d{6}$/.test(b.pin)||
          !crypto.timingSafeEqual(pinDigest(b.pin,r.pinKey),r.pinDigest)){
-        roomPinBudget(r).count++;
+        const budget=roomPinBudget(r);
+        if(!budget.count)budget.until=now()+PIN_FAILURE_WINDOW;
+        budget.count++;
         rateLimit(req,badScope,6,60_000);
         fail(403,'PIN incorrecto');
       }

@@ -70,7 +70,8 @@
     {
       "id": "resources",
       "java": [
-        "ResourceBudgetTest"
+        "ResourceBudgetTest",
+        "PcmCaptureLoopTest"
       ],
       "js": [
         "tests/adaptive-resource-policy.test.cjs",

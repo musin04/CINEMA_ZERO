@@ -1,12 +1,15 @@
 package es.cinemazero;
 
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioPlaybackCaptureConfiguration;
 import android.media.AudioRecord;
 import android.media.projection.MediaProjection;
 import android.os.Build;
-import java.util.Arrays;
+import es.cinemazero.core.PcmCaptureLoop;
 
 /**
  * Opt-in Android Q+ playback audio capture, from the SAME MediaProjection that
@@ -16,16 +19,17 @@ import java.util.Arrays;
  */
 public final class InternalAudioCapture implements AutoCloseable {
     public interface Sink { void onPcm(byte[] littleEndianMono48k); }
-    private volatile boolean running;
-    private AudioRecord record;
+    private volatile AudioRecord record;
     private Thread reader;
     private static final int SAMPLE_RATE=48000;
     private static final int FRAME_SAMPLES=960; // 20ms PCM16 mono
 
-    public synchronized void start(MediaProjection projection,Sink sink) {
+    public synchronized void start(Context context,MediaProjection projection,Sink sink) {
         if(Build.VERSION.SDK_INT<29)throw new UnsupportedOperationException("Audio interno requiere Android 10+");
         if(projection==null)throw new IllegalStateException("Sin MediaProjection autorizada");
-        if(running)throw new IllegalStateException("Captura ya iniciada");
+        if(record!=null)throw new IllegalStateException("Captura ya iniciada");
+        if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
+            throw new SecurityException("Sin permiso de audio");
         AudioPlaybackCaptureConfiguration capture=
             new AudioPlaybackCaptureConfiguration.Builder(projection)
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
@@ -46,34 +50,26 @@ public final class InternalAudioCapture implements AutoCloseable {
             throw new IllegalStateException("Captura de audio no inicializada");
         }
         try{next.startRecording();}
+        catch(SecurityException denied){next.release();throw denied;}
         catch(RuntimeException denied){next.release();throw denied;}
         record=next;
-        running=true;
-        reader=new Thread(()->{
-            byte[] block=new byte[FRAME_SAMPLES*2];
-            while(running){
-                final int read;
-                try{read=next.read(block,0,block.length,AudioRecord.READ_BLOCKING);}
-                catch(RuntimeException stopping){break;}
-                if(read<0)break;
-                if(read>0&&(read&1)==0){
-                    try{sink.onPcm(Arrays.copyOf(block,read));}
-                    catch(RuntimeException transmissionIssue){/* Keep capture alive if a guest disconnects. */}
-                }
-            }
-        },"CinemaInternalAudioCapture");
+        reader=new Thread(()->PcmCaptureLoop.run(FRAME_SAMPLES*2,()->record==next,
+            block->next.read(block,0,block.length,AudioRecord.READ_BLOCKING),
+            sink::onPcm),"CinemaInternalAudioCapture");
         reader.setDaemon(true);
-        reader.start();
+        try{reader.start();}
+        catch(RuntimeException|Error failed){close();throw failed;}
     }
 
     @Override public synchronized void close() {
-        running=false;
         AudioRecord old=record;
         record=null;
+        Thread previous=reader;
+        reader=null;
+        if(previous!=null)previous.interrupt();
         if(old!=null){
             try{old.stop();}catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);}
             old.release();
         }
-        if(reader!=null){reader.interrupt();reader=null;}
     }
 }

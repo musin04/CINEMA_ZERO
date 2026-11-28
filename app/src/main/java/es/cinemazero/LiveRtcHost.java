@@ -262,7 +262,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                 else{
                     try{
                         internalCapture=new InternalAudioCapture();
-                        internalCapture.start(capturer.getMediaProjection(),this::broadcastInternalPcm);
+                        internalCapture.start(context,capturer.getMediaProjection(),this::broadcastInternalPcm);
                         internalAudioReady=true;
                     }catch(RuntimeException denied){
                         internalAudioReady=false;

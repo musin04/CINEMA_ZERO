@@ -57,3 +57,6 @@ All 13 physical evidence entries from quality/contracts.json remain unverified u
 - LAN invitation checks keep one running and one pending job; direct media share parsing is tested independently.
 - 12 ordered browser implementation fragments and 20 independently importable policies. The concatenated runtime has the same evaluation order. No functionality removed.
 - No signing, production deployment, merge or physical certification was performed.
+
+- LAN LIVE now also merges independent media tracks; bounded early ICE and explicit cancellation of frame callbacks and data channels prevent stale receiver work. Source tests retain the previous stale-callback checks and add mixed-track cases.
+- Browser test mocks support keyboard listeners; WebKit synthetic capture fixture keeps the source paintable and requests frames where supported. The actual decoded-frame requirement is unchanged and aggregate RTP counters aid diagnosis if it still fails.

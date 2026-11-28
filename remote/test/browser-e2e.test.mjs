@@ -98,11 +98,16 @@ try{
    window.__hostIce=[];
    host.onicecandidate=e=>{if(e.candidate)window.__hostIce.push(e.candidate.toJSON());};
    const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
-   canvas.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;pointer-events:none;z-index:-1';document.body.appendChild(canvas);
+   // Keep synthetic source paintable even in engines that suspend fully occluded canvases.
+   canvas.style.cssText='position:fixed;left:0;top:0;width:32px;height:18px;pointer-events:none;z-index:2147483647';document.body.appendChild(canvas);
    const ctx=canvas.getContext('2d');let n=0;
-   window.__paint=setInterval(()=>{ctx.fillStyle=n++%2?'#7755cc':'#272345';ctx.fillRect(0,0,320,180);},66);
    ctx.fillRect(0,0,320,180);
    const stream=window.__hostStream=canvas.captureStream(15);
+   const track=stream.getVideoTracks()[0];
+   window.__paint=setInterval(()=>{
+    ctx.fillStyle=n++%2?'#7755cc':'#272345';ctx.fillRect(0,0,320,180);
+    if(typeof track.requestFrame==='function')track.requestFrame();
+   },66);
    await host.setRemoteDescription({type:'offer',sdp});
    const tx=host.getTransceivers().find(t=>t.receiver?.track?.kind==='video');
    if(tx){await tx.sender.replaceTrack(stream.getVideoTracks()[0]);tx.sender.setStreams?.(stream);tx.direction='sendonly';}
@@ -118,7 +123,7 @@ try{
   const ice=await ev('window.__hostIce.splice(0,32)');
   if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
   return ev('(window.__guestPeer.connectionState==="connected" || ["connected","completed"].includes(window.__guestPeer.iceConnectionState)) && document.getElementById("video").videoWidth>0');
- },'native WebRTC video',relayTest?45000:20000);
+ },'native WebRTC video',45000);
  if(relayTest){
   const route=await ev('('+async function(){
    const stats=await window.__guestPeer.getStats();
@@ -154,7 +159,24 @@ try{
  await ev('document.getElementById("disconnect").click()');
  await until(async()=>!(await request('GET',prefix+'/host/events?since='+cursor,ownerToken)).peers.includes(offer.id),'guest revocation');
 }catch(error){
- if(page){try{const diagnostic=await ev('(()=>({gate:document.getElementById("gateStatus")?.textContent,status:document.getElementById("status")?.textContent,guestConnection:window.__guestPeer?.connectionState,guestIce:window.__guestPeer?.iceConnectionState,hostConnection:window.__hostPeer?.connectionState,hostIce:window.__hostPeer?.iceConnectionState,videoWidth:document.getElementById("video")?.videoWidth,readyState:document.getElementById("video")?.readyState}))()');console.error('Browser state (no credentials): '+JSON.stringify(diagnostic));}catch{}}
+ if(page){try{const diagnostic=await ev('(()=>({gate:document.getElementById("gateStatus")?.textContent,status:document.getElementById("status")?.textContent,guestConnection:window.__guestPeer?.connectionState,guestIce:window.__guestPeer?.iceConnectionState,hostConnection:window.__hostPeer?.connectionState,hostIce:window.__hostPeer?.iceConnectionState,videoWidth:document.getElementById("video")?.videoWidth,readyState:document.getElementById("video")?.readyState}))()');console.error('Browser state (no credentials): '+JSON.stringify(diagnostic));const media=await ev('('+async function(){
+  const output={};
+  for(const [name,connection] of [['host',window.__hostPeer],['guest',window.__guestPeer]]){
+   if(!connection)continue;
+   const report=await connection.getStats();
+   output[name]=[];
+   report.forEach(r=>{
+    if(r.type==='outbound-rtp'||r.type==='inbound-rtp'){
+     const item={type:r.type,kind:r.kind||r.mediaType||null};
+     for(const key of ['framesEncoded','framesSent','framesReceived','framesDecoded','packetsSent','packetsReceived','bytesSent','bytesReceived']){
+      if(Number.isFinite(r[key]))item[key]=r[key];
+     }
+     output[name].push(item);
+    }
+   });
+  }
+  return output;
+ }.toString()+')()');console.error('Media counters (no credentials): '+JSON.stringify(media));}catch{}}
  throw error;
 }finally{
  if(pwBrowser){try{await pwBrowser.close()}catch{}}

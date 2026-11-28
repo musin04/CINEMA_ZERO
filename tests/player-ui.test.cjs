@@ -42,6 +42,7 @@ function makeMock(format, options={}) {
   const el={id,hidden:['diagPanel','liveSection','liveVideo','liveFrame','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,children:[],
    style:{setProperty(key,value){this[key]=value}},
     classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
+   listeners:new Map(),addEventListener(name,fn){this.listeners.set(name,fn)},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
    add(x){(this.children||=[]).push(x)},
@@ -315,6 +316,18 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!y.element('activateNow').disabled,'activation button available after YouTube loads');
  assert(y.element('activateHint').textContent.includes('cada teléfono'),'first-start instructions mention per-browser gesture');
  assert.equal(y.getSeekCalls(),0,'remote play must not seek an unarmed YouTube player');
+ const navKey=y.element('czNav').listeners.get('keydown');
+ assert.equal(typeof navKey,'function','tab keyboard handler registered');
+ let navigationPrevented=0;
+ const navigate=(id,key)=>navKey({target:y.element(id),key,preventDefault(){navigationPrevented++},stopPropagation(){}});
+ navigate('czTabPlayer','ArrowRight');
+ assert.equal(y.element('czTabParty').getAttribute('aria-selected'),'true');
+ assert.equal(y.document.activeElement.id,'czTabParty');
+ navigate('czTabParty','Home');
+ assert.equal(y.element('czTabPlayer').getAttribute('aria-selected'),'true');
+ assert.equal(y.document.activeElement.id,'czTabPlayer');
+ assert.equal(navigationPrevented,2);
+
  y.element('sync').onclick();
  await tick();await tick();
  assert.equal(y.getSeekCalls(),0,'manual sync cannot thrash YouTube buffer before activation');

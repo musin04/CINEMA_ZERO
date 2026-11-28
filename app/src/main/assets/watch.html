@@ -1921,7 +1921,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
    <button id="reactWatchClap" type="button" class="social-react" aria-label="Enviar aplauso">👏</button>
    <button id="reactWatchWow" type="button" class="social-react" aria-label="Enviar sorpresa">😮</button>
    <button id="reactWatchFire" type="button" class="social-react" aria-label="Enviar fuego">🔥</button>
-   <button id="markWatchMoment" type="button" class="btn btn-quiet cinema-moment-action">☆ Momento</button>
+   <button id="markWatchMoment" type="button" class="btn btn-quiet cinema-moment-action" disabled>☆ Momento</button>
    <span id="socialPulse" role="status" aria-live="polite"></span>
   </div>
  </section>
@@ -2000,7 +2000,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
   <details class="cinema-moments" id="cinemaMoments">
    <summary>☆ Momentos compartidos <span id="cinemaMomentCount" style="margin-left:auto">0</span></summary>
    <p class="cz-muted">Recuerda los mejores instantes sin cambiar la reproducción ni guardar vídeos.</p>
-   <button id="markPartyMoment" class="btn btn-quiet cinema-moment-action" type="button">☆ Guardar instante actual</button>
+   <button id="markPartyMoment" class="btn btn-quiet cinema-moment-action" type="button" disabled>☆ Guardar instante actual</button>
    <div id="cinemaMomentList" class="cinema-moment-list" aria-label="Instantes de esta sesión"><p class="social-empty">Todavía no hay momentos.</p></div>
   </details>
   <p id="socialStatus" role="status" aria-live="polite">Solo las personas conectadas a la sala pueden escribir.</p>
@@ -2191,6 +2191,7 @@ function acceptRoomOrder(shared){
  if(!Number.isSafeInteger(g)||!Number.isSafeInteger(q)||g<1||q<1)return acceptedStateGeneration===0;
  if(g<acceptedStateGeneration||(g===acceptedStateGeneration&&q<=acceptedStateSequence))return false;
  if(g>acceptedStateGeneration&&acceptedStateGeneration!==0){
+  compassConfirmedAt=null;compassCheckedSource=null;compassReloadedSource=null;
   lastRevision=-1;socialRevisionSeen=-1;socialEventSeen=0;unreadSocial=0;
   localEnded=false;localEndRevision=-1;endReportedRevision=-1;
  }
@@ -2332,7 +2333,7 @@ let liveLastFrameAt=0,liveLastFrameTimeout=16000;
 let rtcSample=null,rtcSampleAt=0,rtcStatsBusy=false;
 
 function roomControlsAllowed(){
- return isHost||!lastState||lastState.guestControls!==false;
+ return roomAuthorized&&(isHost||lastState?.guestControls===true);
 }
 
 /** The server broadcasts social updates inside the authenticated room snapshot. */
@@ -2360,15 +2361,36 @@ function compassStall(previous,s){
  return {...previous,stalled,recover,lastAttempt:recover?s.now:previous.lastAttempt};
 }
 let compassObservation={source:null,position:null,since:null,lastAttempt:null,stalled:false,recover:false};
-let compassSampleAt=-Infinity,compassConfirmedAt=0,compassActionAt=-Infinity;
+let compassSampleAt=-Infinity,compassConfirmedAt=null,compassActionAt=-Infinity;
+let compassReloadedSource=null,compassCheckedSource=null;
+// A recovery plan is local, finite and only valid for a fresh authoritative source.
+function compassRecoveryPlan(s){
+ if(!s.fresh||!s.active||!s.stalled||!s.recover||!s.source)return 'none';
+ if(s.checked!==s.source)return 'check';
+ if(s.reloaded===s.source||!['mp4','webm'].includes(s.format))return 'check';
+ return 'reload';
+}
+function compassFresh(at,now){
+ return Number.isFinite(at)&&Number.isFinite(now)&&now>=at&&now-at<=12000;
+}
 function refreshCompass(){
  if(!el('compassState')||document.hidden||!pageActive)return;
  const now=performance.now();if(now-compassSampleAt<1000)return;
  compassSampleAt=now;
  const active=currentScreen==='player'&&roomAuthorized&&joined&&mediaReady&&!!lastState?.playing&&!lastState.ended&&!mediaError&&!localBlocked&&!localEnded&&!isYouTube&&!video.paused&&!video.seeking&&!dragging&&!liveNow();
  compassObservation=compassStall(compassObservation,{active,now,position:video.currentTime,source:String(activeSourceEpoch)+'/'+String(activeSourceId)});
- if(compassObservation.recover)poll(true); // State recheck only; no shared command or decoder teardown.
- const fresh=compassConfirmedAt>0&&Date.now()-compassConfirmedAt<=12000;
+ const fresh=compassFresh(compassConfirmedAt,now);
+ const key=compassObservation.source;
+ const plan=compassRecoveryPlan({fresh,active,stalled:compassObservation.stalled,recover:compassObservation.recover,source:key,checked:compassCheckedSource,reloaded:compassReloadedSource,format});
+ if(plan==='check'){
+  compassCheckedSource=key;poll(true);
+ }else if(plan==='reload'&&lastState?.source?.id===activeSourceId&&lastState.sourceEpoch===activeSourceEpoch){
+  // One reload per source epoch. Never send a shared control or seek live media.
+  compassReloadedSource=key;
+  switchSource(lastState.source,true);
+  compassObservation=compassStall(compassObservation,{active:false});
+  poll(true);
+ }
  const report=compassStatus({authorized:roomAuthorized,fresh,error:!!mediaError,companion:currentScreen==='companion',blocked:localBlocked,ready:mediaReady,stalled:compassObservation.stalled,pressure:mediaPolicy.pressure||latencyPolicy.pressure,playing:!!lastState?.playing});
  setTextIfChanged(el('compassState'),report.title);
  setTextIfChanged(el('compassAdvice'),report.advice);
@@ -2394,10 +2416,14 @@ function momentTime(seconds){
  const value=Math.floor(seconds),h=Math.floor(value/3600),m=Math.floor(value/60)%60,s=value%60;
  return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
 }
+let momentFingerprint='';
 function renderMoments(events,enabled){
  const list=el('cinemaMomentList'),count=el('cinemaMomentCount');
  if(!list||!count)return;
  const moments=events.filter(item=>item.kind==='moment'&&Number.isSafeInteger(item.positionSeconds)&&item.positionSeconds>=0&&item.positionSeconds<=86400).slice(-24).reverse();
+ const fingerprint=JSON.stringify(moments.map(item=>[item.id,item.sourceId,item.positionSeconds,item.text,item.name]));
+ if(momentFingerprint===fingerprint)return;
+ momentFingerprint=fingerprint;
  count.textContent=String(moments.length);
  const rows=moments.map(item=>{
   const row=document.createElement('div');row.className='cinema-moment-row';
@@ -2408,7 +2434,16 @@ function renderMoments(events,enabled){
  });
  if(!rows.length){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='Todavía no hay momentos.';rows.push(empty);}
  list.replaceChildren(...rows);
- for(const id of ['markWatchMoment','markPartyMoment'])if(el(id))el(id).disabled=!enabled;
+}
+function canMarkMoment(shared){
+ return !!(shared?.social?.enabled!==false&&Number.isSafeInteger(shared?.sourceEpoch)&&shared.sourceEpoch>0&&['mp4','webm','mkv','ts','youtube'].includes(shared?.source?.format));
+}
+function updateMomentControls(shared){
+ const allowed=roomAuthorized&&canMarkMoment(shared);
+ for(const id of ['markWatchMoment','markPartyMoment'])if(el(id)){
+  el(id).disabled=!allowed;
+  el(id).title=allowed?'Guardar el instante de la sala':'Disponible en vídeos compatibles cuando la interacción está activa';
+ }
 }
 function renderSocial(shared){
  if(!shared||!shared.social||!Array.isArray(shared.social.events))return;
@@ -2483,7 +2518,7 @@ function renderSocial(shared){
 }
 function markCurrentMoment(){
  const epoch=lastState?.sourceEpoch,source=lastState?.source;
- if(!Number.isSafeInteger(epoch)||!source||!['mp4','webm','mkv','ts','youtube'].includes(source.format)){
+ if(!roomAuthorized||!pageActive||!canMarkMoment(lastState)){
   const message='Los momentos están disponibles durante los vídeos de la sala.';
   el('socialStatus').textContent=message;el('socialPulse').textContent=message;return;
  }
@@ -2492,49 +2527,57 @@ function markCurrentMoment(){
 if(el('markWatchMoment'))el('markWatchMoment').onclick=markCurrentMoment;
 if(el('markPartyMoment'))el('markPartyMoment').onclick=markCurrentMoment;
 async function sendSocial(kind,value){
- if(!roomAuthorized){el('socialStatus').textContent='Primero entra con tu PIN.';return;}
+ if(!roomAuthorized||!pageActive){el('socialStatus').textContent='Primero entra con tu PIN.';return;}
  if(socialSending)return;
- const text=String(value||'').trim();
- if(kind==='chat'&&(text.length===0||text.length>160))return;
+ const text=String(value||'').trim(),epoch=pageEpoch,draft=el('socialText').value;
+ const current=()=>epoch===pageEpoch&&pageActive&&roomAuthorized;
+ if(kind==='chat'&&(text.length===0||Array.from(text).length>160))return;
  socialSending=true;
  try{
   await sendPresence(true); // Bind our participant identity to the PIN session first.
-  const response=await fetch('/api/social/'+token,{
+  if(!current())return;
+  const response=await roomJson('/api/social/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
     'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
    body:new URLSearchParams({action:'send',id:presenceId,kind,text}),
    credentials:'same-origin',cache:'no-store'
   });
+  if(!current())return;
   if(!response.ok){
+   if(response.status===400&&kind==='moment')throw Error('El vídeo cambió o el momento ya no es válido. Vuelve a intentarlo.');
    if(response.status===429)throw Error('Demasiado rápido. Prueba otra vez.');
    if(response.status===403)throw Error('Chat pausado o tu sesión todavía no está lista.');
    throw Error('No se pudo enviar ('+response.status+').');
   }
-  await apply(await response.json());
-  if(kind==='chat')el('socialText').value='';
+  await apply(response.data);
+  if(!current())return;
+  if(kind==='chat'&&el('socialText').value===draft)el('socialText').value='';
   el('socialStatus').textContent=kind==='moment'?'Momento guardado para todos':kind==='chat'?'Mensaje compartido':'Reacción enviada';
   if(kind==='moment')el('socialPulse').textContent='☆ Momento guardado · Mi sala';
  }catch(error){
+  if(!current())return;
   const message=String(error.message||error);
   el('socialStatus').textContent=message;
   if(currentScreen==='player')el('socialPulse').textContent=message;
  }
- finally{socialSending=false}
+ finally{if(epoch===pageEpoch)socialSending=false}
 }
 async function moderateSocial(action){
- if(!roomAuthorized||!isHost)return;
+ if(!roomAuthorized||!isHost||!pageActive)return;
+ const epoch=pageEpoch,current=()=>epoch===pageEpoch&&pageActive&&roomAuthorized&&isHost;
  try{
-  const response=await fetch('/api/social/'+token,{
+  const response=await roomJson('/api/social/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
     'X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},
    body:new URLSearchParams({action}),credentials:'same-origin',cache:'no-store'
   });
+  if(!current())return;
   if(!response.ok)throw Error('No autorizado ('+response.status+')');
-  const state=await response.json();
-  await apply(state);
-  el('socialStatus').textContent=action==='clear'?'Mensajes vaciados':
+  await apply(response.data);
+  if(!current())return;
+  el('socialStatus').textContent=action==='clear'?'Actividad vaciada':
    action==='enable'?'Conversación activada':'Conversación en pausa';
- }catch(error){el('socialStatus').textContent=String(error.message||error)}
+ }catch(error){if(current())el('socialStatus').textContent=String(error.message||error)}
 }
 const socialReactions={
  reactWatchHeart:'❤️',reactWatchLaugh:'😂',reactWatchClap:'👏',
@@ -2664,7 +2707,7 @@ async function enterPrivateRoom(code){
   sendPresence(true);
  }catch(error){
   if(epoch!==pageEpoch)return;
-  roomAuthorized=false;
+  roomAuthorized=false;isHost=false;compassConfirmedAt=null;
   el('accessGate').hidden=false;
   el('pinMessage').textContent=error.message||'No se pudo acceder a la sala.';
  }finally{if(epoch===pageEpoch)joinAttemptInProgress=false}
@@ -3949,6 +3992,7 @@ async function apply(shared,force=false){
  renderCompanion(shared);
  // Chat may advance without changing the authoritative playback revision.
  renderSocial(shared);
+ updateMomentControls(shared);
  // Ignore responses from older polling requests or before END was committed.
  // The logical observation sequence also orders updates within a playback revision.
  if(localEnded&&!shared.ended&&shared.revision<=localEndRevision &&
@@ -3969,7 +4013,7 @@ async function apply(shared,force=false){
  }
  const wasEnded=localEnded;
  lastState=shared;
- compassConfirmedAt=Date.now();
+ compassConfirmedAt=performance.now();
  if(shared.source?.title)setTextIfChanged(el('cinemaSourceTitle'),String(shared.source.title).slice(0,120));
  if(el('cinemaSettingsSheet').open)cinemaRenderDevices();
  const revisionChanged=shared.revision!==lastRevision;
@@ -4129,7 +4173,7 @@ async function poll(force=false){
   const response=await roomJson('/api/state/'+token,{cache:'no-store'});
   if(epoch!==pageEpoch||!pageActive)return;
   if(response.status===401){
-   roomAuthorized=false;
+   roomAuthorized=false;isHost=false;compassConfirmedAt=null;
    await enterPrivateRoom(joinPin);
    return;
   }
@@ -4675,6 +4719,8 @@ window.addEventListener('pageshow',event=>{
 });
 window.addEventListener('pagehide',()=>{
  pageActive=false;++pageEpoch;
+ compassConfirmedAt=null;compassObservation=compassStall(compassObservation,{active:false});
+ socialSending=false;
  joinAttemptInProgress=false;
  for(const request of pageRequests)request.abort();
  pageRequests.clear();
@@ -4691,7 +4737,7 @@ window.addEventListener('pagehide',()=>{
 // Android browser tab suspension does not necessarily emit pagehide.
  // Resume state/presence immediately without rebuilding a healthy decoder.
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){compassObservation=compassStall(compassObservation,{active:false});return;}
+  if(document.hidden){compassConfirmedAt=null;compassObservation=compassStall(compassObservation,{active:false});return;}
   if(!pageActive||!roomAuthorized)return;
   openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
   updateProgress();

@@ -10,3 +10,8 @@
 - Social: chat existente con conservación de desplazamiento al leer y Moments.
 ## Validación
 CI integral, pruebas de dos dispositivos y cambios de fuente/red, orientación, fondo/primer plano, TV/Cast, 2/8/24 h, consumo y usuarios reales. No se declara producción certificada ni exclusividad de mercado. Sin migración de datos ni activación de TURN.
+
+## Regression hardening
+- Compass uses monotonic freshness and invalidates on visibility/page lifecycle; a repeated confirmed stall can rebuild only the local MP4/WebM decoder once per source epoch after an initial state check, never issue group playback controls. HLS/DASH/YouTube and LIVE are not auto-rebuilt by this mechanism.
+- Guest playback controls fail closed until explicit authorization is observed. Moments buttons reflect source eligibility and moderation on every accepted room state; timeline redraw is skipped when unchanged.
+- Social requests have the existing bounded roomJson deadline and page generation checks; a completed send cannot erase a newly typed draft. These protections do not guarantee that an already accepted server mutation is cancelled.

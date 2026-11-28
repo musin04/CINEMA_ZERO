@@ -239,7 +239,7 @@ public final class NativePlayerActivity extends Activity {
         LinearLayout progress=new LinearLayout(this);
         progress.setGravity(Gravity.CENTER_VERTICAL);
         clock=text("00:00 / --:--",12,0xffB95BFA,true);
-        seekBar=new SeekBar(this);seekBar.setMax(1000);seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffB95BFA));
+        seekBar=new SeekBar(this);seekBar.setContentDescription("Posición del vídeo");seekBar.setMax(1000);seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffB95BFA));
         progress.addView(clock);
         progress.addView(seekBar,new LinearLayout.LayoutParams(0,dp(42),1));
         controls.addView(progress);

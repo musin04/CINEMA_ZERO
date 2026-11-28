@@ -54,6 +54,19 @@ async function run(){
   await until(()=>ev('document.readyState==="complete" && !!document.getElementById("enterRoom")'),'LAN viewer loaded');
   await ev('if(!document.getElementById("accessGate").hidden && !document.getElementById("enterRoom").disabled)document.getElementById("enterRoom").click()');
   await until(()=>ev('document.getElementById("accessGate").hidden && typeof roomAuthorized!=="undefined" && roomAuthorized'),'actual PIN authorization');
+  const unlabeled=await ev('('+function(){
+    return Array.from(document.querySelectorAll('input:not([type=hidden]),select,textarea')).filter(node=>{
+      return !node.getAttribute('aria-label')&&!node.getAttribute('aria-labelledby')&&!Array.from(node.labels||[]).some(label=>label.textContent.trim());
+    }).map(node=>node.id||node.tagName);
+  }.toString()+')()');
+  assert.equal(unlabeled.length,0,'Every form control must have a programmatic label: '+unlabeled.join(','));
+  for(const [key,expected] of [['ArrowRight','czTabParty'],['ArrowRight','czTabLive'],['End','czTabInfo'],['Home','czTabPlayer']]){
+   const active=await ev('document.querySelector("#czNav [aria-selected=true]").id');
+   if(page){await page.locator('#'+active).focus();await page.keyboard.press(key);}
+   else await ev('(()=>{const active=document.getElementById('+JSON.stringify(active)+');active.focus();active.dispatchEvent(new KeyboardEvent("keydown",{key:'+JSON.stringify(key)+',bubbles:true,cancelable:true}));})()');
+   assert.equal(await ev('document.querySelector("#czNav [aria-selected=true]").id'),expected,'Keyboard navigation');
+   assert.equal(await ev('document.activeElement.id'),expected,'Keyboard focus follows selected tab');
+  }
   for(const [width,height,landscape] of [[844,390,true],[393,720,false]]){
    if(page)await page.setViewportSize({width,height});
    else await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});

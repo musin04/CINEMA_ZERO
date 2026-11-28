@@ -2570,6 +2570,21 @@ function setTextIfChanged(node,text){
  }
  for(const name of Object.keys(czTabButtons))
   el(czTabButtons[name]).onclick=()=>cinemaScreen(name);
+ // WAI-ARIA tablist keyboard navigation: preserve single Tab stop and
+ // provide an explicit path through every destination outside TV mode.
+ el('czNav').addEventListener('keydown',event=>{
+  const names=Object.keys(czTabButtons),index=names.findIndex(name=>el(czTabButtons[name])===event.target);
+  if(index<0||event.altKey||event.ctrlKey||event.metaKey)return;
+  let next;
+  if(event.key==='ArrowRight')next=(index+1)%names.length;
+  else if(event.key==='ArrowLeft')next=(index+names.length-1)%names.length;
+  else if(event.key==='Home')next=0;
+  else if(event.key==='End')next=names.length-1;
+  else return;
+  event.preventDefault();event.stopPropagation();
+  cinemaScreen(names[next]);el(czTabButtons[names[next]]).focus({preventScroll:true});
+ });
+
  el('openParty').onclick=()=>cinemaOpenSocial('chat');
  el('openDirect').onclick=()=>cinemaScreen('live');
  el('companionWatchHere').onclick=()=>cinemaScreen('player');

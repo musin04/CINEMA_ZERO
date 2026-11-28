@@ -49,7 +49,7 @@ public final class CinemaUpdateActivity extends Activity {
         heading.setText("CINEMA PRO · Actualizaciones");
         heading.setTextSize(24);heading.setTextColor(0xfff5edff);
         root.addView(heading);
-        status=new TextView(this);status.setTextColor(0xffe4d8f5);status.setTextSize(16);
+        status=new TextView(this);status.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);status.setTextColor(0xffe4d8f5);status.setTextSize(16);
         status.setPadding(0,pad,0,pad);root.addView(status);
         check=new Button(this);check.setText("Buscar de nuevo");root.addView(check);
         download=new Button(this);download.setText("Descargar e instalar");root.addView(download);

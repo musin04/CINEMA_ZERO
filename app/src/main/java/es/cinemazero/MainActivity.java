@@ -625,6 +625,7 @@ public final class MainActivity extends Activity {
     }
     private void showOneTapLink(){
         EditText link=new EditText(this);
+        link.setContentDescription("Enlace del vídeo");
         link.setSingleLine(false);link.setMinLines(2);
         link.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         link.setText(urlInput.getText().toString().trim());
@@ -1104,6 +1105,7 @@ public final class MainActivity extends Activity {
         TextView onlineLabel=kicker("ENLACE ONLINE");
         content.addView(onlineLabel);
         urlInput=new EditText(this);
+        urlInput.setId(View.generateViewId());onlineLabel.setLabelFor(urlInput.getId());
         urlInput.setTextSize(14);
         urlInput.setTextColor(CZ_TEXT);
         urlInput.setHintTextColor(CZ_MUTED);
@@ -1280,6 +1282,7 @@ public final class MainActivity extends Activity {
         TextView roomNameLabel=kicker("NOMBRE DE TU SALA");roomNameLabel.setPadding(0,0,0,dp(4));
         live.addView(roomNameLabel);
         roomNameInput=new EditText(this);
+        roomNameInput.setId(View.generateViewId());roomNameLabel.setLabelFor(roomNameInput.getId());
         roomNameInput.setSingleLine(true);
         roomNameInput.setTextSize(15);
         roomNameInput.setTextColor(CZ_TEXT);
@@ -1470,9 +1473,12 @@ public final class MainActivity extends Activity {
         remoteOriginInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("remoteOrigin","https://cinema-zero-https-production.up.railway.app"));
         remoteOriginInput.setPadding(dp(13),dp(12),dp(13),dp(12));
         remoteOriginInput.setBackground(rounded(CZ_INPUT,CZ_BORDER,11));
-        remoteSettings.addView(kicker("URL HTTPS DEL SERVIDOR REMOTO"));
+        TextView remoteOriginLabel=kicker("URL HTTPS DEL SERVIDOR REMOTO");
+        remoteOriginInput.setId(View.generateViewId());remoteOriginLabel.setLabelFor(remoteOriginInput.getId());
+        remoteSettings.addView(remoteOriginLabel);
         remoteSettings.addView(remoteOriginInput);
         remoteKeyInput=new EditText(this);
+        remoteKeyInput.setContentDescription("Clave privada de acceso remoto");
         remoteKeyInput.setTextColor(CZ_TEXT);
         remoteKeyInput.setHintTextColor(CZ_MUTED);
         remoteKeyInput.setSingleLine(true);
@@ -1524,11 +1530,12 @@ public final class MainActivity extends Activity {
         ScrollView chatScroll=new ScrollView(this);chatScroll.addView(remoteChatFeed);
         remote.addView(chatScroll,new LinearLayout.LayoutParams(-1,dp(180)));
         remoteChatInput=new EditText(this);remoteChatInput.setTextColor(CZ_TEXT);remoteChatInput.setHintTextColor(CZ_MUTED);
+        remoteChatInput.setContentDescription("Mensaje para los espectadores");
         remoteChatInput.setHint("Escribe a los espectadores");remoteChatInput.setSingleLine(true);
         remoteChatInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
         remote.addView(remoteChatInput);
         remoteChatSend=button("Enviar mensaje");addButton(remote,remoteChatSend,false);remoteChatSend.setEnabled(false);
-        remoteChatStatus=text("",12,CZ_MUTED);remote.addView(remoteChatStatus);
+        remoteChatStatus=text("",12,CZ_MUTED);remoteChatStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);remote.addView(remoteChatStatus);
         remoteChatSend.setOnClickListener(v->{
             String draft=remoteChatInput.getText().toString();
             if(ShareService.sendRemoteChat(draft)){

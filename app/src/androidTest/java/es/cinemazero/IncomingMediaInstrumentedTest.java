@@ -32,6 +32,9 @@ public final class IncomingMediaInstrumentedTest {
         CinemaIncomingMedia.Result accepted=CinemaIncomingMedia.parse(new Intent(Intent.ACTION_VIEW,Uri.parse(media))
             .addCategory(Intent.CATEGORY_BROWSABLE));
         assertEquals(media,accepted.link);
+        CinemaIncomingMedia.Result wrongAction=CinemaIncomingMedia.parse(new Intent(Intent.ACTION_SEND)
+            .setType("text/plain").putExtra(Intent.EXTRA_TEXT,media).addCategory(Intent.CATEGORY_BROWSABLE));
+        assertNotNull(wrongAction);assertNull(wrongAction.link);assertNull(wrongAction.file);
         for(String invalid:new String[]{"content://example/video/1","file:///tmp/movie.mp4",
             "http://media.example/movie.mp4","https://user:pass@media.example/movie.mp4",
             "https://127.0.0.1/movie.mp4","https://media.example/index.html"}){

@@ -24,8 +24,11 @@ final class CinemaIncomingMedia {
     static Result parse(Intent intent){
         if(intent==null)return null;
         final Uri incoming;
+        final boolean browser;
         try{
             String action=intent.getAction();
+            browser=intent.hasCategory(Intent.CATEGORY_BROWSABLE);
+            if(browser&&!Intent.ACTION_VIEW.equals(action))return rejected();
             if(Intent.ACTION_SEND.equals(action)){
                 if("text/plain".equals(intent.getType())){
                     CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -51,8 +54,7 @@ final class CinemaIncomingMedia {
         String scheme=incoming.getScheme();
         // BROWSABLE is a new HTTPS-only entry point; never accept local files or
         // non-VIEW intents through it. Ordinary Android shares retain their flow.
-        boolean browser=intent.hasCategory(Intent.CATEGORY_BROWSABLE);
-        if(browser&&(!Intent.ACTION_VIEW.equals(intent.getAction())||!"https".equalsIgnoreCase(scheme)))return rejected();
+        if(browser&&!"https".equalsIgnoreCase(scheme))return rejected();
         if("https".equalsIgnoreCase(scheme)){
             String raw=incoming.toString();
             try{

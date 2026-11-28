@@ -76,10 +76,13 @@ async function main(){
  se.mediaReady=true;thumb.disabled=true;thumb.oninput();thumb.onchange();assert.equal(seeks.length,1,'disabled timeline cannot issue a seek');
  const hideCode=extract('function cinemaCanAutoHide(){','\nfunction cinemaShowControls(){');
  let hideCalls=0,hideTimer;
- const he={focusActive:true,controlsPinned:false,controlsLocked:false,dragging:false,el:()=>({open:false}),cinemaHideTimer:null,cinemaClearTimer:()=>{},setTimeout:fn=>{hideTimer=fn;return 1},cinemaHideControls:()=>hideCalls++};
+ let socialOpen=false;
+ const he={document:{body:{classList:{contains:name=>name==='cinema-social-open'&&socialOpen}}},focusActive:true,controlsPinned:false,controlsLocked:false,dragging:false,el:()=>({open:false}),cinemaHideTimer:null,cinemaClearTimer:()=>{},setTimeout:fn=>{hideTimer=fn;return 1},cinemaHideControls:()=>hideCalls++};
  const hide=new Function('env','with(env){'+hideCode+';return cinemaScheduleHide}')(he);
  hide();he.dragging=true;hideTimer();assert.equal(hideCalls,0,'timer cannot hide controls during a gesture');
  he.dragging=false;hide();hideTimer();assert.equal(hideCalls,1);
+ hide();socialOpen=true;hideTimer();assert.equal(hideCalls,1,'opening chat invalidates previously scheduled control hiding');
+ socialOpen=false;hide();hideTimer();assert.equal(hideCalls,2,'closing chat restores auto hide');
  const inviteCode=extract('function guestInvitation(origin,room,pin,companion=false){',"\nif(el('compassCompanion'))");
  let nativeCalls=[],clipboardCalls=[],prompts=[],shareResolvers=[],feedback=new Map();
  const ie={pageActive:true,roomAuthorized:true,isHost:true,pageEpoch:1,joinPin:'012345',token:'room',window:{location:{origin:'http://192.168.1.10:8765'},prompt:(label,url)=>prompts.push(url)},navigator:{share:payload=>{nativeCalls.push(payload);return new Promise((resolve,reject)=>shareResolvers.push({resolve,reject}))},clipboard:{writeText:async url=>clipboardCalls.push(url)}},el:id=>{if(!feedback.has(id))feedback.set(id,{});return feedback.get(id)},setTextIfChanged:(node,msg)=>{node.textContent=msg}};

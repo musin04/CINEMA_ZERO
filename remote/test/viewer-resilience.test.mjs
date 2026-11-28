@@ -30,7 +30,7 @@ class Peer{
   addTransceiver(){}
   createDataChannel(){return {binaryType:'arraybuffer'};}
   async createOffer(){return {type:'offer',sdp:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96'};}
-  async setLocalDescription(){}
+  async setLocalDescription(offer){this.localDescription={...offer};}
   async setRemoteDescription(){this.remoteSets++;}
   async addIceCandidate(){this.iceAdded=(this.iceAdded||0)+1;}
   close(){this.connectionState='closed';}

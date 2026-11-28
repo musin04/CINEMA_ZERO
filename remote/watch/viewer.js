@@ -532,7 +532,11 @@ async function connect(auto=false){
     if(epoch!==connectionEpoch)return;
     await connection.setLocalDescription(offer);
     if(epoch!==connectionEpoch)return;
-    await api('guest/offer',{method:'POST',body:{sdp:offer.sdp}});
+    // Signal the description actually installed by the browser, not the
+    // earlier createOffer snapshot (the engine may normalize it).
+    const localSdp=connection.localDescription?.sdp;
+    if(typeof localSdp!=='string'||!localSdp)throw Error('No se pudo preparar la oferta WebRTC');
+    await api('guest/offer',{method:'POST',body:{sdp:localSdp}});
     if(epoch!==connectionEpoch)return;
     remoteReady=true;
     for(const candidate of pendingLocal)sendIce(candidate,epoch);

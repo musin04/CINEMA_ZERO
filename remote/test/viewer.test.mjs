@@ -39,7 +39,8 @@ class FakePeer{
   addTransceiver(){}
   createDataChannel(){return {binaryType:'arraybuffer'};}
   async createOffer(){return {type:'offer',sdp:'v=0\r\nm=video 9 RTP/SAVPF 96'};}
-  async setLocalDescription(){
+  async setLocalDescription(offer){
+    this.localDescription={...offer,sdp:offer.sdp+'\r\na=x-installed'};
     queueMicrotask(()=>this.onicecandidate({candidate:{
       candidate:'candidate:123 1 udp 123 203.0.113.9 5000 typ srflx',
       sdpMid:'0',sdpMLineIndex:0
@@ -64,7 +65,10 @@ async function fetchMock(url,opts={}){
     token:'a'.repeat(64),peerId:'r'+('b'.repeat(24)),iceServers:[],
     turnConfigured:true
   });}
-  if(endpoint.endsWith('/guest/offer'))return ok({ok:true});
+  if(endpoint.endsWith('/guest/offer')){
+    assert.equal(JSON.parse(opts.body).sdp,instance.localDescription.sdp,'signal installed SDP');
+    return ok({ok:true});
+  }
   if(endpoint.endsWith('/guest/candidate')){
     candidatePosts++;
     if(candidatePosts===1){

@@ -93,7 +93,7 @@ function verifyCiUploads(workflow){
 verifyCiUploads(ci);
 for(const unsafe of [
  ci.replace('app/build/reports/lint-results-*','app/build/outputs/'),
- ci.replace('dist-ci/BUILD-INFO.txt','app-release.apk'),
+ ci.replace('            dist-ci/BUILD-INFO.txt','            app-release.apk'),
  ci.replace('CINEMA-PRO-LINT-FAILURES','CINEMA-PRO-QUALITY-EVIDENCE'),
  ci.replace("if: failure() && steps.android_lint.outcome == 'failure'\n        uses:",'if: always()\n        uses:'),
  ci.replace('            dist-ci/BUILD-INFO.txt','            dist-ci/BUILD-INFO.txt\n            app/build/outputs/')

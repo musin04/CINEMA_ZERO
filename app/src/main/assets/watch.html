@@ -4770,14 +4770,14 @@ function seekContext(){
  return {page:pageEpoch,decoder:sourceGeneration,source:activeSourceId,epoch:activeSourceEpoch,generation:lastState?.stateGeneration};
 }
 function beginSeekGesture(){
- if(!pageActive||!roomControlsAllowed()||seek.disabled)return;
+ if(!pageActive||!roomControlsAllowed()||seek.disabled||!mediaReady||liveNow())return;
  seekGesture=seekContext();dragging=true;cinemaClearTimer();
 }
 function finishSeekGesture(commit){
  const gesture=seekGesture;const value=Number(seek.value);
  seekGesture=null;dragging=false;el('cinemaTimePreview').hidden=true;
  if(commit){
-  if(!pageActive||!roomControlsAllowed()||(gesture&&!seekGestureCurrent(gesture,seekContext()))||liveNow()||!mediaReady||!Number.isFinite(value)){
+  if(!pageActive||!roomControlsAllowed()||!seekGestureCurrent(gesture,seekContext())||liveNow()||!mediaReady||!Number.isFinite(value)){
    poll(true);updateProgress();
   }else command('seek',value);
  }else updateProgress();

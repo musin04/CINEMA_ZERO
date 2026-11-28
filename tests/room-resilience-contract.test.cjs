@@ -38,4 +38,4 @@ assert.doesNotMatch(service,/Intent\.FLAG_ACTIVITY_CLEAR_TOP/);
 assert.match(net,/name\.startsWith\("wlan"\)/);
 assert.match(net,/if\(priority==10\)continue/);
 assert(require('../quality/version.cjs').readVersion(read('app/build.gradle')).code>0);
-console.log('PASS room-resilience-contract: real socket, sticky recovery, LAN browser checks, no stale invite and single task');
+console.log('PASS source lint: room recovery declarations, LAN browser guards and task configuration; no socket or browser executed');

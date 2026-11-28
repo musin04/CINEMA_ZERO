@@ -40,3 +40,6 @@ Measured reference bands: introduction ~17%, player + social ~64%, diagnostics ~
 
 ## Final reference usability checks
 Compass starts expanded so its advice is visible, the Intelligence card reports confirmed connectivity and actual pressure alerts without a fabricated score, and Moments retains success/error and host moderation feedback. Long chat messages and blank names are handled safely. Desktop geometry now checks each of the four docked tabs, a long unbroken chat message, the send action, and the measured social column between the player and diagnostics. Focus indicators remain visible. These checks complement the existing 65 scenarios rather than replace them.
+
+## Cross-surface closing pass
+The tablet login now scrolls independently on short displays and relinquishes its space when connected; the native TV and tablet share the triangular brand. TV inputs, disabled actions, app-owned dialogs/notices, web access, queue and LIVE/companion surfaces use the Imperial palette. Existing WebView restrictions and playback listeners are untouched. Android system consent, browser-native video controls and actual media images remain platform/content owned. Physical screenshots and real keyboard/TV navigation remain outside the automated geometry evidence.

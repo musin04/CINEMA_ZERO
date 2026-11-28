@@ -17,4 +17,10 @@ assert(s.includes('id="imperialConnection"')&&s.includes('id="imperialAdaptive"'
 for(const id of ['imperialIntroWatch','imperialIntroChat','imperialIntroMoment','imperialIntroDevices','imperialIntroQuality','imperialIntroPrivacy','imperialInlineVolume','imperialInlineCC']){assert.equal((s.match(new RegExp('id="'+id+'"','g'))||[]).length,1);assert(s.includes(id+':')||s.includes("'"+id+"'"));}
 assert(s.includes('16.5fr) minmax(0,48fr) minmax(0,14.3fr) minmax(0,17.1fr)'));
 assert(s.includes("ring.setAttribute('data-health'"));
-console.log('PASS Imperial reference: real navigation, source-scoped timeline pins, evidence-based state');
+const tv=fs.readFileSync('app/src/main/java/es/cinemazero/TvRoomActivity.java','utf8');
+assert(tv.includes('0xff161129,0xff725095')&&!tv.includes('0xff101A2A,0xff476783'));
+assert(tv.includes('brand.setImageResource(R.drawable.cz_pro_mark)'));
+const notice=fs.readFileSync('app/src/main/java/es/cinemazero/CinemaNotice.java','utf8');
+assert(notice.includes('CinemaDialog.CARD,CinemaDialog.SURFACE'));
+assert(s.includes('.app .live-section:fullscreen,.app .live-section.live-expanded{background:#080612!important}'));
+console.log('PASS Imperial reference: real navigation, source-scoped timeline pins, evidence-based state and native surfaces');

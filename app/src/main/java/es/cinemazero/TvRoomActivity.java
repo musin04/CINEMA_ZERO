@@ -94,7 +94,8 @@ public final class TvRoomActivity extends Activity {
         v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setTextColor(Color.WHITE);
         v.setFocusable(true);v.setMinHeight(dp(56));v.setPadding(dp(15),dp(9),dp(15),dp(9));
         StateListDrawable states=new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_focused},bg(0xff553174,0xffB95BFA,12));
+        states.addState(new int[]{-android.R.attr.state_enabled},bg(0xff161129,0xff352848,12));
+        states.addState(new int[]{android.R.attr.state_focused},bg(0xff55288D,0xffB95BFA,12));
         states.addState(new int[]{android.R.attr.state_pressed},bg(0xff273C54,0xffC0D8EA,12));
         states.addState(new int[]{},bg(0xff28193C,0xff493262,12));
         v.setBackground(states);
@@ -114,7 +115,7 @@ public final class TvRoomActivity extends Activity {
     private void message(String s){if(connection!=null)connection.setText(s);}
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
-        getWindow().setStatusBarColor(0xff0C0718);getWindow().setNavigationBarColor(0xff0C0718);
+        getWindow().setStatusBarColor(0xff0C0918);getWindow().setNavigationBarColor(0xff0C0918);
         wide=getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)||
             getResources().getConfiguration().screenWidthDp>=900;
         if(getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
@@ -148,7 +149,11 @@ public final class TvRoomActivity extends Activity {
         sidebar.setBackground(bg(0xff14102E,0xff42305F,16));
         menu.addView(sidebar);
 
-        add(sidebar,txt("CINEMA PRO  /  TV",22,true),10);
+        LinearLayout brandRow=new LinearLayout(this);brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView brand=new android.widget.ImageView(this);brand.setImageResource(R.drawable.cz_pro_mark);brand.setContentDescription(null);
+        brandRow.addView(brand,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        TextView wordmark=txt("CINEMA PRO  /  TV",20,true);brandRow.addView(wordmark,new LinearLayout.LayoutParams(0,-2,1));
+        add(sidebar,brandRow,10);
         add(sidebar,txt("Salas cercanas · solo la misma Wi-Fi",14,false),5);
         Button refresh=button("↻  Buscar salas");
         add(sidebar,refresh,10);refresh.setOnClickListener(v->restartDiscovery());
@@ -162,17 +167,17 @@ public final class TvRoomActivity extends Activity {
         inviteInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         inviteInput.setSingleLine(false);inviteInput.setMinLines(2);inviteInput.setMaxLines(4);
         inviteInput.setPadding(dp(13),dp(12),dp(13),dp(12));
-        inviteInput.setBackground(bg(0xff101A2A,0xff476783,12));
+        inviteInput.setBackground(bg(0xff161129,0xff725095,12));
         add(sidebar,inviteInput,8);
 
         add(sidebar,txt("PIN de seis números (solo lo facilita el anfitrión)",13,false),4);
         pinInput=new EditText(this);pinInput.setTextSize(22);pinInput.setTextColor(Color.WHITE);
-        pinInput.setHint("000000");pinInput.setHintTextColor(0xffA6C4DB);
+        pinInput.setHint("000000");pinInput.setHintTextColor(0xffC6BBD6);
         pinInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         pinInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});
         pinInput.setSingleLine(true);
         pinInput.setPadding(dp(14),dp(10),dp(14),dp(10));
-        pinInput.setBackground(bg(0xff101A2A,0xff476783,12));
+        pinInput.setBackground(bg(0xff161129,0xff725095,12));
         add(sidebar,pinInput,12);
 
         connectButton=button("▶  Entrar en la sala");
@@ -215,7 +220,7 @@ public final class TvRoomActivity extends Activity {
         LinearLayout overlay=new LinearLayout(this);videoOverlay=overlay;
         overlay.setOrientation(LinearLayout.VERTICAL);
         overlay.setPadding(dp(15),dp(8),dp(15),dp(10));
-        overlay.setBackgroundColor(0xdd101720);
+        overlay.setBackgroundColor(0xee14102E);
         headline=txt("Pantalla lista para conectarse",18,true);
         source=txt("Elige una sala cercana y entra con su PIN.",13,false);
         connection=txt("Conexión sin iniciar",13,false);

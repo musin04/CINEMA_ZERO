@@ -2007,6 +2007,22 @@ body.theater-open #imperialIntroduction{display:none!important}
  body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:3px}
  body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-quick .social-react{width:100%;max-width:48px;justify-self:center}
 }
+/* Shared Imperial visual treatment for non-player routes and access states. */
+.access-gate{background:radial-gradient(ellipse at 30% 0%,#432061,transparent 55%),#0c0918f5}
+.gate-panel{background:linear-gradient(145deg,#241732,#14102e)!important;border-color:#7650a1!important;box-shadow:0 12px 50px #0008,0 0 20px #a454e92b!important}
+.app .gate-panel input,.app .queue-host input,.app .social-compose input{background:#161129!important;color:#faf6ff!important;border-color:#725095!important}
+.app .companion-intro,.app .cz-live-standby{background:linear-gradient(145deg,#241732,#14102e)!important;border-color:#624486!important}
+.app .companion-intro .companion-icon{color:#d9b2ff}
+.app .live-section:not(:fullscreen):not(.live-expanded){background:linear-gradient(145deg,#1c1633,#100b20)!important;border-color:#624486!important}
+.app .live-section .live-frame{border:1px solid #42305f;box-sizing:border-box}
+.app .live-section .live-view-options{background:#161129;border-color:#42305f}
+.app .live-section:fullscreen,.app .live-section.live-expanded{background:#080612!important}
+.app .queue-item.current{border-color:#b174ff!important;background:linear-gradient(135deg,#352054,#211836)!important}
+.app .queue-item-title,.app .live-caption,.app .info,.app .diag-panel{overflow-wrap:anywhere;min-width:0}
+.app .queue-item button,.app .live-view-options summary{min-height:44px}
+.app .live-section button:focus-visible,.app .gate-panel button:focus-visible,.app .gate-panel input:focus-visible,.app .queue-host input:focus-visible{outline:2px solid #e1b8ff;outline-offset:2px}
+@media(max-width:430px){.app .live-actions .btn{flex-basis:135px;min-width:0;white-space:normal;overflow-wrap:anywhere}.app .queue-item-title{white-space:normal}}
+@media(prefers-reduced-motion:reduce){.app .gate-panel,.app .companion-intro,.app .live-section{animation:none!important}}
 </style>
 </head>
 <body>

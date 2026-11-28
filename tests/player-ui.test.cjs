@@ -508,7 +508,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(y.element('controlModeLabel').textContent.includes('invitados'),'permission status updated');
  const m=makeMock('mp4');
  await tick();
- assert.equal(m.element('movie').src,'/media/testroom?source=1','MP4 origin stays local and cache-busting supports queue switching');
+ assert.equal(m.element('movie').src,'/media/testroom?source=1&epoch=1','MP4 origin stays local and cache-busting supports queue switching');
  m.element('movie').onloadedmetadata();
  m.element('activateNow').onclick();
  await tick();await tick();
@@ -1031,6 +1031,6 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
  const h=makeMock('hls');
  await tick();
- assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8?source=1','HLS source is pinned against host queue switching');
+ assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8?source=1&epoch=1','HLS source is pinned against host queue switching');
  console.log('PASS player-ui: shorts/end, autoplay/controls, configurable seek, immersive theater and local media');
 })().catch(error=>{console.error(error);process.exitCode=1});

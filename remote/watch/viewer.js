@@ -7,6 +7,7 @@ let rotation=0,receiverAudio=null;
 let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
+let iceFailures=0,nextIceAt=0;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
 let peerCreatedAt=0,suppressAutoResume=false,retryNotBefore=0;
 let soundRequested=false, soundAuthorizedInTab=false;
@@ -244,19 +245,35 @@ async function api(path,options={}) {
   }
   return data;
 }
+// Browsers may provide a MID without a numeric m-line index. Recover it from
+// the installed offer rather than defaulting to the wrong media section.
+function normalizeLocalIce(candidate,sdp){
+  if(!candidate||typeof candidate.candidate!=='string'||!candidate.candidate.startsWith('candidate:')||candidate.candidate.length>2048)return null;
+  const mid=typeof candidate.sdpMid==='string'?candidate.sdpMid:'';
+  if(mid.length>16)return null;
+  let line=candidate.sdpMLineIndex;
+  if(line==null&&mid&&typeof sdp==='string'){
+    let section=-1;
+    for(const entry of sdp.split(/\r?\n/)){
+      if(entry.startsWith('m='))section++;
+      if(entry==='a=mid:'+mid&&section>=0){line=section;break;}
+    }
+  }
+  if(!Number.isInteger(line)||line<0||line>32)return null;
+  return {candidate:candidate.candidate,mid,line};
+}
 async function sendIce(candidate,epoch=connectionEpoch){
-  if(closed||epoch!==connectionEpoch||!candidate||!candidate.candidate)return;
+  if(closed||epoch!==connectionEpoch)return;
+  const normalized=normalizeLocalIce(candidate,peer?.localDescription?.sdp);
+  if(!normalized)return;
   if(iceQueue.length>=128){
     message('ICE saturado: sal y vuelve a entrar para renegociar.');return;
   }
-  iceQueue.push({
-    candidate:candidate.candidate,mid:candidate.sdpMid||'',
-    line:candidate.sdpMLineIndex
-  });
+  iceQueue.push(normalized);
   await flushIce(epoch);
 }
 async function flushIce(epoch=connectionEpoch){
-  if(iceSending||!remoteReady||closed||!viewerToken||epoch!==connectionEpoch)return;
+  if(iceSending||!remoteReady||closed||!viewerToken||epoch!==connectionEpoch||Date.now()<nextIceAt)return;
   const token=viewerToken,queue=iceQueue;
   iceSending=true;
   try{
@@ -264,11 +281,16 @@ async function flushIce(epoch=connectionEpoch){
       const candidate=queue[0];
       try{await api('guest/candidate',{method:'POST',body:candidate,authToken:token});}
       catch(e){
-        if(epoch===connectionEpoch)message('Reintentando candidatos ICE: '+e.message);
+        if(epoch!==connectionEpoch)return;
+        // A rejected candidate must not block every valid candidate behind it.
+        if(e.status===400||e.status===413){queue.shift();continue;}
+        iceFailures=Math.min(8,iceFailures+1);
+        nextIceAt=Date.now()+signalingBackoff(iceFailures,e.status);
+        message('Reintentando candidatos ICE: '+e.message);
         break;
       }
       if(epoch!==connectionEpoch)return;
-      queue.shift();
+      iceFailures=0;nextIceAt=0;queue.shift();
     }
   }finally{if(epoch===connectionEpoch)iceSending=false;}
 }
@@ -594,7 +616,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   // Never delay the user's UI by waiting for an unreachable network. An
   // authenticated resumeToken lets the server reclaim the old slot on retry.
   const leaving=send?revokeSessionToken(oldToken):Promise.resolve();
-  iceQueue=[];iceSending=false;pollBusy=false;pollFailures=0;nextPollAt=0;
+  iceQueue=[];iceSending=false;iceFailures=0;nextIceAt=0;pollBusy=false;pollFailures=0;nextPollAt=0;
   setJoinBusy(false);
   if(!preserveScreen){
     // Leave fullscreen/theater/PiP before showing the PIN form.

@@ -112,39 +112,43 @@ try{
  await until(()=>ev('document.readyState==="complete" && !!document.getElementById("join") && document.getElementById("pin").value.length===6'),'viewer ready');
  if(page){await page.locator('#pin').focus();await page.keyboard.press('Tab');assert(await ev('document.activeElement.id==="join"'),'PIN must lead to Join by keyboard');await page.locator('#join').click();}
  else await ev('document.getElementById("join").click()');
- const offer=await until(async()=>{const d=await request('GET',prefix+'/host/events?since=0',ownerToken);return d.events.find(e=>e.type==='offer')},'real browser SDP offer');
- const answer=await hostEv('('+async function(sdp,config){
-   const NativeRTC=window.__NativeRTC||window.RTCPeerConnection;
-   const host=window.__hostPeer=new NativeRTC(config);
-   window.__hostIce=[];
-   host.onicecandidate=e=>{if(e.candidate)window.__hostIce.push(e.candidate.toJSON());};
-   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
-   // Keep synthetic source paintable even in engines that suspend fully occluded canvases.
-   canvas.style.cssText='position:fixed;left:0;top:0;width:32px;height:18px;pointer-events:none;z-index:2147483647';document.body.appendChild(canvas);
-   const ctx=canvas.getContext('2d');let n=0;
-   ctx.fillRect(0,0,320,180);
-   const stream=window.__hostStream=canvas.captureStream(15);
-   const track=stream.getVideoTracks()[0];
-   window.__paint=setInterval(()=>{
-    ctx.fillStyle=n++%2?'#7755cc':'#272345';ctx.fillRect(0,0,320,180);
-    if(typeof track.requestFrame==='function')track.requestFrame();
-   },66);
-   await host.setRemoteDescription({type:'offer',sdp});
-   const tx=host.getTransceivers().find(t=>t.receiver?.track?.kind==='video');
-   if(tx){await tx.sender.replaceTrack(stream.getVideoTracks()[0]);tx.sender.setStreams?.(stream);tx.direction='sendonly';}
-   else host.addTrack(stream.getVideoTracks()[0],stream);
-   await host.setLocalDescription(await host.createAnswer());
-   return host.localDescription.sdp;
- }.toString()+')('+JSON.stringify(offer.sdp)+','+JSON.stringify(hostConfig)+')');
- await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,answer});
- let cursor=offer.seq;
- await until(async()=>{
-  const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);
-  for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id)await hostEv('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}
-  const ice=await hostEv('window.__hostIce.splice(0,32)');
-  if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
-  return ev('(window.__guestPeer.connectionState==="connected" || ["connected","completed"].includes(window.__guestPeer.iceConnectionState)) && document.getElementById("video").videoWidth>0');
- },'native WebRTC video',45000);
+ let offer=await until(async()=>{const d=await request('GET',prefix+'/host/events?since=0',ownerToken);return d.events.find(e=>e.type==='offer')},'real browser SDP offer');
+ async function establish(offer){
+  const answer=await hostEv('('+async function(sdp,config){
+    const NativeRTC=window.__NativeRTC||window.RTCPeerConnection;
+    const host=window.__hostPeer=new NativeRTC(config);
+    window.__hostIce=[];
+    host.onicecandidate=e=>{if(e.candidate)window.__hostIce.push(e.candidate.toJSON());};
+    const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+    // Keep synthetic source paintable even in engines that suspend fully occluded canvases.
+    canvas.style.cssText='position:fixed;left:0;top:0;width:32px;height:18px;pointer-events:none;z-index:2147483647';document.body.appendChild(canvas);
+    const ctx=canvas.getContext('2d');let n=0;
+    ctx.fillRect(0,0,320,180);
+    const stream=window.__hostStream=canvas.captureStream(15);
+    const track=stream.getVideoTracks()[0];
+    window.__paint=setInterval(()=>{
+     ctx.fillStyle=n++%2?'#7755cc':'#272345';ctx.fillRect(0,0,320,180);
+     if(typeof track.requestFrame==='function')track.requestFrame();
+    },66);
+    await host.setRemoteDescription({type:'offer',sdp});
+    const tx=host.getTransceivers().find(t=>t.receiver?.track?.kind==='video');
+    if(tx){await tx.sender.replaceTrack(stream.getVideoTracks()[0]);tx.sender.setStreams?.(stream);tx.direction='sendonly';}
+    else host.addTrack(stream.getVideoTracks()[0],stream);
+    await host.setLocalDescription(await host.createAnswer());
+    return host.localDescription.sdp;
+  }.toString()+')('+JSON.stringify(offer.sdp)+','+JSON.stringify(hostConfig)+')');
+  await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,answer});
+  let cursor=offer.seq;
+  await until(async()=>{
+   const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);
+   for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id)await hostEv('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}
+   const ice=await hostEv('window.__hostIce.splice(0,32)');
+   if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
+   return ev('(window.__guestPeer.connectionState==="connected" || ["connected","completed"].includes(window.__guestPeer.iceConnectionState)) && document.getElementById("video").videoWidth>0');
+  },'native WebRTC video',45000);
+  return cursor;
+ }
+ let cursor=await establish(offer);
  if(relayTest){
   const route=await ev('('+async function(){
    const stats=await window.__guestPeer.getStats();
@@ -186,6 +190,20 @@ try{
   if(process.env.CINEMA_VISUAL_DIR){fs.mkdirSync(process.env.CINEMA_VISUAL_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.CINEMA_VISUAL_DIR,engine+'-landscape-chat.png')});}
  }
  await ev('document.getElementById("exitScreen").click()');
+ // Invalidate only the viewer session at the real broker. The viewer must
+ // auto-rejoin, without a PIN prompt or a manual reconnect, and decode media again.
+ const revoked=offer.id;
+ await ev("api('guest/leave',{method:'POST'})");
+ offer=await until(async()=>{
+  const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);
+  return d.events.find(e=>e.type==='offer'&&e.id!==revoked);
+ },'automatic replacement WebRTC offer',25000);
+ assert(await ev('window.__guestPeer!==window.__originalPeer && document.getElementById("gate").hidden'),'recovery did not preserve private access');
+ await hostEv('clearInterval(window.__paint);window.__hostPeer?.close();window.__hostStream?.getTracks().forEach(t=>t.stop())');
+ cursor=await establish(offer);
+ const recoveredTime=await ev('document.getElementById("video").currentTime');
+ await until(()=>ev('document.getElementById("video").currentTime>'+JSON.stringify(recoveredTime+0.25)),'recovered video advances',10000);
+ console.log('PASS native '+engine+' automatic rejoin after real broker session revocation');
  await ev('document.getElementById("disconnect").click()');
  await until(async()=>!(await request('GET',prefix+'/host/events?since='+cursor,ownerToken)).peers.includes(offer.id),'guest revocation');
 }catch(error){

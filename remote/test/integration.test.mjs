@@ -103,6 +103,17 @@ try{
   check((await call('POST',prefix+'/host/peer',ownerToken,{id:second.peerId,candidates:candidateBatch})).status===413,'oversized replay accepted');
   check((await call('POST',prefix+'/host/peer',ownerToken,{id:second.peerId,candidates:candidateBatch.slice(0,32)})).status===200,'old host retry rejected');
   check((await call('GET',prefix+'/guest/poll',second.token)).data.candidates.length===0,'acknowledged duplicate re-enqueued');
+  // Acknowledgements and capacity are scoped to one authenticated peer.
+  check((await call('GET',prefix+'/guest/poll?iceAck=33',viewers[2].token)).status===400,'peer acknowledged another peer sequence');
+  const extra=Array.from({length:96},(_,i)=>({mid:'0',line:0,data:Buffer.from('candidate:extra'+i+' 1 UDP 123 203.0.113.1 5000 typ host').toString('base64')}));
+  for(let offset=0;offset<64;offset+=32)
+    check((await call('POST',prefix+'/host/peer',ownerToken,{id:second.peerId,candidates:extra.slice(offset,offset+32)})).status===200,'bounded new host ICE rejected');
+  check((await call('POST',prefix+'/host/peer',ownerToken,{id:second.peerId,candidates:extra.slice(64)})).status===429,'overflow silently truncated');
+  const afterOverflow=(await call('GET',prefix+'/guest/poll',second.token)).data.candidates;
+  check(afterOverflow.length===32&&afterOverflow[0].seq===34&&afterOverflow[31].seq===65,'overflow changed accepted queue');
+  const remaining=(await call('GET',prefix+'/guest/poll?iceAck=65',second.token)).data.candidates;
+  check(remaining.length===32&&remaining[31].seq===97,'overflow partially committed');
+  check((await call('GET',prefix+'/guest/poll?iceAck=97',second.token)).data.candidates.length===0,'overflow added partial candidates');
   const first=viewers[0];
   check(first.iceServers.some(s=>s.urls.some(u=>u.startsWith('turn:'))),'TURN urls not provided');
   const turn=first.iceServers.find(s=>s.username);

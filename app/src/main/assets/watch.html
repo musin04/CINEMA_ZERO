@@ -1771,6 +1771,13 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 :where(button,select,input,summary,a):focus-visible{outline:2px solid #e2b7ff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media(forced-colors:active){button:focus-visible,a:focus-visible{outline:2px solid Highlight}.status-indicator{forced-color-adjust:none}}
+.cinema-moments{margin-top:12px;border:1px solid #55436b;border-radius:13px;padding:10px;min-width:0}
+.cinema-moments summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:#e5c4ff}
+.cinema-moment-list{display:grid;gap:7px;max-height:230px;overflow:auto;overscroll-behavior:contain}
+.cinema-moment-row{display:flex;gap:10px;align-items:flex-start;border-radius:9px;padding:8px;background:#a77add12;min-width:0}
+.cinema-moment-time{font-variant-numeric:tabular-nums;color:#e0bbff;font-weight:750;flex:none}
+.cinema-moment-label{min-width:0;overflow-wrap:anywhere;font-size:12px}
+.cinema-moment-action{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1898,6 +1905,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
    <button id="reactWatchClap" type="button" class="social-react" aria-label="Enviar aplauso">👏</button>
    <button id="reactWatchWow" type="button" class="social-react" aria-label="Enviar sorpresa">😮</button>
    <button id="reactWatchFire" type="button" class="social-react" aria-label="Enviar fuego">🔥</button>
+   <button id="markWatchMoment" type="button" class="btn btn-quiet cinema-moment-action">☆ Momento</button>
    <span id="socialPulse" role="status" aria-live="polite"></span>
   </div>
  </section>
@@ -1973,6 +1981,12 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
     <button id="reactPartyWow" type="button" class="social-react" aria-label="Sorpresa">😮</button>
     <button id="reactPartyFire" type="button" class="social-react" aria-label="Tremendo">🔥</button>
   </div>
+  <details class="cinema-moments" id="cinemaMoments">
+   <summary>☆ Momentos compartidos <span id="cinemaMomentCount" style="margin-left:auto">0</span></summary>
+   <p class="cz-muted">Recuerda los mejores instantes sin cambiar la reproducción ni guardar vídeos.</p>
+   <button id="markPartyMoment" class="btn btn-quiet cinema-moment-action" type="button">☆ Guardar instante actual</button>
+   <div id="cinemaMomentList" class="cinema-moment-list" aria-label="Instantes de esta sesión"><p class="social-empty">Todavía no hay momentos.</p></div>
+  </details>
   <p id="socialStatus" role="status" aria-live="polite">Solo las personas conectadas a la sala pueden escribir.</p>
   <div class="social-moderation" id="socialModeration" hidden>
     <strong>Moderación del anfitrión</strong>
@@ -2306,6 +2320,26 @@ function roomControlsAllowed(){
 }
 
 /** The server broadcasts social updates inside the authenticated room snapshot. */
+function momentTime(seconds){
+ const value=Math.floor(seconds),h=Math.floor(value/3600),m=Math.floor(value/60)%60,s=value%60;
+ return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+function renderMoments(events,enabled){
+ const list=el('cinemaMomentList'),count=el('cinemaMomentCount');
+ if(!list||!count)return;
+ const moments=events.filter(item=>item.kind==='moment'&&Number.isSafeInteger(item.positionSeconds)&&item.positionSeconds>=0&&item.positionSeconds<=86400).slice(-24).reverse();
+ count.textContent=String(moments.length);
+ const rows=moments.map(item=>{
+  const row=document.createElement('div');row.className='cinema-moment-row';
+  const time=document.createElement('span');time.className='cinema-moment-time';time.textContent=momentTime(item.positionSeconds);
+  const label=document.createElement('span');label.className='cinema-moment-label';
+  label.textContent=String(item.text||'Vídeo').slice(0,144)+' · '+String(item.name||'Invitado').slice(0,56);
+  row.append(time,label);return row;
+ });
+ if(!rows.length){const empty=document.createElement('p');empty.className='social-empty';empty.textContent='Todavía no hay momentos.';rows.push(empty);}
+ list.replaceChildren(...rows);
+ for(const id of ['markWatchMoment','markPartyMoment'])if(el(id))el(id).disabled=!enabled;
+}
 function renderSocial(shared){
  if(!shared||!shared.social||!Array.isArray(shared.social.events))return;
  const state=shared.social,revision=Number(state.revision),enabled=state.enabled!==false;
@@ -2317,6 +2351,7 @@ function renderSocial(shared){
  el('socialSend').disabled=!enabled;
  for(const id of Object.keys(socialReactions))el(id).disabled=!enabled;
  const events=state.events.filter(item=>item&&Number.isSafeInteger(item.id));
+ renderMoments(events,enabled);
  const chats=events.filter(item=>['chat','join','leave'].includes(item.kind)).slice(-96);
  const feed=el('socialFeed');
  if(chats.length===0){
@@ -2374,6 +2409,16 @@ function renderSocial(shared){
  socialRevisionSeen=revision;
  socialEventSeen=Math.max(socialEventSeen,0,...events.map(item=>item.id));
 }
+function markCurrentMoment(){
+ const epoch=lastState?.sourceEpoch,source=lastState?.source;
+ if(!Number.isSafeInteger(epoch)||!source||!['mp4','webm','mkv','ts','youtube'].includes(source.format)){
+  const message='Los momentos están disponibles durante los vídeos de la sala.';
+  el('socialStatus').textContent=message;el('socialPulse').textContent=message;return;
+ }
+ return sendSocial('moment',String(epoch));
+}
+if(el('markWatchMoment'))el('markWatchMoment').onclick=markCurrentMoment;
+if(el('markPartyMoment'))el('markPartyMoment').onclick=markCurrentMoment;
 async function sendSocial(kind,value){
  if(!roomAuthorized){el('socialStatus').textContent='Primero entra con tu PIN.';return;}
  if(socialSending)return;
@@ -2395,7 +2440,8 @@ async function sendSocial(kind,value){
   }
   await apply(await response.json());
   if(kind==='chat')el('socialText').value='';
-  el('socialStatus').textContent=kind==='chat'?'Mensaje compartido':'Reacción enviada';
+  el('socialStatus').textContent=kind==='moment'?'Momento guardado para todos':kind==='chat'?'Mensaje compartido':'Reacción enviada';
+  if(kind==='moment')el('socialPulse').textContent='☆ Momento guardado · Mi sala';
  }catch(error){
   const message=String(error.message||error);
   el('socialStatus').textContent=message;
@@ -2432,7 +2478,7 @@ el('socialForm').onsubmit=event=>{
 };
 el('socialToggle').onclick=()=>moderateSocial(lastState?.social?.enabled===false?'enable':'disable');
 el('socialClear').onclick=async()=>{
- if(!await referenceConfirm('¿Borrar el chat de esta sesión?','Se eliminarán los mensajes de esta sala.','Borrar'))return;
+ if(!await referenceConfirm('¿Borrar la actividad de esta sesión?','Se eliminarán los mensajes, reacciones y momentos de esta sala.','Borrar'))return;
  return moderateSocial('clear');
 };
 let lastKickList='';

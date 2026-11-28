@@ -83,6 +83,18 @@ public final class RoomSocialTest {
         elapsed.set(12900);
         eq(expiry.snapshot().json.contains("\"events\":[]"),"all reactions expire independently");
         eq(expired.revision>withReaction.revision&&!expired.json.contains("🔥"),"reaction expiry invalidates cached JSON and advances revision");
+        RoomSocial memory=new RoomSocial(elapsed::get,wall::get);
+        memory.mark("guest","Ana",7,"Escena <b>",92.9);
+        eq(memory.snapshot().json.contains("\"positionSeconds\":92"),"authoritative whole seconds");
+        eq(memory.snapshot().json.contains("\"sourceId\":7"),"source identity retained");
+        fails(()->memory.mark("guest","Ana",7,"Escena",99),RoomSocial.ThrottledException.class,"moment cooldown");
+        fails(()->memory.mark("other","Ana",7,"Escena",Double.NaN),IllegalArgumentException.class,"invalid clock");
+        for(int i=0;i<30;i++)memory.mark("m"+i,"Ana",7,"Escena "+i,i);
+        eq(memory.snapshot().json.split("\"kind\":\"moment\"",-1).length-1==RoomSocial.MAX_MOMENTS,"bounded timeline");
+        memory.setEnabled(false);
+        fails(()->memory.mark("other","Ana",7,"Escena",9),SecurityException.class,"moderation covers moments");
+        memory.clear();
+        eq(memory.snapshot().json.contains("\"events\":[]"),"clear includes moments");
         System.out.println("PASS RoomSocialTest: "+checks+" checks");
     }
 }

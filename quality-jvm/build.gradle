@@ -29,7 +29,7 @@ def executions = inventory.collect { className ->
         mainClass = className
         workingDir = rootProject.projectDir
         enableAssertions = true
-        jacoco.applyTo(task)
+        project.extensions.getByType(org.gradle.testing.jacoco.plugins.JacocoPluginExtension).applyTo(task)
         task.jacoco.destinationFile = layout.buildDirectory.file("jacoco/inventory-${className}.exec").get().asFile
     }
 }

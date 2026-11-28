@@ -32,3 +32,17 @@ All 13 physical evidence entries from quality/contracts.json remain unverified u
 - More Android nonfatal diagnostics, authenticated broker aggregate counters, interval WebRTC packet loss, ADB raw measurement script, privacy notice, quick start and physical validation runbook. No device evidence is invented.
 - Owner-controlled signed candidate build can be run locally using the existing authorized signing environment. No keystore was created, rotated or uploaded.
 - Full production, physical, independent-review and legal/privacy publication gates remain open. No merge or deployment performed.
+
+
+## Third remediation iteration — controllable source work
+
+- Reviewed exactly one additional synthetic historic Keystore fixture; the secret policy still rejects any unmatched location.
+- Fail-closed sensitive preference type handling and test; broker timer, room cleanup and admin polling limit.
+- QR and LAN scan workers bounded to one running and one pending job; stale lifecycle results invalidated.
+- CSS override count reduced to 1,135 (13 additional exact redundant declarations removed); budget enforced. Remaining legacy cascade requires visual validation before broad restructuring.
+- Eight additional pure JavaScript policies moved to importable source modules (15 total). The generated offline LAN response remains one document.
+- Source-only validation: adaptation policy test executed independently (131,085 assertions, 128 trajectories, 32,768 samples); generated policy functions and browser script parse checked. No full Android build or physical evidence claimed.
+- Update certificate policy isolated from Android, Cast bearer canonicalization, TV invitation ambiguity rejection and concurrent LAN access tests.
+- JaCoCo expanded to all canonical JVM contracts; 24 compiled targeted mutants configured. No measured aggregate coverage or mutation pass count yet.
+- Programmatic input labels and keyboard tabs added; LAN browser regression includes label and navigation assertions. Physical accessibility remains a separate gate.
+- Maintenance documentation consolidated. No changes to main, deployment, signing material or physical certification.

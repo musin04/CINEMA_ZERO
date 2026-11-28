@@ -4,8 +4,8 @@ const {classify}=require('../quality/git-secret-policy.cjs');
 const reviewed=require('../quality/reviewed-git-fixtures.json');
 const fixture=x=>({RuleID:x.rule,Commit:x.commit,File:x.file,StartLine:x.line,Secret:'DO_NOT_PRINT',Match:'DO_NOT_PRINT'});
 const matches=reviewed.reviewed.map(fixture);
-assert.equal(matches.length,7);
-assert.deepEqual(classify(matches,reviewed,17),{findings:7,reviewedSyntheticFixtures:7,unresolved:[]});
+assert.equal(matches.length,8);
+assert.deepEqual(classify(matches,reviewed,17),{findings:8,reviewedSyntheticFixtures:8,unresolved:[]});
 assert.deepEqual(classify([],reviewed,0),{findings:0,reviewedSyntheticFixtures:0,unresolved:[]});
 for(const patch of [{Commit:'f'.repeat(40)},{File:'tests/NewTest.java'},{StartLine:999},{RuleID:'github-pat'},{File:'../outside'}]){
  const result=classify([{...matches[0],...patch}],reviewed,17);

@@ -79,6 +79,9 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   guard(rect(e('compassRepair')).height>=43&&rect(e('compassCompanion')).height>=43,'Compass targets too small');
   guard(compassRect.left>=-1&&compassRect.right<=width+1,'Compass exceeds viewport');
   compass.open=false;
+  const ecosystem=e('imperialEcosystem'),ecosystemRect=rect(ecosystem);
+  for(const card of ecosystem.querySelectorAll('button')){const b=rect(card);guard(inside(b,ecosystemRect)&&b.width>=43&&b.height>=43,'ecosystem action clipped '+card.id)}
+  guard(rect(e('imperialDiagnostics')).height>=43,'intelligence action too small');
   const both=[...actions,...main];
   for(let i=0;i<both.length;i++)for(let j=i+1;j<both.length;j++)guard(!overlap(rect(both[i]),rect(both[j])),'overlapping touch targets '+both[i].id+' / '+both[j].id);
   if(dock.width>=284&&width>300){

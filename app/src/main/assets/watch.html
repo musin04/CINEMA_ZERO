@@ -1810,6 +1810,73 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 .cinema-side-transport{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .cinema-side-transport .cinema-tool{min-height:44px!important;min-width:44px!important;width:44px;font-size:19px!important;display:grid;place-items:center}
 .cinema-side-heading strong{min-width:0;overflow-wrap:anywhere}
+/* IMPERIAL REFERENCE — violet glass, compact icon rail, live evidence. */
+:root{--imperial-void:#080612;--imperial-surface:#151025;--imperial-card:#1c1531;--imperial-line:#47336b;--imperial-violet:#9b50f2;--imperial-light:#d9b2ff;--imperial-text:#f9f4ff;--imperial-muted:#bfb1d8;--pro-bg:#080612;--pro-panel:#151025;--pro-raised:#211836;--pro-line:#493366;--pro-ink:#f9f4ff;--pro-muted:#bfb1d8;--pro-purple:#b174ff}
+body{background:radial-gradient(ellipse at 42% 0%,#281242 0,transparent 36%),radial-gradient(ellipse at 100% 72%,#1b1039,transparent 46%),#080612!important;color:var(--imperial-text)}
+.app{max-width:1512px}
+.app .topbar{background:#0e0a1c!important;border-color:#39264e!important;border-radius:17px}
+.app .identity .mark{filter:drop-shadow(0 0 10px #9e4bff65)}
+.app .identity em{color:#d7a5ff!important}
+.app .cz-nav{border-color:#40305d!important;background:#151023!important}
+.app .cz-tab.is-active,.app .room-side-tabs button[aria-pressed=true]{background:linear-gradient(135deg,#9d45f1,#5921c5)!important;color:#fff!important;border-color:#b975ff!important;box-shadow:0 0 12px #9e4dff40!important}
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){background:linear-gradient(150deg,#171027,#0c0916 65%)!important;border-color:#7650a1!important;box-shadow:0 0 22px #8f45e52b,0 12px 30px #0006!important}
+#stage .stage-actions .cinema-tool{background:#1b1430!important;border-color:#493566!important}
+#stage .privacy-chip{background:#211638!important;color:#e3c9ff!important}
+#stage #cinemaDock .seek::-webkit-slider-runnable-track{background:linear-gradient(to right,#a65aff 0 var(--cinema-progress),#504067 var(--cinema-progress) 100%)}
+.imperial-seek-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+#stage #cinemaDock .imperial-seek-wrap .seek{width:100%;min-width:0;flex:1}
+.imperial-moment-pins{position:absolute;inset:0 9px;pointer-events:none}
+.imperial-pin{position:absolute;left:var(--pin-position);top:1px;width:8px;height:8px;transform:translateX(-50%) rotate(45deg);border-radius:2px;background:#d8b0ff;border:1px solid #fff;box-shadow:0 0 5px #b15bff}
+.imperial-rail{display:none}
+@media(min-width:1180px){
+ body:not(.tv-mode):not(.theater-open) #stage:not(:fullscreen) .stage-media{display:grid;grid-template-columns:66px minmax(0,1fr);gap:8px;align-items:center}
+ body:not(.tv-mode):not(.theater-open) #stage:not(:fullscreen) .imperial-rail{display:grid;gap:4px;padding:5px;border:1px solid #61428a;border-radius:14px;background:#1a1230}
+ .imperial-rail-btn{display:grid;place-items:center;gap:4px;min-width:0;min-height:44px;background:transparent;color:#e9d8ff;border:1px solid transparent;border-radius:9px;padding:5px 1px;font:inherit;font-size:9px}
+ .imperial-rail-btn:first-child{border-color:#8652c3;background:#302047;box-shadow:0 0 10px #9e4dff36}
+ .imperial-rail-btn:hover,.imperial-rail-btn:focus-visible{background:#39224f;border-color:#bd79ff}
+ .imperial-rail-btn svg{width:21px;height:21px}
+}
+.app .social-section,.app .queue-section,.app .room-people,.app .diag-panel,.app .info,.app .options-hub,.app .live-section,.cinema-sheet{background:linear-gradient(155deg,#1c1531,#100c1e)!important;border-color:#4b3669!important}
+.room-side-tabs:has(#sideMoments){grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.room-side-tabs button{min-width:0;min-height:44px!important;white-space:normal;overflow-wrap:anywhere;font-size:clamp(9px,1vw,12px)!important}
+#roomSide[data-pane=moments]>#socialSection{display:block!important}
+#roomSide[data-pane=moments]>#socialSection>:not(#cinemaMoments){display:none!important}
+#roomSide[data-pane=moments] #cinemaMoments{margin:0}
+#roomSide .social-feed{padding:9px 5px}
+#roomSide .social-message-body{background:transparent!important;padding:4px 0!important;color:#f5edff}
+#roomSide .social-avatar,.cinema-person-avatar{background:linear-gradient(145deg,#8a45c6,#301a50);border-color:#8656bf}
+#roomSide .social-compose input{background:#201631!important;border:1px solid #64458b!important;border-radius:12px!important;font-size:16px}
+#roomSide .social-compose button{min-width:44px!important;width:44px!important;border-radius:12px!important;background:linear-gradient(145deg,#a65af8,#6122d6)!important;color:#fff!important}
+#roomSide .social-quick{display:flex;flex-wrap:wrap;gap:4px}
+#roomSide .social-quick .social-react{border-radius:50%!important;background:#241835!important}
+#watchShortcuts{background:linear-gradient(135deg,#191128,#100b1d)!important;border-color:#4a336a!important}
+.imperial-intelligence,.cinema-compass,.cinema-moments{background:linear-gradient(145deg,#25183d,#151025)!important;border-color:#624486!important;border-radius:17px!important}
+.imperial-intelligence{margin-top:12px;border:1px solid;padding:13px;min-width:0}
+.imperial-card-heading{display:flex;gap:10px;align-items:center;min-width:0}
+.imperial-card-heading h2{font-size:15px;line-height:1.3;margin:0;color:#f8edff}
+.imperial-card-heading p{font-size:11px;color:var(--imperial-muted);margin:4px 0}
+.imperial-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;background:linear-gradient(140deg,#7a40b4,#301b55);color:#e5bcff;border:1px solid #9a64ce}
+.imperial-icon svg{width:22px;height:22px}
+.imperial-health{display:flex;gap:15px;align-items:center;margin:14px 0;min-width:0}
+.imperial-ring{flex:none;width:76px;height:76px;display:grid;place-items:center;border:6px solid #49345e;border-radius:50%;font-size:27px;color:#d9b8ff}
+.imperial-ring[data-health=ready]{border-color:#54df9e;color:#79ecb7}
+.imperial-ring[data-health=attention]{border-color:#ecb86c;color:#ffdca5}
+.imperial-health-values{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.imperial-health-values strong{font-size:13px;color:#f5eaff}
+.imperial-health-values small{font-size:11px;color:#c7bad9}
+#imperialDiagnostics{min-height:44px;width:100%}
+.imperial-ecosystem{flex-basis:100%;min-width:0;margin-top:12px}
+.imperial-ecosystem h2{font-size:16px;margin:6px 0 12px;line-height:1.35;color:#fff}
+.imperial-ecosystem h2 em{font-style:normal;color:#c47dff}
+.imperial-ecosystem-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.imperial-ecosystem-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;min-width:0;min-height:105px;border:1px solid #4f396c;border-radius:14px;background:linear-gradient(145deg,#251936,#171025);color:#f6eeff;text-align:left;font:inherit;overflow-wrap:anywhere}
+.imperial-ecosystem-card svg{width:24px;height:24px;color:#c782ff}
+.imperial-ecosystem-card strong{font-size:12px;line-height:1.35}
+.imperial-ecosystem-card small{font-size:11px;line-height:1.4;color:#c5b8d7}
+.imperial-ecosystem-card:hover,.imperial-ecosystem-card:focus-visible{border-color:#bd7bff;background:#35214c}
+@media(min-width:1000px){#watchShortcuts{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}#watchShortcuts .cinema-social-heading,#watchShortcuts .room-shortcut-actions,#watchShortcuts .social-watch-bar,#imperialEcosystem{grid-column:1/-1}#imperialIntelligence,#cinemaCompass{margin:0} .imperial-ecosystem-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:680px){.imperial-ecosystem-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.imperial-ecosystem-card{min-height:96px}.imperial-health{gap:10px}.imperial-ring{width:62px;height:62px;border-width:5px}.cinema-compass-state{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.imperial-ecosystem-card,.imperial-rail-btn{transition:none!important}}
 </style>
 </head>
 <body>
@@ -1835,7 +1902,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 </div>
 <div class="app">
 <header class="topbar">
- <div class="identity"><span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path fill="#a352f9" d="M5 13 33 6q3-1 4 3l1 3-31 8Z"/><path fill="#e0b4ff" d="m5 13 5-1 5 5-5 2zm11-3 5-1 5 5-5 2zm11-3 5-1 5 5-5 2z"/><path fill="#7625e8" d="M7 17h28q3 0 2 4l-2 12q-1 4-5 4H9q-5 0-5-4l1-12q0-4 2-4Z"/><path fill="#1a0d2b" d="m17 22 10 5-11 6Z"/></svg></span><span>CINEMA <em>PRO</em></span></div>
+ <div class="identity"><span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="imperialBrand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0aaff"/><stop offset=".52" stop-color="#a44af4"/><stop offset="1" stop-color="#5625d9"/></linearGradient></defs><path fill="url(#imperialBrand)" d="M7 4Q3 2 3 10v20q0 8 7 5l25-12q5-3 0-7L10 4Q8 3 7 4Z"/><path fill="#10091e" d="M13 11q-3-2-3 2v14q0 3 3 2l15-8q3-1 0-3z"/></svg></span><span>CINEMA <em>PRO</em></span></div>
  <div class="top-right"><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
@@ -1855,6 +1922,12 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
   <div class="stage-actions"><button type="button" class="cinema-tool" id="cinemaDevices" aria-label="Enviar a dispositivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/><path d="M3 13a8 8 0 0 1 8 8M3 17a4 4 0 0 1 4 4"/></svg><span class="cinema-action-label">Enviar</span></button><button type="button" class="cinema-tool" id="cinemaPeople" aria-label="Participantes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></svg><span class="cinema-action-label">Personas <span id="cinemaPeopleCount">—</span></span></button><button type="button" class="cinema-tool" id="cinemaChat" aria-label="Chat de la sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4Z M7 9h10m-10 4h7"/></svg><span class="cinema-action-label">Chat</span></button><button class="cinema-tool" id="cinemaSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg><span class="cinema-action-label">Ajustes</span></button><button class="btn-small close-theater" id="closeTheater" aria-label="Salir del modo cine">← Volver</button></div>
  </div>
  <div class="stage-media">
+  <div class="imperial-rail" id="imperialRail" aria-label="Herramientas de cine">
+   <button id="imperialRailMoments" type="button" class="imperial-rail-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg><span>Momentos</span></button>
+   <button id="imperialRailIntelligence" type="button" class="imperial-rail-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v6m0 8v6M2 12h6m8 0h6M5 5l4 4m6 6 4 4M19 5l-4 4m-6 6-4 4"/><circle cx="12" cy="12" r="3"/></svg><span>Calidad</span></button>
+   <button id="imperialRailRoom" type="button" class="imperial-rail-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4zM7 9h10m-10 4h6"/></svg><span>Sala</span></button>
+   <button id="imperialRailSettings" type="button" class="imperial-rail-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Ajustes</span></button>
+  </div>
   <div class="screen" id="screen">
    <video id="movie" playsinline preload="metadata" aria-label="Vídeo compartido"></video>
    <div id="youtubeHolder" class="youtube-holder" hidden><div id="youtubePlayer"></div></div>
@@ -1884,7 +1957,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
   </div>
   <div class="timeline">
    <span class="time" id="elapsed">00:00</span>
-   <input id="seek" class="seek" type="range" min="0" max="100" step=".1" value="0" aria-label="Posición compartida del vídeo">
+   <div class="imperial-seek-wrap"><input id="seek" class="seek" type="range" min="0" max="100" step=".1" value="0" aria-label="Posición compartida del vídeo"><div id="imperialMomentPins" class="imperial-moment-pins" aria-hidden="true"></div></div>
    <span class="time" id="duration">00:00</span><output id="cinemaTimePreview" class="cinema-time-preview" hidden></output>
   </div>
   <div class="controls" role="group" aria-label="Controles de reproducción">
@@ -1931,8 +2004,13 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
    <button class="btn btn-quiet" type="button" id="openParty">▤ Mi sala</button>
    <button class="btn btn-quiet" type="button" id="openDirect">◎ Ver directo</button>
   </div>
+  <section class="imperial-intelligence" id="imperialIntelligence" aria-label="Cinema Intelligence">
+   <div class="imperial-card-heading"><span class="imperial-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v6m0 8v6M2 12h6m8 0h6M5 5l4 4m6 6 4 4M19 5l-4 4m-6 6-4 4"/><circle cx="12" cy="12" r="3"/></svg></span><div><h2>Cinema Intelligence</h2><p>Calidad adaptativa y sincronización local</p></div></div>
+   <div class="imperial-health"><span class="imperial-ring" id="imperialRing"><span id="imperialHealth">—</span></span><div class="imperial-health-values"><strong id="imperialHealthLabel">Comprobando conexión</strong><small id="imperialQuality">Calidad: sin medir</small><small id="imperialSync">Sincronización: sin medir</small></div></div>
+   <button id="imperialDiagnostics" class="btn btn-quiet" type="button">Ver diagnóstico</button>
+  </section>
   <details class="cinema-compass" id="cinemaCompass">
-   <summary>✦ Cinema Compass <span id="compassState" class="cinema-compass-state">Comprobando…</span></summary>
+   <summary><span class="imperial-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6zM8 12l3 3 5-6"/></svg></span><span>Cinema Compass</span> <span id="compassState" class="cinema-compass-state">Comprobando…</span></summary>
    <p id="compassAdvice" role="status" aria-live="polite">La sala comprobará su estado al conectar.</p>
    <div class="cinema-compass-actions">
     <button id="compassRepair" type="button" class="btn btn-quiet">Comprobar conexión</button>
@@ -1949,6 +2027,16 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
    <button id="markWatchMoment" type="button" class="btn btn-quiet cinema-moment-action" disabled>☆ Momento</button>
    <span id="socialPulse" role="status" aria-live="polite"></span>
   </div>
+  <section class="imperial-ecosystem" id="imperialEcosystem" aria-label="Ecosistema Cinema Pro"><h2>El ecosistema completo de <em>Cinema Pro</em></h2><div class="imperial-ecosystem-grid">
+  <button id="imperialCardMoments" class="imperial-ecosystem-card" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg><strong>Cinema Moments</strong><small>Guarda instantes de la sala</small></button>
+  <button id="imperialCardIntelligence" class="imperial-ecosystem-card" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v6m0 8v6M2 12h6m8 0h6M5 5l4 4m6 6 4 4M19 5l-4 4m-6 6-4 4"/><circle cx="12" cy="12" r="3"/></svg><strong>Cinema Intelligence</strong><small>Calidad y recursos adaptativos</small></button>
+  <button id="imperialCardContinuity" class="imperial-ecosystem-card" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-2L2 8m0-5v5h5m-3 9a9 9 0 0 0 15 2l3-3m0 5v-5h-5"/></svg><strong>Cinema Continuity</strong><small>Recupera tu sesión</small></button>
+  <button id="imperialCardGuardian" class="imperial-ecosystem-card" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6zM8 12l3 3 5-6"/></svg><strong>Cinema Guardian</strong><small>Diagnóstico y asistencia</small></button>
+  <button id="imperialCardEverywhere" class="imperial-ecosystem-card" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="17" height="13" rx="2"/><path d="M10 16v4m-4 0h8"/><rect x="16" y="9" width="6" height="12" rx="1"/></svg><strong>Cinema Everywhere</strong><small>Conecta otra pantalla</small></button>
+  <button id="imperialCardZeroConfig" class="imperial-ecosystem-card" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></svg><strong>Cinema Zero Config</strong><small>Invita mediante PIN</small></button>
+  <button id="imperialCardOfflineFirst" class="imperial-ecosystem-card" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-11 4a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r="1"/></svg><strong>Cinema Offline First</strong><small>Reproduce por red local</small></button>
+  <button id="imperialCardSocial" class="imperial-ecosystem-card" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4zM7 9h10m-10 4h6"/></svg><strong>Cinema Social</strong><small>Chat y reacciones</small></button>
+  </div></section>
  </section>
  <section id="liveStandby" class="cz-live-standby"><div class="cz-empty-icon">◎</div><h2>LIVE SHARE</h2><p id="liveStandbyStatus" role="status">Comprobando si el anfitrión está compartiendo pantalla…</p><p class="cz-muted">Puedes seguir viendo películas en Reproductor mientras tanto.</p></section>
 <section id="liveSection" class="live-section" hidden aria-label="Retransmisión de pantalla LIVE">
@@ -1998,6 +2086,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
  <nav class="room-side-tabs" aria-label="Panel lateral de la sala">
   <button id="sideChat" class="btn btn-quiet" type="button" aria-controls="socialSection" aria-pressed="true">Chat</button>
   <button id="sidePeople" class="btn btn-quiet" type="button" aria-controls="roomPeople" aria-pressed="false">Participantes</button>
+  <button id="sideMoments" class="btn btn-quiet" type="button" aria-controls="cinemaMoments" aria-pressed="false">Momentos</button>
   <button id="sideQueue" class="btn btn-quiet" type="button" aria-controls="queueSection" aria-pressed="false">Cola</button>
  </nav>
 <section class="social-section" id="socialSection" aria-label="Sala Viva, mensajes y reacciones">
@@ -2166,10 +2255,11 @@ function setTextIfChanged(node,text){
  el('openParty').onclick=()=>cinemaOpenSocial('chat');
  el('openDirect').onclick=()=>cinemaScreen('live');
  el('companionWatchHere').onclick=()=>cinemaScreen('player');
- const sideTabs={chat:'sideChat',people:'sidePeople',queue:'sideQueue'};
+ const sideTabs={chat:'sideChat',people:'sidePeople',moments:'sideMoments',queue:'sideQueue'};
  for(const [pane,id] of Object.entries(sideTabs)){
   el(id).onclick=()=>{
    el('roomSide').setAttribute('data-pane',pane);
+   if(pane==='moments')el('cinemaMoments').open=true;
    for(const [name,button] of Object.entries(sideTabs))
     el(button).setAttribute('aria-pressed',String(name===pane));
   };
@@ -2418,11 +2508,21 @@ function refreshCompass(){
   poll(true);
  }
  const report=compassStatus({authorized:roomAuthorized,fresh,error:!!mediaError,companion:currentScreen==='companion',blocked:localBlocked,ready:mediaReady,stalled:compassObservation.stalled,pressure:mediaPolicy.pressure||latencyPolicy.pressure,playing:!!lastState?.playing});
+ refreshImperialHealth(report,fresh);
  setTextIfChanged(el('compassState'),report.title);
  setTextIfChanged(el('compassAdvice'),report.advice);
  setTextIfChanged(el('compassTransport'),(realtimeOnline?'WebSocket activo':'HTTP local de respaldo')+' · '+(format==='youtube'?'YouTube necesita Internet':format==='hls'||format==='dash'?'La fuente puede necesitar Internet':'Un archivo local no requiere Internet exterior')+' · sin telemetría externa');
  el('compassCompanion').hidden=!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||'');
  setTextIfChanged(el('compassRepair'),report.state==='activate'?'Activar este dispositivo':report.state==='source'?'Reintentar vídeo':'Comprobar conexión');
+}
+function refreshImperialHealth(report,fresh){
+ const healthy=report.state==='ready',attention=['adaptive','stall','source','activate'].includes(report.state);
+ const ring=el('imperialRing');if(!ring)return;
+ ring.setAttribute('data-health',healthy?'ready':attention?'attention':'unknown');
+ setTextIfChanged(el('imperialHealth'),healthy?'✓':attention?'!':'—');
+ setTextIfChanged(el('imperialHealthLabel'),report.title);
+ setTextIfChanged(el('imperialQuality'),'Calidad: '+(!isYouTube&&video.videoHeight>0?video.videoHeight+'p':isYouTube?'según YouTube':'sin medir'));
+ setTextIfChanged(el('imperialSync'),'Sincronización: '+(fresh&&cinemaDriftMs!==null&&Date.now()-cinemaDriftAt<5000?Math.round(cinemaDriftMs)+' ms estimados':'sin medir'));
 }
 if(el('compassRepair'))el('compassRepair').onclick=()=>{
  if(!roomAuthorized||!pageActive)return;
@@ -2446,7 +2546,19 @@ function momentTime(seconds){
  const value=Math.floor(seconds),h=Math.floor(value/3600),m=Math.floor(value/60)%60,s=value%60;
  return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
 }
-let momentFingerprint='';
+let momentFingerprint='',imperialMomentFingerprint='';
+function imperialPins(events,sourceId,duration){
+ if(!Number.isFinite(duration)||duration<=0||!Number.isSafeInteger(sourceId))return [];
+ const positions=new Set();
+ for(const event of events){if(event?.kind==='moment'&&event.sourceId===sourceId&&Number.isSafeInteger(event.positionSeconds)&&event.positionSeconds>=0&&event.positionSeconds<=duration)positions.add(event.positionSeconds);}
+ return [...positions].sort((a,b)=>a-b).slice(0,24).map(t=>({time:t,percent:t/duration*100}));
+}
+function renderImperialPins(duration){
+ const layer=el('imperialMomentPins');if(!layer)return;
+ const pins=imperialPins(lastState?.social?.events||[],activeSourceId,duration);
+ const key=JSON.stringify(pins);if(key===imperialMomentFingerprint)return;imperialMomentFingerprint=key;
+ layer.replaceChildren(...pins.map(pin=>{const dot=document.createElement('span');dot.className='imperial-pin';dot.style.setProperty('--pin-position',pin.percent+'%');return dot;}));
+}
 function renderMoments(events,enabled){
  const list=el('cinemaMomentList'),count=el('cinemaMomentCount');
  if(!list||!count)return;
@@ -3754,6 +3866,7 @@ function updateProgress(){
  cinemaPaintAmbient();
  const position=dragging?Number(seek.value):localEnded&&finite?d:timeNow();
  paintCinemaProgress(position,d);
+ renderImperialPins(d);
  setTextIfChanged(el('elapsed'),stamp(position));
  setTextIfChanged(el('duration'),finite?stamp(d):'EN DIRECTO');
  const aspect=video.videoWidth>0&&video.videoHeight>0?video.videoWidth/video.videoHeight:16/9;
@@ -4567,6 +4680,19 @@ el('cinemaSettingsClose').onclick=cinemaCloseSettings;
 el('cinemaTheaterSettings').onclick=()=>el('cinemaSettings').onclick();
 el('cinemaDevices').onclick=()=>{el('cinemaSettings').onclick();el('cinemaDevicePanel').open=true;el('cinemaDevicePanel').scrollIntoView?.({block:'nearest'});};
 el('cinemaSettingsSheet').onclose=()=>cinemaScheduleHide();
+const imperialActions={
+ imperialRailMoments:()=>cinemaOpenSocial('moments'),imperialRailIntelligence:()=>{el('imperialIntelligence').scrollIntoView?.({block:'nearest'});},
+ imperialRailRoom:()=>cinemaOpenSocial('chat'),imperialRailSettings:()=>el('cinemaSettings').onclick(),
+ imperialDiagnostics:()=>{cinemaScreen('info');el('infoDiagnostics').onclick()},
+ imperialCardMoments:()=>cinemaOpenSocial('moments'),imperialCardIntelligence:()=>el('imperialDiagnostics').onclick(),
+ imperialCardContinuity:()=>{el('cinemaCompass').open=true;el('compassRepair').onclick();el('cinemaCompass').scrollIntoView?.({block:'nearest'})},
+ imperialCardGuardian:()=>{el('cinemaCompass').open=true;el('cinemaCompass').scrollIntoView?.({block:'nearest'})},
+ imperialCardEverywhere:()=>el('cinemaDevices').onclick(),
+ imperialCardZeroConfig:()=>cinemaOpenSocial('people'),
+ imperialCardOfflineFirst:()=>{cinemaScreen('info');el('infoHelp').onclick()},
+ imperialCardSocial:()=>cinemaOpenSocial('chat')
+};
+for(const [id,action] of Object.entries(imperialActions))if(el(id))el(id).onclick=action;
 screen.onpointerdown=event=>{
  if(!focusActive||isYouTube||controlsLocked||!mediaReady||event.target!==video)return;
  const box=screen.getBoundingClientRect();

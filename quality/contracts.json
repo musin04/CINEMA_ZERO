@@ -97,7 +97,8 @@
         "tests/multidevice-contract.test.cjs",
         "tests/navigation-ui.test.cjs",
         "tests/internal-audio.test.cjs",
-        "remote/test/viewer.test.mjs"
+        "remote/test/viewer.test.mjs",
+        "tests/imperial-reference.test.cjs"
       ]
     }
   ],

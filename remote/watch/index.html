@@ -207,6 +207,15 @@ button:active{transform:translateY(1px)}
 .remote-option-text button{margin-top:5px}
 @media(max-width:370px){.remote-header{flex-wrap:wrap;gap:8px}.primary-controls{grid-template-columns:1fr}.primary-controls #activate{grid-column:auto}.remote-option-icon{width:38px;height:38px}.remote-option-card{padding:10px;gap:8px}}
 @media(orientation:landscape) and (max-height:440px){.remote-header h1{font-size:20px}.remote-header .banner{font-size:11px}.stage:not(:fullscreen):not(.theater){max-height:65dvh}}
+/* Same Imperial reference tokens as the LAN room. */
+:root{--bg:#080612;--surface:#151025;--raised:#211836;--line:#493366;--accent:#b174ff;--text:#f9f4ff;--muted:#bfb1d8}
+body{background:radial-gradient(ellipse at 42% 0%,#281242,transparent 48%),#080612}
+.panel,#gate{background:linear-gradient(145deg,#24183b,#151025);border-color:#624486}
+.stage{border-color:#7650a1;box-shadow:0 0 22px #8f45e52b,0 12px 30px #0006}
+.remote-brand-mark{background:linear-gradient(145deg,#e1a4ff,#9d45f1,#5921c5);box-shadow:0 0 12px #9d45f150}
+button{background:linear-gradient(135deg,#b678ff,#6928d6);border-color:#b975ff;color:white}
+button.secondary,.remote-option-card{background:linear-gradient(145deg,#211836,#151025);border-color:#4b3669}
+.remote-option-icon{background:linear-gradient(145deg,#713ab0,#301b55);color:#e5bcff}
 </style>
 </head>
 <body>

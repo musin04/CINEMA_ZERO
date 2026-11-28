@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b1220">
 <title>CINEMA PRO · LIVE remoto</title>
@@ -179,6 +179,14 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
 .stage .close-screen{background:#1d152be8;border-color:#654684}
 .remote-option-text button{min-height:44px}
 @media(max-width:520px){main{padding:10px}.panel{padding:13px}.remote-option-card{min-height:100px}}
+/* Safe areas and compact landscape: keep controls reachable on notched phones. */
+main{padding-left:max(clamp(10px,2.5vw,28px),env(safe-area-inset-left));padding-right:max(clamp(10px,2.5vw,28px),env(safe-area-inset-right));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.remote-header>div:first-child,.control-heading>div{min-width:0;overflow-wrap:anywhere}
+.primary-controls button,.remote-option-text button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.stage .close-screen{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+.stage:fullscreen .status,.stage.theater .status{bottom:max(12px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+@media(max-width:320px){.remote-header{gap:8px;flex-wrap:wrap}.primary-controls{grid-template-columns:1fr}.primary-controls #activate{grid-column:auto}.remote-option-card{gap:8px}.remote-option-icon{width:40px;height:40px}}
+@media(orientation:landscape) and (max-height:440px){.stage:not(:fullscreen):not(.theater){max-height:62dvh}.remote-header{margin-bottom:8px;padding-bottom:8px}}
 </style>
 </head>
 <body>

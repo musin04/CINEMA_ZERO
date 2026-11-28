@@ -16,7 +16,8 @@
         "tests/live-receiver-contract.test.cjs",
         "tests/owner-control-loopback-contract.test.cjs",
         "remote/test/integration.test.mjs",
-        "remote/test/cloudflare.test.mjs"
+        "remote/test/cloudflare.test.mjs",
+        "tests/production-hardening.test.cjs"
       ]
     },
     {

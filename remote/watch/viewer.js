@@ -8,7 +8,7 @@ let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
-let peerCreatedAt=0,suppressAutoResume=false;
+let peerCreatedAt=0,suppressAutoResume=false,retryNotBefore=0;
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
 const resumeKey='cz_remote_pin_'+room,peerKey='cz_remote_session_'+room;
@@ -35,7 +35,8 @@ async function revokeSessionToken(token){
 }
 function queueRecovery(delay=4200){
   if(recoveryTimer!==null)clearTimeout(recoveryTimer);
-  recoveryTimer=setTimeout(()=>{recoveryTimer=null;maybeRecover();},delay);
+  recoveryTimer=setTimeout(()=>{recoveryTimer=null;maybeRecover();},
+    Math.max(delay,retryNotBefore-Date.now()));
 }
 function missingVideoTooLong(){
   const bad=!video.srcObject||
@@ -53,6 +54,11 @@ function maybeRecover(){
      now-peerCreatedAt<18000)return;
   const pin=tabPin();
   if(!pin)return;
+  if(now<retryNotBefore){
+    // Focus, visibility and online events must respect server rate limiting.
+    if(recoveryTimer===null)queueRecovery(retryNotBefore-now);
+    return;
+  }
   if(now-lastRecoveryAt<12000){
     // Retry once the budget allows instead of getting stuck on a failed peer.
     if(recoveryTimer===null)recoveryTimer=setTimeout(()=>{
@@ -283,6 +289,11 @@ async function connect(auto=false){
   if(connecting||(peer&&!closed))return;
   if(!auto)suppressAutoResume=false;
   if(auto&&suppressAutoResume)return;
+  if(Date.now()<retryNotBefore){
+    message('Espera unos segundos antes de volver a conectar.');
+    if(tabPin()&&!suppressAutoResume)queueRecovery(retryNotBefore-Date.now());
+    return;
+  }
   const epoch=++connectionEpoch;
   connecting=true;
   let credentialsAccepted=false;
@@ -301,6 +312,7 @@ async function connect(auto=false){
       await revokeSessionToken(registration.token);return;
     }
     credentialsAccepted=true;
+    retryNotBefore=0;
     viewerToken=registration.token;
     peerId=registration.peerId;
     keepTabPin(pin);
@@ -382,6 +394,7 @@ async function connect(auto=false){
       disconnect(true,false,retry);
       message(retry?'No hay señal temporalmente. Recuperando conexión…':
         'No se pudo conectar: '+e.message);
+      if(e.status===429)retryNotBefore=Math.max(retryNotBefore,Date.now()+60000);
       if(retry)queueRecovery(e.status===429?60000:4200);
     }
   }finally{if(epoch===connectionEpoch)connecting=false;}
@@ -469,5 +482,6 @@ element('activate').addEventListener('click',async()=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeRecover();});
 addEventListener('focus',()=>maybeRecover());
+addEventListener('online',()=>maybeRecover());
 addEventListener('pageshow',event=>{if(event&&event.persisted)maybeRecover();});
 addEventListener('pagehide',()=>disconnect(true,false,true));

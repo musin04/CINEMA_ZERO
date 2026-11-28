@@ -22,7 +22,7 @@ for(const id of ids)elements.set(id,{
   play:async()=>{},pause(){},videoWidth:0,videoHeight:0
 });
 const callbacks={},pendingTimers=new Map(),peers=[];
-let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false;
+let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false,rejectNextJoin=false;
 const ok=data=>({ok:true,status:200,json:async()=>data});
 const fail=(status,error)=>({ok:false,status,json:async()=>({error})});
 class Peer{
@@ -39,6 +39,7 @@ async function mockFetch(url,options={}){
   const path=String(url);
   if(path.endsWith('/join')){
     joinAttempts++;
+    if(rejectNextJoin){rejectNextJoin=false;return fail(429,'Demasiados intentos');}
     if(joinAttempts===1)return fail(503,'Wi-Fi temporalmente inaccesible');
     const body=JSON.parse(options.body);
     assert.equal(body.pin,'123456');
@@ -148,4 +149,18 @@ assert.equal(typeof resumeAudio,'function');
 elements.get('disconnect').listeners.get('click')();
 resumeAudio();await slowAudio;
 assert.equal(peers.length,beforeAudio,'old audio resume allocated an orphan WebRTC peer');
+// A real 429 must not be bypassed by focus/online/manual reconnect.
+delete context.window.AudioContext;
+store.set(key,'123456');elements.get('pin').value='123456';
+vm.runInContext('suppressAutoResume=false;lastRecoveryAt=0',context);
+rejectNextJoin=true;
+await vm.runInContext('connect(true)',context);
+const limitedAttempts=joinAttempts;
+assert(vm.runInContext('retryNotBefore-Date.now()',context)>50000,'missing rate limit cooldown');
+callbacks.focus();callbacks.online();callbacks.visibilitychange();
+await vm.runInContext('connect(false)',context);await flush();
+assert.equal(joinAttempts,limitedAttempts,'event or manual action bypassed rate limit');
+vm.runInContext('retryNotBefore=Date.now()-1;lastRecoveryAt=0;maybeRecover()',context);
+await flush();
+assert.equal(joinAttempts,limitedAttempts+1,'recovery did not resume after cooldown');
 console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation and explicit exit');

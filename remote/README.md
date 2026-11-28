@@ -67,7 +67,7 @@ El JSON de `/health` indica si la configuración TURN está presente, **no prueb
 
 ## Seguridad y limitaciones
 
-- El navegador remoto recibe un token de espectador solo tras introducir el PIN; el PIN llega por POST HTTPS. Los tokens no se escriben en el almacenamiento del navegador.
+- El navegador remoto recibe un token de espectador solo tras introducir el PIN; el PIN llega por POST HTTPS. El PIN y el token efímero de espectador se conservan en `sessionStorage` de esa pestaña para recuperar una sesión tras recarga; se borran al salir explícitamente o si la sala deja de existir. No se guardan en `localStorage`.
 - La clave privada de matrícula se introduce manualmente en la app y se borra del campo tras enviarse. **No es una clave de acceso público**: solo la conoce el titular del servidor.
 - Una misma IP tiene límites de creación/intentos de PIN; el servidor también limita salas y espectadores. No sustituye un WAF, ni detección de ataques distribuidos.
 - Una sola instancia Node mantiene la información en memoria: un reinicio elimina todas las salas y credenciales. No escalar horizontalmente sin almacenamiento compartido y coordinación.
@@ -83,3 +83,7 @@ El JSON de `/health` indica si la configuración TURN está presente, **no prueb
 ## Alternativas de infraestructura
 
 Cloudflare Realtime TURN requiere claves privadas del proveedor y su propia política de uso. La integración del broker ya existe, pero continúa desactivada mientras las variables privadas no estén configuradas. STUN público por sí solo no sustituye TURN en NAT restrictivos.
+
+## Presupuesto operativo
+
+El límite de vídeo configurado por emisor se reparte entre espectadores, con un objetivo agregado de dos flujos ajustados al perfil y al estado térmico. Esto no es una cuota de proveedor: audio, retransmisiones, sobrecarga, credenciales TURN vigentes y tráfico en otros servicios pueden aumentar el consumo. Para una estimación decimal de salida de relay: GB ≈ Mbps medios agregados × horas × 0,45. Por ejemplo, 7 Mbps durante una hora ≈ 3,15 GB de vídeo, sin sobrecarga. Configurar alertas y límites en el proveedor antes de activar TURN de pago. No se han contratado servicios ni activado credenciales en esta revisión.

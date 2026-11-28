@@ -90,11 +90,15 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                 try{videoSource.adaptOutputFormat(width,height,next.fps);targetFps=next.fps;}
                 catch(RuntimeException|LinkageError unsupported){Log.w("CinemaLive","FPS budget unavailable",unsupported);}
             }
-            targetBitrate=next.bitrate;
-            for(Viewer viewer:viewers.values()){
-                if(viewer.appliedBitrate!=targetBitrate&&applyBitrate(viewer.videoSender,targetBitrate))
-                    viewer.appliedBitrate=targetBitrate;
-            }
+            applyViewerBudget(next.bitrate);
+        }
+    }
+    /** Call under the host monitor, including at peer admission. */
+    private void applyViewerBudget(int limit){
+        targetBitrate=limit;
+        for(Viewer viewer:viewers.values()){
+            if(viewer.appliedBitrate!=limit&&applyBitrate(viewer.videoSender,limit))
+                viewer.appliedBitrate=limit;
         }
     }
     private static boolean applyBitrate(RtpSender sender,int limit){
@@ -394,7 +398,8 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         RtpSender videoSender=connection.addTrack(videoTrack,Collections.singletonList("cinema-live"));
         if(videoSender==null){leave(id);throw new IllegalStateException("Sin emisor de vídeo");}
         viewer.videoSender=videoSender;
-        if(applyBitrate(videoSender,targetBitrate))viewer.appliedBitrate=targetBitrate;
+        // Reduce existing peers immediately, before the next periodic sample.
+        applyViewerBudget(Math.min(targetBitrate,budget.current(viewers.size()).bitrate));
         if(audioTrack!=null)connection.addTrack(audioTrack,Collections.singletonList("cinema-live"));
         // Signaling callbacks may arrive after Android stops MediaProjection,
         // after a viewer leaves, or after another offer replaces this peer.

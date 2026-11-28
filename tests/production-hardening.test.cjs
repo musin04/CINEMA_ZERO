@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+const manifest=read('app/src/main/AndroidManifest.xml');
+assert.match(manifest,/android:allowBackup="false"/);
+assert.match(manifest,/android:fullBackupContent="false"/);
+assert.match(manifest,/android:dataExtractionRules="@xml\/cinema_data_extraction_rules"/);
+const rules=read('app/src/main/res/xml/cinema_data_extraction_rules.xml');
+for(const section of ['cloud-backup','device-transfer']){
+ const body=rules.match(new RegExp('<'+section+'>([\\s\\S]*?)</'+section+'>'))?.[1];
+ assert(body&&body.includes('domain="sharedpref" path="session.xml"')&&body.includes('domain="device_sharedpref" path="session.xml"'));
+}
+const host=read('app/src/main/java/es/cinemazero/LiveRtcHost.java');
+assert(host.includes('applyViewerBudget(Math.min(targetBitrate,budget.current(viewers.size()).bitrate))'));
+const viewer=read('remote/watch/index.html');
+assert(viewer.includes('viewport-fit=cover')&&viewer.includes('safe-area-inset-top')&&viewer.includes('safe-area-inset-bottom'));
+assert(viewer.includes('@media(max-width:320px)'));
+const script=JSON.parse(read('remote/package.json')).scripts.test;
+for(const name of ['integration','cloudflare','viewer','viewer-resilience'])assert(script.includes('test/'+name+'.test.mjs'));
+console.log('PASS production hardening contracts: backup exclusions, peer budget, viewport and test entrypoint');

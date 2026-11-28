@@ -37,3 +37,15 @@ Esta revisión conserva el diseño Imperial y los protocolos de sala. No implica
 - Identificación y comprobación de integridad de APK, inclusión de reproductores offline en Release firmado.
 
 Estado de pruebas físicas: **pendiente**. Registrar resultados reales antes de la publicación.
+
+## Candidata de endurecimiento 2026-11-28
+
+- Presupuesto agregado de vídeo por anfitrión, repartido al admitir espectadores y al actualizar recursos; no representa medición de batería ni límite garantizado de tráfico.
+- Reconexión remota respeta un enfriamiento de 60 s tras HTTP 429 incluso al volver a la pestaña, recuperar red o pulsar reconectar. No se cambia el PIN ni se elimina la sesión por limitación temporal.
+- Se desactiva Android Auto Backup y se excluye explícitamente `session.xml` de transferencias Android 12+ para evitar copiar credenciales de sala. No se modifican los datos locales de la instalación actual; no se garantiza restauración de ajustes al reinstalar.
+- Ajustes responsive del visor HTTPS en anchos de 280–320 px, modo horizontal bajo y áreas seguras de pantalla completa. El estilo Imperial se conserva.
+- `npm test` en `remote` incluye las cuatro suites existentes. Las comprobaciones automatizadas y físicas siguen siendo puertas distintas.
+
+### Evidencia exigida (no ejecutada por esta modificación)
+
+Registrar en cada prueba el SHA candidato, APK y firma, modelo/API, red, duración, resultado y evidencia redactada. Medir sesiones de 2 h con 1/2/4 espectadores y red interrumpida; comparar batería, CPU, memoria y frames perdidos con la versión anterior en el mismo dispositivo. Verificar anchos 280/320/360/412/768/1440, texto ampliado y TV con mando; probar cinco usuarios nuevos sin instrucciones. Comprobar ICE directo y relay entre dos redes y revisar gasto real del proveedor. No publicar como estable si queda una prueba crítica sin evidencia.

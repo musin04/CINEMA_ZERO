@@ -19,6 +19,13 @@ public final class ResourceBudgetTest {
             check(policy.sample(0,90,false,true,1).tier==2,"memory pressure");
             policy=new ResourceBudget(fps[p],bitrate[p]);
             check(policy.sample(0,90,false,false,3).tier==1,"viewer fan-out");
+            int ceiling=policy.current(1).bitrate;
+            for(int viewers=1;viewers<=4;viewers++){
+                int limit=policy.current(viewers).bitrate;
+                check(limit<=ceiling,"per-peer ceiling");
+                check((long)limit*viewers<=2L*ceiling,"aggregate video ceiling");
+            }
+            check(policy.current(4).bitrate<=ceiling/2,"four viewers share the budget immediately");
             check(policy.sample(0,90,true,false,0).tier==1,"power saver");
             Random random=new Random(20261125L+p);
             for(int n=0;n<20000;n++){

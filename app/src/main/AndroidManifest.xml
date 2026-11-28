@@ -17,6 +17,9 @@
         android:label="CINEMA PRO"
         android:icon="@drawable/cinema_zero_icon"
         android:banner="@drawable/cinema_tv_banner"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/cinema_data_extraction_rules"
         android:usesCleartextTraffic="true"
         android:theme="@style/CinemaZeroTheme">
         <!-- Official Media3 Cast sender; uses Google's Default Media Receiver. -->

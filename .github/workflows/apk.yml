@@ -92,7 +92,7 @@ jobs:
           done
       - name: Preserve Android Lint reports on failure
         if: failure() && steps.android_lint.outcome == 'failure'
-        uses: actions/upload-artifact@b7c566a772e6b6fb58ed0dc250532a479d7789f # v6, Node 24
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24
         with:
           name: CINEMA-PRO-LINT-FAILURES
           path: app/build/reports/lint-results-*

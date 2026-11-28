@@ -276,6 +276,14 @@ try{
   await assert.rejects(()=>checkDeployment({origin:base,commit:'f'.repeat(40),expectedTurn:true,local:true}),/Deployment commit differs/);
   await assert.rejects(()=>checkDeployment({origin:base,commit:'e'.repeat(40),expectedTurn:true}),/HTTPS required/);
   }finally{Date.now=checkClock;}
+  check((await call('GET','/api/admin/metrics')).status===403,'anonymous broker metrics forbidden');
+  check((await call('GET','/api/admin/metrics','wrong')).status===403,'invalid metrics credentials forbidden');
+  const metrics=await call('GET','/api/admin/metrics',admin);
+  check(metrics.status===200&&metrics.data.schema===1,'authenticated metrics available');
+  check(metrics.data.counters.pinFailures>=30&&metrics.data.counters.roomLocks>=1,'security events counted');
+  check(metrics.data.counters.requests>0&&metrics.data.activeRooms>=0,'bounded aggregate metrics');
+  check(metrics.data.topology==='single-instance-in-memory','deployment topology explicit');
+  check(!JSON.stringify(metrics.data).includes(ownerToken)&&!JSON.stringify(metrics.data).includes(room),'metrics contain no room credentials or identifiers');
   console.log('PASS CINEMA ZERO remote broker '+assertions+' contract checks');
 }finally{
   await new Promise(resolve=>server.close(resolve));

@@ -1,0 +1,729 @@
+/* IMPERIAL — restrained cinematic surfaces and responsive native controls. */
+:root{--imperial-ink:#090811;--imperial-card:#151121;--imperial-line:#4b355f;--imperial-accent:#c582ff}
+body{background:radial-gradient(ellipse at 86% 0%,#281343 0,transparent 38%),#090811!important}
+.app .topbar{background:#12101cdb!important;border-color:#31273e!important;border-radius:17px!important;box-shadow:none!important}
+.app .hero{margin:16px 0!important}.app .hero h1{letter-spacing:-.04em}
+.app .hero .kicker{color:#b9a6d0}
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){grid-template-areas:"head" "picture" "activation" "dock" "status"!important;padding:9px!important;border-radius:21px!important;border:1px solid #6c478b!important;background:radial-gradient(ellipse at 8% 0%,#34204d80,transparent 53%),linear-gradient(145deg,#191324,#0e0c15 68%,#1b112b)!important;box-shadow:0 12px 30px #0005,inset 0 1px #e6c6ff18!important;gap:0!important}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-head{background:transparent!important;padding:6px 5px 13px!important;min-width:0}
+.stage-name{font-weight:750!important;letter-spacing:-.025em;font-size:clamp(15px,3.8vw,22px)!important;overflow-wrap:anywhere}
+.privacy-chip{background:#372151!important;color:#e3b8ff!important;border:1px solid #694495!important;border-radius:20px!important;font-size:11px!important}
+.stage-actions{gap:4px!important}.cinema-tool{display:inline-flex!important;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;background:#282135;border:1px solid #493859;border-radius:12px;color:#f8f2ff;padding:7px;cursor:pointer}
+.cinema-tool svg{width:20px;height:20px;flex:none}.cinema-tool span{font-size:11px}
+body:not(.theater-open) #stage:not(:fullscreen) .screen{border-radius:14px!important;overflow:hidden;border:1px solid #4f346a!important;background:#050508!important;box-shadow:none!important}
+#screen{position:relative}#movie{filter:brightness(var(--cinema-brightness,1))}
+body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock,
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock{grid-area:dock!important;align-self:stretch!important;position:relative!important;background:transparent!important;padding:9px 1px 8px!important}
+#stage #cinemaDock .timeline{margin:0 3px 8px!important;gap:8px}
+#stage #cinemaDock .seek::-webkit-slider-runnable-track{height:5px;background:linear-gradient(to right,#b971ff 0 var(--cinema-progress),#ffffff28 var(--cinema-progress) 100%)}
+#stage #cinemaDock .seek::-webkit-slider-thumb{height:15px;width:15px;margin-top:-5px;background:white;box-shadow:0 0 7px #c784ff}
+#stage #cinemaDock .controls{justify-content:space-between!important;gap:4px!important}
+#stage #cinemaDock .controls .spacer{display:none!important}
+#stage #cinemaDock .controls .btn{border-radius:50%!important;background:linear-gradient(155deg,#30253f,#15121e)!important;border:1px solid #463657!important;box-shadow:inset 0 1px #ffffff13!important}
+#stage #cinemaDock .controls .btn:hover:not(:disabled){background:#3a2451!important}
+#stage #cinemaDock #play,#stage #cinemaDock #pause{width:54px!important;min-width:54px!important;height:54px!important;background:linear-gradient(145deg,#d9a1ff,#9837e7 72%,#6820b6)!important;border:1px solid #efcdff!important;box-shadow:0 4px 14px #9d43fa50,inset 0 1px #fff5!important;color:#180a2c!important}
+#stage #cinemaDock #cinemaSettings{order:10}#stage #cinemaDock #cinemaSettings::before{display:none}#cinemaSettings svg{width:21px;height:21px}
+#stage #cinemaDock .controls .btn:disabled{opacity:.42!important}
+body:not(.theater-open) #stage:not(:fullscreen) #status{border:1px solid #493a5b!important;border-radius:13px!important;background:#1a1526!important;padding:11px!important;margin:5px 0 0!important}
+body:not(.theater-open) #stage:not(:fullscreen) #status.cinema-ready{background:linear-gradient(110deg,#102b29,#21172c)!important;border-color:#365b51!important}
+#status.cinema-ready .status-indicator{background:#5ce5a9;box-shadow:0 0 0 5px #5ce5a91b}
+#status.warn .status-indicator{background:#ffa7ae}
+#watchShortcuts{border:1px solid #66448b!important;background:radial-gradient(ellipse at 100% 0%,#4c247d65,transparent 60%),linear-gradient(140deg,#1e142d,#13101f)!important;border-radius:20px!important;padding:15px!important;box-shadow:none!important}
+.cinema-social-heading{display:flex;gap:12px;align-items:flex-start}.cinema-social-heading>div{min-width:0;flex:1}
+.cinema-social-mark{display:grid;place-items:center;flex:none;width:43px;height:43px;border-radius:13px;background:linear-gradient(150deg,#623197,#2a1743);color:#e1b5ff}
+.cinema-social-mark svg{width:25px;height:25px}
+#watchShortcuts .room-shortcut-actions{gap:9px!important;margin-top:12px!important}
+#watchShortcuts #openParty{background:linear-gradient(145deg,#c779fa,#8321d1)!important;border:1px solid #db9aff!important;color:#fff!important}
+#watchShortcuts #openDirect{background:#251d34!important;border-color:#4b395e!important}
+#watchShortcuts .social-react,.social-quick .social-react{min-width:44px!important;min-height:44px!important;background:linear-gradient(150deg,#2c223c,#16121f)!important;border-color:#443357!important;border-radius:12px!important}
+.cinema-center{display:none;position:absolute;inset:0;align-items:center;justify-content:center;gap:clamp(20px,7vw,100px);z-index:3;pointer-events:none}
+.cinema-center button{pointer-events:auto;background:#0e0b18a8;color:white;border:1px solid #ffffff36;border-radius:50%;width:48px;height:48px;font-size:22px;display:grid;place-items:center}
+.cinema-center small{font-size:10px}.cinema-center button#cinemaCenterPlay{height:66px;width:66px;background:#1b1024a8;border-color:#e4c8f19c;font-size:29px}
+.cinema-center button:disabled{opacity:.35}
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .cinema-center,#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .cinema-center{display:flex}
+body.theater-open #screen:has(#overlay[hidden]):not(:has(.youtube-mode)){touch-action:none}
+.cinema-reaction-layer{position:absolute;right:8%;top:12%;bottom:16%;width:48px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;z-index:3;overflow:hidden}
+.cinema-floating-emoji{font-size:30px;animation:cinema-float 1.8s ease-out both}
+@keyframes cinema-float{0%{opacity:0;transform:translateY(12px) scale(.8)}15%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateY(-110px) scale(1.05)}}
+.cinema-gesture-hint{position:absolute;z-index:6;left:50%;top:18%;transform:translateX(-50%);padding:10px 15px;border-radius:14px;background:#181224df;color:white;font-size:14px;pointer-events:none}
+.cinema-sheet{color:#f7f0ff;background:linear-gradient(145deg,#21172e,#11101a);border:1px solid #6d4c8b;border-radius:22px;padding:17px;width:min(440px,calc(100% - 24px));max-height:85dvh;overflow:auto;box-shadow:0 20px 70px #000a}
+.cinema-sheet::backdrop{background:#030207ae}.cinema-sheet header,.cinema-side-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.cinema-sheet h2{font-size:19px;margin:0}
+.cinema-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;border-bottom:1px solid #ffffff13;padding:8px 0;font-size:13px}
+.cinema-setting-row select,.cinema-setting-row input{min-width:0;max-width:53%;accent-color:#b56cff}.cinema-setting-row small,.cinema-setting-note{color:#c3b4d2;font-size:12px}.cinema-setting-row button{min-height:44px}
+.cinema-side-heading{display:none;padding:9px 12px;color:#f8f0ff}
+.cinema-social-open #roomSide>section{display:none!important}
+.cinema-social-open #roomSide[data-pane=chat]>#socialSection,.cinema-social-open #roomSide[data-pane=people]>#roomPeople,.cinema-social-open #roomSide[data-pane=queue]>#queueSection{display:block!important}
+.cinema-sheet [hidden],#cinemaGestureHint[hidden]{display:none!important}
+@media(max-width:390px){#stage #cinemaDock .controls{justify-content:flex-start!important;gap:4px!important}.stage-actions #modeChip{display:none}.stage-actions .cinema-tool{min-width:40px;padding:5px}}
+@media(prefers-reduced-motion:reduce){.cinema-floating-emoji{animation:none}.cinema-center button,.cinema-tool{transition:none!important}}
+
+
+.cinema-social-dialog:not([open]){display:none!important}
+.cinema-person{display:flex;align-items:center;gap:10px;padding:8px 9px;border-bottom:1px solid #ffffff0f;min-height:52px}
+#participants.people-list{display:flex;flex-direction:column;gap:0;padding:0}
+.cinema-person-avatar{width:37px;height:37px;border-radius:50%;display:grid;place-items:center;flex:none;color:#f5dcff;font-weight:700;background:linear-gradient(145deg,#58317c,#2a1b40);border:1px solid #755095}
+.cinema-person-meta{flex:1;min-width:0;display:grid;gap:2px}.cinema-person-meta strong{font-size:14px;overflow-wrap:anywhere}
+.cinema-person-meta small{color:#c3b4d2;font-size:11px;line-height:1.35}
+.cinema-person-role{font-size:10px;background:#30213f;border:1px solid #61437d;padding:4px 7px;border-radius:20px;color:#dfc4f6;flex:none}
+#cinemaInviteMore{width:100%;margin-top:12px;background:linear-gradient(145deg,#c779fa,#8321d1)!important;color:white!important}
+.app .queue-item{background:linear-gradient(145deg,#241a34,#171321)!important;border-color:#463557!important}
+.app .queue-item.current{background:linear-gradient(145deg,#402354,#24162e)!important;border-color:#8f54c1!important}
+.cinema-queue-thumb{display:grid;place-items:center;width:34px;height:42px;border-radius:7px;flex:none;color:#e3c2ff;background:linear-gradient(135deg,#472865,#241638);font-size:12px;font-weight:700}
+.app .queue-item button{min-width:44px!important;min-height:44px!important}
+.app .social-section,.app .room-people,.app .queue-section,.app .diag-panel{background:linear-gradient(145deg,#21172e,#14111e)!important;border-color:#48335d!important}
+.app .social-feed{border-radius:12px}
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head,
+#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head{display:flex!important;position:absolute!important;top:0;left:0;right:0;z-index:6;background:linear-gradient(#05050ce6,transparent)!important;padding:9px 12px 18px!important;pointer-events:none}
+body.theater-open #stage .stage-head button,#stage:fullscreen .stage-head button{pointer-events:auto}
+@media(max-width:390px){.cinema-queue-thumb{width:28px}.app .queue-item{gap:4px!important}.app .queue-item button{min-width:40px!important}}
+
+#stage{--cinema-ambient:transparent}
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){box-shadow:0 12px 30px #0005,0 0 35px var(--cinema-ambient),inset 0 1px #e6c6ff18!important}
+#stage #cinemaDock .timeline{position:relative}
+.cinema-time-preview{position:absolute;bottom:100%;left:clamp(28px,var(--preview-position,50%),calc(100% - 28px));transform:translateX(-50%);background:#20152eea;color:#fff;padding:6px 9px;border-radius:8px;font-size:12px;z-index:7;pointer-events:none}
+.cinema-device-panel{margin-top:12px;border:1px solid #5b4073;border-radius:13px;background:#1a1424;padding:10px}
+.cinema-device-panel summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.cinema-device-list{display:grid;gap:8px}.cinema-device-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:10px;background:#251c32;border:1px solid #473556;border-radius:11px}
+.cinema-device-row strong{font-size:13px;overflow-wrap:anywhere;flex:1;min-width:100px}.cinema-device-row small{color:#c3b4d2;font-size:11px}.cinema-device-row button{min-height:44px}
+@media(max-width:520px){.stage-actions #cinemaResolution{display:none}.stage-actions{gap:2px!important}.stage-actions .cinema-tool{min-width:40px;padding:5px}}
+
+/* IMPERIAL RESPONSIVE — one source of truth for the normal player geometry.
+   Grid columns reserve the toolbar space before text is laid out. No overlapping
+   metadata, no single orphan button, and no dark overlay over the actual film. */
+body:not(.theater-open):has(#roomMain.pro-player) .app .hero{display:none!important}
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){
+ grid-template-areas:"head" "picture" "activation" "dock" "status"!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ min-width:0!important;padding:12px!important;border-radius:20px!important;
+ background:linear-gradient(155deg,#21172e,#16121f 58%,#171221)!important;
+ border-color:#61467f!important;
+ box-shadow:0 10px 24px #0004,0 0 24px var(--cinema-ambient,transparent)!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-head{
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title actions";
+ align-items:center!important;gap:12px!important;width:100%;margin:0!important;padding:0 0 12px!important;
+ background:none!important;overflow:visible!important
+}
+#stage .stage-title{grid-area:title;display:flex!important;flex-direction:column;align-items:flex-start!important;gap:5px!important;min-width:0!important;width:100%;max-width:100%}
+#stage .stage-name{font-size:clamp(17px,4.6vw,23px)!important;line-height:1.2!important;letter-spacing:-.03em!important;margin:0!important;white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:anywhere;max-width:100%!important;font-weight:750!important}
+#stage .stage-sub{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%;font-size:11px;color:#c5b9d8!important;line-height:1.4}
+#stage .privacy-chip{margin:0!important;padding:3px 8px!important;white-space:nowrap;line-height:1.3}
+#stage .stage-sub .mode-chip{font-size:10px;padding:3px 5px}
+#stage .stage-actions{grid-area:actions;display:flex!important;justify-content:flex-end;align-items:center;gap:5px!important;flex-wrap:nowrap;min-width:0;max-width:100%}
+#stage .stage-actions .cinema-tool{display:inline-flex!important;justify-content:center;align-items:center;flex:0 0 auto;min-width:44px!important;width:44px;min-height:44px!important;height:44px;padding:0!important;gap:3px!important;border:1px solid #554363!important;border-radius:12px!important;background:#30253e!important;color:#fff;box-shadow:none!important}
+#stage .stage-actions #cinemaPeople{width:auto;min-width:44px!important;padding:0 7px!important}
+#stage .stage-actions .cinema-tool svg{width:20px;height:20px;flex:none}
+#stage .stage-actions .cinema-tool:active{background:#52376e!important}
+#stage .stage-actions .cinema-tool:focus-visible{outline:2px solid #e0b0ff;outline-offset:2px}
+body:not(.theater-open) #stage:not(:fullscreen) .stage-media{width:100%;min-width:0;grid-area:picture!important}
+body:not(.theater-open) #stage:not(:fullscreen) .screen{width:100%!important;max-width:100%!important;border-radius:12px!important;border:0!important;background:#060509!important;aspect-ratio:16/9}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock,
+body:not(.theater-open) #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{
+ grid-area:dock!important;padding:12px 0 10px!important;min-width:0!important;background:transparent!important;position:relative!important
+}
+#stage #cinemaDock .timeline{gap:9px!important;margin:0 0 10px!important}
+#stage #cinemaDock .time{font-size:12px!important;min-width:0;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+#stage #cinemaDock .seek::-webkit-slider-thumb{box-shadow:0 0 5px #b36ef780}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls{
+ display:grid!important;grid-template-columns:repeat(6,minmax(44px,1fr))!important;align-items:center!important;
+ justify-items:center;gap:4px!important;min-width:0!important;max-width:100%;width:100%;margin:0!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls .btn{
+ width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+ background:transparent!important;border:1px solid transparent!important;box-shadow:none!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls .btn:hover:not(:disabled),
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls .btn:focus-visible{background:#392b4b!important;border-color:#654d83!important}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #play,
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause{
+ width:min(100%,52px)!important;min-width:44px!important;height:48px!important;min-height:48px!important;
+ border-radius:50%!important;background:linear-gradient(140deg,#d9a0ff,#a34ae7 60%,#8029c9)!important;
+ border:1px solid #dba6ff!important;box-shadow:0 3px 12px #9a45da40!important;color:#180b27!important
+}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #play::before,
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause::before{width:23px;height:23px}
+#stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{width:31px;height:31px;inset:auto}
+#stage #cinemaDock #back,#stage #cinemaDock #forward{padding-top:2px!important;font-size:10px!important}
+#stage #cinemaDock #cinemaTheaterSettings{order:10}
+#stage #cinemaDock #cinemaTheaterSettings::before{display:none}
+#stage #cinemaDock #cinemaTheaterSettings svg{width:21px;height:21px}
+body:not(.theater-open) #stage:not(:fullscreen) #status{
+ padding:9px 10px!important;margin:3px 0 0!important;border-radius:11px!important;
+ font-size:12px!important;line-height:1.5!important;gap:8px!important;min-width:0;
+ background:#211a2d!important;color:#e5dcee!important
+}
+#stage #status .status-indicator{flex:none;width:8px;height:8px}
+#stage #status .status-content{min-width:0;overflow-wrap:anywhere}
+body:not(.theater-open) #stage:not(:fullscreen) #status.cinema-ready{background:linear-gradient(115deg,#18312d,#211b2e)!important}
+body:not(.theater-open) #stage:not(:fullscreen) #status.warn{background:#321e2d!important;border-color:#8b4e65!important;color:#ffdfeb!important}
+#watchShortcuts{margin-top:12px!important}
+@media(max-width:620px){
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-head{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "actions";gap:9px!important}
+ #stage .stage-title{flex-direction:row;align-items:center!important;justify-content:space-between;flex-wrap:wrap;column-gap:8px!important;row-gap:5px!important}
+ #stage .stage-name{flex:1 1 175px;min-width:0}
+ #stage .stage-sub{flex:0 1 auto}
+ #stage .stage-sub #stageDevices,#stage .stage-sub #modeChip{display:none!important}
+ #stage .stage-actions{justify-content:flex-end;gap:6px!important}
+ #stage .stage-actions .cinema-tool{background:#2b2238!important}
+ body:not(.tv-mode):not(.theater-open) .app{padding:10px 8px calc(88px + env(safe-area-inset-bottom))!important}
+ body:not(.tv-mode):not(.theater-open) .app .topbar{margin-bottom:12px!important;padding:8px!important;min-height:52px;gap:5px}
+ .app .top-right{gap:4px!important}
+ .app .identity{font-size:clamp(12px,3.8vw,16px)!important;gap:5px!important;min-width:0}
+ .app .mark{width:29px;height:29px;flex:none}
+ .app #tvModeToggle{min-height:44px;padding:5px 7px!important;font-size:10px!important}
+ .app #connection{font-size:9px!important;padding:5px 6px!important;white-space:nowrap}
+ body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){padding:9px!important;border-radius:17px!important}
+}
+@media(max-width:340px){
+ body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){padding:7px!important}
+ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls{gap:2px!important}
+ .app .identity{font-size:12px!important}
+}
+/* For exceptionally narrow windows or large zoom, use two balanced rows,
+   never a clipped touch target or a seventh button on its own. */
+@media(max-width:300px){
+ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls{grid-template-columns:repeat(3,minmax(44px,1fr))!important;row-gap:8px!important}
+ .app .topbar{flex-wrap:wrap}
+}
+/* Keep the full set of immersive controls; settings is also available when
+   YouTube requires the dock below its cross-origin picture. */
+body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{display:flex!important;flex-wrap:wrap!important;gap:5px!important}
+body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex:1;min-width:0}
+body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{flex:0 0 auto}
+@media(prefers-reduced-motion:reduce){#stage .cinema-tool,#stage #cinemaDock .btn{transition:none!important}}
+
+
+#stage .stage-actions .cinema-action-label{display:none}
+#stage .stage-actions #cinemaPeople .cinema-action-label{display:inline}
+@media(max-width:620px){
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;width:100%
+ }
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions .cinema-tool{
+  flex-direction:column;width:100%!important;min-width:0!important;height:48px!important;
+  min-height:48px!important;gap:3px!important;padding:4px 2px!important;
+  border-radius:10px!important;background:#2c2338!important
+ }
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions .cinema-action-label{
+  display:block;font-size:10px!important;line-height:1.15;white-space:nowrap;letter-spacing:0;font-weight:600;color:#e6dcef
+ }
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions #cinemaPeopleCount{font-size:10px!important;color:#d9a8ff}
+}
+@media(max-width:300px){
+ body:not(.theater-open) #stage:not(:fullscreen) .stage-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Adapt to the actual dock width, not just the screen width (split view,
+   browser zoom and desktop scrollbars can reduce the available space). */
+#stage #cinemaDock{container-type:inline-size}
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #play,
+body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause{
+ width:min(100%,48px)!important;height:auto!important;aspect-ratio:1;min-height:44px!important
+}
+@container(max-width:283px){
+ body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock .controls{
+  grid-template-columns:repeat(3,minmax(44px,1fr))!important;gap:6px!important
+ }
+}
+
+/* Compact control geometry — seconds sit inside the circular arrow, not on it. */
+#stage #cinemaDock #back,#stage #cinemaDock #forward,
+#stage #cinemaCenterBack,#stage #cinemaCenterForward{
+ position:relative!important;display:grid;place-items:center;
+ font-family:system-ui,sans-serif!important;font-variant-numeric:tabular-nums;
+ font-size:11px!important;line-height:1!important;letter-spacing:-.04em!important;
+ padding:0!important;text-indent:0!important;white-space:nowrap!important
+}
+#stage #cinemaDock #back,#stage #cinemaCenterBack{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%2011A13%2013%200%201%201%205%2021%22%2F%3E%3Cpath%20d%3D%22M7%204v7h7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #forward,#stage #cinemaCenterForward{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20transform%3D%22translate(36%200)%20scale(-1%201)%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%2011A13%2013%200%201%201%205%2021%22%2F%3E%3Cpath%20d%3D%22M7%204v7h7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #back::before,#stage #cinemaDock #forward::before,
+#stage #cinemaCenterBack::before,#stage #cinemaCenterForward::before{
+ content:"";position:absolute!important;inset:50% auto auto 50%!important;
+ width:36px!important;height:36px!important;margin:0!important;
+ transform:translate(-50%,-50%)!important;background:currentColor!important;
+ -webkit-mask:var(--skip-arc) center/contain no-repeat!important;mask:var(--skip-arc) center/contain no-repeat!important;
+ pointer-events:none
+}
+#stage #cinemaCenterBack,#stage #cinemaCenterForward{width:48px;height:48px;font-weight:700}
+#stage #cinemaCenterBack::before,#stage #cinemaCenterForward::before{width:39px!important;height:39px!important}
+#stage #cinemaCenterPlay{font-size:25px;border:1px solid #fff9;background:#171023c9}
+/* Fullscreen header never squeezes text into a narrow column. On short
+   landscape displays, one compact row; on portrait, the title and tools
+   have independent space. */
+body.theater-open #stage .stage-head,#stage:fullscreen .stage-head{
+ grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;
+ gap:8px!important;margin:0!important;box-sizing:border-box!important;
+ padding:10px 52px 14px 12px!important
+}
+body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex:1 1 0!important;min-width:0!important;max-width:100%!important;width:auto!important;flex-wrap:nowrap!important}
+body.theater-open #stage .stage-name,#stage:fullscreen .stage-name{
+ display:block!important;font-size:clamp(15px,3.8vw,20px)!important;
+ white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;line-height:1.2!important
+}
+body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{gap:4px!important;flex:0 0 auto!important}
+body.theater-open #stage .stage-actions .cinema-tool,#stage:fullscreen .stage-actions .cinema-tool{
+ width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+ padding:0!important;background:#20192ed9!important;border-color:#514361!important;border-radius:11px!important
+}
+body.theater-open #stage .stage-actions .cinema-action-label,#stage:fullscreen .stage-actions .cinema-action-label{display:none!important}
+body.theater-open #stage #cinemaPeople,#stage:fullscreen #cinemaPeople{width:44px!important;padding:0!important}
+body.theater-open #stage #cinemaPeople .cinema-action-label,#stage:fullscreen #cinemaPeople .cinema-action-label{
+ display:block!important;font-size:0!important;line-height:1!important
+}
+body.theater-open #stage #cinemaPeopleCount,#stage:fullscreen #cinemaPeopleCount{font-size:10px!important}
+body.theater-open #stage .stage-sub,#stage:fullscreen .stage-sub{gap:5px!important;font-size:10px!important}
+body.theater-open #stage .stage-sub #stageDevices,#stage:fullscreen .stage-sub #stageDevices{display:none!important}
+body.theater-open #stage #controlReveal,#stage:fullscreen #controlReveal{position:absolute!important;top:0;right:0;z-index:10!important;min-width:44px!important;width:44px!important;min-height:44px!important;height:44px!important}
+body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{
+ display:flex!important;justify-content:center!important;flex-wrap:wrap!important;gap:7px!important;overflow:visible!important
+}
+body.theater-open #stage #cinemaDock .controls .btn,#stage:fullscreen #cinemaDock .controls .btn{
+ flex:0 0 44px!important;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+ border-radius:50%!important;padding:0!important;box-shadow:none!important
+}
+/* The ready native video already has its main transport in the center.
+   No duplicate seek/play controls or second settings gear in the dock. */
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock :is(#back,#play,#pause,#forward,#cinemaTheaterSettings),
+#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock :is(#back,#play,#pause,#forward,#cinemaTheaterSettings){display:none!important}
+@media(max-width:620px) and (orientation:portrait){
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"title" "actions"!important;
+  padding:12px 12px 14px!important;padding-right:52px!important;gap:8px!important
+ }
+ body.theater-open #stage .stage-title,#stage:fullscreen .stage-title{flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:5px!important}
+ body.theater-open #stage .stage-name,#stage:fullscreen .stage-name{flex:none!important;max-width:100%!important;font-size:18px!important}
+ body.theater-open #stage .stage-actions,#stage:fullscreen .stage-actions{justify-content:flex-start!important}
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{
+  padding:10px 12px 14px!important
+ }
+ body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{gap:4px!important}
+}
+@media(max-width:320px) and (orientation:portrait){
+ body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{gap:5px!important;max-width:260px;margin-inline:auto!important}
+}
+/* LIVE is a separate mode, not a VOD transport. A portrait capture keeps its
+   actual aspect ratio and fits the available height. Rare actions fold away. */
+#liveSection:not(.live-expanded):not(:fullscreen){
+ padding:12px!important;border-radius:18px!important;min-width:0;
+ background:linear-gradient(145deg,#241a34,#171320)!important;border-color:#624681!important
+}
+#liveSection .queue-heading{align-items:flex-start;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+#liveSection .queue-heading>div{min-width:0;flex:1 1 165px}
+#liveSection .people-kicker{display:none}
+#liveSection h2{font-size:clamp(17px,4.7vw,23px)!important;line-height:1.2;margin:0 0 4px;letter-spacing:-.025em}
+#liveSection #liveInfo{font-size:12px;line-height:1.45;margin:0}
+#liveSection #liveState{max-width:100%;font-size:10px;overflow-wrap:anywhere;white-space:normal}
+#liveSection:not(.live-expanded):not(:fullscreen) #liveFrame{
+ width:min(100%,calc(min(52dvh,500px) * var(--live-aspect,1.777778)))!important;
+ max-height:min(52dvh,500px)!important;margin:8px auto 0!important;
+ border:1px solid #443452;border-radius:12px!important
+}
+#liveSection .live-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;margin:10px 0 0!important;min-width:0}
+#liveSection .live-actions .btn{
+ width:100%!important;min-width:0!important;min-height:44px!important;height:auto!important;
+ font-size:12px!important;font-weight:650;line-height:1.25!important;
+ padding:8px 6px!important;white-space:normal!important;overflow-wrap:normal!important;border-radius:11px!important
+}
+#liveSection .live-actions .btn[hidden]{display:none!important}
+#liveSection #liveJoin{background:linear-gradient(145deg,#ce87fb,#8f2dde)!important;color:#fff!important}
+#liveSection #liveLeave{grid-column:1/-1;color:#f0c1d5!important;background:#2e1d30!important;border-color:#70495e!important}
+#liveSection .live-meta{min-width:0;margin-top:8px}
+#liveSection #livePictureInfo{font-size:11px;line-height:1.4;margin:0 0 7px!important;color:#c7bad6}
+#liveSection .live-view-options{border:1px solid #4b3b5f;border-radius:12px;padding:0 10px 0;background:#20182c}
+#liveSection .live-view-options summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;font-size:12px;font-weight:700;color:#eadcf8}
+#liveSection .live-view-options[open]{padding-bottom:10px}
+#liveSection .live-view-options[open] .live-actions{margin-top:0!important}
+#liveSection .live-secondary-actions #liveRetry{grid-column:1/-1}
+#liveSection .live-help{font-size:11px!important;line-height:1.5;margin:8px 0 0!important;color:#c7bad6}
+#liveSection:fullscreen,#liveSection.live-expanded{background:#0b0911!important;gap:5px!important}
+#liveSection:fullscreen .live-primary-actions,#liveSection.live-expanded .live-primary-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+#liveSection:fullscreen #liveLeave,#liveSection.live-expanded #liveLeave{grid-column:auto}
+#liveSection:fullscreen .live-meta,#liveSection.live-expanded .live-meta{margin-top:0;flex:none}
+@media(min-width:700px){
+ #liveSection .live-primary-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #liveSection #liveLeave{grid-column:auto}
+ #liveSection .live-secondary-actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #liveSection .live-secondary-actions #liveRetry{grid-column:auto}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #liveSection:fullscreen .live-meta,#liveSection.live-expanded .live-meta{max-height:35dvh;overflow:auto}
+ #liveSection:fullscreen .live-view-options summary,#liveSection.live-expanded .live-view-options summary{min-height:36px}
+ #liveSection:fullscreen .live-help,#liveSection.live-expanded .live-help{display:block!important}
+}
+
+
+/* In portrait theater mode, place the video and its transport together.
+   Black margins stay outside the content instead of isolating the timeline.
+   Keep the original video element and its aspect ratio; no forced cropping. */
+@media(max-width:620px) and (orientation:portrait){
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover),
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover){
+  --portrait-theater-media-height:min(65dvh,calc(100vw / var(--cinema-source-aspect,1.777778)));
+  justify-content:center!important;align-items:stretch!important;gap:0!important
+ }
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media{
+  flex:0 1 var(--portrait-theater-media-height)!important;
+  min-height:0!important;max-height:var(--portrait-theater-media-height)!important;
+  height:var(--portrait-theater-media-height)!important
+ }
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock{
+  position:relative!important;left:auto;right:auto;bottom:auto;
+  flex:0 0 auto!important;max-height:none!important;
+  background:linear-gradient(180deg,#14101c,#0b0912)!important;
+  padding:12px 12px 14px!important;border-top:1px solid #34283f!important;
+ }
+}
+#stage #cinemaDock #back,#stage #cinemaDock #forward{font-size:11px!important}
+
+
+#stage #cinemaDock #back,#stage #cinemaDock #forward,
+#stage #cinemaCenterBack,#stage #cinemaCenterForward{font-size:12px!important;font-weight:700!important}
+#stage #cinemaDock #back::before,#stage #cinemaDock #forward::before{width:37px!important;height:37px!important}
+
+/* Reserve actual heading space in short portrait windows and browser zoom. */
+@media(max-width:620px) and (orientation:portrait){
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-head,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-head{
+  position:relative!important;flex:0 0 auto!important;order:-1!important;
+  inset:auto!important;max-width:100%;width:100%;padding-top:max(12px,env(safe-area-inset-top))!important
+ }
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) .stage-media{margin-top:auto!important}
+ body.theater-open:not(.cinema-social-open) #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock,
+ #stage:fullscreen:not(:has(#cinemaSocialSheet[open])).controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)):not(.video-cover) #cinemaDock{margin-bottom:auto!important}
+}
+#liveSection .live-view-options:not([open]) .live-secondary-actions,
+#liveSection .live-view-options:not([open]) .live-help{display:none!important}
+
+
+/* The reveal rail is a separate 44px touch target, including in landscape.
+   Match the ready-selector specificity of the original overlay rule. */
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head,
+#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) .stage-head{
+ padding-right:max(56px,calc(48px + env(safe-area-inset-right)))!important;
+ padding-left:max(12px,env(safe-area-inset-left))!important
+}
+#liveSection .live-primary-actions:has(#liveLeave[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+
+
+/* Symmetric fullscreen transport, even in narrow split-screen windows. */
+body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{
+ display:grid!important;grid-template-columns:repeat(5,minmax(44px,1fr))!important;
+ justify-items:center;align-items:center;max-width:380px;margin-inline:auto!important
+}
+body.theater-open #stage #cinemaDock .controls .btn,#stage:fullscreen #cinemaDock .controls .btn{grid-column:auto!important}
+body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock .controls,
+#stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock .controls{
+ grid-template-columns:repeat(6,minmax(44px,1fr))!important;max-width:440px;gap:4px!important
+}
+@container(max-width:283px){
+ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock .controls,
+ #stage:fullscreen.controls-visible:has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock .controls{
+  grid-template-columns:repeat(3,minmax(44px,1fr))!important;max-width:240px;gap:7px!important
+ }
+}
+@container(max-width:236px){
+ body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls{grid-template-columns:repeat(3,minmax(44px,1fr))!important}
+}
+
+/* Single vector per skip: exact shared 18,18 center. The arc alone is mirrored;
+   the digits are paths, not separately positioned text or font glyphs. */
+#stage #cinemaDock #back[data-seconds="5"],#stage #cinemaCenterBack[data-seconds="5"]{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20%20d%3D%22M8.808%208.808A13%2013%200%201%201%205%2018M8.808%203.3V8.808H14.316%22%2F%3E%3Cpath%20stroke-width%3D%221.85%22%20d%3D%22M21%2013H15V18H19Q21%2018%2021%2020.5T19%2023H15%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #forward[data-seconds="5"],#stage #cinemaCenterForward[data-seconds="5"]{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20transform%3D%22translate(36%200)%20scale(-1%201)%22%20d%3D%22M8.808%208.808A13%2013%200%201%201%205%2018M8.808%203.3V8.808H14.316%22%2F%3E%3Cpath%20stroke-width%3D%221.85%22%20d%3D%22M21%2013H15V18H19Q21%2018%2021%2020.5T19%2023H15%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #back[data-seconds="10"],#stage #cinemaCenterBack[data-seconds="10"]{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20%20d%3D%22M8.808%208.808A13%2013%200%201%201%205%2018M8.808%203.3V8.808H14.316%22%2F%3E%3Cpath%20stroke-width%3D%221.85%22%20d%3D%22M11%2015L14%2013V23M11%2023H17M22%2013Q25%2013%2025%2016V20Q25%2023%2022%2023T19%2020V16Q19%2013%2022%2013Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #forward[data-seconds="10"],#stage #cinemaCenterForward[data-seconds="10"]{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20transform%3D%22translate(36%200)%20scale(-1%201)%22%20d%3D%22M8.808%208.808A13%2013%200%201%201%205%2018M8.808%203.3V8.808H14.316%22%2F%3E%3Cpath%20stroke-width%3D%221.85%22%20d%3D%22M11%2015L14%2013V23M11%2023H17M22%2013Q25%2013%2025%2016V20Q25%2023%2022%2023T19%2020V16Q19%2013%2022%2013Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #back[data-seconds="30"],#stage #cinemaCenterBack[data-seconds="30"]{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20%20d%3D%22M8.808%208.808A13%2013%200%201%201%205%2018M8.808%203.3V8.808H14.316%22%2F%3E%3Cpath%20stroke-width%3D%221.85%22%20d%3D%22M11%2013H15Q17%2013%2017%2015.5T15%2018H13M15%2018Q17%2018%2017%2020.5T15%2023H11M22%2013Q25%2013%2025%2016V20Q25%2023%2022%2023T19%2020V16Q19%2013%2022%2013Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #forward[data-seconds="30"],#stage #cinemaCenterForward[data-seconds="30"]{--skip-arc:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20transform%3D%22translate(36%200)%20scale(-1%201)%22%20d%3D%22M8.808%208.808A13%2013%200%201%201%205%2018M8.808%203.3V8.808H14.316%22%2F%3E%3Cpath%20stroke-width%3D%221.85%22%20d%3D%22M11%2013H15Q17%2013%2017%2015.5T15%2018H13M15%2018Q17%2018%2017%2020.5T15%2023H11M22%2013Q25%2013%2025%2016V20Q25%2023%2022%2023T19%2020V16Q19%2013%2022%2013Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+#stage #cinemaDock #back,#stage #cinemaDock #forward,#stage #cinemaCenterBack,#stage #cinemaCenterForward{
+ font-size:0!important;line-height:0!important;letter-spacing:0!important;padding:0!important;
+}
+#stage #cinemaDock #back::before,#stage #cinemaDock #forward::before,#stage #cinemaCenterBack::before,#stage #cinemaCenterForward::before{
+ position:absolute!important;inset:50% auto auto 50%!important;width:36px!important;height:36px!important;
+ margin:0!important;transform:translate(-50%,-50%)!important;
+ -webkit-mask:var(--skip-arc) center/contain no-repeat!important;mask:var(--skip-arc) center/contain no-repeat!important;
+}
+
+/* Consistent keyboard and accessibility feedback without changing approved geometry. */
+:where(button,select,input,summary,a):focus-visible{outline:2px solid #e2b7ff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(forced-colors:active){button:focus-visible,a:focus-visible{outline:2px solid Highlight}.status-indicator{forced-color-adjust:none}}
+.cinema-moments{margin-top:12px;border:1px solid #55436b;border-radius:13px;padding:10px;min-width:0}
+.cinema-moments summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:#e5c4ff}
+.cinema-moment-list{display:grid;gap:7px;max-height:230px;overflow:auto;overscroll-behavior:contain}
+.cinema-moment-row{display:flex;gap:10px;align-items:flex-start;border-radius:9px;padding:8px;background:#a77add12;min-width:0}
+.cinema-moment-time{font-variant-numeric:tabular-nums;color:#e0bbff;font-weight:750;flex:none}
+.cinema-moment-label{min-width:0;overflow-wrap:anywhere;font-size:12px}
+.cinema-moment-action{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+/* Cinema Compass: local-only guidance and explicit companion handoff. */
+.cinema-compass{margin:12px 0 0;padding:10px 12px;border:1px solid #55436b;border-radius:13px;min-width:0;background:#171023}
+.cinema-compass summary{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:750;cursor:pointer;flex-wrap:wrap}
+.cinema-compass-state{margin-left:auto;font-size:12px;color:#dfc4f6;overflow-wrap:anywhere}
+.cinema-compass p{font-size:12px;line-height:1.55;margin:5px 0 10px;overflow-wrap:anywhere}
+.cinema-compass-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cinema-compass-actions button{flex:1 1 136px;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+/* Imperial ecosystem components: fixed rhythm, accessible controls, compact side chat. */
+.cinema-compass,.cinema-moments{background:linear-gradient(145deg,#21172e,#16111f);border:1px solid #58416d;border-radius:16px;padding:10px 12px;min-width:0}
+.cinema-compass summary,.cinema-moments summary{gap:9px;flex-wrap:wrap;color:#f5eaff;line-height:1.35}
+.cinema-compass-state{background:#312240;border:1px solid #634881;padding:4px 8px;border-radius:999px;font-size:11px;max-width:100%;margin-left:auto}
+.cinema-compass-actions button,.cinema-moment-action{min-height:44px!important}
+.social-watch-bar .social-react,.social-quick .social-react{min-width:44px!important;min-height:44px!important}
+.cinema-moment-row{border:1px solid #4b365f;background:#20162e}
+.cinema-moment-label{line-height:1.45}
+@media(max-width:360px){.cinema-compass-state{margin-left:0}.cinema-compass summary{justify-content:space-between}.cinema-compass-actions button{flex-basis:100%}}
+.cinema-side-transport{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.cinema-side-transport .cinema-tool{min-height:44px!important;min-width:44px!important;width:44px;font-size:19px!important;display:grid;place-items:center}
+.cinema-side-heading strong{min-width:0;overflow-wrap:anywhere}
+/* IMPERIAL REFERENCE — violet glass, compact icon rail, live evidence. */
+:root{--imperial-void:#080612;--imperial-surface:#151025;--imperial-card:#1c1531;--imperial-line:#47336b;--imperial-violet:#9b50f2;--imperial-light:#d9b2ff;--imperial-text:#f9f4ff;--imperial-muted:#bfb1d8;--pro-bg:#080612;--pro-panel:#151025;--pro-raised:#211836;--pro-line:#493366;--pro-ink:#f9f4ff;--pro-muted:#bfb1d8;--pro-purple:#b174ff}
+body{background:radial-gradient(ellipse at 42% 0%,#281242 0,transparent 36%),radial-gradient(ellipse at 100% 72%,#1b1039,transparent 46%),#080612!important;color:var(--imperial-text)}
+.app{max-width:1512px}
+.app .topbar{background:#0e0a1c!important;border-color:#39264e!important;border-radius:17px}
+.app .identity .mark{filter:drop-shadow(0 0 10px #9e4bff65)}
+.app .identity em{color:#d7a5ff!important}
+.app .cz-nav{border-color:#40305d!important;background:#151023!important}
+.app .cz-tab.is-active,.app .room-side-tabs button[aria-pressed=true]{background:linear-gradient(135deg,#9d45f1,#5921c5)!important;color:#fff!important;border-color:#b975ff!important;box-shadow:0 0 12px #9e4dff40!important}
+body:not(.theater-open) #stage:not(:fullscreen):not(.cz-not-current){background:linear-gradient(150deg,#171027,#0c0916 65%)!important;border-color:#7650a1!important;box-shadow:0 0 22px #8f45e52b,0 12px 30px #0006!important}
+#stage .stage-actions .cinema-tool{background:#1b1430!important;border-color:#493566!important}
+#stage .privacy-chip{background:#211638!important;color:#e3c9ff!important}
+#stage #cinemaDock .seek::-webkit-slider-runnable-track{background:linear-gradient(to right,#a65aff 0 var(--cinema-progress),#504067 var(--cinema-progress) 100%)}
+.imperial-seek-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+#stage #cinemaDock .imperial-seek-wrap .seek{width:100%;min-width:0;flex:1}
+.imperial-moment-pins{position:absolute;inset:0 9px;pointer-events:none}
+.imperial-pin{position:absolute;left:var(--pin-position);top:1px;width:8px;height:8px;transform:translateX(-50%) rotate(45deg);border-radius:2px;background:#d8b0ff;border:1px solid #fff;box-shadow:0 0 5px #b15bff}
+.imperial-rail{display:none}
+@media(min-width:1180px){
+ body:not(.tv-mode):not(.theater-open) #stage:not(:fullscreen) .stage-media{display:grid;grid-template-columns:66px minmax(0,1fr);gap:8px;align-items:center}
+ body:not(.tv-mode):not(.theater-open) #stage:not(:fullscreen) .imperial-rail{display:grid;gap:4px;padding:5px;border:1px solid #61428a;border-radius:14px;background:#1a1230}
+ .imperial-rail-btn{display:grid;place-items:center;gap:4px;min-width:0;min-height:44px;background:transparent;color:#e9d8ff;border:1px solid transparent;border-radius:9px;padding:5px 1px;font:inherit;font-size:9px}
+ .imperial-rail-btn:first-child{border-color:#8652c3;background:#302047;box-shadow:0 0 10px #9e4dff36}
+ .imperial-rail-btn:hover,.imperial-rail-btn:focus-visible{background:#39224f;border-color:#bd79ff}
+ .imperial-rail-btn svg{width:21px;height:21px}
+}
+.app .social-section,.app .queue-section,.app .room-people,.app .diag-panel,.app .info,.app .options-hub,.app .live-section,.cinema-sheet{background:linear-gradient(155deg,#1c1531,#100c1e)!important;border-color:#4b3669!important}
+.room-side-tabs:has(#sideMoments){grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.room-side-tabs button{min-width:0;min-height:44px!important;white-space:normal;overflow-wrap:anywhere;font-size:clamp(9px,1vw,12px)!important}
+body.cinema-social-open #roomSide[data-pane=moments]>#socialSection,.companion-open #roomSide[data-pane=moments]>#socialSection{display:block!important}
+body.cinema-social-open #roomSide[data-pane=moments]>#socialSection>:not(#cinemaMoments):not(#socialStatus):not(#socialModeration),.companion-open #roomSide[data-pane=moments]>#socialSection>:not(#cinemaMoments):not(#socialStatus):not(#socialModeration){display:none!important}
+@media(min-width:1000px){body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=moments]>#socialSection{display:block!important}body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=moments]>#socialSection>:not(#cinemaMoments):not(#socialStatus):not(#socialModeration){display:none!important}}
+#roomSide[data-pane=moments] #cinemaMoments{margin:0}
+#roomSide .social-feed{padding:9px 5px}
+#roomSide .social-message-body{background:transparent!important;padding:4px 0!important;color:#f5edff}
+#roomSide .social-avatar,.cinema-person-avatar{background:linear-gradient(145deg,#8a45c6,#301a50);border-color:#8656bf}
+#roomSide .social-compose input{background:#201631!important;border:1px solid #64458b!important;border-radius:12px!important;font-size:16px}
+#roomSide .social-compose button{min-width:44px!important;width:44px!important;border-radius:12px!important;background:linear-gradient(145deg,#a65af8,#6122d6)!important;color:#fff!important}
+#roomSide .social-quick{display:flex;flex-wrap:wrap;gap:4px}
+#roomSide .social-quick .social-react{border-radius:50%!important;background:#241835!important}
+#watchShortcuts{background:linear-gradient(135deg,#191128,#100b1d)!important;border-color:#4a336a!important}
+.imperial-intelligence,.cinema-compass,.cinema-moments{background:linear-gradient(145deg,#25183d,#151025)!important;border-color:#624486!important;border-radius:17px!important}
+.imperial-intelligence{margin-top:12px;border:1px solid;padding:13px;min-width:0}
+.imperial-card-heading{display:flex;gap:10px;align-items:center;min-width:0}
+.imperial-card-heading h2{font-size:15px;line-height:1.3;margin:0;color:#f8edff}
+.imperial-card-heading p{font-size:11px;color:var(--imperial-muted);margin:4px 0}
+.imperial-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;background:linear-gradient(140deg,#7a40b4,#301b55);color:#e5bcff;border:1px solid #9a64ce}
+.imperial-icon svg{width:22px;height:22px}
+.imperial-health{display:flex;gap:15px;align-items:center;margin:14px 0;min-width:0}
+.imperial-ring{flex:none;width:76px;height:76px;display:grid;place-items:center;border:6px solid #49345e;border-radius:50%;font-size:27px;color:#d9b8ff}
+.imperial-ring[data-health=ready]{border-color:#54df9e;color:#79ecb7}
+.imperial-ring[data-health=attention]{border-color:#ecb86c;color:#ffdca5}
+.imperial-health-values{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.imperial-health-values strong{font-size:13px;color:#f5eaff}
+.imperial-health-values small{font-size:11px;color:#c7bad9}
+#imperialDiagnostics{min-height:44px;width:100%}
+.imperial-ecosystem{flex-basis:100%;min-width:0;margin-top:12px}
+.imperial-ecosystem h2{font-size:16px;margin:6px 0 12px;line-height:1.35;color:#fff}
+.imperial-ecosystem h2 em{font-style:normal;color:#c47dff}
+.imperial-ecosystem-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.imperial-ecosystem-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;min-width:0;min-height:105px;border:1px solid #4f396c;border-radius:14px;background:linear-gradient(145deg,#251936,#171025);color:#f6eeff;text-align:left;font:inherit;overflow-wrap:anywhere}
+.imperial-ecosystem-card svg{width:24px;height:24px;color:#c782ff}
+.imperial-ecosystem-card strong{font-size:12px;line-height:1.35}
+.imperial-ecosystem-card small{font-size:11px;line-height:1.4;color:#c5b8d7}
+.imperial-ecosystem-card:hover,.imperial-ecosystem-card:focus-visible{border-color:#bd7bff;background:#35214c}
+.imperial-status-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin:12px 0}
+#imperialStatusPanel.cz-not-current{display:none!important}
+#imperialStatusPanel #imperialIntelligence,#imperialStatusPanel #cinemaCompass{margin:0}
+body.theater-open #imperialStatusPanel{display:none!important}
+@media(min-width:700px){.imperial-status-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){
+ body:not(.tv-mode):not(.theater-open) .pro-player #imperialStatusPanel:not(.cz-not-current){grid-column:1/-1;grid-row:2;margin:0}
+ body:not(.tv-mode):not(.theater-open) .pro-player #watchShortcuts:not(.cz-not-current){grid-column:1/-1;grid-row:3;display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:0!important}
+ #watchShortcuts .social-watch-bar,#imperialEcosystem{grid-column:1/-1}
+ .imperial-ecosystem-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(min-width:1360px){.imperial-ecosystem-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(min-width:1600px){
+ body:not(.tv-mode):not(.theater-open) .app{max-width:1800px}
+ body:not(.tv-mode):not(.theater-open) #roomMain.pro-player{grid-template-columns:minmax(0,1fr) minmax(255px,19%) minmax(235px,17%);gap:12px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #imperialStatusPanel:not(.cz-not-current){grid-column:3;grid-row:1;grid-template-columns:minmax(0,1fr)}
+ body:not(.tv-mode):not(.theater-open) .pro-player #watchShortcuts:not(.cz-not-current){grid-row:2}
+}
+#watchShortcuts.cz-not-current{display:none!important}
+@media(max-width:680px){.imperial-ecosystem-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.imperial-ecosystem-card{min-height:96px}.imperial-health{gap:10px}.imperial-ring{width:62px;height:62px;border-width:5px}.cinema-compass-state{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.imperial-ecosystem-card,.imperial-rail-btn{transition:none!important}}
+/* IMPERIAL EXACT REFERENCE: measured from the approved 1672×941 board.
+   The board's real workspace is 17% introduction / 64% player+chat / 17% health.
+   Do not squeeze these columns onto handheld screens. */
+:root{--imperial-void:#0c0918;--imperial-surface:#14102e;--imperial-card:#1c1633;--imperial-line:#42305f;--imperial-violet:#9e4df6;--imperial-light:#d9b2ff;--imperial-muted:#c6bbd6;--imperial-text:#faf6ff;--pro-bg:#0c0918;--pro-panel:#14102e;--pro-raised:#211836;--pro-line:#42305f;--pro-ink:#faf6ff;--pro-muted:#c6bbd6;--pro-purple:#b174ff}
+body{background:radial-gradient(ellipse at 29% 0%,#3b1a57 0,transparent 28%),radial-gradient(ellipse at 66% 75%,#211144 0,transparent 48%),#0c0918!important}
+.imperial-wordmark{display:flex;flex-wrap:wrap;column-gap:4px;align-items:baseline;line-height:1.04}
+.imperial-wordmark small{flex-basis:100%;font-size:10px;font-weight:500;letter-spacing:0;color:#c6bbd6;margin-top:3px}
+.imperial-introduction{display:none}
+.imperial-local-tools{display:none}
+.imperial-introduction h2{font-size:clamp(20px,1.42vw,25px);line-height:1.17;letter-spacing:-.025em;margin:4px 0 12px;color:#faf6ff}
+.imperial-introduction h2 em{font-style:normal;color:#d36dff}
+.imperial-introduction p{font-size:clamp(12px,.86vw,15px);line-height:1.36;color:#e3d8ed;margin:0 0 15px}
+.imperial-intro-actions{display:grid;gap:6px}
+.imperial-intro-btn{display:flex;align-items:center;gap:12px;padding:8px 12px;min-height:44px;text-align:left;border:1px solid #392351;border-radius:20px;background:linear-gradient(115deg,#342059,#201633);color:#faf6ff;font:inherit;font-size:12px;line-height:1.25;min-width:0}
+.imperial-intro-btn svg{width:21px;height:21px;flex:none;color:#df9aff}
+.imperial-intro-btn:hover,.imperial-intro-btn:focus-visible{background:linear-gradient(115deg,#6431a2,#302049);border-color:#b174ff}
+#imperialIntroduction.cz-not-current{display:none!important}
+#imperialLocalTools input{width:100%;min-width:0;accent-color:#c891ff}
+#imperialLocalTools label{color:#d8c8ed;font-size:11px}
+#imperialInlineCC{min-width:44px;min-height:44px;border-radius:9px!important}
+#roomSide .social-message-body{color:#faf6ff;font-size:12px;line-height:1.4}
+#roomSide .social-message-meta{font-size:12px}
+#roomSide .social-compose input{border-color:#453261!important;background:#241942!important}
+#roomSide .social-quick .social-react{background:#211c3b!important;border-color:#312849!important}
+.imperial-ecosystem-card{border-color:#47355b;background:linear-gradient(150deg,#241a38,#171127);box-shadow:inset 0 1px #ffffff0b}
+.imperial-ecosystem-card strong{font-size:13px}
+.imperial-ecosystem-card small{font-size:11px;line-height:1.35;color:#e2d6ee}
+.imperial-ring{border-width:7px;border-color:#43365a}
+.imperial-ring[data-health=ready]{border-color:#46e3a1;border-bottom-color:transparent;filter:drop-shadow(0 0 5px #46e3a135)}
+.cinema-compass[data-health=ready] .cinema-compass-state{background:#19362d;border-color:#3a8261;color:#b1f5d2}
+.imperial-compass-advice{padding:10px;border:1px solid #6f45a5;border-radius:12px;background:#231742}
+#imperialStatusPanel .imperial-intelligence,#imperialStatusPanel .cinema-compass{background:linear-gradient(145deg,#241732,#151025)!important;box-shadow:inset 0 1px #f0d7ff11}
+#stage #cinemaDock .imperial-pin{top:-1px;width:11px;height:13px;transform:translateX(-50%);border-radius:7px 7px 5px 5px;background:linear-gradient(#d390ff,#8237ef);border:1px solid #d5a5ff}
+#stage #cinemaDock .imperial-pin::after{content:'';position:absolute;bottom:-4px;left:3px;width:4px;height:5px;background:#ab67f9;clip-path:polygon(0 0,100% 0,50% 100%)}
+body.theater-open #imperialIntroduction{display:none!important}
+@media(min-width:1000px){body:not(.tv-mode):not(.theater-open) #stage:not(:fullscreen) #imperialLocalTools{display:grid;grid-template-columns:auto minmax(60px,1fr) 44px;align-items:center;gap:9px;margin:6px 0 0;max-width:290px;margin-inline-start:auto}}
+@media(min-width:1600px){
+ body:not(.tv-mode):not(.theater-open) .app{max-width:1800px;padding-inline:16px}
+ body:not(.tv-mode):not(.theater-open) .app .topbar{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+ body:not(.tv-mode):not(.theater-open) .app .identity{font-size:23px}
+ body:not(.tv-mode):not(.theater-open) .app .identity .mark{width:46px;height:46px}
+ body:not(.tv-mode):not(.theater-open) #roomMain.pro-player{grid-template-columns:minmax(0,16.5fr) minmax(0,48fr) minmax(0,14.3fr) minmax(0,17.1fr);gap:12px;isolation:isolate;position:relative}
+ body:not(.tv-mode):not(.theater-open) #roomMain.pro-player::before{content:'';grid-column:2/4;grid-row:1;align-self:stretch;border:1px solid #8a5bb8;border-radius:23px;background:#0b0817;box-shadow:0 0 22px #a454e958,inset 0 0 8px #dca2ff25;z-index:-1;pointer-events:none}
+ body:not(.tv-mode):not(.theater-open) .pro-player #imperialIntroduction:not(.cz-not-current){display:block;grid-column:1;grid-row:1;padding:12px 6px 0 2px;min-width:0}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage:not(.cz-not-current){grid-column:2;grid-row:1;margin:7px 0 7px 7px!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important;padding:7px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide{grid-column:3;grid-row:1;margin:10px 10px 10px 0;background:#14102e;border-color:#221a3a;border-radius:15px;align-self:stretch}
+ body:not(.tv-mode):not(.theater-open) .pro-player #imperialStatusPanel:not(.cz-not-current){grid-column:4;grid-row:1;gap:17px;padding-top:6px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #watchShortcuts:not(.cz-not-current){grid-column:1/-1;grid-row:2;background:transparent!important;box-shadow:none!important;border-color:transparent!important;padding:8px 0!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player .stage-head{padding-bottom:8px!important;gap:6px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .stage-name{font-size:17px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .stage-actions{gap:4px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .stage-media{grid-template-columns:58px minmax(0,1fr);gap:8px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .imperial-rail{border-radius:16px;background:linear-gradient(#201633,#181126);padding:4px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .imperial-rail-btn{min-height:44px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .room-side-tabs{padding:7px;gap:2px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .room-side-tabs button{font-size:10px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-feed{min-height:175px;max-height:300px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-quick{justify-content:flex-start}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-quick .social-react{width:44px;min-width:44px}
+ body:not(.tv-mode):not(.theater-open) .pro-player .imperial-ecosystem-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:13px}
+}
+@media(max-width:430px){.imperial-wordmark small{display:none}.imperial-ecosystem-card strong{font-size:12px}.imperial-ecosystem-card{padding:10px}.imperial-ecosystem-grid{gap:7px}}
+/* Compact reference transport and chat: same original controls, no duplicates. */
+.social-moderation{display:block!important;min-width:0}
+.social-moderation[hidden]{display:none!important}
+.social-moderation summary{min-height:44px;display:flex;align-items:center;font-size:12px;cursor:pointer;overflow-wrap:anywhere}
+.imperial-moderation-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.imperial-moderation-actions button{width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.cinema-social-open #roomSide[data-pane=chat] #cinemaMoments,.companion-open #roomSide[data-pane=chat] #cinemaMoments{display:none!important}
+@media(min-width:1000px){
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat] #cinemaMoments{display:none!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat]>#socialSection{background:transparent!important;box-shadow:none!important}
+}
+@media(min-width:1600px){
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage:not(:fullscreen) #cinemaDock{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,160px);gap:5px 10px;align-items:center}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage #cinemaDock .toolbar-top,body:not(.tv-mode):not(.theater-open) .pro-player #stage #cinemaDock .timeline{grid-column:1/-1}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage #cinemaDock .controls{grid-column:1}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage #cinemaDock #imperialLocalTools{grid-column:2;grid-template-columns:minmax(0,1fr) 44px;gap:7px;margin:0;width:100%;max-width:none}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage #cinemaDock #imperialLocalTools label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock{grid-area:picture!important;align-self:end!important;z-index:4;padding:30px 7px 8px 66px!important;background:linear-gradient(transparent,#090611ee 47%,#090611fa)!important;pointer-events:none}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage:not(:fullscreen):has(#activateCard[hidden]):has(#overlay[hidden]):not(:has(.youtube-mode)) #cinemaDock :is(button,input){pointer-events:auto}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage:not(:fullscreen) #cinemaDock :is(#play,#pause){background:transparent!important;border-color:transparent!important;color:#fff!important;box-shadow:none!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage:not(:fullscreen) #cinemaDock :is(#play,#pause)::before{background:#fff!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-feed{flex:1}
+}
+/* Reference finishing: readable compact content, genuine feedback and focus. */
+#roomSide .social-message{max-width:100%;min-width:0;box-sizing:border-box}
+#roomSide .social-message-meta{flex-wrap:wrap;overflow-wrap:anywhere;line-height:1.35}
+#roomSide .social-message-body,#roomSide .social-activity,#socialStatus{overflow-wrap:anywhere;word-break:normal}
+#roomSide #socialStatus{margin:8px 0 0;font-size:11px;line-height:1.4;color:#c6bbd6}
+#roomSide[data-pane=moments] #socialStatus{min-height:1.4em}
+#roomSide .queue-item-title,#roomSide .cinema-person-meta,#roomSide .cinema-moment-label{min-width:0;overflow-wrap:anywhere}
+#roomSide .cinema-moment-row{padding:10px 8px;gap:8px;border-color:#43305e}
+#roomSide .cinema-moment-time{font-variant-numeric:tabular-nums}
+.imperial-health-values small{line-height:1.4}
+.imperial-intro-btn:focus-visible,.imperial-ecosystem-card:focus-visible,.imperial-rail-btn:focus-visible,#roomSide button:focus-visible,#imperialStatusPanel button:focus-visible,#imperialLocalTools :is(button,input):focus-visible{outline:2px solid #e1b8ff;outline-offset:2px}
+@media(min-width:1000px){
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide{min-width:0}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat]>#socialSection{display:flex!important;flex-direction:column;min-width:0;min-height:0;gap:6px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat] .social-title{margin:0;gap:4px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat] .social-title p{display:none}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat] .social-title h2{font-size:13px;margin:2px 0}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat] .social-feed{flex:1 1 auto;min-height:120px;max-height:300px;overflow-x:hidden}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat] .social-compose{flex:none}
+}
+@media(min-width:1600px){
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat] .social-title .people-kicker{display:none}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide[data-pane=chat] .social-title h2{font-size:12px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:3px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-quick .social-react{width:100%;max-width:48px;justify-self:center}
+}
+/* Shared Imperial visual treatment for non-player routes and access states. */
+.access-gate{background:radial-gradient(ellipse at 30% 0%,#432061,transparent 55%),#0c0918f5}
+.gate-panel{background:linear-gradient(145deg,#241732,#14102e)!important;border-color:#7650a1!important;box-shadow:0 12px 50px #0008,0 0 20px #a454e92b!important}
+.app .gate-panel input,.app .queue-host input,.app .social-compose input{background:#161129!important;color:#faf6ff!important;border-color:#725095!important}
+.app .companion-intro,.app .cz-live-standby{background:linear-gradient(145deg,#241732,#14102e)!important;border-color:#624486!important}
+.app .companion-intro .companion-icon{color:#d9b2ff}
+.app .live-section:not(:fullscreen):not(.live-expanded){background:linear-gradient(145deg,#1c1633,#100b20)!important;border-color:#624486!important}
+.app .live-section .live-frame{border:1px solid #42305f;box-sizing:border-box}
+.app .live-section .live-view-options{background:#161129;border-color:#42305f}
+.app .live-section:fullscreen,.app .live-section.live-expanded{background:#080612!important}
+.app .queue-item.current{border-color:#b174ff!important;background:linear-gradient(135deg,#352054,#211836)!important}
+.app .queue-item-title,.app .live-caption,.app .info,.app .diag-panel{overflow-wrap:anywhere;min-width:0}
+.app .queue-item button,.app .live-view-options summary{min-height:44px}
+.app .live-section button:focus-visible,.app .gate-panel button:focus-visible,.app .gate-panel input:focus-visible,.app .queue-host input:focus-visible{outline:2px solid #e1b8ff;outline-offset:2px}
+@media(max-width:430px){.app .live-actions .btn{flex-basis:135px;min-width:0;white-space:normal;overflow-wrap:anywhere}.app .queue-item-title{white-space:normal}}
+@media(prefers-reduced-motion:reduce){.app .gate-panel,.app .companion-intro,.app .live-section{animation:none!important}}
+/* Compact access and settings surfaces: usable even with a small visual viewport. */
+#accessGate{box-sizing:border-box;overflow:auto;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#accessGate .gate-panel{box-sizing:border-box;max-width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;flex:0 1 420px;min-width:0;background:linear-gradient(145deg,#241732,#14102e)!important;border-color:#7650a1!important}
+#accessGate .gate-panel>*{flex-shrink:0;min-width:0}
+#accessGate .gate-mark{display:flex;align-items:center;gap:8px;color:#e4caff;letter-spacing:.07em}
+#accessGate .gate-mark svg{width:36px;height:36px;flex:none}
+#accessGate .gate-panel input{background:#161129!important;color:#faf6ff!important;border-color:#725095!important;box-sizing:border-box;min-height:44px}
+#accessGate .gate-panel .gate-message{color:#c6bbd6;overflow-wrap:anywhere}
+#accessGate .gate-panel button{min-height:44px}
+#accessGate :is(button,input):focus-visible,.cinema-sheet :is(button,input,select):focus-visible,#referenceConfirm button:focus-visible{outline:2px solid #e1b8ff;outline-offset:2px}
+#cinemaSettingsSheet,#referenceConfirm{box-sizing:border-box;max-width:calc(100% - 20px);max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain}
+#cinemaSettingsSheet header{position:sticky;top:0;background:#1c1531;z-index:2;padding:4px 0 8px}
+#cinemaSettingsSheet header h2{min-width:0;overflow-wrap:anywhere}
+#cinemaSettingsClose{flex:none;min-width:44px;min-height:44px}
+#cinemaSettingsSheet .cinema-setting-row{flex-wrap:wrap;min-width:0}
+#cinemaSettingsSheet .cinema-setting-row label{min-width:0;overflow-wrap:anywhere}
+#cinemaSettingsSheet .cinema-setting-row select{max-width:100%;min-height:44px;background:#161129;border-color:#725095;color:#faf6ff}
+#cinemaSettingsSheet .cinema-setting-row input[type=range]{min-height:44px}
+#referenceConfirm{background:linear-gradient(145deg,#241732,#14102e)!important;border-color:#7650a1!important;color:#faf6ff}
+#referenceConfirm .confirm-actions{flex-wrap:wrap}
+#referenceConfirm .confirm-actions button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-height:440px){#accessGate .gate-panel{padding:12px;gap:7px}#accessGate .gate-panel h2{font-size:22px}#accessGate .gate-mark svg{width:28px;height:28px}}
+.social-catch-up{width:100%;min-height:44px!important;border-radius:12px!important;background:#342052!important;border-color:#9960d4!important;color:#f5eaff!important;font-size:12px!important}
+.social-catch-up[hidden]{display:none!important}
+#socialFeed:focus-visible{outline:2px solid #e1b8ff;outline-offset:-2px}
+#socialFeed{overflow-anchor:none}
+ #accessGate input[aria-invalid=true]{border-color:#ed9ca8!important;outline-color:#ed9ca8}
+ #accessGate button[aria-busy=true]{cursor:progress;opacity:.8}
+ #activateCard[data-state=error]{border-color:#a86fbd;background:linear-gradient(145deg,#2c1b42,#171126)}
+ #activateCard .activation-copy{min-width:0;overflow-wrap:anywhere}
+ #activateCard #activateNow{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .imperial-invite-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin-top:8px}
+ .imperial-invite-actions[hidden]{display:none!important}
+ .imperial-invite-actions button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .imperial-invite-actions p{grid-column:1/-1}
+ :is(#cinemaInviteStatus,#cinemaDeviceInviteStatus,#compassInviteStatus):empty{display:none}
+

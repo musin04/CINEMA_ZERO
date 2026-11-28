@@ -3521,7 +3521,7 @@ updateLiveLayout();
 // capture restrictions or guarantee A/V sync on all browsers.
 function playLiveInternalPcm(raw){
  const ctx=liveAudioCtx;
- if(liveVideo.muted||liveVideo.volume===0||!ctx||ctx.state!=='running'||!(raw instanceof ArrayBuffer))return;
+ if(liveVideo.paused||liveVideo.muted||liveVideo.volume===0||!ctx||ctx.state!=='running'||!(raw instanceof ArrayBuffer))return;
  const length=raw.byteLength>>>1;
  if(!length||length>4096||raw.byteLength%2)return;
  const decoded=ctx.createBuffer(1,length,48000);

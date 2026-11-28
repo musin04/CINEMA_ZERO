@@ -52,4 +52,6 @@ assert.equal(scheduled.length,before+1,'zero volume scheduled PCM');
 vm.runInContext('liveVideo.volume=.5;send([16384])',sandbox);
 assert.equal(scheduled.length,before+2,'half-volume PCM not scheduled');
 assert(Math.abs(buffers.at(-1).getChannelData(0)[0]-.25)<1e-6,'PCM ignores volume');
+vm.runInContext('liveVideo.paused=true;send([1000])',sandbox);
+assert.equal(scheduled.length,before+2,'paused local receiver played PCM');
 console.log('PASS internal-audio.test.cjs: PCM16 decode, rate, bounds, timing, resync, suspension, mute and volume');

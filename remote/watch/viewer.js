@@ -12,6 +12,7 @@ let peerCreatedAt=0,suppressAutoResume=false,retryNotBefore=0;
 let soundRequested=false, soundAuthorizedInTab=false;
 let pollFailures=0,nextPollAt=0;
 let remoteChatRevision=0,remoteChatFingerprint='',remoteChatBusy=false;
+let relayDiagnostic=false,turnAvailable=false,metricsBusy=false;
 
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
@@ -211,7 +212,7 @@ async function togglePip(){
   }catch{message('El navegador no ha permitido la ventana flotante.');}
 }
 function decodePcm(bytes) {
-  if (video.muted || pcmVolume(video.volume)===0 || !audioCtx || audioCtx.state!=='running' || !(bytes instanceof ArrayBuffer) ||
+  if (video.paused || video.muted || pcmVolume(video.volume)===0 || !audioCtx || audioCtx.state!=='running' || !(bytes instanceof ArrayBuffer) ||
       !bytes.byteLength || bytes.byteLength>4096 || (bytes.byteLength&1))return;
   const view=new DataView(bytes),count=bytes.byteLength/2,buf=audioCtx.createBuffer(1,count,48000);
   const out=buf.getChannelData(0);
@@ -270,6 +271,55 @@ async function flushIce(epoch=connectionEpoch){
       queue.shift();
     }
   }finally{if(epoch===connectionEpoch)iceSending=false;}
+}
+// A local export contains only aggregate counters; no network addresses, identifiers or credentials.
+function summarizeLiveStats(stats,videoQuality,intervalMs){
+  const number=v=>Number.isFinite(v)&&v>=0?v:null;
+  let pair=null,inbound=null;
+  stats.forEach(item=>{
+    if(item.type==='transport'&&item.selectedCandidatePairId)pair=stats.get(item.selectedCandidatePairId)||pair;
+    if(item.type==='candidate-pair'&&item.selected&&item.state==='succeeded')pair=item;
+    if(item.type==='inbound-rtp'&&(item.kind==='video'||item.mediaType==='video')&&
+       (!inbound||(item.framesDecoded||0)>(inbound.framesDecoded||0)))inbound=item;
+  });
+  const a=pair&&stats.get(pair.localCandidateId),b=pair&&stats.get(pair.remoteCandidateId);
+  const knownType=v=>['host','srflx','prflx','relay'].includes(v)?v:null;
+  const local=knownType(a?.candidateType),remote=knownType(b?.candidateType);
+  const route=local==='relay'||remote==='relay'?'relay':local&&remote?'direct':'unknown';
+  return {route,rttMs:number(pair?.currentRoundTripTime*1000),jitterMs:number(inbound?.jitter*1000),
+    framesPerSecond:number(inbound?.framesPerSecond),framesDecoded:number(inbound?.framesDecoded),
+    framesDropped:number(inbound?.framesDropped),packetsReceived:number(inbound?.packetsReceived),
+    packetsLost:number(inbound?.packetsLost),bytesReceived:number(inbound?.bytesReceived),
+    width:number(inbound?.frameWidth),height:number(inbound?.frameHeight),
+    totalVideoFrames:number(videoQuality?.totalVideoFrames),droppedVideoFrames:number(videoQuality?.droppedVideoFrames),
+    intervalMs:number(intervalMs)};
+}
+function rtcConfig(registration,relayOnly){
+  return {iceServers:registration.iceServers||[],...(relayOnly?{iceTransportPolicy:'relay'}:{})};
+}
+async function exportLiveMetrics(){
+  if(metricsBusy||!peer||closed)return;
+  const connection=peer,epoch=connectionEpoch,started=Date.now();
+  const status=element('metricStatus'),button=element('exportLiveMetrics');
+  metricsBusy=true;button.disabled=true;status.textContent='Midiendo…';
+  try{
+    const before=summarizeLiveStats(await connection.getStats(),video.getVideoPlaybackQuality?.(),0);
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    const after=summarizeLiveStats(await connection.getStats(),video.getVideoPlaybackQuality?.(),Date.now()-started);
+    if(peer!==connection||epoch!==connectionEpoch||closed)return;
+    const delta=(key)=>before[key]!==null&&after[key]!==null&&after[key]>=before[key]?after[key]-before[key]:null;
+    const frames=delta('framesDecoded'),drops=delta('droppedVideoFrames'),total=delta('totalVideoFrames'),bytes=delta('bytesReceived');
+    const report={schema:1,scope:'local receiver',collectedAt:new Date().toISOString(),forcedRelay:relayDiagnostic,
+      before,after,measuredDecodedFps:frames===null?null:frames*1000/after.intervalMs,
+      droppedFramePercent:drops===null||!total?null:drops*100/total,
+      receivedBitrateBps:bytes===null?null:bytes*8000/after.intervalMs,
+      note:'RTT is round-trip network time, not glass-to-glass latency; no physical certification implied'};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+    try{const a=document.createElement('a');a.href=url;a.download='cinema-live-diagnostics.json';a.click();}
+    finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    status.textContent='Diagnóstico exportado';
+  }catch{if(peer===connection&&epoch===connectionEpoch)status.textContent='No hay métricas disponibles.';}
+  finally{if(epoch===connectionEpoch){metricsBusy=false;button.disabled=false;}}
 }
 async function describeRoute(connection){
   try{
@@ -417,7 +467,10 @@ async function connect(auto=false){
       }
       if(epoch!==connectionEpoch)return;
     }
-    const connection=new RTCPeerConnection({iceServers:registration.iceServers||[]});
+    turnAvailable=registration.turnConfigured===true;
+    if(element('forceRelay')){element('forceRelay').disabled=!turnAvailable;element('forceRelay').setAttribute('aria-pressed',String(relayDiagnostic));}
+    if(relayDiagnostic&&!turnAvailable)throw Error('TURN no configurado');
+    const connection=new RTCPeerConnection(rtcConfig(registration,relayDiagnostic));
     peer=connection;
     peerCreatedAt=Date.now();
     connection.addTransceiver('video',{direction:'recvonly'});
@@ -494,6 +547,10 @@ async function connect(auto=false){
 }
 function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
+  metricsBusy=false;
+  if(element('exportLiveMetrics'))element('exportLiveMetrics').disabled=false;
+  if(element('forceRelay'))element('forceRelay').disabled=true;
+  if(forget){relayDiagnostic=false;turnAvailable=false;}
   remoteChatBusy=false;
   if(element('remoteChatSend'))element('remoteChatSend').disabled=false;
   if(element('remoteChatStatus'))element('remoteChatStatus').textContent='';
@@ -579,6 +636,14 @@ if(typeof document.addEventListener==='function')
 updateVideoLayout();
 element('disconnect').addEventListener('click',()=>{
   disconnect(true,true);message('Has salido del directo.');
+});
+element('exportLiveMetrics')?.addEventListener('click',exportLiveMetrics);
+element('forceRelay')?.addEventListener('click',()=>{
+  if(!turnAvailable||closed||connecting||Date.now()<retryNotBefore)return;
+  relayDiagnostic=!relayDiagnostic;
+  element('forceRelay').setAttribute('aria-pressed',String(relayDiagnostic));
+  element('forceRelay').textContent=relayDiagnostic?'Volver a conexión automática':'Probar conexión por TURN';
+  element('reconnect').click();
 });
 element('reconnect').addEventListener('click',async()=>{
   if(Date.now()<retryNotBefore){message('Espera unos segundos antes de volver a conectar.');return;}

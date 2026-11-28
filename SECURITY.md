@@ -19,3 +19,12 @@ El modo YouTube utiliza el reproductor oficial IFrame: no descarga ni proxifica 
 Los contratos de autorización, revocación, Range, origen, estado, recuperación y compilación se ejecutan en CI. Las pruebas físicas, auditoría independiente y exposición pública no están certificadas. Consulta docs/PRODUCTION_READINESS.md y remote/README.md.
 
 Comunica vulnerabilidades al mantenedor mediante un canal privado. Incluye versión, SHA, pasos de reproducción y evidencia redactada, nunca secretos de inscripción, cookies, PIN ni contenido privado. No se declara un plazo de respuesta ni una política de recompensas.
+
+
+## Candidate review and operational metrics
+
+Use isolated test rooms and synthetic media. Do not probe a deployed service without the operator's authorization. Verify authentication, IPv4/IPv6 normalization, distributed PIN budgets, proxy trust, rate-table pressure, session recovery, credential storage, APK updates and revocation. Record exact commit, commands, environment and evidence separately from source review.
+
+The broker currently uses one instance with in-memory rooms. Horizontal replicas require a reviewed shared-state design; a restart invalidates remote rooms. The authenticated `/api/admin/metrics` endpoint exposes aggregate operational measurements only. Poll at most once per minute; alert on capacity, PIN lock and event-loop delay. Keep the enrollment credential private and do not send it to external monitoring systems.
+
+A qualified independent review and deployment verification are release gates. Automated checks and this document are not an external penetration test.

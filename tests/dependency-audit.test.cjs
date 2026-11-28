@@ -12,3 +12,6 @@ const {inventory,scan}=require('../quality/dependency-audit.cjs');
  assert.throws(()=>inventory([],{packages:{}}));
  console.log('PASS independent dependency advisory audit: exact inventory, unavailable and incomplete responses fail closed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+const gradle=require('node:fs').readFileSync('app/build.gradle','utf8');
+assert(gradle.includes("com.google.guava:guava:33.7.2-android")&&gradle.includes('GHSA-xxph-c9ww-hj94'),'Guava minimum patched version constraint missing');

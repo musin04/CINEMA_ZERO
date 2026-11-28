@@ -68,6 +68,11 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation('com.google.guava:guava:33.7.2-android') {
+            because 'CVE-2026-102554 / GHSA-xxph-c9ww-hj94: fix unbounded allocation in native Java deserialization'
+        }
+    }
     implementation 'io.github.webrtc-sdk:android:150.7871.01'
     implementation 'com.google.zxing:core:3.5.4'
     def media3Version = '1.11.1'

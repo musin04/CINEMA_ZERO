@@ -5,7 +5,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
 const {spawn}=require('node:child_process');
 const {setTimeout:delay}=require('node:timers/promises');
 const chrome=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].filter(Boolean).find(p=>fs.existsSync(p));
-assert(chrome,'Chromium required for LAN browser integration');
+const engine=process.env.CINEMA_BROWSER_ENGINE||'chromium-cdp';
+assert(['chromium-cdp','firefox','webkit'].includes(engine),'Unknown LAN browser engine');
+if(engine==='chromium-cdp')assert(chrome,'Chromium required for LAN browser integration');
+const playwright=engine==='chromium-cdp'?null:require(process.env.CINEMA_PLAYWRIGHT_MODULE||'playwright');
 const classes=process.argv[2]||'.test-classes';
 async function until(fn,label,timeout=20000){
  const deadline=Date.now()+timeout;
@@ -16,7 +19,7 @@ async function run(){
  const {terminateBrowser,removeBrowserProfile}=await import('../remote/test/browser-cleanup.mjs');
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-lan-e2e-'));
  const java=spawn('java',['-ea','-cp',classes,'LanBrowserFixture'],{stdio:['pipe','pipe','inherit']});
- let output='',browser,ws,sequence=0;
+ let output='',browser,ws,pwBrowser,page,sequence=0;
  const pending=new Map();
  java.stdout.on('data',data=>{output+=data.toString();});
  function cdp(method,params={}){
@@ -26,12 +29,14 @@ async function run(){
   });
  }
  async function ev(expression){
+  if(page)return page.evaluate(expression);
   const r=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});
   if(r.exceptionDetails)throw Error('LAN page script failed');
   return r.result.value;
  }
  try{
   const url=await until(()=>{if(java.exitCode!==null)throw Error('LAN fixture exited');return output.match(/^READY (http:[^\r\n]+)$/m)?.[1];},'real room HTTP server');
+  if(!playwright){
   browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+temp,'about:blank'],{stdio:'ignore'});
   const port=await until(()=>{if(browser.exitCode!==null)throw Error('Chromium exited');try{return fs.readFileSync(path.join(temp,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}},'Chromium DevTools');
   const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
@@ -41,11 +46,17 @@ async function run(){
   await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false});
   await cdp('Page.navigate',{url});
+  }else{
+   pwBrowser=await playwright[engine].launch({headless:true});
+   page=await pwBrowser.newPage({viewport:{width:844,height:390}});
+   await page.goto(url);
+  }
   await until(()=>ev('document.readyState==="complete" && !!document.getElementById("enterRoom")'),'LAN viewer loaded');
   await ev('if(!document.getElementById("accessGate").hidden && !document.getElementById("enterRoom").disabled)document.getElementById("enterRoom").click()');
   await until(()=>ev('document.getElementById("accessGate").hidden && typeof roomAuthorized!=="undefined" && roomAuthorized'),'actual PIN authorization');
   for(const [width,height,landscape] of [[844,390,true],[393,720,false]]){
-   await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+   if(page)await page.setViewportSize({width,height});
+   else await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
    await ev('document.getElementById("cinemaChat").click()');
    await until(()=>ev('document.getElementById("cinemaSocialSheet").open && document.body.classList.contains("cinema-social-open")'),'real chat open handler');
    const geometry=await ev('('+function(){
@@ -62,11 +73,12 @@ async function run(){
    assert(await ev('!document.getElementById("cinemaSocialSheet").open && !document.body.classList.contains("cinema-social-open") && document.getElementById("cinemaChat").getAttribute("aria-expanded")==="false"'),'real close handler');
   }
  }finally{
+  if(pwBrowser)await pwBrowser.close();
   if(ws?.readyState===WebSocket.OPEN)ws.close();
   for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Browser closed'));}
   java.stdin.end();
   try{await terminateBrowser(browser);}finally{java.kill();await removeBrowserProfile(temp);}
  }
- console.log('PASS actual LAN browser: PIN, real script, authenticated chat, landscape/portrait split and close');
+ console.log('PASS actual '+engine+' LAN browser: PIN, real script, authenticated chat, landscape/portrait split and close');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

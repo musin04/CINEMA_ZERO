@@ -1,7 +1,10 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const policy=require('../web/room/policy.cjs'),{render}=require('../quality/watch-modules.cjs');
+const policy=require('../web/room/policy.cjs'),{render,assemble,cssOrder,jsOrder}=require('../quality/watch-modules.cjs');
 const html=fs.readFileSync('app/src/main/assets/watch.html','utf8');
+assert.equal(assemble(),html,'generated delivery must exactly match all editable source fragments');
+assert.equal(new Set(cssOrder).size,cssOrder.length);
+assert.equal(new Set(jsOrder).size,jsOrder.length);
 assert.equal(render(html),html,'checked-in single-response HTML must match its source policies');
 const drift=html.replace('return (h?h+', 'return (h?h+/* drift */');
 assert.notEqual(drift,html);assert.equal(render(drift),html,'generator restores only the drifted policy');

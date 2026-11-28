@@ -1,0 +1,41 @@
+plugins {
+    id 'java'
+    id 'jacoco'
+}
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+sourceSets {
+    main.java {
+        srcDir '../app/src/main/java'
+        include 'es/cinemazero/core/PlaybackControlPolicy.java'
+        include 'es/cinemazero/core/ResourceBudget.java'
+        include 'es/cinemazero/core/RoomRecoveryPolicy.java'
+    }
+    test.java {
+        srcDir '../tests'
+        include 'PlaybackControlPolicyTest.java'
+        include 'ResourceBudgetTest.java'
+        include 'RoomRecoveryPolicyTest.java'
+        include 'CorePolicyCoverageTest.java'
+    }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }
+jacoco { toolVersion = '0.8.13' }
+test { useJUnit(); finalizedBy jacocoTestReport }
+jacocoTestReport {
+    dependsOn test
+    reports { xml.required = true; html.required = true }
+}
+jacocoTestCoverageVerification {
+    dependsOn test
+    violationRules {
+        rule {
+            element = 'CLASS'
+            includes = ['es.cinemazero.core.PlaybackControlPolicy','es.cinemazero.core.ResourceBudget','es.cinemazero.core.RoomRecoveryPolicy']
+            limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 0.85 }
+            limit { counter = 'BRANCH'; value = 'COVEREDRATIO'; minimum = 0.80 }
+        }
+    }
+}
+check.dependsOn jacocoTestCoverageVerification

@@ -144,7 +144,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
                    !pin.matches("\\d{6}")||!url.equals(origin+"/watch/"+room+"#pin="+pin))
                     throw new IOException("Respuesta de sala remota inválida");
                 synchronized(this){if(!closed){roomId=room;ownerToken=owner;}}
-                if(closed){try{request("DELETE","/api/rooms/"+room+"/host",owner,null);}catch(IOException ignored){}return;}
+                if(closed){try{request("DELETE","/api/rooms/"+room+"/host",owner,null);}catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}return;}
                 iceServers=parseIce(request("GET","/api/rooms/"+room+"/host/turn",owner,null)
                     .optJSONArray("iceServers"));
                 synchronized(this){
@@ -158,7 +158,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
                 }
             }catch(Exception error){
                 String id=roomId,token=ownerToken;
-                if(!closed&&!id.isEmpty()&&!token.isEmpty())try{request("DELETE","/api/rooms/"+id+"/host",token,null);}catch(IOException ignored){}
+                if(!closed&&!id.isEmpty()&&!token.isEmpty())try{request("DELETE","/api/rooms/"+id+"/host",token,null);}catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
                 synchronized(this){if(!closed){roomId="";ownerToken="";state("Error remoto: "+String.valueOf(error.getMessage()));}}
             }
         });
@@ -230,14 +230,14 @@ public final class RemoteLiveBridge implements AutoCloseable {
                     payload.put("id",id);
                     payload.put("error","El anfitrión no admite más espectadores o la sesión LIVE terminó");
                     request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
-                }catch(Exception ignored){}
+                }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
             }
         }
     }
     private void sendStatus(String peer){
         JSONObject data;
         try{data=new JSONObject(live.poll(peer));}
-        catch(org.json.JSONException|RuntimeException ignored){return;}
+        catch(org.json.JSONException|RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);return;}
         String answer=data.optString("answer","");
         JSONArray candidates=data.optJSONArray("candidates");
         if(candidates==null)candidates=new JSONArray();
@@ -323,7 +323,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
         if(!id.isEmpty()&&!owner.isEmpty()){
             Thread cleanup=new Thread(()->{
                 try{request("DELETE","/api/rooms/"+id+"/host",owner,null);}
-                catch(IOException ignored){}
+                catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
             },"CinemaRemoteDelete");
             cleanup.setDaemon(true);
             cleanup.start();

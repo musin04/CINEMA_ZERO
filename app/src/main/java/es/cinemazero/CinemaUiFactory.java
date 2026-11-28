@@ -39,7 +39,7 @@ final class CinemaUiFactory {
     Button button(String title) {
         Button b = new Button(context); b.setText(title); b.setAllCaps(false);
         b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
-        b.setGravity(Gravity.CENTER);b.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+        b.setGravity(Gravity.CENTER);b.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
         return b;
     }
 

@@ -39,6 +39,8 @@ import java.util.concurrent.*;
  * TV/tablet guest: genuine remote-first native Media3, without relying on a TV browser.
  * The host still owns the playback clock, queue and permissions.
  */
+// Media3's pinned playback/transformer APIs explicitly require consumer opt-in.
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class TvRoomActivity extends Activity {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();

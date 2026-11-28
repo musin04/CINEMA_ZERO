@@ -27,6 +27,22 @@ public final class IncomingMediaInstrumentedTest {
         assertEquals(file,CinemaIncomingMedia.parse(new Intent(Intent.ACTION_VIEW,file)).file);
     }
 
+    @Test public void browserEntryOnlyAcceptsSupportedHttps(){
+        String media="https://media.example/movie.mp4";
+        CinemaIncomingMedia.Result accepted=CinemaIncomingMedia.parse(new Intent(Intent.ACTION_VIEW,Uri.parse(media))
+            .addCategory(Intent.CATEGORY_BROWSABLE));
+        assertEquals(media,accepted.link);
+        for(String invalid:new String[]{"content://example/video/1","file:///tmp/movie.mp4",
+            "http://media.example/movie.mp4","https://user:pass@media.example/movie.mp4",
+            "https://127.0.0.1/movie.mp4","https://media.example/index.html"}){
+            CinemaIncomingMedia.Result rejected=CinemaIncomingMedia.parse(new Intent(Intent.ACTION_VIEW,Uri.parse(invalid))
+                .addCategory(Intent.CATEGORY_BROWSABLE));
+            assertNotNull(rejected);
+            assertNull(rejected.link);
+            assertNull(rejected.file);
+        }
+    }
+
     @Test public void rejectsWrongParcelableWithoutCrashingOrImporting(){
         CinemaIncomingMedia.Result wrong=CinemaIncomingMedia.parse(new Intent(Intent.ACTION_SEND)
             .setType("video/mp4").putExtra(Intent.EXTRA_STREAM,new Intent("unexpected")));

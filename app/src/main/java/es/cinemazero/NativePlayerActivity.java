@@ -54,6 +54,8 @@ import es.cinemazero.core.FormatSupport;
  * Media3 does not transcode/remux browser guests. The LAN party continues to
  * use RoomHttpServer and web/native browser capabilities separately.
  */
+// Media3's pinned playback/transformer APIs explicitly require consumer opt-in.
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class NativePlayerActivity extends Activity {
     public static final String EXTRA_URI="es.cinemazero.PREVIEW_URI";
     public static final String EXTRA_TITLE="es.cinemazero.PREVIEW_TITLE";

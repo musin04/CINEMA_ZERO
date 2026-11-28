@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import es.cinemazero.core.FormatSupport;
+import es.cinemazero.core.HlsRelay;
+import java.io.IOException;
 import es.cinemazero.core.MediaShareLink;
 import es.cinemazero.core.YouTubeSource;
 
@@ -47,12 +49,17 @@ final class CinemaIncomingMedia {
         }
         if(incoming==null)return null;
         String scheme=incoming.getScheme();
+        // BROWSABLE is a new HTTPS-only entry point; never accept local files or
+        // non-VIEW intents through it. Ordinary Android shares retain their flow.
+        boolean browser=intent.hasCategory(Intent.CATEGORY_BROWSABLE);
+        if(browser&&(!Intent.ACTION_VIEW.equals(intent.getAction())||!"https".equalsIgnoreCase(scheme)))return rejected();
         if("https".equalsIgnoreCase(scheme)){
             String raw=incoming.toString();
             try{
+                if(browser)HlsRelay.validateUri(raw);
                 FormatSupport.Kind kind=FormatSupport.detect(raw);
                 if(kind!=FormatSupport.Kind.UNKNOWN)return new Result(raw,null,"✓ Enlace multimedia abierto · "+FormatSupport.label(kind));
-            }catch(IllegalArgumentException invalid){
+            }catch(IOException|IllegalArgumentException invalid){
                 return new Result(null,null,"Enlace externo rechazado: "+invalid.getMessage());
             }
         }else if("content".equalsIgnoreCase(scheme)||"file".equalsIgnoreCase(scheme)){

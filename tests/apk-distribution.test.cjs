@@ -76,7 +76,8 @@ for(const contract of ['setInstanceFollowRedirects(false)','MessageDigest.getIns
 assert(manifestXml.includes('android:name=".CinemaUpdateActivity" android:exported="false"'));
 assert(manifestXml.includes('android:authorities="${applicationId}.updates" android:exported="false"'));
 assert.match(read('app/src/main/res/xml/cinema_update_paths.xml'),/<cache-path name="verified_updates" path="cinema-updates\/"\s*\/>/);
-assert(read('app/src/main/java/es/cinemazero/MainActivity.java').includes('CinemaUpdateActivity.class'));
+assert(read('app/src/main/java/es/cinemazero/CinemaSettingsView.java').includes('CinemaUpdateActivity.class'));
+assert(read('app/src/main/java/es/cinemazero/MainActivity.java').includes('settingsView.build(optionsPage)'));
 
 const direct=read('.github/workflows/candidate-direct.yml');
 assert.match(direct,/Public debug publication disabled/);

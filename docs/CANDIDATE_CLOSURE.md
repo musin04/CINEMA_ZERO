@@ -29,3 +29,13 @@ On 2026-11-28 Railway inventory showed cinema-zero-https on an embedded Function
 
 ## Remaining release blockers
 Full current-SHA CI; physical evidence and measured performance; native TV/audio comparison from PR #51; browser end-to-end coverage beyond current fixtures; independent security and dependency review; signed-upgrade validation and controlled backend migration; owner approval. Do not merge simply because the automated candidate gate is green.
+
+
+## Architect acceptance pass
+- Direct private Debug ARM64 prerelease: manual Android CI dispatch on the exact candidate branch with publish_direct enabled, only after the read-only CI job succeeds; separate write-scoped job rebuilds, checks and publishes without using Actions artifacts. It does not publish on pull requests, enable the stable feed or access signing secrets. Repository must remain private. An existing tag/draft is never overwritten.
+- GitHub actions pinned to verified Node 24 commit hashes. Gradle/JDK/runtime versions are intentionally unchanged.
+- Windows signed-upgrade preflight: scripts/verify-signed-upgrade.ps1 -Apk candidate-release.apk -ExpectedSigner OWNER_CERT_SHA256. It pulls only the installed base APK for comparison and deletes the temporary copy. It does not install or validate retained data.
+- Remote advanced options export aggregate WebRTC receiver metrics and can explicitly force TURN if configured; RTT is not glass-to-glass latency. No IP, SDP, PIN or token is exported. Relay mode is a diagnostic, not default behavior.
+- Extended browser workflow exercises actual Firefox and WebKit engines with local synthetic media, including keyboard, chat and fullscreen. WebKit on Linux is not Safari on a physical Apple device. Screenshots are locally hashed, not pixel-compared to the original concept board.
+- OSV audit resolves Android production Maven and bundled JS dependencies and fails on advisory findings, network or incomplete results. It is not a full independent penetration test or license/SBOM review.
+- Railway secondary service connection failed with repository access denied. Owner must authorize the private repository in Railway, then pin the reviewed SHA; keep current production endpoint until candidate /health, chat and TURN acceptance succeed. No credentials or paid services added.

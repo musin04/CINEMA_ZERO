@@ -6,10 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import {spawn} from 'node:child_process';
+import {createRequire} from 'node:module';
 import {setTimeout as delay} from 'node:timers/promises';
 const chrome=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
  '/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].filter(Boolean).find(p=>fs.existsSync(p));
-assert(chrome,'Chromium required for remote browser integration');
+const engine=process.env.CINEMA_BROWSER_ENGINE||'chromium-cdp';
+assert(['chromium-cdp','firefox','webkit'].includes(engine),'Unknown browser engine');
+if(engine==='chromium-cdp')assert(chrome,'Chromium required for remote browser integration');
+const playwright=engine==='chromium-cdp'?null:createRequire(import.meta.url)(process.env.CINEMA_PLAYWRIGHT_MODULE||'playwright');
 process.env.PORT='0';
 process.env.PUBLIC_ORIGIN='https://cinema.test.example';
 process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);
@@ -19,7 +23,7 @@ const {server}=await import('../server.mjs');
 if(!server.listening)await new Promise(r=>server.once('listening',r));
 const base='http://127.0.0.1:'+server.address().port;
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-browser-'));
-let browser,ws,proxy,room,ownerToken;
+let browser,ws,proxy,room,ownerToken,pwBrowser,page;
 const pending=new Map();let sequence=0;
 async function until(fn,label,timeout=12000){
  const deadline=Date.now()+timeout;
@@ -37,6 +41,7 @@ function cdp(method,params={}){
  });
 }
 async function ev(expression){
+ if(page)return page.evaluate(expression);
  const reply=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});
  if(reply.exceptionDetails)throw Error(reply.exceptionDetails.exception?.description||reply.exceptionDetails.text);
  return reply.result.value;
@@ -53,6 +58,7 @@ try{
   upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});req.pipe(upstream);
  });
  await new Promise(r=>proxy.listen(0,'127.0.0.1',r));
+ if(!playwright){
  browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+temp,'--window-size=1280,800','about:blank'],{stdio:'ignore'});
  const port=await until(()=>{if(browser.exitCode!==null)throw Error('Chromium exited');try{return fs.readFileSync(path.join(temp,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}},'Chromium DevTools');
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
@@ -60,11 +66,18 @@ try{
  await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
  ws.addEventListener('message',e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(m.error.message));else p.resolve(m.result);});
  await cdp('Page.enable');
+ }else{
+  pwBrowser=await playwright[engine].launch({headless:true});
+  page=await pwBrowser.newPage({viewport:{width:1280,height:800}});
+ }
  // No external ICE servers: both native peers run on this one test browser.
- await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'window.__NativeRTC=window.RTCPeerConnection;window.RTCPeerConnection=class extends window.__NativeRTC{constructor(c={}){super({...c,iceServers:[]});window.__guestPeer=this;}};'});
- await cdp('Page.navigate',{url:'http://127.0.0.1:'+proxy.address().port+'/watch/'+room+'#pin='+created.pin});
+ const init='window.__NativeRTC=window.RTCPeerConnection;window.RTCPeerConnection=class extends window.__NativeRTC{constructor(c={}){super({...c,iceServers:[]});window.__guestPeer=this;}};';
+ const url='http://127.0.0.1:'+proxy.address().port+'/watch/'+room+'#pin='+created.pin;
+ if(page){await page.addInitScript({content:init});await page.goto(url);}
+ else{await cdp('Page.addScriptToEvaluateOnNewDocument',{source:init});await cdp('Page.navigate',{url});}
  await until(()=>ev('document.readyState==="complete" && !!document.getElementById("join") && document.getElementById("pin").value.length===6'),'viewer ready');
- await ev('document.getElementById("join").click()');
+ if(page){await page.locator('#pin').focus();await page.keyboard.press('Tab');assert(await ev('document.activeElement.id==="join"'),'PIN must lead to Join by keyboard');await page.locator('#join').click();}
+ else await ev('document.getElementById("join").click()');
  const offer=await until(async()=>{const d=await request('GET',prefix+'/host/events?since=0',ownerToken);return d.events.find(e=>e.type==='offer')},'real browser SDP offer');
  const answer=await ev('('+async function(sdp){
    const host=window.__hostPeer=new window.__NativeRTC({iceServers:[]});
@@ -99,16 +112,22 @@ try{
  assert(await ev('!document.getElementById("remoteChatFeed").querySelector("img")'));
  await ev('document.getElementById("remoteChatClose").click()');
  assert(await ev('document.getElementById("remoteChat").hidden && document.getElementById("video").srcObject===window.__originalStream && window.__guestPeer===window.__originalPeer'));
- await cdp('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false});
- await ev('document.getElementById("fullscreen").click()');
+ if(page){await page.setViewportSize({width:844,height:390});await page.locator('#fullscreen').click();}
+ else{await cdp('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false});await ev('document.getElementById("fullscreen").click()');}
  await until(()=>ev('!!document.fullscreenElement || document.getElementById("stage").classList.contains("theater")'),'fullscreen');
  await ev('document.getElementById("remoteFullChat").click()');
  assert(await ev('!document.getElementById("remoteChat").hidden && document.getElementById("video").srcObject===window.__originalStream && window.__guestPeer===window.__originalPeer'));
+ if(page){
+  const geometry=await ev('(()=>{const a=document.getElementById("remotePicture").getBoundingClientRect(),b=document.getElementById("remoteChat").getBoundingClientRect();return {overlap:Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1,width:b.width,height:b.height};})()');
+  assert(!geometry.overlap&&geometry.width>0&&geometry.height>0,'landscape chat overlays the video');
+  if(process.env.CINEMA_VISUAL_DIR){fs.mkdirSync(process.env.CINEMA_VISUAL_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.CINEMA_VISUAL_DIR,engine+'-landscape-chat.png')});}
+ }
  await ev('document.getElementById("exitScreen").click()');
  await ev('document.getElementById("disconnect").click()');
  await until(async()=>!(await request('GET',prefix+'/host/events?since='+cursor,ownerToken)).peers.includes(offer.id),'guest revocation');
- console.log('PASS real Chromium viewer + HTTP broker + native local WebRTC synthetic stream + chat + fullscreen + revocation');
+ console.log('PASS real '+engine+' viewer + HTTP broker + native local WebRTC synthetic stream + chat + fullscreen + revocation');
 }finally{
+ if(pwBrowser){try{await pwBrowser.close()}catch{}}
  if(ws?.readyState===WebSocket.OPEN){try{await ev('clearInterval(window.__paint);window.__hostPeer?.close();window.__hostStream?.getTracks().forEach(t=>t.stop())')}catch{}ws.close();}
  for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Browser closed'));}
  if(browser&&browser.exitCode===null){browser.kill('SIGTERM');await Promise.race([new Promise(r=>browser.once('exit',r)),delay(2000)]);if(browser.exitCode===null)browser.kill('SIGKILL');}

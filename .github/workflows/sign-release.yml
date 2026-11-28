@@ -40,6 +40,8 @@ jobs:
           node-version: '22'
       - name: Enforce all automated contracts before accessing signing secrets
         run: node quality/verify.cjs --release
+      - name: Enforce JVM core coverage thresholds
+        run: ./gradlew --no-daemon :quality-jvm:check
       - name: Bundle offline playback libraries before signing
         shell: bash
         run: |

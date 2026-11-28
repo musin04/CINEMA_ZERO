@@ -100,12 +100,7 @@ public final class MainActivity extends Activity {
     }
     private EditText urlInput;
     private TextView statusText, linkText, chosenText, joinCodeText, liveStateCard;
-    private EditText roomNameInput,remoteOriginInput,remoteKeyInput;
-    private TextView remoteStatusText,remoteInviteText;
-    private Button remoteCopyButton,remoteChatSend;
-    private TextView remoteChatFeed,remoteChatStatus;
-    private EditText remoteChatInput;
-    private String pendingRemoteDraft=null,pendingRemoteInvite="",lastRemoteChat="";
+    private EditText roomNameInput;
     private Button copyButton, browseButton,tvDiscoveryButton,convertButton,stopLiveButton;
     private TextView sourceMode;
     private LinearLayout[] navigationPages;
@@ -257,6 +252,9 @@ public final class MainActivity extends Activity {
         }else chosenText.setText(incoming.message);
     }
     private final CinemaUiFactory design=new CinemaUiFactory(this);
+    private final CinemaRemoteLiveView remoteLiveView=new CinemaRemoteLiveView(this,design,target->{
+        if(navigationScroll!=null)navigationScroll.post(()->navigationScroll.smoothScrollTo(0,target.getTop()));
+    });
     private final CinemaInvitationView invitationView=new CinemaInvitationView(this,design,new CinemaInvitationView.Actions(){
         public String currentRoomUrl(){return MainActivity.this.currentRoomUrl;}
         public String ownerRoomUrl(){return MainActivity.this.ownerRoomUrl;}
@@ -947,103 +945,7 @@ public final class MainActivity extends Activity {
         cast.addView(text("El anfitrión controla quién puede pausar o reproducir. La pantalla se recibe por Wi-Fi local (misma red, sin aislamiento de dispositivos). Android solicita autorización por cada captura. El audio interno solo funciona con aplicaciones que permitan capturarlo; contenido DRM no se puede compartir.",12,CZ_MUTED));
         gap(livePage,10);
 
-        LinearLayout remote=panel(livePage);
-        sectionLead(remote,R.drawable.cz_art_invite,"OTRA RED · OPCIONAL",
-            "Comparte a distancia",null,CZ_LILAC);
-        remote.addView(text("Primero inicia LIVE SHARE. Para conectarte desde redes diferentes se necesita un servidor independiente con HTTPS y TURN configurado. No se publica directamente tu móvil en Internet.",13,CZ_MUTED));
-        Button remoteOptions=button("⚙  Configurar acceso HTTPS");
-        addButton(remote,remoteOptions,false);
-        LinearLayout remoteSettings=new LinearLayout(this);
-        remoteSettings.setOrientation(LinearLayout.VERTICAL);
-        remoteSettings.setPadding(dp(10),dp(12),dp(10),dp(12));
-        remoteSettings.setBackground(rounded(CZ_RAISED,CZ_BORDER,13));
-        remoteSettings.setVisibility(View.GONE);
-        remote.addView(remoteSettings);
-        remoteOptions.setOnClickListener(v->{
-            boolean expandedRemote=remoteSettings.getVisibility()!=View.VISIBLE;
-            remoteSettings.setVisibility(expandedRemote?View.VISIBLE:View.GONE);
-            remoteOptions.setText(expandedRemote?"⌃  Ocultar configuración":"⚙  Configurar acceso HTTPS");
-        });
-        remoteOriginInput=new EditText(this);
-        remoteOriginInput.setTextColor(CZ_TEXT);
-        remoteOriginInput.setHintTextColor(CZ_MUTED);
-        remoteOriginInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        remoteOriginInput.setSingleLine(true);
-        remoteOriginInput.setHint("https://cine.tudominio.com");
-        remoteOriginInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("remoteOrigin","https://cinema-zero-https-production.up.railway.app"));
-        remoteOriginInput.setPadding(dp(13),dp(12),dp(13),dp(12));
-        remoteOriginInput.setBackground(rounded(CZ_INPUT,CZ_BORDER,11));
-        TextView remoteOriginLabel=kicker("URL HTTPS DEL SERVIDOR REMOTO");
-        remoteOriginInput.setId(View.generateViewId());remoteOriginLabel.setLabelFor(remoteOriginInput.getId());
-        remoteSettings.addView(remoteOriginLabel);
-        remoteSettings.addView(remoteOriginInput);
-        remoteKeyInput=new EditText(this);
-        remoteKeyInput.setContentDescription("Clave privada de acceso remoto");
-        remoteKeyInput.setTextColor(CZ_TEXT);
-        remoteKeyInput.setHintTextColor(CZ_MUTED);
-        remoteKeyInput.setSingleLine(true);
-        remoteKeyInput.setHint("Clave de acceso al servidor (32+ caracteres)");
-        remoteKeyInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        remoteKeyInput.setPadding(dp(13),dp(12),dp(13),dp(12));
-        remoteKeyInput.setBackground(rounded(CZ_INPUT,CZ_BORDER,11));
-        gap(remoteSettings,10);
-        remoteSettings.addView(remoteKeyInput);
-        Button remoteStart=button("◎ Habilitar acceso remoto LIVE");
-        addButton(remoteSettings,remoteStart,true);
-        remoteStart.setOnClickListener(v->{
-            boolean activeLive=SessionVault.preferences(MainActivity.this).getBoolean("live",false);
-            if(!activeLive){
-                CinemaNotice.makeText(this,"Inicia primero LIVE SHARE con consentimiento Android",Toast.LENGTH_LONG).show();
-                return;
-            }
-            String origin=remoteOriginInput.getText().toString().trim();
-            String secret=remoteKeyInput.getText().toString().trim();
-            getSharedPreferences("form",MODE_PRIVATE).edit().putString("remoteOrigin",origin).apply();
-            Intent command=new Intent(this,ShareService.class).setAction(ShareService.ACTION_REMOTE_START)
-                .putExtra(ShareService.EXTRA_REMOTE_ORIGIN,origin)
-                .putExtra(ShareService.EXTRA_REMOTE_KEY,secret);
-            startService(command);
-            remoteKeyInput.getText().clear(); // Never persist an enrollment secret.
-            remoteStatusText.setText("Negociando sala remota por HTTPS…");
-        });
-        Button remoteStop=button("■ Detener solo acceso remoto");
-        addButton(remote,remoteStop,false);
-        remoteStop.setOnClickListener(v->startService(
-            new Intent(this,ShareService.class).setAction(ShareService.ACTION_REMOTE_STOP)));
-        remoteStatusText=text("Acceso remoto no configurado",13,CZ_SUCCESS);
-        remote.addView(remoteStatusText);
-        remoteInviteText=text("El enlace HTTPS privado aparecerá aquí.",12,CZ_TEXT);
-        remoteInviteText.setTextIsSelectable(true);
-        remote.addView(remoteInviteText);
-        remoteCopyButton=button("▢ Copiar invitación remota");
-        addButton(remote,remoteCopyButton,false);
-        remoteCopyButton.setEnabled(false);
-        remoteCopyButton.setOnClickListener(v->{
-            String url=SessionVault.preferences(MainActivity.this).getString("remoteWatchUrl","");
-            if(url.isEmpty())return;
-            ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
-                .setPrimaryClip(ClipData.newPlainText("CINEMA ZERO remoto",url));
-            CinemaNotice.makeText(this,"Enlace remoto privado copiado (incluye PIN)",Toast.LENGTH_SHORT).show();
-        });
-        remote.addView(kicker("CHAT DEL DIRECTO REMOTO"));
-        remoteChatFeed=text("Sin mensajes",13,CZ_TEXT);
-        ScrollView chatScroll=new ScrollView(this);chatScroll.addView(remoteChatFeed);
-        remote.addView(chatScroll,new LinearLayout.LayoutParams(-1,dp(180)));
-        remoteChatInput=new EditText(this);remoteChatInput.setTextColor(CZ_TEXT);remoteChatInput.setHintTextColor(CZ_MUTED);
-        remoteChatInput.setContentDescription("Mensaje para los espectadores");
-        remoteChatInput.setHint("Escribe a los espectadores");remoteChatInput.setSingleLine(true);
-        remoteChatInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
-        remote.addView(remoteChatInput);
-        remoteChatSend=button("Enviar mensaje");addButton(remote,remoteChatSend,false);remoteChatSend.setEnabled(false);
-        remoteChatStatus=text("",12,CZ_MUTED);remoteChatStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);remote.addView(remoteChatStatus);
-        remoteChatSend.setOnClickListener(v->{
-            String draft=remoteChatInput.getText().toString();
-            if(ShareService.sendRemoteChat(draft)){
-                pendingRemoteDraft=draft;pendingRemoteInvite=SessionVault.preferences(MainActivity.this).getString("remoteWatchUrl","");
-                remoteChatSend.setEnabled(false);remoteChatStatus.setText("Enviando…");
-            }else remoteChatStatus.setText("Escribe un mensaje y espera a que la sala esté disponible.");
-        });
-        remote.addView(text("La clave de servidor se borra del formulario después de enviarla, sin guardarla. El enlace remoto incluye PIN en el fragmento; compártelo solo con invitados. TURN puede generar tráfico facturable según el proveedor.",12,CZ_MUTED));
+        remoteLiveView.build(livePage);
         gap(body,10);
         CinemaHomeView.Overview homeOverview=homeView.buildOverview(body,feature);
         homeStatus=homeOverview.status;homeNetworkInfo=homeOverview.network;
@@ -1113,18 +1015,7 @@ public final class MainActivity extends Activity {
         showSessionStep(Math.max(0,Math.min(2,getSharedPreferences("ui",MODE_PRIVATE)
             .getInt("sessionStep",0))));
 
-        // LIVE keeps the main action visible and folds away advanced remote enrollment.
-        remote.setVisibility(View.GONE);
-        LinearLayout remoteTeaser=actionTile(R.drawable.cz_art_invite,
-            "Conectar otra red","Acceso HTTPS opcional con servidor y TURN.",
-            CZ_LILAC,()->{
-                boolean opening=remote.getVisibility()!=View.VISIBLE;
-                remote.setVisibility(opening?View.VISIBLE:View.GONE);
-                if(opening&&navigationScroll!=null)
-                    navigationScroll.post(()->navigationScroll.smoothScrollTo(0,remote.getTop()));
-            });
-        livePage.addView(remoteTeaser,livePage.indexOfChild(remote),
-            new LinearLayout.LayoutParams(-1,-2));
+        remoteLiveView.attachTeaser(livePage);
 
         // Four meaningful destinations. Invitation is a step, not a fifth app.
         LinearLayout bottom=new LinearLayout(this);
@@ -1571,33 +1462,7 @@ public final class MainActivity extends Activity {
         if(socialEntryButton!=null)socialEntryButton.setVisibility(
             roomActive&&ownerRoomUrl!=null?View.VISIBLE:View.GONE);
         invitationView.render(status,roomActive,preparing,live,pin,currentRoomUrl,ownerRoomUrl);
-        if(remoteStatusText!=null){
-            String state=SessionVault.preferences(MainActivity.this)
-                .getString("remoteState","Acceso remoto no configurado");
-            String invite=SessionVault.preferences(MainActivity.this)
-                .getString("remoteWatchUrl","");
-            setTextIfChanged(remoteStatusText,state);
-            setTextIfChanged(remoteInviteText,invite.isEmpty()?
-                "Sin enlace remoto. Conecta el servidor HTTPS después de iniciar LIVE.":invite);
-            remoteCopyButton.setEnabled(!invite.isEmpty());
-            if(remoteChatSend!=null){
-                boolean busy=ShareService.remoteChatBusy();String chatState=ShareService.remoteChatStatus();
-                remoteChatSend.setEnabled(!invite.isEmpty()&&!busy);
-                setTextIfChanged(remoteChatStatus,chatState);
-                if(pendingRemoteDraft!=null&&!busy){
-                    if(invite.equals(pendingRemoteInvite)&&"Mensaje enviado".equals(chatState)&&pendingRemoteDraft.equals(remoteChatInput.getText().toString()))remoteChatInput.getText().clear();
-                    pendingRemoteDraft=null;pendingRemoteInvite="";
-                }
-                String snapshot=ShareService.remoteChatSnapshot();
-                if(!snapshot.equals(lastRemoteChat)){
-                    lastRemoteChat=snapshot;StringBuilder messages=new StringBuilder();
-                    try{org.json.JSONArray chat=new org.json.JSONArray(snapshot);for(int i=0;i<chat.length();i++){
-                        org.json.JSONObject item=chat.optJSONObject(i);if(item!=null)messages.append(item.optString("name")).append(": ").append(item.optString("text")).append('\n');
-                    }}catch(org.json.JSONException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
-                    setTextIfChanged(remoteChatFeed,messages.length()==0?"Sin mensajes":messages.toString());
-                }
-            }
-        }
+        remoteLiveView.render();
         if(qrController!=null && qrController.update(currentRoomUrl)&&homeNetworkInfo!=null)
             homeNetworkInfo.setText("La dirección de la sala cambió. Vuelve a compartir el QR.");
     }

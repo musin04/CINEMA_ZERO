@@ -7,6 +7,7 @@ const home=read('app/src/main/java/es/cinemazero/CinemaHomeView.java');
 const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
 const source=read('app/src/main/java/es/cinemazero/CinemaSourceView.java');
 const invitation=read('app/src/main/java/es/cinemazero/CinemaInvitationView.java');
+const remoteLive=read('app/src/main/java/es/cinemazero/CinemaRemoteLiveView.java');
 const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
 const local=read('app/src/main/assets/watch.html');
 const remote=read('remote/watch/index.html');
@@ -43,9 +44,9 @@ check(native.includes('showSourcePicker(0);')&&native.includes('showSourcePicker
 for(const page of ['panel(libraryPage)','panel(roomPage)','panel(livePage)','panel(optionsPage)'])
  check(native.includes(page),'Android feature panel not routed to correct page '+page);
 check(source.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
-check(native.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
+check(remoteLive.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
 check(native.includes('qrDrawer.setVisibility(View.GONE)')&&native.includes('live.indexOfChild(stop)+1'),'room QR QR should be collapsible and host entrance near start');
-check(native.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');
+check(remoteLive.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');
 check(native.includes('getSharedPreferences("ui",MODE_PRIVATE)'),'Android tab persistence missing');
 const required=['czNav','czTabPlayer','czTabLive','czTabParty','czTabInfo',
  'watchShortcuts','openParty','openDirect','socialSection','socialFeed','socialForm',
@@ -189,8 +190,8 @@ check(native.includes('showOptionsCategory(int category)')&&
  'options must open a single functional category instead of stacking settings');
 check(native.includes('showOptionsCategory(-1);return;'),
  'Android Back must return from an options detail to the illustrated gallery');
-check(native.includes('remote.setVisibility(View.GONE)')&&
- native.includes('remoteTeaser=actionTile('),
+check(remoteLive.includes('remote.setVisibility(View.GONE)')&&
+ remoteLive.includes('remoteTeaser=actionTile('),
  'advanced remote LIVE setup must be initially collapsed but accessible');
 check(local.includes('id="infoDashboard"')&&
  local.includes('id="infoQuality"')&&local.includes('id="infoDiagnostics"')&&

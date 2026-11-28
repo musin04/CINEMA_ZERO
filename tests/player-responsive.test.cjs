@@ -17,7 +17,7 @@ const remoteFixture=JSON.stringify(fs.readFileSync('remote/watch/index.html','ut
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-layout-'));
 const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><script>'+
  'const fixture='+fixture+';const remoteFixture='+remoteFixture+';('+function(){
- const widths=[280,320,360,393,430,620,768,844,1024,1440];
+ const widths=[280,320,360,393,430,620,768,844,1024,1440,1648];
  const result=document.getElementById('result'),failures=[],checks=[];
  const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
  const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
@@ -82,6 +82,10 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   const ecosystem=e('imperialEcosystem'),ecosystemRect=rect(ecosystem);
   for(const card of ecosystem.querySelectorAll('button')){const b=rect(card);guard(inside(b,ecosystemRect)&&b.width>=43&&b.height>=43,'ecosystem action clipped '+card.id)}
   guard(rect(e('imperialDiagnostics')).height>=43,'intelligence action too small');
+  const panel=rect(e('imperialStatusPanel'));
+  guard(inside(rect(e('imperialIntelligence')),panel)&&inside(rect(e('cinemaCompass')),panel),'health card clipped');
+  if(width>=1600)guard(panel.left>=shell.right-1,'wide health column overlaps player');
+  if(width>=1180){const rail=rect(e('imperialRail'));guard(inside(rail,shell)&&!overlap(rail,screen),'tool rail overlaps video');for(const button of e('imperialRail').querySelectorAll('button'))guard(rect(button).height>=43,'tool rail target too small');}
   const both=[...actions,...main];
   for(let i=0;i<both.length;i++)for(let j=i+1;j<both.length;j++)guard(!overlap(rect(both[i]),rect(both[j])),'overlapping touch targets '+both[i].id+' / '+both[j].id);
   if(dock.width>=284&&width>300){
@@ -129,7 +133,8 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
    checks.push(width+'px theater');
    doc.body.classList.remove('theater-open');stage.classList.remove('controls-visible');
    stage.classList.add('cz-not-current');e('roomMain').classList.remove('pro-player');
-   e('watchShortcuts').classList.add('cz-not-current');
+   e('watchShortcuts').classList.add('cz-not-current');e('imperialStatusPanel').classList.add('cz-not-current');
+   guard(!shown(e('watchShortcuts'))&&!shown(e('imperialStatusPanel')),'player-only panels leaked into LIVE');
    const live=e('liveSection');live.hidden=false;live.classList.remove('cz-not-current');
    const frame=e('liveFrame');frame.hidden=false;e('liveVideo').hidden=false;e('liveLeave').hidden=false;
    frame.style.aspectRatio='720/1608';frame.style.setProperty('--live-aspect',String(720/1608));
@@ -213,9 +218,9 @@ async function main(){
  // Never turn a failed or incomplete layout assertion into a passing test.
  if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
  if(marker&&marker[1].startsWith('PASS ')){
-  assert(/^PASS 50 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  assert(/^PASS 55 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
   console.log(marker[1]);
-  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 40 passing layouts.');
+  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 55 passing layouts.');
   return;
  }
  if(optionalBrowser&&(run.timedOut||run.error||run.signal)){

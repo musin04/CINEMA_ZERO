@@ -16,7 +16,7 @@ function validateContracts(manifest,ci,manual,exists){
    entries.push({group:group.id,kind:'java',name});
   }
   for(const name of group.js){
-   if(!/^(?:tests\/[a-z0-9-]+\.test\.cjs|remote\/test\/[a-z0-9-]+\.test\.mjs)$/.test(name)||!exists(name))throw Error('Missing JS contract '+name);
+   if(!/^(?:tests\/[a-z0-9-]+\.test\.cjs|remote\/test\/[a-z0-9-]+\.test\.mjs|quality\/verify-gradle-wrapper\.cjs)$/.test(name)||!exists(name))throw Error('Missing JS contract '+name);
    entries.push({group:group.id,kind:'js',name});
   }
  }
@@ -96,7 +96,7 @@ function run(){
    for(const entry of entries){
     if(entry.kind==='java')command('java',['-ea','-cp',classes,entry.name]);
     else command('node',entry.name==='tests/room-differential.test.cjs'?[entry.name,classes]:[entry.name]);
-    passed.push(entry);
+    passed.push({...entry,evidenceType:entry.kind==='java'?'jvm-executed':entry.name.endsWith('-contract.test.cjs')?'source-contract-or-mixed':'executed-script-not-necessarily-behavior'});
    }
   const report={schema:1,commit:sha.stdout.trim(),mode,contractDigest:crypto.createHash('sha256').update(raw).digest('hex'),
    automated:'passed',passed,physicalEvidence:manifest.physicalEvidence.map(id=>({id,status:'not_verified'})),

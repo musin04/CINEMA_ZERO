@@ -2,10 +2,10 @@
 <resources>
     <style name="CinemaZeroTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#B87AFF</item>
-        <item name="android:statusBarColor">#090912</item>
-        <item name="android:navigationBarColor">#090912</item>
-        <item name="android:windowBackground">#090912</item>
+        <item name="android:colorAccent">#B174FF</item>
+        <item name="android:statusBarColor">#0C0918</item>
+        <item name="android:navigationBarColor">#0C0918</item>
+        <item name="android:windowBackground">#0C0918</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
@@ -13,13 +13,13 @@
          owner remote. Keep every other Cinema ZERO activity on its existing
          native theme so the premium UI is unaffected. -->
     <style name="CinemaRemoteTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">#B95BFA</item>
-        <item name="colorPrimaryDark">#0C0718</item>
-        <item name="colorAccent">#B95BFA</item>
+        <item name="colorPrimary">#B174FF</item>
+        <item name="colorPrimaryDark">#0C0918</item>
+        <item name="colorAccent">#B174FF</item>
         <item name="android:fontFamily">sans</item>
-        <item name="android:statusBarColor">#0C0718</item>
-        <item name="android:navigationBarColor">#0C0718</item>
+        <item name="android:statusBarColor">#0C0918</item>
+        <item name="android:navigationBarColor">#0C0918</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowBackground">#0C0718</item>
+        <item name="android:windowBackground">#0C0918</item>
     </style>
 </resources>

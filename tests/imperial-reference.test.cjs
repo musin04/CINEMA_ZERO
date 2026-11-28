@@ -11,5 +11,7 @@ for(const id of ['imperialRailMoments','imperialRailIntelligence','imperialRailR
  assert(s.includes(id+':')||s.includes("'"+id+"'"),id+' not wired');
 }
 assert(s.includes('data-pane=moments'));
+for(const id of ['imperialIntroWatch','imperialIntroChat','imperialIntroMoment','imperialIntroDevices','imperialIntroQuality','imperialIntroPrivacy','imperialInlineVolume','imperialInlineCC']){assert.equal((s.match(new RegExp('id="'+id+'"','g'))||[]).length,1);assert(s.includes(id+':')||s.includes("'"+id+"'"));}
+assert(s.includes('16.5fr) minmax(0,48fr) minmax(0,14.3fr) minmax(0,17.1fr)'));
 assert(s.includes("ring.setAttribute('data-health'"));
 console.log('PASS Imperial reference: real navigation, source-scoped timeline pins, evidence-based state');

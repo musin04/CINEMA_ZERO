@@ -1896,6 +1896,68 @@ body.theater-open #imperialStatusPanel{display:none!important}
 #watchShortcuts.cz-not-current{display:none!important}
 @media(max-width:680px){.imperial-ecosystem-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.imperial-ecosystem-card{min-height:96px}.imperial-health{gap:10px}.imperial-ring{width:62px;height:62px;border-width:5px}.cinema-compass-state{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.imperial-ecosystem-card,.imperial-rail-btn{transition:none!important}}
+/* IMPERIAL EXACT REFERENCE: measured from the approved 1672×941 board.
+   The board's real workspace is 17% introduction / 64% player+chat / 17% health.
+   Do not squeeze these columns onto handheld screens. */
+:root{--imperial-void:#0c0918;--imperial-surface:#14102e;--imperial-card:#1c1633;--imperial-line:#42305f;--imperial-violet:#9e4df6;--imperial-light:#d9b2ff;--imperial-muted:#c6bbd6;--imperial-text:#faf6ff;--pro-bg:#0c0918;--pro-panel:#14102e;--pro-raised:#211836;--pro-line:#42305f;--pro-ink:#faf6ff;--pro-muted:#c6bbd6;--pro-purple:#b174ff}
+body{background:radial-gradient(ellipse at 29% 0%,#3b1a57 0,transparent 28%),radial-gradient(ellipse at 66% 75%,#211144 0,transparent 48%),#0c0918!important}
+.imperial-wordmark{display:flex;flex-wrap:wrap;column-gap:4px;align-items:baseline;line-height:1.04}
+.imperial-wordmark small{flex-basis:100%;font-size:10px;font-weight:500;letter-spacing:0;color:#c6bbd6;margin-top:3px}
+.imperial-introduction{display:none}
+.imperial-local-tools{display:none}
+.imperial-introduction h2{font-size:clamp(20px,1.42vw,25px);line-height:1.17;letter-spacing:-.025em;margin:4px 0 12px;color:#faf6ff}
+.imperial-introduction h2 em{font-style:normal;color:#d36dff}
+.imperial-introduction p{font-size:clamp(12px,.86vw,15px);line-height:1.36;color:#e3d8ed;margin:0 0 15px}
+.imperial-intro-actions{display:grid;gap:6px}
+.imperial-intro-btn{display:flex;align-items:center;gap:12px;padding:8px 12px;min-height:44px;text-align:left;border:1px solid #392351;border-radius:20px;background:linear-gradient(115deg,#342059,#201633);color:#faf6ff;font:inherit;font-size:12px;line-height:1.25;min-width:0}
+.imperial-intro-btn svg{width:21px;height:21px;flex:none;color:#df9aff}
+.imperial-intro-btn:hover,.imperial-intro-btn:focus-visible{background:linear-gradient(115deg,#6431a2,#302049);border-color:#b174ff}
+#imperialIntroduction.cz-not-current{display:none!important}
+#imperialLocalTools input{width:100%;min-width:0;accent-color:#c891ff}
+#imperialLocalTools label{color:#d8c8ed;font-size:11px}
+#imperialInlineCC{min-width:44px;min-height:44px;border-radius:9px!important}
+#roomSide .social-message-body{color:#faf6ff;font-size:12px;line-height:1.4}
+#roomSide .social-message-meta{font-size:12px}
+#roomSide .social-compose input{border-color:#453261!important;background:#241942!important}
+#roomSide .social-quick .social-react{background:#211c3b!important;border-color:#312849!important}
+.imperial-ecosystem-card{border-color:#47355b;background:linear-gradient(150deg,#241a38,#171127);box-shadow:inset 0 1px #ffffff0b}
+.imperial-ecosystem-card strong{font-size:13px}
+.imperial-ecosystem-card small{font-size:11px;line-height:1.35;color:#e2d6ee}
+.imperial-ring{border-width:7px;border-color:#43365a}
+.imperial-ring[data-health=ready]{border-color:#46e3a1;border-bottom-color:transparent;filter:drop-shadow(0 0 5px #46e3a135)}
+.cinema-compass[data-health=ready] .cinema-compass-state{background:#19362d;border-color:#3a8261;color:#b1f5d2}
+.imperial-compass-advice{padding:10px;border:1px solid #6f45a5;border-radius:12px;background:#231742}
+#imperialStatusPanel .imperial-intelligence,#imperialStatusPanel .cinema-compass{background:linear-gradient(145deg,#241732,#151025)!important;box-shadow:inset 0 1px #f0d7ff11}
+#stage #cinemaDock .imperial-pin{top:-1px;width:11px;height:13px;transform:translateX(-50%);border-radius:7px 7px 5px 5px;background:linear-gradient(#d390ff,#8237ef);border:1px solid #d5a5ff}
+#stage #cinemaDock .imperial-pin::after{content:'';position:absolute;bottom:-4px;left:3px;width:4px;height:5px;background:#ab67f9;clip-path:polygon(0 0,100% 0,50% 100%)}
+body.theater-open #imperialIntroduction{display:none!important}
+@media(min-width:1000px){body:not(.tv-mode):not(.theater-open) #stage:not(:fullscreen) #imperialLocalTools{display:grid;grid-template-columns:auto minmax(60px,1fr) 44px;align-items:center;gap:9px;margin:6px 0 0;max-width:290px;margin-inline-start:auto}}
+@media(min-width:1600px){
+ body:not(.tv-mode):not(.theater-open) .app{max-width:1800px;padding-inline:16px}
+ body:not(.tv-mode):not(.theater-open) .app .topbar{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+ body:not(.tv-mode):not(.theater-open) .app .identity{font-size:23px}
+ body:not(.tv-mode):not(.theater-open) .app .identity .mark{width:46px;height:46px}
+ body:not(.tv-mode):not(.theater-open) #roomMain.pro-player{grid-template-columns:minmax(0,16.5fr) minmax(0,48fr) minmax(0,14.3fr) minmax(0,17.1fr);gap:12px;isolation:isolate;position:relative}
+ body:not(.tv-mode):not(.theater-open) #roomMain.pro-player::before{content:'';grid-column:2/4;grid-row:1;align-self:stretch;border:1px solid #8a5bb8;border-radius:23px;background:#0b0817;box-shadow:0 0 22px #a454e958,inset 0 0 8px #dca2ff25;z-index:-1;pointer-events:none}
+ body:not(.tv-mode):not(.theater-open) .pro-player #imperialIntroduction:not(.cz-not-current){display:block;grid-column:1;grid-row:1;padding:12px 6px 0 2px;min-width:0}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage:not(.cz-not-current){grid-column:2;grid-row:1;margin:7px 0 7px 7px!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important;padding:7px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide{grid-column:3;grid-row:1;margin:10px 10px 10px 0;background:#14102e;border-color:#221a3a;border-radius:15px;align-self:stretch}
+ body:not(.tv-mode):not(.theater-open) .pro-player #imperialStatusPanel:not(.cz-not-current){grid-column:4;grid-row:1;gap:17px;padding-top:6px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #watchShortcuts:not(.cz-not-current){grid-column:1/-1;grid-row:2;background:transparent!important;box-shadow:none!important;border-color:transparent!important;padding:8px 0!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player .stage-head{padding-bottom:8px!important;gap:6px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .stage-name{font-size:17px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .stage-actions{gap:4px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .stage-media{grid-template-columns:58px minmax(0,1fr);gap:8px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .imperial-rail{border-radius:16px;background:linear-gradient(#201633,#181126);padding:4px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #stage .imperial-rail-btn{min-height:44px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .room-side-tabs{padding:7px;gap:2px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .room-side-tabs button{font-size:10px!important}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-feed{min-height:175px;max-height:300px}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-quick{justify-content:flex-start}
+ body:not(.tv-mode):not(.theater-open) .pro-player #roomSide .social-quick .social-react{width:44px;min-width:44px}
+ body:not(.tv-mode):not(.theater-open) .pro-player .imperial-ecosystem-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:13px}
+}
+@media(max-width:430px){.imperial-wordmark small{display:none}.imperial-ecosystem-card strong{font-size:12px}.imperial-ecosystem-card{padding:10px}.imperial-ecosystem-grid{gap:7px}}
 </style>
 </head>
 <body>
@@ -1921,7 +1983,7 @@ body.theater-open #imperialStatusPanel{display:none!important}
 </div>
 <div class="app">
 <header class="topbar">
- <div class="identity"><span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="imperialBrand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0aaff"/><stop offset=".52" stop-color="#a44af4"/><stop offset="1" stop-color="#5625d9"/></linearGradient></defs><path fill="url(#imperialBrand)" d="M7 4Q3 2 3 10v20q0 8 7 5l25-12q5-3 0-7L10 4Q8 3 7 4Z"/><path fill="#10091e" d="M13 11q-3-2-3 2v14q0 3 3 2l15-8q3-1 0-3z"/></svg></span><span>CINEMA <em>PRO</em></span></div>
+ <div class="identity"><span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="imperialBrand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0aaff"/><stop offset=".52" stop-color="#a44af4"/><stop offset="1" stop-color="#5625d9"/></linearGradient></defs><path fill="url(#imperialBrand)" d="M7 4Q3 2 3 10v20q0 8 7 5l25-12q5-3 0-7L10 4Q8 3 7 4Z"/><path fill="#10091e" d="M13 11q-3-2-3 2v14q0 3 3 2l15-8q3-1 0-3z"/></svg></span><span class="imperial-wordmark">CINEMA <em>PRO</em><small>El cine social inteligente</small></span></div>
  <div class="top-right"><button class="btn btn-quiet" id="tvModeToggle" type="button" aria-pressed="false" title="Activar distribución y navegación de salón">▣ Vista TV</button><span class="connection" id="connection" role="status">CONECTANDO</span></div>
 </header>
 <div class="hero">
@@ -1935,6 +1997,7 @@ body.theater-open #imperialStatusPanel{display:none!important}
  <button id="czTabInfo" class="cz-tab" type="button" role="tab" aria-selected="false" aria-controls="statsSection"><span class="cz-tab-art"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7v34h35M12 31l8-12 9 7 11-17"/><path d="M16 40v-5m10 5v-8m10 5V26"/></svg></span><span>Más</span></button>
 </nav>
 <main id="roomMain" class="pro-player">
+<aside id="imperialIntroduction" class="imperial-introduction" aria-label="Cinema Pro · accesos rápidos"><h2>Una nueva forma de ver contenido <em>juntos</em></h2><p>Salas privadas, sincronizadas y multidispositivo. Comparte, recuerda e interactúa sin perder la película.</p><div class="imperial-intro-actions"><button id="imperialIntroWatch" type="button" class="imperial-intro-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="17" height="13" rx="2"/><path d="M10 16v4m-4 0h8"/><rect x="16" y="9" width="6" height="12" rx="1"/></svg><span>Ver juntos en tiempo real</span></button><button id="imperialIntroChat" type="button" class="imperial-intro-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 4zM7 9h10m-10 4h6"/></svg><span>Chatea, reacciona y comparte</span></button><button id="imperialIntroMoment" type="button" class="imperial-intro-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg><span>Guarda momentos épicos</span></button><button id="imperialIntroDevices" type="button" class="imperial-intro-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="17" height="13" rx="2"/><path d="M10 16v4m-4 0h8"/><rect x="16" y="9" width="6" height="12" rx="1"/></svg><span>Multidispositivo</span></button><button id="imperialIntroQuality" type="button" class="imperial-intro-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v6m0 8v6M2 12h6m8 0h6M5 5l4 4m6 6 4 4M19 5l-4 4m-6 6-4 4"/><circle cx="12" cy="12" r="3"/></svg><span>Calidad adaptativa y recursos</span></button><button id="imperialIntroPrivacy" type="button" class="imperial-intro-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6zM8 12l3 3 5-6"/></svg><span>Privado, seguro y sencillo</span></button></div></aside>
 <section class="stage" id="stage" aria-label="Sala de cine y reproductor">
  <div class="stage-head">
   <div class="stage-title"><h1 class="stage-name" id="cinemaSourceTitle">__ROOM_TITLE__</h1><div class="stage-sub"><span class="privacy-chip">Privada</span><span id="stageDevices">Conectando</span><span id="modeChip" class="mode-chip">LOCAL</span><span id="cinemaResolution" class="mode-chip" hidden></span></div></div>
@@ -1995,6 +2058,7 @@ body.theater-open #imperialStatusPanel{display:none!important}
    <button class="btn btn-quiet theater-extra" id="theaterExit" type="button" title="Salir de pantalla cine">✕ Salir</button>
    <button class="btn btn-quiet theater-extra" id="cinemaTheaterSettings" type="button" aria-label="Opciones de reproducción" title="Opciones de reproducción"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l1 3 3 1 3-1 2 4-2 2v2l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-2l-2-2 2-4 3 1 3-1z"/><circle cx="12" cy="13" r="3"/></svg></button>
   </div>
+  <div id="imperialLocalTools" class="imperial-local-tools" role="group" aria-label="Controles locales"><label for="imperialInlineVolume">Volumen</label><input id="imperialInlineVolume" type="range" min="0" max="100" value="100" aria-label="Volumen local" disabled><button id="imperialInlineCC" type="button" class="btn btn-quiet" aria-label="Opciones de subtítulos" title="Opciones de subtítulos">CC</button></div>
  </div>
  <button id="controlReveal" class="immersive-rail" type="button" aria-label="Mostrar controles de cine" aria-expanded="false">
   <span class="rail-grip" aria-hidden="true">⋯</span><span id="railCaption" class="rail-label">Mostrar controles</span>
@@ -2051,7 +2115,7 @@ body.theater-open #imperialStatusPanel{display:none!important}
   </section>
   <details class="cinema-compass" id="cinemaCompass">
    <summary><span class="imperial-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6zM8 12l3 3 5-6"/></svg></span><span>Cinema Compass</span> <span id="compassState" class="cinema-compass-state">Comprobando…</span></summary>
-   <p id="compassAdvice" role="status" aria-live="polite">La sala comprobará su estado al conectar.</p>
+   <p id="compassAdvice" class="imperial-compass-advice" role="status" aria-live="polite">La sala comprobará su estado al conectar.</p>
    <div class="cinema-compass-actions">
     <button id="compassRepair" type="button" class="btn btn-quiet">Comprobar conexión</button>
     <button id="compassCompanion" type="button" class="btn btn-quiet" hidden>Invitar segunda pantalla</button>
@@ -2221,7 +2285,7 @@ function setTextIfChanged(node,text){
 }
  // Tabs only change visibility. All media/signaling remains mounted.
  const czScreens={
-  player:['stage','watchShortcuts','imperialStatusPanel'],party:['socialSection','queueSection','roomPeople'],
+  player:['stage','watchShortcuts','imperialStatusPanel','imperialIntroduction'],party:['socialSection','queueSection','roomPeople'],
   companion:['companionIntro','socialSection','queueSection','roomPeople'],
   live:['liveStandby','liveSection'],
   info:['infoDashboard','infoBack','statsSection','diagPanel','diagLauncher','infoDetails']
@@ -2530,6 +2594,7 @@ function refreshCompass(){
  }
  const report=compassStatus({authorized:roomAuthorized,fresh,error:!!mediaError,companion:currentScreen==='companion',blocked:localBlocked,ready:mediaReady,stalled:compassObservation.stalled,pressure:mediaPolicy.pressure||latencyPolicy.pressure,playing:!!lastState?.playing});
  refreshImperialHealth(report,fresh);
+ el('cinemaCompass').setAttribute('data-health',report.state==='ready'?'ready':report.state==='connection'?'unknown':'attention');
  setTextIfChanged(el('compassState'),report.title);
  setTextIfChanged(el('compassAdvice'),report.advice);
  setTextIfChanged(el('compassTransport'),(realtimeOnline?'WebSocket activo':'HTTP local de respaldo')+' · '+(format==='youtube'?'YouTube necesita Internet':format==='hls'||format==='dash'?'La fuente puede necesitar Internet':'Un archivo local no requiere Internet exterior')+' · sin telemetría externa');
@@ -3887,6 +3952,8 @@ function updateProgress(){
  cinemaPaintAmbient();
  const position=dragging?Number(seek.value):localEnded&&finite?d:timeNow();
  paintCinemaProgress(position,d);
+ const inlineVolume=el('imperialInlineVolume');
+ if(inlineVolume){inlineVolume.disabled=isYouTube?!(yt&&typeof yt.setVolume==='function'):!mediaReady;if(document.activeElement!==inlineVolume){const v=isYouTube?(yt&&typeof yt.getVolume==='function'?yt.getVolume():100):Math.round((Number.isFinite(video.volume)?video.volume:1)*100);if(inlineVolume.value!==String(v))inlineVolume.value=String(v);}}
  renderImperialPins(d);
  setTextIfChanged(el('elapsed'),stamp(position));
  setTextIfChanged(el('duration'),finite?stamp(d):'EN DIRECTO');
@@ -4642,6 +4709,7 @@ function cinemaSetVolume(value){
  if(isYouTube){if(!yt||typeof yt.setVolume!=='function')return;try{yt.setVolume(level)}catch(e){return}}
  else{try{video.volume=level/100}catch(e){return}}
  el('cinemaVolume').value=String(isYouTube&&yt&&typeof yt.getVolume==='function'?yt.getVolume():!isYouTube&&Number.isFinite(video.volume)?Math.round(video.volume*100):level);
+ if(el('imperialInlineVolume'))el('imperialInlineVolume').value=el('cinemaVolume').value;
 }
 function cinemaSetBrightness(value){
  if(isYouTube)return;
@@ -4676,6 +4744,8 @@ function cinemaRefreshSettings(){
  setTextIfChanged(el('cinemaSyncValue'),cinemaDriftMs!==null&&Date.now()-cinemaDriftAt<5000?Math.round(cinemaDriftMs)+' ms · desfase estimado':'Sin medir');
 }
 el('cinemaVolume').oninput=()=>cinemaSetVolume(el('cinemaVolume').value);
+if(el('imperialInlineVolume'))el('imperialInlineVolume').oninput=()=>cinemaSetVolume(el('imperialInlineVolume').value);
+if(el('imperialInlineCC'))el('imperialInlineCC').onclick=()=>{el('cinemaSettings').onclick();el('cinemaSubtitlesRow').scrollIntoView?.({block:'nearest'});};
 el('cinemaAmbient').onchange=()=>{if(!el('cinemaAmbient').checked)stage.style.setProperty('--cinema-ambient','transparent');else{cinemaAmbientFrame=-1;cinemaAmbientAt=0;cinemaPaintAmbient()}};
 el('cinemaAudio').onchange=()=>{if(!isYouTube&&video.audioTracks)Array.from(video.audioTracks).forEach((track,index)=>{track.enabled=index===Number(el('cinemaAudio').value)})};
 el('cinemaBrightness').oninput=()=>cinemaSetBrightness(el('cinemaBrightness').value);
@@ -4712,7 +4782,10 @@ const imperialActions={
  imperialCardEverywhere:()=>el('cinemaDevices').onclick(),
  imperialCardZeroConfig:()=>cinemaOpenSocial('people'),
  imperialCardOfflineFirst:()=>{cinemaScreen('info');el('infoHelp').onclick()},
- imperialCardSocial:()=>cinemaOpenSocial('chat')
+ imperialCardSocial:()=>cinemaOpenSocial('chat'),
+ imperialIntroWatch:()=>el('stage').scrollIntoView?.({block:'nearest'}),imperialIntroChat:()=>cinemaOpenSocial('chat'),
+ imperialIntroMoment:()=>cinemaOpenSocial('moments'),imperialIntroDevices:()=>el('cinemaDevices').onclick(),
+ imperialIntroQuality:()=>el('imperialIntelligence').scrollIntoView?.({block:'nearest'}),imperialIntroPrivacy:()=>cinemaOpenSocial('people')
 };
 for(const [id,action] of Object.entries(imperialActions))if(el(id))el(id).onclick=action;
 screen.onpointerdown=event=>{

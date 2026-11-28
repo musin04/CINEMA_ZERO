@@ -58,9 +58,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class RemoteControlActivity extends FragmentActivity {
     public static final String EXTRA_OWNER_INVITE="es.cinemazero.ownerInvite";
-    private static final int BG=0xff090912,PANEL=0xff151520,RAISED=0xff1C1C29;
-    private static final int TEXT=0xffF8F7FE,MUTED=0xffC3BBD6,ACCENT=0xffB87AFF;
-    private static final int BORDER=0xff44335E,GREEN=0xff59E09F,GOLD=0xffFFCC82;
+    private static final int BG=0xff0C0918,PANEL=0xff14102E,RAISED=0xff211836;
+    private static final int TEXT=0xffFAF6FF,MUTED=0xffC6BBD6,ACCENT=0xffB174FF;
+    private static final int BORDER=0xff42305F,GREEN=0xff59E09F,GOLD=0xffFFCC82;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private final AtomicBoolean polling=new AtomicBoolean(false);

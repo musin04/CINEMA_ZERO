@@ -35,16 +35,16 @@ import androidx.media3.transformer.Transformer;
 public final class MainActivity extends Activity {
     // AURA 3.1 — reference-matched ultraviolet cinema design.
     // UI assets are local, accessible and lightweight; player/room logic is untouched.
-    private static final int CZ_BG=0xff090912;
-    private static final int CZ_HEADER=0xff10101A;
-    private static final int CZ_SURFACE=0xff151520;
-    private static final int CZ_RAISED=0xff1C1C29;
-    private static final int CZ_INPUT=0xff101019;
-    private static final int CZ_BORDER=0xff44335E;
-    private static final int CZ_BORDER_SOFT=0xff2B273A;
-    private static final int CZ_TEXT=0xffF8F7FE;
-    private static final int CZ_MUTED=0xffC3BBD6;
-    private static final int CZ_ACCENT=0xffB87AFF;
+    private static final int CZ_BG=0xff0C0918;
+    private static final int CZ_HEADER=0xff100B20;
+    private static final int CZ_SURFACE=0xff14102E;
+    private static final int CZ_RAISED=0xff211836;
+    private static final int CZ_INPUT=0xff161129;
+    private static final int CZ_BORDER=0xff42305F;
+    private static final int CZ_BORDER_SOFT=0xff352848;
+    private static final int CZ_TEXT=0xffFAF6FF;
+    private static final int CZ_MUTED=0xffC6BBD6;
+    private static final int CZ_ACCENT=0xffB174FF;
     private static final int CZ_SUCCESS=0xff59E09F;
     private static final int CZ_ERROR=0xffFF9EAF;
     private static final int CZ_PRIMARY_INK=0xff190D29;
@@ -1039,7 +1039,7 @@ public final class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(12),dp(7),dp(10),dp(7));row.setMinimumHeight(dp(48));
         row.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x55B87AFF),rounded(Color.TRANSPARENT,0,9),rounded(Color.WHITE,0,9)));
+            android.content.res.ColorStateList.valueOf(0x55B174FF),rounded(Color.TRANSPARENT,0,9),rounded(Color.WHITE,0,9)));
         ImageView image=new ImageView(this);image.setImageResource(icon);
         if(icon!=R.drawable.cz_pro_mark)image.setImageTintList(android.content.res.ColorStateList.valueOf(0xffE4D4F9));
         row.addView(image,new LinearLayout.LayoutParams(dp(22),dp(22)));
@@ -1192,7 +1192,7 @@ public final class MainActivity extends Activity {
         View fade=new View(this);
         fade.setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x00090912,0x16090912,0xdd090912,0xff090912}));
+            new int[]{0x000C0918,0x160C0918,0xdd0C0918,0xff0C0918}));
         hero.addView(fade,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout heroCopy=new LinearLayout(this);
         heroCopy.setOrientation(LinearLayout.VERTICAL);heroCopy.setPadding(dp(4),0,dp(4),dp(6));

@@ -201,8 +201,32 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   guard(!overlap(rect(e('exitScreen')),rect(e('status'))),'fullscreen status overlaps exit');
   checks.push('remote '+width+'px');frame.remove();
  }
+ async function checkDialogs(width){
+  const iframe=document.createElement('iframe');iframe.style.cssText='display:block;border:0;width:'+width+'px;height:320px';
+  const loaded=new Promise(resolve=>iframe.onload=resolve);iframe.srcdoc=fixture;document.body.appendChild(iframe);await loaded;
+  const doc=iframe.contentDocument,win=iframe.contentWindow,e=id=>doc.getElementById(id),rect=node=>node.getBoundingClientRect();
+  const viewport={left:0,top:0,right:width,bottom:win.innerHeight};
+  const guard=(ok,message)=>{if(!ok)failures.push('short dialogs '+width+'px '+message)};
+  const gate=e('accessGate'),panel=gate.querySelector('.gate-panel');
+  e('pinMessage').textContent='No se pudo confirmar la conexión. Comprueba el PIN, la red y vuelve a intentar el acceso privado a tu sala.';
+  guard(inside(rect(panel),viewport),'access panel extends beyond short viewport');
+  for(const id of ['pinInput','enterRoom']){const b=rect(e(id));guard(b.left>=rect(panel).left-1&&b.right<=rect(panel).right+1&&b.height>=43,'access target clipped '+id)}
+  guard(panel.scrollWidth<=panel.clientWidth+1,'access form has horizontal overflow');
+  if(panel.scrollHeight>panel.clientHeight){panel.scrollTop=panel.scrollHeight;guard(rect(e('pinMessage')).bottom<=rect(panel).bottom+1,'access feedback cannot scroll into view')}
+  gate.hidden=true;
+  const settings=e('cinemaSettingsSheet');settings.showModal();
+  guard(inside(rect(settings),viewport),'settings exceeds short viewport');
+  guard(inside(rect(e('cinemaSettingsClose')),rect(settings)),'settings close clipped');
+  guard(settings.scrollWidth<=settings.clientWidth+1,'settings horizontal overflow');
+  settings.close();
+  const confirm=e('referenceConfirm');e('referenceConfirmTitle').textContent='¿Eliminar este contenido de la cola?';e('referenceConfirmMessage').textContent='La operación afecta solamente al contenido de esta sesión. '.repeat(6);confirm.showModal();
+  guard(inside(rect(confirm),viewport),'confirmation exceeds short viewport');
+  guard(confirm.scrollWidth<=confirm.clientWidth+1,'confirmation horizontal overflow');
+  for(const button of confirm.querySelectorAll('.confirm-actions button'))guard(rect(button).height>=43,'confirmation action too small');
+  confirm.close();iframe.remove();checks.push(width+'px short dialogs');
+ }
  (async()=>{
-  for(const width of widths){await check(width,false,false);await check(width,true,true);await checkRemote(width)}
+  for(const width of widths){await check(width,false,false);await check(width,true,true);await checkRemote(width);await checkDialogs(width)}
   result.textContent=failures.length?'FAIL '+failures.join(' | '):'PASS '+checks.length+' responsive layouts: '+checks.join(', ');
  })().catch(error=>{result.textContent='FAIL '+String(error.stack||error)});
 }.toString()+')();</script>';
@@ -244,9 +268,9 @@ async function main(){
  // Never turn a failed or incomplete layout assertion into a passing test.
  if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
  if(marker&&marker[1].startsWith('PASS ')){
-  assert(/^PASS 65 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  assert(/^PASS 78 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
   console.log(marker[1]);
-  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 65 passing layouts.');
+  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 78 passing layouts.');
   return;
  }
  if(optionalBrowser&&(run.timedOut||run.error||run.signal)){

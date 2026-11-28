@@ -43,3 +43,6 @@ Compass starts expanded so its advice is visible, the Intelligence card reports 
 
 ## Cross-surface closing pass
 The tablet login now scrolls independently on short displays and relinquishes its space when connected; the native TV and tablet share the triangular brand. TV inputs, disabled actions, app-owned dialogs/notices, web access, queue and LIVE/companion surfaces use the Imperial palette. Existing WebView restrictions and playback listeners are untouched. Android system consent, browser-native video controls and actual media images remain platform/content owned. Physical screenshots and real keyboard/TV navigation remain outside the automated geometry evidence.
+
+## Compact access and modal verification
+The LAN access gate uses the same SVG mark and scrollable safe-area panel, settings and destructive confirmation remain bounded on short viewports, and remote controls have consistent keyboard focus and disabled styling. The native preview header uses the shared brand, reserves space for the lock, and gives exit/lock 48dp touch targets. The Chromium geometry suite now adds 13 short-height access/settings/confirmation fixtures to the previous 65 (78 cases). Actual Android keyboard and cutout behavior still requires device verification.

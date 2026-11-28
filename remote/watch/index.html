@@ -220,6 +220,12 @@ button.secondary,.remote-option-card{background:linear-gradient(145deg,#211836,#
 :root{--bg:#0c0918;--surface:#14102e;--raised:#211836;--line:#42305f;--accent:#b174ff;--text:#faf6ff;--muted:#c6bbd6}
 body{background:radial-gradient(ellipse at 29% 0%,#3b1a57,transparent 42%),#0c0918}
 .panel,#gate{background:linear-gradient(145deg,#241732,#151025);border-color:#42305f}
+#gate input{background:#161129;border-color:#725095;color:#faf6ff;min-height:44px}
+button:focus-visible,input:focus-visible,.options-menu summary:focus-visible{outline:2px solid #e1b8ff;outline-offset:2px}
+button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.options-menu summary{min-height:44px}
+.remote-option-text{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){button,.remote-option-card{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>

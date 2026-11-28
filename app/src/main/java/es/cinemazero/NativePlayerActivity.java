@@ -108,7 +108,7 @@ public final class NativePlayerActivity extends Activity {
     private Button button(String value) {
         Button b=new Button(this);b.setText(value);b.setTextColor(0xffF8F1FF);
         b.setTextSize(12);b.setAllCaps(false);b.setPadding(dp(10),0,dp(10),0);
-        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff312541,0xff181420});
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff2B1D43,0xff161129});
         surface.setCornerRadius(dp(15));surface.setStroke(dp(1),0xff59416C);
         b.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x55C896FF),surface,null));
@@ -218,11 +218,14 @@ public final class NativePlayerActivity extends Activity {
             else showControls();
         });
         header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(18),dp(18),dp(18),dp(12));
+        header.setPadding(dp(18),dp(18),dp(64),dp(12));
         header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xe80C0718,0x000C0718}));
-        TextView brand=text("CINEMA PRO",12,0xffDDC1F4,true);
-        header.addView(brand);
+            new int[]{0xe80C0918,0x000C0918}));
+        LinearLayout brandRow=new LinearLayout(this);brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(R.drawable.cz_pro_mark);logo.setContentDescription(null);
+        brandRow.addView(logo,new LinearLayout.LayoutParams(dp(28),dp(28)));
+        TextView brand=text("CINEMA PRO",12,0xffDDC1F4,true);brandRow.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(brandRow);
         title=text(selected==null||selected.isEmpty()?"Vista previa":selected,20,Color.WHITE,true);
         title.setMaxLines(2);header.addView(title);
         status=text("Preparando motor nativo…",12,0xffBAACCD,false);header.addView(status);
@@ -232,7 +235,7 @@ public final class NativePlayerActivity extends Activity {
         controls=new LinearLayout(this);controls.setOrientation(LinearLayout.VERTICAL);
         controls.setPadding(dp(12),dp(14),dp(12),dp(16));
         controls.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{0xf5090710,0xe51A1026,0x001A1026}));
+            new int[]{0xf50C0918,0xe514102E,0x0014102E}));
         LinearLayout progress=new LinearLayout(this);
         progress.setGravity(Gravity.CENTER_VERTICAL);
         clock=text("00:00 / --:--",12,0xffB95BFA,true);
@@ -300,13 +303,13 @@ public final class NativePlayerActivity extends Activity {
         qualityInfo=text(FormatSupport.label(kind)+" · códecs según dispositivo",11,0xffBAACCD,false);
         auxiliary.addView(qualityInfo,new LinearLayout.LayoutParams(0,-2,1));
         Button exit=button("✕ Salir");
-        auxiliary.addView(exit,new LinearLayout.LayoutParams(dp(85),dp(38)));
+        auxiliary.addView(exit,new LinearLayout.LayoutParams(dp(85),dp(48)));
         controls.addView(auxiliary);
         root.addView(controls,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
 
         lock=button("◎");
         lock.setContentDescription("Bloquear o desbloquear controles");
-        FrameLayout.LayoutParams lockLayout=new FrameLayout.LayoutParams(dp(47),dp(43),Gravity.TOP|Gravity.RIGHT);
+        FrameLayout.LayoutParams lockLayout=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.RIGHT);
         lockLayout.setMargins(0,dp(6),dp(7),0);root.addView(lock,lockLayout);
         lock.setOnClickListener(v->{
             locked=!locked;lock.setText(locked?"▣":"◎");

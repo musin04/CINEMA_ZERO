@@ -2023,6 +2023,28 @@ body.theater-open #imperialIntroduction{display:none!important}
 .app .live-section button:focus-visible,.app .gate-panel button:focus-visible,.app .gate-panel input:focus-visible,.app .queue-host input:focus-visible{outline:2px solid #e1b8ff;outline-offset:2px}
 @media(max-width:430px){.app .live-actions .btn{flex-basis:135px;min-width:0;white-space:normal;overflow-wrap:anywhere}.app .queue-item-title{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.app .gate-panel,.app .companion-intro,.app .live-section{animation:none!important}}
+/* Compact access and settings surfaces: usable even with a small visual viewport. */
+#accessGate{box-sizing:border-box;overflow:auto;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#accessGate .gate-panel{box-sizing:border-box;max-width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;flex:0 1 420px;min-width:0;background:linear-gradient(145deg,#241732,#14102e)!important;border-color:#7650a1!important}
+#accessGate .gate-panel>*{flex-shrink:0;min-width:0}
+#accessGate .gate-mark{display:flex;align-items:center;gap:8px;color:#e4caff;letter-spacing:.07em}
+#accessGate .gate-mark svg{width:36px;height:36px;flex:none}
+#accessGate .gate-panel input{background:#161129!important;color:#faf6ff!important;border-color:#725095!important;box-sizing:border-box;min-height:44px}
+#accessGate .gate-panel .gate-message{color:#c6bbd6;overflow-wrap:anywhere}
+#accessGate .gate-panel button{min-height:44px}
+#accessGate :is(button,input):focus-visible,.cinema-sheet :is(button,input,select):focus-visible,#referenceConfirm button:focus-visible{outline:2px solid #e1b8ff;outline-offset:2px}
+#cinemaSettingsSheet,#referenceConfirm{box-sizing:border-box;max-width:calc(100% - 20px);max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain}
+#cinemaSettingsSheet header{position:sticky;top:0;background:#1c1531;z-index:2;padding:4px 0 8px}
+#cinemaSettingsSheet header h2{min-width:0;overflow-wrap:anywhere}
+#cinemaSettingsClose{flex:none;min-width:44px;min-height:44px}
+#cinemaSettingsSheet .cinema-setting-row{flex-wrap:wrap;min-width:0}
+#cinemaSettingsSheet .cinema-setting-row label{min-width:0;overflow-wrap:anywhere}
+#cinemaSettingsSheet .cinema-setting-row select{max-width:100%;min-height:44px;background:#161129;border-color:#725095;color:#faf6ff}
+#cinemaSettingsSheet .cinema-setting-row input[type=range]{min-height:44px}
+#referenceConfirm{background:linear-gradient(145deg,#241732,#14102e)!important;border-color:#7650a1!important;color:#faf6ff}
+#referenceConfirm .confirm-actions{flex-wrap:wrap}
+#referenceConfirm .confirm-actions button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-height:440px){#accessGate .gate-panel{padding:12px;gap:7px}#accessGate .gate-panel h2{font-size:22px}#accessGate .gate-mark svg{width:28px;height:28px}}
 </style>
 </head>
 <body>
@@ -2038,7 +2060,7 @@ body.theater-open #imperialIntroduction{display:none!important}
 </dialog>
 <div id="accessGate" class="access-gate" role="dialog" aria-modal="true" aria-label="Acceso privado">
  <div class="gate-panel">
-  <div class="gate-mark">▶ CINEMA PRO</div>
+  <div class="gate-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="gateImperialBrand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0aaff"/><stop offset=".52" stop-color="#a44af4"/><stop offset="1" stop-color="#5625d9"/></linearGradient></defs><path fill="url(#gateImperialBrand)" d="M7 4Q3 2 3 10v20q0 8 7 5l25-12q5-3 0-7L10 4Q8 3 7 4Z"/><path fill="#10091e" d="M13 11q-3-2-3 2v14q0 3 3 2l15-8q3-1 0-3z"/></svg><span>CINEMA PRO</span></div>
   <h2>Sala privada</h2>
   <label for="pinInput">Código de sala de 6 dígitos</label>
   <input id="pinInput" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000"/>

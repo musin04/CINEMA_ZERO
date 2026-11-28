@@ -36,6 +36,7 @@ if(!server.listening)await new Promise(r=>server.once('listening',r));
 const base='http://127.0.0.1:'+server.address().port;
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-browser-'));
 let browser,ws,proxy,room,ownerToken,pwBrowser,page,hostBrowser,hostPage;
+let interruptPoll=false,failedPolls=0;
 const pending=new Map();let sequence=0;
 async function until(fn,label,timeout=12000){
  const deadline=Date.now()+timeout;
@@ -71,6 +72,10 @@ try{
   if(req.method==='GET'&&req.url==='/__cinema_fixture_host'){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
    res.end('<!doctype html><html><body></body></html>');return;
+  }
+  if(interruptPoll&&req.method==='GET'&&req.url.endsWith('/guest/poll')){
+   failedPolls++;res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});
+   res.end(JSON.stringify({error:'isolated test signaling outage'}));return;
   }
   const headers={...req.headers};if(headers.origin)headers.origin=process.env.PUBLIC_ORIGIN;
   const upstream=http.request(base+req.url,{method:req.method,headers},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
@@ -151,7 +156,16 @@ try{
   assert.deepEqual(route,{local:'relay',remote:'relay'},'Native video must traverse actual TURN relay, not direct ICE');
   console.log('PASS coturn relay-to-relay ICE with decoded synthetic video and broker-generated temporary credentials');
  }
- await ev('document.getElementById("video").muted=true;window.__originalStream=document.getElementById("video").srcObject;window.__originalPeer=window.__guestPeer;document.getElementById("remoteFullChat").click()');
+ // A real signaling outage must not destroy the live media path.
+ await ev('document.getElementById("video").muted=true;window.__originalStream=document.getElementById("video").srcObject;window.__originalPeer=window.__guestPeer');
+ await ev('document.getElementById("video").play()');
+ interruptPoll=true;
+ await until(()=>failedPolls>=1,'injected signaling failure');
+ const mediaTime=await ev('document.getElementById("video").currentTime');
+ await until(()=>ev('document.getElementById("video").currentTime>'+JSON.stringify(mediaTime+0.25)),'video advances during signaling outage',10000);
+ assert(await ev('window.__guestPeer===window.__originalPeer && document.getElementById("video").srcObject===window.__originalStream'),'signaling outage replaced active media');
+ interruptPoll=false;
+ await ev('document.getElementById("remoteFullChat").click()');
  assert(await ev('!document.getElementById("remoteChat").hidden && document.getElementById("remoteFullChat").getAttribute("aria-expanded")==="true"'));
  await ev('document.getElementById("remoteChatText").value="Browser integration";document.getElementById("remoteChatForm").requestSubmit()');
  await until(async()=>{const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);return d.chat.some(m=>m.text==='Browser integration')},'browser chat delivered to owner');

@@ -42,7 +42,18 @@ assert.match(ci,/cp \.quality-report\.json dist-ci\/QUALITY-REPORT\.json/);
 assert.doesNotMatch(ci,/contents: write|direct-beta:|publish_direct|path: dist-ci\//);
 assert.match(sign,/github\.ref == 'refs\/heads\/main'/);
 assert.match(sign,/NEXUS_SIGNER_SHA256/);
-assert.match(sign,/--print-certs/);
+const signedVerifier=read('quality/verify-signed-apk.sh'),rehearsal=read('quality/rehearse-signed-release.sh');
+assert.match(sign,/bash quality\/verify-signed-apk\.sh/);
+assert.match(signedVerifier,/--print-certs/);
+assert.match(signedVerifier,/Verified using v2 scheme/);
+assert.match(signedVerifier,/certificate SHA-256 digest/);
+assert.match(signedVerifier,/package: name='es\.cinemazero'/);
+assert.match(ci,/bash quality\/rehearse-signed-release\.sh app\/build\/outputs\/apk\/release\/app-release-unsigned\.apk/);
+assert.match(rehearsal,/Wrong signer accepted/);
+assert.match(rehearsal,/Wrong version accepted/);
+assert.match(rehearsal,/Tampered signature accepted/);
+assert.match(rehearsal,/openssl rand -hex 24/);
+assert.doesNotMatch(rehearsal,/NEXUS_KEYSTORE|upload-artifact|gh release/);
 assert.match(sign,/BUILD-INFO\.txt/);
 const {candidateTag,verifyReport}=require('../quality/release-policy.cjs');
 const crypto=require('node:crypto'),raw=read('quality/contracts.json'),manifest=JSON.parse(raw),sha='a'.repeat(40);
@@ -105,5 +116,5 @@ for(const workflow of [ci,sign]){
  assert(!workflow.includes("gradle-version: '8.11.1'"));
 }
 assert.match(sign,/environment: production-signing/);
-assert.match(sign,/Refusing a debuggable production APK/);
+assert.match(signedVerifier,/Refusing a debuggable production APK/);
 assert(sign.indexOf(':app:lintDebug')<sign.indexOf('Validate legitimate signing secrets'),'lint must run before signing secrets');

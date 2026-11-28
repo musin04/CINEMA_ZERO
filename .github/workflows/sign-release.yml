@@ -90,23 +90,10 @@ jobs:
           set -euo pipefail
           ./gradlew --no-daemon :app:assembleRelease
           test -s app/build/outputs/apk/release/app-release.apk
-          APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
-          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > "$RUNNER_TEMP/nexus-certs.txt"
-          actual="$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F:]+)$/\1/p' "$RUNNER_TEMP/nexus-certs.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-          if [[ "$actual" != "$expected" || ! "$actual" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::La huella de firma no coincide con el certificado autorizado. No se distribuirá esta APK."
-            exit 1
-          fi
-          AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
-          if "$AAPT" dump badging app/build/outputs/apk/release/app-release.apk | grep -q application-debuggable; then
-            echo "::error::Refusing a debuggable production APK"; exit 1
-          fi
-          unzip -Z -1 app/build/outputs/apk/release/app-release.apk | grep -Fx assets/hls.min.js
-          unzip -Z -1 app/build/outputs/apk/release/app-release.apk | grep -Fx assets/dash.min.js
+          version="$(node quality/version.cjs name)"
+          versionCode="$(node quality/version.cjs code)"
+          actual="$(bash quality/verify-signed-apk.sh app/build/outputs/apk/release/app-release.apk "$EXPECTED_SIGNER" "$versionCode" "$version")"
           (cd app/build/outputs/apk/release && sha256sum app-release.apk > SHA256SUMS.txt)
-          version="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle)"
-          versionCode="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p' app/build.gradle)"
           printf 'version=%s\nversionCode=%s\ncommit=%s\nsigner_sha256=%s\nchannel=signed-candidate\nproductionCertified=false\n' "$version" "$versionCode" "$(git rev-parse HEAD)" "$actual" > app/build/outputs/apk/release/BUILD-INFO.txt
       - name: Upload signed APK privately for owner verification
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24

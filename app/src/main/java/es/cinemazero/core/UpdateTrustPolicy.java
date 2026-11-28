@@ -6,6 +6,18 @@ import java.util.List;
 /** Certificate identity only. Android still verifies the actual APK and its signed lineage. */
 public final class UpdateTrustPolicy {
     private UpdateTrustPolicy(){}
+    /** Reject coercion by JSON clients; mirror the stable broker's strict metadata types. */
+    public static boolean validMetadata(Object packageName,Object code,Object name,Object size,Object digest,String expectedPackage){
+        if(expectedPackage==null||!expectedPackage.equals(packageName)||!(name instanceof String)||
+            !((String)name).matches("[0-9]+\\.[0-9]+\\.[0-9]+")||
+            !(digest instanceof String)||!((String)digest).matches("[0-9a-f]{64}"))return false;
+        return boundedInteger(code,2100000000L)&&boundedInteger(size,200L*1024*1024);
+    }
+    private static boolean boundedInteger(Object raw,long max){
+        if(!(raw instanceof Integer)&&!(raw instanceof Long))return false;
+        long value=((Number)raw).longValue();
+        return value>=1&&value<=max;
+    }
     private static boolean valid(List<?> certificates){
         if(certificates==null||certificates.isEmpty())return false;
         for(Object certificate:certificates)if(certificate==null)return false;

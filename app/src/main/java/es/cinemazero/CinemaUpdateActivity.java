@@ -135,13 +135,14 @@ public final class CinemaUpdateActivity extends Activity {
             try{
                 cleanStaleDownloads();
                 JSONObject data=new JSONObject(new String(readFeed(),java.nio.charset.StandardCharsets.UTF_8));
-                if(!data.optBoolean("available",false)){ui(()->result("No hay una actualización estable publicada."));return;}
-                long code=data.getLong("versionCode"),size=data.getLong("size");
-                String digest=data.getString("sha256"),name=data.getString("versionName");
-                if(!getPackageName().equals(data.optString("packageName"))||
-                    !name.matches("[0-9]+(\\.[0-9]+){1,3}")||!digest.matches("[0-9a-f]{64}")||
-                    size<=0||size>MAX_APK||code<=0||code>Integer.MAX_VALUE)
+                if(Boolean.FALSE.equals(data.opt("available"))){ui(()->result("No hay una actualización estable publicada."));return;}
+                if(!Boolean.TRUE.equals(data.opt("available"))||
+                    !es.cinemazero.core.UpdateTrustPolicy.validMetadata(data.opt("packageName"),data.opt("versionCode"),
+                        data.opt("versionName"),data.opt("size"),data.opt("sha256"),getPackageName())||
+                    !(data.opt("url") instanceof String))
                     throw new IOException("Manifiesto de actualización inválido");
+                long code=data.getLong("versionCode");
+                String name=data.getString("versionName");
                 if(code<=installedVersion()){ui(()->result("Ya tienes la última versión disponible."));return;}
                 URL url=new URL(data.getString("url"));
                 if(!"https".equals(url.getProtocol())||url.getUserInfo()!=null||url.getRef()!=null||url.getHost().isEmpty()||(url.getPort()!=-1&&url.getPort()!=443))

@@ -151,6 +151,9 @@ jobs:
             echo "::error::Release must not be debuggable"
             exit 1
           fi
+      - name: Verify signed Release using disposable CI certificates
+        shell: bash
+        run: bash quality/rehearse-signed-release.sh app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Stage verification evidence (no installable APK)
         shell: bash
         run: |

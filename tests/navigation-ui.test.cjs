@@ -5,6 +5,7 @@ const native=read('app/src/main/java/es/cinemazero/MainActivity.java');
 const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
 const home=read('app/src/main/java/es/cinemazero/CinemaHomeView.java');
 const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
+const source=read('app/src/main/java/es/cinemazero/CinemaSourceView.java');
 const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
 const local=read('app/src/main/assets/watch.html');
 const remote=read('remote/watch/index.html');
@@ -29,7 +30,7 @@ check(native.includes('sessionSteps=new LinearLayout[stepLabels.length]')&&
 check(native.includes('moveControl(invite,control)')&&
  native.includes('showSession(2); // The code/QR become available as soon as the server is ready.'),
  'invitation links and controls must follow successful room creation');
-check(native.includes('sourcePickerPanels=new LinearLayout[2]')&&
+check(source.includes('sourcePickerPanels=new LinearLayout[2]')&&
  native.includes('sourcePickerMode==1?urlInput.getText().toString().trim():""'),
  'local files and online links must be separate explicit choices');
 check(native.includes('showSessionStep(currentSessionStep-1)'),
@@ -40,7 +41,7 @@ check(native.includes('showSourcePicker(0);')&&native.includes('showSourcePicker
  'imported files and shared links should activate the matching content picker');
 for(const page of ['panel(libraryPage)','panel(roomPage)','panel(livePage)','panel(optionsPage)'])
  check(native.includes(page),'Android feature panel not routed to correct page '+page);
-check(native.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
+check(source.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
 check(native.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
 check(native.includes('qrDrawer.setVisibility(View.GONE)')&&native.includes('live.indexOfChild(stop)+1'),'room QR QR should be collapsible and host entrance near start');
 check(native.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');

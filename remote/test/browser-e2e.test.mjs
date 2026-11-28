@@ -35,7 +35,7 @@ const {server}=await import('../server.mjs');
 if(!server.listening)await new Promise(r=>server.once('listening',r));
 const base='http://127.0.0.1:'+server.address().port;
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-browser-'));
-let browser,ws,proxy,room,ownerToken,pwBrowser,page;
+let browser,ws,proxy,room,ownerToken,pwBrowser,page,hostBrowser,hostPage;
 const pending=new Map();let sequence=0;
 async function until(fn,label,timeout=12000){
  const deadline=Date.now()+timeout;
@@ -58,6 +58,7 @@ async function ev(expression){
  if(reply.exceptionDetails)throw Error(reply.exceptionDetails.exception?.description||reply.exceptionDetails.text);
  return reply.result.value;
 }
+async function hostEv(expression){return hostPage?hostPage.evaluate(expression):ev(expression);}
 try{
  const created=await request('POST','/api/rooms',process.env.CZ_ENROLLMENT_KEY,{});room=created.room;ownerToken=created.ownerToken;
  const prefix='/api/rooms/'+room;
@@ -67,6 +68,10 @@ try{
  // the configured HTTPS test origin. The production broker is unmodified;
  // cross-origin rejection is covered independently by integration tests.
  proxy=http.createServer((req,res)=>{
+  if(req.method==='GET'&&req.url==='/__cinema_fixture_host'){
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+   res.end('<!doctype html><html><body></body></html>');return;
+  }
   const headers={...req.headers};if(headers.origin)headers.origin=process.env.PUBLIC_ORIGIN;
   const upstream=http.request(base+req.url,{method:req.method,headers},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
   upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});req.pipe(upstream);
@@ -83,8 +88,18 @@ try{
  }else{
   pwBrowser=await playwright[engine].launch({headless:true});
   page=await pwBrowser.newPage({viewport:{width:1280,height:800}});
+  page.on('crash',()=>console.error('Native guest page crashed: '+engine));
+  if(engine==='webkit'){
+   // The production host is Android libwebrtc, not a second WebKit peer.
+   // Isolate synthetic capture/encoding from the actual WebKit receiver.
+   // Still require native decoded frames, no mocks, direct ICE and broker HTTP.
+   hostBrowser=await playwright.chromium.launch({headless:true});
+   hostPage=await hostBrowser.newPage({viewport:{width:640,height:360}});
+   hostPage.on('crash',()=>console.error('Native synthetic host page crashed'));
+   await hostPage.goto('http://127.0.0.1:'+proxy.address().port+'/__cinema_fixture_host');
+  }
  }
- // No external ICE servers: both native peers run on this one test browser.
+ // No external ICE servers: both native peers run on the same runner.
  const init='window.__NativeRTC=window.RTCPeerConnection;window.RTCPeerConnection=class extends window.__NativeRTC{constructor(c={}){super({...c,'+(relayTest?"iceTransportPolicy:'relay'":"iceServers:[]")+'});window.__guestPeer=this;}};';
  const url='http://127.0.0.1:'+proxy.address().port+'/watch/'+room+'#pin='+created.pin;
  if(page){await page.addInitScript({content:init});await page.goto(url);}
@@ -93,8 +108,9 @@ try{
  if(page){await page.locator('#pin').focus();await page.keyboard.press('Tab');assert(await ev('document.activeElement.id==="join"'),'PIN must lead to Join by keyboard');await page.locator('#join').click();}
  else await ev('document.getElementById("join").click()');
  const offer=await until(async()=>{const d=await request('GET',prefix+'/host/events?since=0',ownerToken);return d.events.find(e=>e.type==='offer')},'real browser SDP offer');
- const answer=await ev('('+async function(sdp,config){
-   const host=window.__hostPeer=new window.__NativeRTC(config);
+ const answer=await hostEv('('+async function(sdp,config){
+   const NativeRTC=window.__NativeRTC||window.RTCPeerConnection;
+   const host=window.__hostPeer=new NativeRTC(config);
    window.__hostIce=[];
    host.onicecandidate=e=>{if(e.candidate)window.__hostIce.push(e.candidate.toJSON());};
    const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
@@ -119,8 +135,8 @@ try{
  let cursor=offer.seq;
  await until(async()=>{
   const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);
-  for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id)await ev('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}
-  const ice=await ev('window.__hostIce.splice(0,32)');
+  for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id)await hostEv('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}
+  const ice=await hostEv('window.__hostIce.splice(0,32)');
   if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
   return ev('(window.__guestPeer.connectionState==="connected" || ["connected","completed"].includes(window.__guestPeer.iceConnectionState)) && document.getElementById("video").videoWidth>0');
  },'native WebRTC video',45000);
@@ -178,7 +194,11 @@ try{
   return output;
  }.toString()+')()');console.error('Media counters (no credentials): '+JSON.stringify(media));}catch{}}
  throw error;
-}finally{
+ }finally{
+ if(hostBrowser){
+  try{await hostEv('clearInterval(window.__paint);window.__hostPeer?.close();window.__hostStream?.getTracks().forEach(t=>t.stop())')}catch{}
+  try{await hostBrowser.close()}catch{}
+ }
  if(pwBrowser){try{await pwBrowser.close()}catch{}}
  if(ws?.readyState===WebSocket.OPEN){try{await ev('clearInterval(window.__paint);window.__hostPeer?.close();window.__hostStream?.getTracks().forEach(t=>t.stop())')}catch{}ws.close();}
  for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Browser closed'));}

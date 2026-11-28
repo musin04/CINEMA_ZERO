@@ -202,7 +202,7 @@ for(const id of ['landscape','rotate','fit','pip','reconnect']){
   remote.includes('class="remote-option-icon"'),
   'remote option visuals must preserve their original button id '+id);
 }
-check(theme.includes('android:colorAccent">#B87AFF')&&
- theme.includes('android:windowBackground">#090912'),
+check(theme.includes('android:colorAccent">#B174FF')&&
+ theme.includes('android:windowBackground">#0C0918'),
  'platform theme is out of sync with the native colour palette');
 console.log('PASS navigation-ui: '+count+' assertions (AURA premium native / web / remote visual UX + retained functionality)');

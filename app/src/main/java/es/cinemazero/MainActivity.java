@@ -406,7 +406,7 @@ public final class MainActivity extends Activity {
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(20),dp(18),dp(20),dp(20));
-        card.setBackground(rounded(CZ_SURFACE,CZ_BORDER_SOFT,12));
+        card.setBackground(gradient(new int[]{0xff211731,CZ_SURFACE},16,CZ_BORDER_SOFT));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin=dp(14);
         parent.addView(card,params);
@@ -968,11 +968,11 @@ public final class MainActivity extends Activity {
         LinearLayout menu=new LinearLayout(this);
         menu.setOrientation(LinearLayout.VERTICAL);
         menu.setPadding(dp(8),dp(7),dp(8),dp(9));
-        menu.setBackground(gradient(new int[]{0xff302640,0xff1A152A,0xff171222},16,0xff80639E));
+        menu.setBackground(gradient(new int[]{0xff211638,0xff14102E,0xff0C0918},18,0xff7650A1));
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(menu,new ScrollView.LayoutParams(-1,-2));
-        int width=Math.min(dp(250),getResources().getDisplayMetrics().widthPixels-dp(24));
+        int width=Math.min(dp(320),getResources().getDisplayMetrics().widthPixels-dp(24));
         PopupWindow popup=new PopupWindow(scroll,width,-2,true);
         popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);popup.setElevation(dp(14));
@@ -983,13 +983,17 @@ public final class MainActivity extends Activity {
         anchor.setBackground(gradient(new int[]{0xff57347A,0xff2C1A43},28,0));
         popup.setOnDismissListener(()->{if(navigationMenu==popup)navigationMenu=null;
             anchor.setSelected(false);anchor.setBackground(null);});
-        addNavigationMenuRow(menu,popup,R.drawable.cz_art_privacy,"Configuración",()->{showTab(3);showOptionsCategory(-1);});
         addNavigationMenuRow(menu,popup,R.drawable.cz_pro_mark,"Cinema Pro",()->showTab(0));
         LinearLayout productRow=(LinearLayout)menu.getChildAt(menu.getChildCount()-1);
         TextView proBadge=text("PRO",10,CZ_TEXT);proBadge.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         proBadge.setGravity(Gravity.CENTER);proBadge.setPadding(dp(8),dp(4),dp(8),dp(4));
         proBadge.setBackground(gradient(new int[]{0xffC17DFF,0xff8D3BDF},14,0));
         proBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);productRow.addView(proBadge);
+        addNavigationMenuRow(menu,popup,R.drawable.cz_art_home,"Inicio",()->showTab(0));
+        addNavigationMenuRow(menu,popup,R.drawable.cz_art_room,"Mis salas",()->showTab(1));
+        addNavigationMenuRow(menu,popup,R.drawable.cz_art_folder,"Explorar contenido",()->showSession(0));
+        addNavigationMenuRow(menu,popup,R.drawable.cz_art_activity,"Actividad",()->showTab(2));
+        addNavigationMenuRow(menu,popup,R.drawable.cz_art_privacy,"Configuración",()->{showTab(3);showOptionsCategory(-1);});
         addNavigationMenuRow(menu,popup,R.drawable.cz_art_diagnostics,"Ayuda y soporte",()->new CinemaDialog.Builder(this)
             .setTitle("Ayuda y soporte")
             .setMessage("Para ver juntos: elige un vídeo, crea la sala y comparte el enlace o QR. Los invitados de una sala local deben estar en la misma Wi-Fi. LIVE Share requiere permiso de captura de Android. Puedes consultar los diagnósticos desde Perfil.")
@@ -1038,8 +1042,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(12),dp(7),dp(10),dp(7));row.setMinimumHeight(dp(48));
+        boolean active=(currentTab==0&&title.equals("Inicio"))||(currentTab==1&&title.equals("Mis salas"))||(currentTab==2&&title.equals("Actividad"))||(currentTab==3&&title.equals("Configuración"));
         row.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x55B174FF),rounded(Color.TRANSPARENT,0,9),rounded(Color.WHITE,0,9)));
+            android.content.res.ColorStateList.valueOf(0x55B174FF),active?gradient(new int[]{0xff7434C0,0xff4A208F},10,0xffA86AEF):rounded(Color.TRANSPARENT,0,10),rounded(Color.WHITE,0,10)));
+        row.setSelected(active);
         ImageView image=new ImageView(this);image.setImageResource(icon);
         if(icon!=R.drawable.cz_pro_mark)image.setImageTintList(android.content.res.ColorStateList.valueOf(0xffE4D4F9));
         row.addView(image,new LinearLayout.LayoutParams(dp(22),dp(22)));
@@ -1509,7 +1515,7 @@ public final class MainActivity extends Activity {
         roomNameInput.setHint("Ejemplo: Cine de casa");
         roomNameInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
         roomNameInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("roomName","Mi cine"));
-        roomNameInput.setBackground(gradient(new int[]{0xff211D30,0xff171420},13,0xff8355AB));
+        roomNameInput.setBackground(gradient(new int[]{0xff201835,0xff161129},12,0xff523971));
         roomNameInput.setPadding(dp(14),dp(13),dp(14),dp(13));
         LinearLayout.LayoutParams roomNameLayout=new LinearLayout.LayoutParams(-1,-2);
         roomNameLayout.topMargin=dp(5);
@@ -1518,7 +1524,7 @@ public final class MainActivity extends Activity {
         TextView privacyTitle=kicker("PRIVACIDAD");live.addView(privacyTitle);
         LinearLayout privateCard=new LinearLayout(this);privateCard.setGravity(Gravity.CENTER_VERTICAL);
         privateCard.setPadding(dp(12),dp(9),dp(12),dp(9));
-        privateCard.setBackground(gradient(new int[]{0xff35204F,0xff20152F},14,0xffA16BE1));
+        privateCard.setBackground(gradient(new int[]{0xff211836,0xff161129},12,0xff725095));
         privateCard.addView(iconArt(R.drawable.cz_art_privacy,CZ_ACCENT,42),new LinearLayout.LayoutParams(dp(42),dp(42)));
         LinearLayout privateCopy=new LinearLayout(this);privateCopy.setOrientation(LinearLayout.VERTICAL);privateCopy.setPadding(dp(10),0,0,0);
         privateCopy.addView(headline("Privada",15));privateCopy.addView(text("Solo con invitación y PIN",12,CZ_MUTED));

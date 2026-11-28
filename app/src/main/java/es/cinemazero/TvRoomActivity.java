@@ -135,7 +135,7 @@ public final class TvRoomActivity extends Activity {
     }
     private void buildLayout(){
         LinearLayout outer=new LinearLayout(this);
-        outer.setBackgroundColor(0xff090912);
+        outer.setBackgroundColor(0xff0C0918);
         outer.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         outer.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
         setContentView(outer);
@@ -145,7 +145,7 @@ public final class TvRoomActivity extends Activity {
         menu.setClipToPadding(false);
         sidebar=new LinearLayout(this);sidebar.setOrientation(LinearLayout.VERTICAL);
         sidebar.setPadding(dp(16),dp(17),dp(16),dp(17));
-        sidebar.setBackground(bg(0xff151520,0xff44335E,16));
+        sidebar.setBackground(bg(0xff14102E,0xff42305F,16));
         menu.addView(sidebar);
 
         add(sidebar,txt("CINEMA PRO  /  TV",22,true),10);

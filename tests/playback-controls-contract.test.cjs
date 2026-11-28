@@ -63,6 +63,6 @@ for(const [name,source,count] of [['Main',main,12],['Player',native,9],['TV',tv,
  assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);
  assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name);
 }
-assert.match(popup,/0xffB87AFF/);
-assert.match(popup,/0xff151520/);
+assert.match(popup,/0xffB174FF/);
+assert.match(popup,/0xff14102E/);
 console.log('PASS Cinema Pro navigation, room card, menu and original playback permissions');

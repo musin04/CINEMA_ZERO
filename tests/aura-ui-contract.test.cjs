@@ -16,8 +16,8 @@ const gradle=read('app/build.gradle');
 assert.match(gradle,/versionCode\s+45/);
 assert.match(gradle,/versionName '3\.2\.11'/);
 for(const token of [
- 'CZ_BG=0xff090912','CZ_SURFACE=0xff151520','CZ_ACCENT=0xffB87AFF',
- 'CZ_TEXT=0xffF8F7FE','CZ_SUCCESS=0xff59E09F'
+ 'CZ_BG=0xff0C0918','CZ_SURFACE=0xff14102E','CZ_ACCENT=0xffB174FF',
+ 'CZ_TEXT=0xffFAF6FF','CZ_SUCCESS=0xff59E09F'
 ])assert.ok(main.includes(token),'Missing AURA design token: '+token);
 assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
 assert.match(main,/wordmark\.setSpan\(/);
@@ -54,7 +54,7 @@ for(const asset of ['play','home','profile','activity','folder','link','demo']){
  const xml=read('app/src/main/res/drawable/cz_art_'+asset+'.xml');
  assert.ok(xml.includes('<vector')&&xml.includes('android:pathData='),'Local art missing '+asset);
 }
-assert.match(remote,/ACCENT=0xffB87AFF/);
+assert.match(remote,/ACCENT=0xffB174FF/);
 assert.match(remote,/add\(screens,text\("Enviar a un dispositivo",22/);
 assert.match(remote,/castPanel\.setVisibility\(View\.GONE\)/);
 assert.match(remote,/recoveryPanel\.setVisibility\(View\.VISIBLE\)/);
@@ -70,7 +70,7 @@ assert.ok(tv.includes('0xffB95BFA'),'TV selector not violet');
 assert.ok(room.includes('--void:#0c0718')&&room.includes('--violet:#ba63ff'),'Guest theater colors wrong');
 assert.ok(room.includes('.btn-primary{background:linear-gradient(120deg,#ce7fff,#952de9,#7422bf)'),'Guest primary control not premium violet');
 assert.ok(webRemote.includes('--bg:#0c0718')&&webRemote.includes('--accent:#b95bfa'),'Remote browser colors wrong');
-assert.ok(theme.includes('#B87AFF')&&theme.includes('#090912'),'Android system theme wrong');
+assert.ok(theme.includes('#B174FF')&&theme.includes('#0C0918'),'Android system theme wrong');
 assert.ok(icon.includes('#B95BFA')&&banner.includes('#B95BFA'),'Launcher/TV brand mismatch');
 console.log('PASS AURA premium UI contracts: hero, cards, QR, true devices, recover, phone/TV/web, low-overhead art');
 

@@ -27,8 +27,8 @@ import es.cinemazero.core.TvRoomLink;
 
 /** Android tablet sidecar with no public website, backend or third-party WebView access. */
 public final class TabletCompanionActivity extends Activity {
-    private static final int BACKGROUND=0xff090912,CARD=0xff151520,
-        BORDER=0xff44335E,INK=0xffF8F7FE,MUTED=0xffC3BBD6,ACCENT=0xffB87AFF;
+    private static final int BACKGROUND=0xff0C0918,CARD=0xff14102E,
+        BORDER=0xff42305F,INK=0xffFAF6FF,MUTED=0xffC6BBD6,ACCENT=0xffB174FF;
     private EditText inviteInput;
     private TextView hint;
     private LinearLayout login,header;
@@ -53,7 +53,7 @@ public final class TabletCompanionActivity extends Activity {
     private Button button(String label,boolean primary){
         Button b=new Button(this);b.setText(label);b.setTextSize(14);
         b.setAllCaps(false);b.setMinHeight(dp(52));b.setTextColor(primary?BACKGROUND:INK);
-        b.setBackground(background(primary?ACCENT:0xff1C1C29,primary?ACCENT:BORDER,12));
+        b.setBackground(background(primary?ACCENT:0xff211836,primary?ACCENT:BORDER,12));
         return b;
     }
     private void add(LinearLayout parent,View v,int bottom){

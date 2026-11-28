@@ -28,9 +28,9 @@ import android.widget.TextView;
 
 /** Cinema Pro Obsidian: app-owned dialogs. System consent and Cast SDK UI remain native. */
 final class CinemaDialog {
-    static final int BG=0xff090912, SURFACE=0xff151520, CARD=0xff1C1C29,
-        BORDER=0xff2B273A, TEXT=0xffF8F7FE, MUTED=0xffC3BBD6,
-        ACCENT=0xffB87AFF, DANGER=0xffFDA4AF, INK=0xff190D29;
+    static final int BG=0xff0C0918, SURFACE=0xff14102E, CARD=0xff211836,
+        BORDER=0xff352848, TEXT=0xffFAF6FF, MUTED=0xffC6BBD6,
+        ACCENT=0xffB174FF, DANGER=0xffFDA4AF, INK=0xff190D29;
     private CinemaDialog(){}
     static final class Builder {
         private final Activity activity;
@@ -107,7 +107,7 @@ final class CinemaDialog {
             boolean rich=sources&&index<names.length;
             LinearLayout r=new LinearLayout(activity);r.setOrientation(LinearLayout.HORIZONTAL);r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(dp(10),dp(11),dp(10),dp(11));r.setMinimumHeight(dp(rich?72:52));
-            r.setBackground(rich?new RippleDrawable(ColorStateList.valueOf(0x30B87AFF),glass(new int[]{0xff30253F,0xff181925},0xff514064,14),shape(Color.WHITE,0,14)):interactive(single&&selected==index?0xff252137:CARD,single&&selected==index?ACCENT:BORDER,12));
+            r.setBackground(rich?new RippleDrawable(ColorStateList.valueOf(0x30B174FF),glass(new int[]{0xff30253F,0xff181925},0xff514064,14),shape(Color.WHITE,0,14)):interactive(single&&selected==index?0xff252137:CARD,single&&selected==index?ACCENT:BORDER,12));
             r.setFocusable(true);r.setClickable(true);
             if(rich){
                 SourceIcon icon=new SourceIcon(activity,index);icon.setBackground(glass(new int[]{0xff653280,0xff342048},0xff694488,24));

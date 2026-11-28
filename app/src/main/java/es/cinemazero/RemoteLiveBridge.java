@@ -31,6 +31,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
     private final Map<String,String> answers=new ConcurrentHashMap<>();
     private final Map<String,JSONArray> pendingIce=new ConcurrentHashMap<>();
     private volatile boolean closed;
+    private boolean pinAccessLimited;
     private volatile String roomId="",ownerToken="";
     private long lastSequence=0;
     private volatile String chatSnapshot="[]",chatStatus="";
@@ -169,6 +170,13 @@ public final class RemoteLiveBridge implements AutoCloseable {
                 "/host/events?since="+lastSequence,ownerToken,null);
             if(closed)return;
             JSONArray chat=events.optJSONArray("chat");if(chat!=null)chatSnapshot=chat.toString();
+            long pinLimitedUntil=events.optLong("pinAccessLimitedUntil",0L);
+            boolean limited=pinLimitedUntil>0;
+            if(limited!=pinAccessLimited){
+                pinAccessLimited=limited;
+                state(limited?"Demasiados PIN incorrectos · nuevas invitaciones temporalmente bloqueadas; espectadores actuales siguen conectados":
+                    "Sala remota lista · acceso por PIN restablecido");
+            }
             if(events.optBoolean("reset",false)){
                 // A disconnected host cannot safely recover missing offers
                 // without renegotiation; make room explicitly unavailable.

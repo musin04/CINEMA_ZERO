@@ -1,7 +1,7 @@
 /* Cinema Pro. The same controls remain mounted across room layouts. */
 :root{--pro-bg:#090912;--pro-panel:#12121e;--pro-raised:#1c1c2a;--pro-line:#2d2940;--pro-ink:#faf8ff;--pro-muted:#c3bbd6;--pro-purple:#be82ff}
 body:not(.tv-mode),body.tv-mode{background:radial-gradient(ellipse at 70% 0,#251444 0,transparent 44%),var(--pro-bg)!important}
-.app{max-width:1512px}
+
 .app .topbar{min-height:58px;padding:10px 15px;margin-bottom:12px;border:1px solid var(--pro-line);border-radius:14px;background:#12121eea}
 .app .identity{color:var(--pro-ink);letter-spacing:-.025em;font-size:19px;font-weight:900;white-space:nowrap}
 .app .identity em{color:var(--pro-purple);font-style:italic}

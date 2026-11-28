@@ -71,7 +71,7 @@ public final class InternalAudioCapture implements AutoCloseable {
         AudioRecord old=record;
         record=null;
         if(old!=null){
-            try{old.stop();}catch(RuntimeException ignored){}
+            try{old.stop();}catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);}
             old.release();
         }
         if(reader!=null){reader.interrupt();reader=null;}

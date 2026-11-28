@@ -114,7 +114,7 @@ public final class MainActivity extends Activity {
     private TextView headerStatus,homeStatus,sessionSummary;
     private LinearLayout sessionIntro;
     private long inviteStartRequestedAt;
-    private Button createRoomAction,closeRoomAction;
+    private Button createRoomAction,closeRoomAction,inviteRetryAction;
     private Button socialEntryButton;
     private Button homePrimaryButton;
     private LinearLayout homeContinueCard;
@@ -1507,6 +1507,7 @@ public final class MainActivity extends Activity {
         statusText.setTextColor(status.startsWith("ERROR")?CZ_ERROR:preparing?CZ_ACCENT:CZ_SUCCESS);
         if(createRoomAction!=null)createRoomAction.setEnabled(!preparing&&!roomActive);
         if(closeRoomAction!=null)closeRoomAction.setEnabled(roomActive||preparing);
+        if(inviteRetryAction!=null)inviteRetryAction.setVisibility(roomActive?View.VISIBLE:View.GONE);
         if(liveStateCard!=null)setTextIfChanged(liveStateCard,live?
             "● LIVE ACTIVO · Pantalla compartida. Puedes detener solo la pantalla.":
             roomActive?"○ Pantalla detenida · Sala y enlace disponibles":

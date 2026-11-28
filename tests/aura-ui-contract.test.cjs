@@ -51,7 +51,7 @@ assert.match(main,/qrDrawer\.setVisibility\(expanded\?View\.VISIBLE:View\.GONE\)
 assert.match(invitation,/setTextIfChanged\(joinCodeText,!roomActive\|\|pin\.isEmpty\(\)\?/);
 assert.match(invitation,/CÓDIGO DE SALA/);
 assert.match(invitation,/setTextIfChanged\(inviteHeadline,roomActive\?/);
-assert.match(main,/share\.setText\("↗  Compartir invitación"\)/);
+assert.match(invitation,/share\.setText\("↗  Compartir invitación"\)/);
 assert.match(invitation,/open\.setText\("⚙  Gestionar sala"\)/);
 assert.match(invitation,/linkText\.setVisibility\(View\.GONE\)/);
 assert.match(qr,/qrEncoder\.execute\(\(\)->/);
@@ -97,7 +97,8 @@ assert.match(seal,/canvas\.drawCircle\(0,0,46,paint\)/);
 assert.match(invitation,/styleInviteAction\(share,true,48,R\.drawable\.cz_invite_share\)/);
 assert.match(invitation,/styleInviteAction\(openOwnerPlayback,false,46,R\.drawable\.cz_invite_play\)/);
 assert.match(invitation,/styleInviteAction\(open,false,46,R\.drawable\.cz_invite_manage\)/);
-assert.match(main,/LinearLayout extras=panel\(sessionSteps\[2\]\)/);
+assert.match(invitation,/LinearLayout extras=panel\(parent\)/);
+assert.match(main,/invitationView\.build\(sessionSteps\[2\],/);
 assert.match(invitation,/linkText\.setVisibility\(View\.VISIBLE\)/);
 assert.match(invitation,/shareFromRoom\.setOnClickListener\(v->actions\.startGuidedScreenShare\(\)\)/);
 assert.match(invitation,/if\(actions\.currentRoomUrl\(\)!=null\)qrDisclosure\.performClick\(\)/);

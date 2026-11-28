@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_direct:
-        description: 'Publicar beta Debug ARM64 directa (solo candidata, sin Actions Artifacts)'
+        description: 'Publicar beta Debug ARM64 pública (solo candidata, sin Actions Artifacts)'
         type: boolean
         default: false
 permissions:

@@ -75,8 +75,12 @@ for(const step of ['Preserve non-installable unsigned release for owner signing'
  const at=ci.indexOf('- name: '+step);assert(at>=0);assert(ci.slice(at,ci.indexOf('\n',ci.indexOf('\n',at)+1)).includes('&& !(github.event_name == \'workflow_dispatch\' && inputs.publish_direct)'),step+' must not depend on artifact quota for direct beta');
 }
 
-assert(direct.includes("github.event_name == 'push'")&&direct.includes("contains(github.event.head_commit.message, '[publish-private-beta]')"));
+assert(direct.includes("github.event_name == 'push'")&&direct.includes("contains(github.event.head_commit.message, '[publish-public-beta]')"));
 assert(direct.includes("github.repository == 'musin04/CINEMA_ZERO'")&&!direct.includes('pull_request:'));
-assert(direct.includes(':app:assembleRelease')&&direct.includes('app-release-unsigned.apk'),'direct private beta must also verify a Release build');
+assert(direct.includes(':app:assembleRelease')&&direct.includes('app-release-unsigned.apk'),'direct public beta must also verify a Release build');
 
 assert.match(direct,/^    branches: \[feat\/cinema-pro-ecosystem-20261128\]$/m,'valid explicit candidate push filter');
+
+assert(direct.includes('--jq .isPrivate)" = false'),'publication must match the public repository');
+assert(direct.includes('fetch-depth: 0')&&direct.includes('bash quality/scan-git-secrets.sh'),'public publication requires a history scan');
+assert(!direct.includes('secrets.')&&!direct.includes('pull_request_target:'),'public beta must not access production secrets or run privileged fork PRs');

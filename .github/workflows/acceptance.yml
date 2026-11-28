@@ -96,3 +96,67 @@ jobs:
             sleep 1
           done
           node quality/remote-deployment.mjs "$ORIGIN" "$GITHUB_SHA" off --local
+
+  git-history-secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Redacted scan of reachable Git history
+        run: bash quality/scan-git-secrets.sh
+
+  deployed-broker:
+    # Only the canonical candidate; no external endpoint checks from forks.
+    if: github.repository == 'musin04/CINEMA_ZERO' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == 'musin04/CINEMA_ZERO' && github.event.pull_request.head.ref == 'feat/cinema-pro-ecosystem-20261128'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Verify the exact deployed secondary Railway revision over HTTPS
+        run: node quality/remote-deployment.mjs https://cinema-zero-signal-production.up.railway.app 5ea79c2e3611f794c8c8203e0706a73d43e58ee0 off
+
+  turn-relay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Install isolated local coturn
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends coturn
+      - name: Native WebRTC forced through real TURN on the runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CINEMA_TEST_TURN_HOST="$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++)if($i=="src"){print $(i+1);exit}}')"
+          export CINEMA_TEST_TURN_SECRET="$(openssl rand -hex 32)"
+          test -n "$CINEMA_TEST_TURN_HOST"
+          turnserver -n --listening-ip="$CINEMA_TEST_TURN_HOST" --relay-ip="$CINEMA_TEST_TURN_HOST" \
+            --listening-port=34780 --min-port=49160 --max-port=49200 --realm=cinema.test.example \
+            --use-auth-secret --static-auth-secret="$CINEMA_TEST_TURN_SECRET" \
+            --no-cli --no-tls --no-dtls --no-tcp-relay --no-multicast-peers \
+            --log-file=stdout > "$RUNNER_TEMP/cinema-coturn.log" 2>&1 &
+          TURN_PID=$!
+          trap 'kill "$TURN_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            kill -0 "$TURN_PID"
+            if ss -lun | grep -q ':34780 '; then break; fi
+            sleep 1
+          done
+          node remote/test/browser-e2e.test.mjs

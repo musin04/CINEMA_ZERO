@@ -14,6 +14,7 @@ export async function checkDeployment({origin,commit,expectedTurn,expectedStable
  assert.equal(state.commit,commit,'Deployment commit differs from reviewed candidate');
  assert.equal(state.turnConfigured,expectedTurn,'Unexpected TURN configuration');
  assert.equal(state.stableUpdateAvailable,expectedStable,'Unexpected stable update availability');
+ if(!local){const sameOrigin=await get('/health',{headers:{Origin:origin}});assert.equal(sameOrigin.status,200,'Configured public origin does not match deployed endpoint');}
  const update=await get('/api/update/android');assert.equal(update.status,200);
  const feed=await update.json();assert.equal(feed.available,expectedStable,'Unexpected stable update feed');
  if(!expectedStable)assert.deepEqual(feed,{available:false},'Inactive update channel must disclose no release data');
@@ -27,7 +28,7 @@ export async function checkDeployment({origin,commit,expectedTurn,expectedStable
  assert.equal(unauthorized.status,403,'Anonymous room creation not denied');
  const crossOrigin=await get('/health',{headers:{Origin:'https://invalid-origin.example'}});
  assert.equal(crossOrigin.status,403,'Foreign origin not denied');
- return {commit,protocolRevision:2,turnConfigured:expectedTurn,stableUpdateAvailable:expectedStable,health:true,viewer:true,anonymousDenied:true,foreignOriginDenied:true,physicalRelayVerified:false};
+ return {commit,protocolRevision:2,turnConfigured:expectedTurn,stableUpdateAvailable:expectedStable,health:true,viewer:true,anonymousDenied:true,foreignOriginDenied:true,publicOriginVerified:!local,physicalRelayVerified:false};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const [origin,commit,turn,...flags]=process.argv.slice(2);

@@ -1,5 +1,6 @@
 // Real Chromium DOM, broker HTTP and native WebRTC using synthetic local media.
-// Does not certify Android capture, TURN, or independent physical networks.
+// Optional local coturn relay exercises actual TURN credentials and selected ICE route.
+// Does not certify Android capture, a production TURN provider or independent physical networks.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,6 +21,16 @@ process.env.PUBLIC_ORIGIN='https://cinema.test.example';
 process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);
 process.env.STUN_URL='stun:127.0.0.1:9';
 delete process.env.TURN_AUTH_SECRET;delete process.env.TURN_URLS;
+delete process.env.CF_TURN_KEY_ID;delete process.env.CF_TURN_API_TOKEN;
+const relayTest=!!process.env.CINEMA_TEST_TURN_HOST;
+if(relayTest){
+ assert(engine==='chromium-cdp','Relay acceptance is run with native Chromium');
+ const host=process.env.CINEMA_TEST_TURN_HOST;
+ assert(Object.values(os.networkInterfaces()).flat().some(n=>n?.family==='IPv4'&&n.address===host&&!n.internal),'TURN host must be a local non-loopback runner interface');
+ assert(/^[a-f0-9]{64}$/.test(process.env.CINEMA_TEST_TURN_SECRET||''),'Missing isolated ephemeral TURN secret');
+ process.env.TURN_AUTH_SECRET=process.env.CINEMA_TEST_TURN_SECRET;
+ process.env.TURN_URLS='turn:'+host+':34780?transport=udp';
+}
 const {server}=await import('../server.mjs');
 if(!server.listening)await new Promise(r=>server.once('listening',r));
 const base='http://127.0.0.1:'+server.address().port;
@@ -50,6 +61,8 @@ async function ev(expression){
 try{
  const created=await request('POST','/api/rooms',process.env.CZ_ENROLLMENT_KEY,{});room=created.room;ownerToken=created.ownerToken;
  const prefix='/api/rooms/'+room;
+ assert.equal(created.turnConfigured,relayTest);
+ const hostConfig=relayTest?{iceServers:(await request('GET',prefix+'/host/turn',ownerToken)).iceServers,iceTransportPolicy:'relay'}:{iceServers:[]};
  // Test-only loopback proxy translates the browser's local HTTP origin to
  // the configured HTTPS test origin. The production broker is unmodified;
  // cross-origin rejection is covered independently by integration tests.
@@ -72,7 +85,7 @@ try{
   page=await pwBrowser.newPage({viewport:{width:1280,height:800}});
  }
  // No external ICE servers: both native peers run on this one test browser.
- const init='window.__NativeRTC=window.RTCPeerConnection;window.RTCPeerConnection=class extends window.__NativeRTC{constructor(c={}){super({...c,iceServers:[]});window.__guestPeer=this;}};';
+ const init='window.__NativeRTC=window.RTCPeerConnection;window.RTCPeerConnection=class extends window.__NativeRTC{constructor(c={}){super({...c,'+(relayTest?"iceTransportPolicy:'relay'":"iceServers:[]")+'});window.__guestPeer=this;}};';
  const url='http://127.0.0.1:'+proxy.address().port+'/watch/'+room+'#pin='+created.pin;
  if(page){await page.addInitScript({content:init});await page.goto(url);}
  else{await cdp('Page.addScriptToEvaluateOnNewDocument',{source:init});await cdp('Page.navigate',{url});}
@@ -80,8 +93,8 @@ try{
  if(page){await page.locator('#pin').focus();await page.keyboard.press('Tab');assert(await ev('document.activeElement.id==="join"'),'PIN must lead to Join by keyboard');await page.locator('#join').click();}
  else await ev('document.getElementById("join").click()');
  const offer=await until(async()=>{const d=await request('GET',prefix+'/host/events?since=0',ownerToken);return d.events.find(e=>e.type==='offer')},'real browser SDP offer');
- const answer=await ev('('+async function(sdp){
-   const host=window.__hostPeer=new window.__NativeRTC({iceServers:[]});
+ const answer=await ev('('+async function(sdp,config){
+   const host=window.__hostPeer=new window.__NativeRTC(config);
    window.__hostIce=[];
    host.onicecandidate=e=>{if(e.candidate)window.__hostIce.push(e.candidate.toJSON());};
    const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
@@ -96,7 +109,7 @@ try{
    else host.addTrack(stream.getVideoTracks()[0],stream);
    await host.setLocalDescription(await host.createAnswer());
    return host.localDescription.sdp;
- }.toString()+')('+JSON.stringify(offer.sdp)+')');
+ }.toString()+')('+JSON.stringify(offer.sdp)+','+JSON.stringify(hostConfig)+')');
  await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,answer});
  let cursor=offer.seq;
  await until(async()=>{
@@ -105,7 +118,18 @@ try{
   const ice=await ev('window.__hostIce.splice(0,32)');
   if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
   return ev('(window.__guestPeer.connectionState==="connected" || ["connected","completed"].includes(window.__guestPeer.iceConnectionState)) && document.getElementById("video").videoWidth>0');
- },'native WebRTC video',20000);
+ },'native WebRTC video',relayTest?45000:20000);
+ if(relayTest){
+  const route=await ev('('+async function(){
+   const stats=await window.__guestPeer.getStats();
+   let pair=null;
+   stats.forEach(s=>{if(s.type==='transport'&&s.selectedCandidatePairId)pair=stats.get(s.selectedCandidatePairId)||pair;});
+   if(!pair)stats.forEach(s=>{if(s.type==='candidate-pair'&&s.nominated&&s.state==='succeeded')pair=s;});
+   return pair?{local:stats.get(pair.localCandidateId)?.candidateType,remote:stats.get(pair.remoteCandidateId)?.candidateType}:null;
+  }.toString()+')()');
+  assert.deepEqual(route,{local:'relay',remote:'relay'},'Native video must traverse actual TURN relay, not direct ICE');
+  console.log('PASS coturn relay-to-relay ICE with decoded synthetic video and broker-generated temporary credentials');
+ }
  await ev('document.getElementById("video").muted=true;window.__originalStream=document.getElementById("video").srcObject;window.__originalPeer=window.__guestPeer;document.getElementById("remoteFullChat").click()');
  assert(await ev('!document.getElementById("remoteChat").hidden && document.getElementById("remoteFullChat").getAttribute("aria-expanded")==="true"'));
  await ev('document.getElementById("remoteChatText").value="Browser integration";document.getElementById("remoteChatForm").requestSubmit()');

@@ -62,6 +62,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".TvRoomActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:screenOrientation="unspecified">
             <intent-filter>

@@ -9,6 +9,7 @@ services:
     command: ["node", "server.mjs"]
     volumes:
       - ./server.mjs:/app/server.mjs:ro
+      - ./update-manifest.mjs:/app/update-manifest.mjs:ro
       - ./watch:/app/watch:ro
     networks: [cinema_net]
     security_opt: [no-new-privileges:true]

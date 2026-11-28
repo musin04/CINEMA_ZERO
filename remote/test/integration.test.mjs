@@ -28,6 +28,8 @@ async function raw(path,token,body,contentType='application/json'){
 }
 try{
   check((await call('GET','/health')).data.turnConfigured===true,'TURN not configured');
+  const health=(await call('GET','/health')).data;
+  check(health.protocolRevision===2&&health.stableUpdateAvailable===false,'health distinguishes protocol and inactive update feed');
   const stable=await call('GET','/api/update/android');
   check(stable.status===200&&stable.data.available===false,'unpublished stable update must remain unavailable');
   check((await call('POST','/api/rooms','wrong')).status===403,'room created without secret');

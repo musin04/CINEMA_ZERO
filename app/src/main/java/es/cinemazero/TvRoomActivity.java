@@ -54,7 +54,7 @@ public final class TvRoomActivity extends Activity {
     private final Map<String,TvRoomLink.Endpoint> found=new LinkedHashMap<>();
     private TextView headline,connection,diagnostics,source;
     private EditText inviteInput,pinInput;
-    private LinearLayout roomList,sidebar,videoOverlay;
+    private LinearLayout roomList,sidebar,videoOverlay,receiverRoot;
     private ScrollView menuPane;
     private FrameLayout screen;
     private PlayerView playerView;
@@ -135,7 +135,7 @@ public final class TvRoomActivity extends Activity {
         }
     }
     private void buildLayout(){
-        LinearLayout outer=new LinearLayout(this);
+        LinearLayout outer=new LinearLayout(this);receiverRoot=outer;
         outer.setBackgroundColor(0xff0C0918);
         outer.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         outer.setPadding(dp(wide?21:12),dp(wide?17:12),dp(wide?21:12),dp(12));
@@ -245,18 +245,40 @@ public final class TvRoomActivity extends Activity {
         refresh.requestFocus();
     }
 
+    // Layout transitions never reload the WebView or recreate its peer.
+    @Override public void onConfigurationChanged(Configuration configuration){
+        super.onConfigurationChanged(configuration);
+        wide=getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)||configuration.screenWidthDp>=900;
+        applyReceiverLayout();
+        if(webReceiverActive&&webReceiver!=null&&endpoint!=null&&isCurrentReceiverUrl(webReceiver.getUrl()))
+            webReceiver.evaluateJavascript("if(typeof setTvMode==='function')setTvMode("+wide+");",null);
+    }
+    private boolean isCurrentReceiverUrl(String url){
+        return endpoint!=null&&url!=null&&url.split("[?#]",2)[0].equals(endpoint.roomUrl());
+    }
+    private void applyReceiverLayout(){
+        if(receiverRoot==null||screen==null||menuPane==null)return;
+        receiverRoot.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+        receiverRoot.setPadding(fullscreen?0:dp(wide?21:12),fullscreen?0:dp(wide?17:12),
+            fullscreen?0:dp(wide?21:12),fullscreen?0:dp(12));
+        LinearLayout.LayoutParams menu=wide?new LinearLayout.LayoutParams(dp(365),-1):new LinearLayout.LayoutParams(-1,0,1);
+        if(wide)menu.rightMargin=dp(17);
+        LinearLayout.LayoutParams stage=wide?new LinearLayout.LayoutParams(0,-1,1):
+            fullscreen?new LinearLayout.LayoutParams(-1,0,1):new LinearLayout.LayoutParams(-1,dp(265));
+        if(!wide&&!fullscreen)stage.bottomMargin=dp(12);
+        menuPane.setLayoutParams(menu);screen.setLayoutParams(stage);
+        if(wide)screen.bringToFront();else menuPane.bringToFront();
+        menuPane.setVisibility(fullscreen?View.GONE:View.VISIBLE);
+        screen.setClipToOutline(!fullscreen);
+        videoOverlay.setVisibility(fullscreen||webReceiverActive?View.GONE:View.VISIBLE);
+        fullButton.setText(fullscreen?"◀ Salir de cine":"⛶ Pantalla cine");
+        receiverRoot.requestLayout();
+    }
     private void toggleFullscreen(){
-        fullscreen=!fullscreen;
-        // On TV, hide the sidebar and expand picture; use Back to restore it.
-        View menu=menuPane;
-        if(wide){
-            menu.setVisibility(fullscreen?View.GONE:View.VISIBLE);
-            if(videoOverlay!=null)videoOverlay.setVisibility(fullscreen?View.GONE:View.VISIBLE);
-            fullButton.setText(fullscreen?"◀ Salir de cine":"⛶ Pantalla cine");
-            if(fullscreen)screen.requestFocus();else fullButton.requestFocus();
-        }else{
-            message(fullscreen?"Usa el botón Atrás para volver a controles.":"Controles visibles.");
-        }
+        fullscreen=!fullscreen;applyReceiverLayout();
+        if(fullscreen){
+            if(webReceiverActive&&webReceiver!=null)webReceiver.requestFocus();else screen.requestFocus();
+        }else fullButton.requestFocus();
     }
     @Override public void onBackPressed(){
         if(fullscreen){toggleFullscreen();return;}
@@ -605,9 +627,9 @@ public final class TvRoomActivity extends Activity {
             });
             webReceiver.setWebViewClient(new WebViewClient(){
                 @Override public void onPageFinished(WebView view,String url){
-                    if(webReceiverActive&&endpoint!=null&&url.startsWith(endpoint.roomUrl())){
+                    if(webReceiverActive&&isCurrentReceiverUrl(url)){
                         // Use the existing ten-foot focus style and D-pad navigation.
-                        view.evaluateJavascript("if(typeof setTvMode==='function')setTvMode(true);",null);
+                        view.evaluateJavascript("if(typeof setTvMode==='function')setTvMode("+wide+");",null);
                     }
                 }
                 @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
@@ -653,6 +675,7 @@ public final class TvRoomActivity extends Activity {
         if(videoOverlay!=null)videoOverlay.setVisibility(fullscreen?View.GONE:View.VISIBLE);
         if(webReceiverButton!=null)webReceiverButton.setText("◉ Ver LIVE SHARE / YouTube");
         lastWebSource=-1;
+        activeSource=-1;
     }
 
     private void updateMedia(JSONObject state,long roundTrip){

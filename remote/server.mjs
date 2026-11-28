@@ -14,6 +14,7 @@ const CF_TURN_API_TOKEN=process.env.CF_TURN_API_TOKEN||'';
 const CF_TURN=!!CF_TURN_KEY_ID&&!!CF_TURN_API_TOKEN;
 const TURN_ENABLED=!!TURN_SECRET||CF_TURN;
 const updateManifest=stableUpdateManifest(process.env.CINEMA_ANDROID_UPDATE_JSON||'');
+const deploymentCommit=/^[a-f0-9]{40}$/.test(process.env.RAILWAY_GIT_COMMIT_SHA||'')?process.env.RAILWAY_GIT_COMMIT_SHA:null;
 const MAX_ROOMS = 10;
 const MAX_PEERS = 4;
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
@@ -222,7 +223,7 @@ const server=http.createServer(async(req,res)=>{
       reply(res,200,updateManifest);return;
     }
     if(req.method==='GET'&&p==='/health'){
-      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:TURN_ENABLED,updateChannel:true});return;
+      reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:TURN_ENABLED,updateChannel:true,stableUpdateAvailable:updateManifest.available===true,protocolRevision:2,commit:deploymentCommit});return;
     }
     if(req.method==='GET'&& /^\/watch\/[a-f0-9]{40}$/.test(p)){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8',

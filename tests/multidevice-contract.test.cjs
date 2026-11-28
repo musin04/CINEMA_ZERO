@@ -27,6 +27,9 @@ check(/DefaultHttpDataSource.Factory/.test(tv)&&/setDefaultRequestProperties/.te
  'Media3 carries session cookie for HLS segments');
 check(/onKeyDown\(/.test(tv)&&/KEYCODE_MEDIA_PLAY_PAUSE/.test(tv),'TV remote media keys');
 check(/void onBackPressed\(/.test(tv),'TV remote BACK leaves cinema');
+check(tv.includes('void onConfigurationChanged(Configuration configuration)')&&tv.includes('applyReceiverLayout()')&&tv.includes('fullscreen?new LinearLayout.LayoutParams(-1,0,1)'),'compact cinema expands without recreating receiver');
+check(manifest.includes('android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"'),'TV rotation retains Activity');
+check(tv.includes('url.split("[?#]",2)[0].equals(endpoint.roomUrl())')&&!tv.includes('addJavascriptInterface('),'receiver matches exact room and exposes no native JS bridge');
 check(/getPlaybackParameters/.test(tv)&&/Math.abs\(drift\)>1250/.test(tv),
  'TV playback compensates source drift');
 check(/ACTION_TV_DISCOVERY/.test(host)&&/postDelayed\(hideTvRunnable,5\*60\*1000L\)/.test(host),

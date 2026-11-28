@@ -18,7 +18,8 @@
         "remote/test/integration.test.mjs",
         "remote/test/cloudflare.test.mjs",
         "tests/production-hardening.test.cjs",
-        "remote/test/update-manifest.test.mjs"
+        "remote/test/update-manifest.test.mjs",
+        "tests/deployment-readiness.test.cjs"
       ]
     },
     {

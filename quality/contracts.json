@@ -10,7 +10,9 @@
         "CastTicketsTest",
         "CastHttpTest",
         "CastReceiverControlTest",
-        "CastAdaptiveHttpTest"
+        "CastAdaptiveHttpTest",
+        "UpdateTrustPolicyTest",
+        "RoomAccessConcurrentTest"
       ],
       "js": [
         "tests/live-receiver-contract.test.cjs",

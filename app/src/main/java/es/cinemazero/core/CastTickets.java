@@ -34,18 +34,20 @@ public final class CastTickets {
         byte[] bytes=new byte[32];
         rng.nextBytes(bytes);
         // Issuing a new ticket immediately revokes the previous one.
-        secret=bytes.clone();itemId=sourceId;sourceEpoch=epoch;
+        if(secret!=null)java.util.Arrays.fill(secret,(byte)0);
+        secret=bytes;itemId=sourceId;sourceEpoch=epoch;
         deadline=now+TTL_MS;
         if(deadline<now)deadline=Long.MAX_VALUE;
         return new Ticket(Base64.getUrlEncoder().withoutPadding().encodeToString(bytes),
             sourceId,epoch,deadline);
     }
     public synchronized boolean valid(String supplied,long sourceId,long epoch,long now){
-        if(closed||secret==null||now>=deadline||sourceId!=itemId||epoch!=sourceEpoch||
+        if(closed||secret==null||now<0||now>=deadline||sourceId!=itemId||epoch!=sourceEpoch||
             supplied==null||!supplied.matches("[A-Za-z0-9_-]{43}"))return false;
         byte[] bytes;
         try{bytes=Base64.getUrlDecoder().decode(supplied);}
         catch(IllegalArgumentException invalid){return false;}
+        if(!Base64.getUrlEncoder().withoutPadding().encodeToString(bytes).equals(supplied))return false;
         return MessageDigest.isEqual(secret,bytes);
     }
     public synchronized void revoke(){

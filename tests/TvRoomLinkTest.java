@@ -45,6 +45,9 @@ public final class TvRoomLinkTest {
         rejected("http://user:pass@192.168.1.2:8765/room/"+token);
         rejected("http://192.168.1.2:8765/other/"+token);
         rejected("http://192.168.1.2:8765/room/"+token+"/evil");
+        rejected("http://192.168.1.2:8765/room/"+token+"/");
+        rejected("http:opaque");
+        rejected("http://192.168.1.2:8765/room/"+token+"#pin=123456&pin=654321");
         System.out.println("PASS TvRoomLinkTest: "+tests+" checks");
     }
 }

@@ -22,7 +22,6 @@ import java.net.URL;
 import javax.net.ssl.HttpsURLConnection;
 import java.security.MessageDigest;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -187,7 +186,11 @@ public final class CinemaUpdateActivity extends Activity {
                 verifyPackage(target,selected.getLong("versionCode"),selected.getString("versionName"));
                 if(disposed)throw new IOException("Cancelado");
                 final File ready=target;
-                ui(()->{verified=ready;download.setText("Instalar APK verificada");result("APK verificada: versión, paquete, SHA-256 y firma coinciden.");install();});
+                runOnUiThread(()->{
+                    if(disposed||isFinishing()){ready.delete();return;}
+                    verified=ready;download.setText("Instalar APK verificada");
+                    result("APK verificada: versión, paquete, SHA-256 y firma coinciden.");install();
+                });
             }catch(Exception e){
                 if(target!=null)target.delete();
                 ui(()->result("Actualización rechazada: "+(e instanceof IOException?e.getMessage():"no se pudo verificar el APK")));
@@ -209,20 +212,13 @@ public final class CinemaUpdateActivity extends Activity {
             throw new IOException("La firma no coincide con la instalada; no se modificaron tus datos");
     }
     private static boolean compatibleSigners(PackageInfo current,PackageInfo candidate,Signature[] a,Signature[] b){
-        if(a==null||b==null||a.length==0||b.length==0)return false;
-        if(new HashSet<>(Arrays.asList(a)).equals(new HashSet<>(Arrays.asList(b))))return true;
-        // API 28+ exposes the verified signing lineage for single-signer
-        // APKs. Accept a forward extension only; no rollback to an ancestor,
-        // no unrelated key, and no rotation of a multi-signer set.
-        if(Build.VERSION.SDK_INT<28||a.length!=1||b.length!=1||
-            current.signingInfo==null||candidate.signingInfo==null||
-            current.signingInfo.hasMultipleSigners()||candidate.signingInfo.hasMultipleSigners())return false;
-        Signature[] before=current.signingInfo.getSigningCertificateHistory();
-        Signature[] after=candidate.signingInfo.getSigningCertificateHistory();
-        if(before==null||after==null||before.length==0||after.length<=before.length||
-            !a[0].equals(before[before.length-1])||!b[0].equals(after[after.length-1]))return false;
-        for(int i=0;i<before.length;i++)if(!before[i].equals(after[i]))return false;
-        return true;
+        boolean rotation=Build.VERSION.SDK_INT>=28&&current.signingInfo!=null&&candidate.signingInfo!=null&&
+            !current.signingInfo.hasMultipleSigners()&&!candidate.signingInfo.hasMultipleSigners();
+        Signature[] before=rotation?current.signingInfo.getSigningCertificateHistory():null;
+        Signature[] after=rotation?candidate.signingInfo.getSigningCertificateHistory():null;
+        return es.cinemazero.core.UpdateTrustPolicy.compatible(
+            a==null?null:Arrays.asList(a),b==null?null:Arrays.asList(b),rotation,
+            before==null?null:Arrays.asList(before),after==null?null:Arrays.asList(after));
     }
     @SuppressWarnings("deprecation")
     private static Signature[] signers(PackageInfo p){

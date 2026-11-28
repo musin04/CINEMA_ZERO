@@ -160,7 +160,7 @@ public final class MainActivity extends Activity {
                 if(state==Transformer.PROGRESS_STATE_AVAILABLE)
                     chosenText.setText("Adaptando vídeo para invitados: "+progress.progress+"% · cancelar disponible");
                 else chosenText.setText("Adaptando vídeo para invitados · el tiempo depende del códec");
-            }catch(RuntimeException ignored){}
+            }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
             ui.postDelayed(this,650);
         }
     };
@@ -169,7 +169,7 @@ public final class MainActivity extends Activity {
     private String currentRoomUrl,ownerRoomUrl;
 
     private boolean isActiveRoom() {
-        android.content.SharedPreferences session=SessionVault.preferences(this);
+        android.content.SharedPreferences session=SessionVault.preferences(MainActivity.this);
         return "EMITIENDO".equals(session.getString("status","")) &&
             ShareService.isRoomServing(session.getString("token",""));
     }
@@ -181,7 +181,7 @@ public final class MainActivity extends Activity {
         final int originTab=currentTab;
         final int originStep=currentSessionStep;
         final String invite=currentRoomUrl;
-        final String token=SessionVault.preferences(this).getString("token","");
+        final String token=SessionVault.preferences(MainActivity.this).getString("token","");
         if(invite==null||!ShareService.isRoomServing(token)){
             CinemaNotice.makeText(this,"La sala no está conectada. Abre CINEMA ZERO y vuelve a iniciar la sala.",
                 Toast.LENGTH_LONG).show();
@@ -364,7 +364,7 @@ public final class MainActivity extends Activity {
                     es.cinemazero.core.HlsRelay.validateUri(candidate);
                     return candidate;
                 }
-            }catch(Exception ignored){}
+            }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         }
         return null;
     }
@@ -739,8 +739,8 @@ public final class MainActivity extends Activity {
                 Toast.LENGTH_LONG).show();
             return;
         }
-        String status=SessionVault.preferences(this).getString("status","");
-        boolean alreadyLive=SessionVault.preferences(this).getBoolean("live",false);
+        String status=SessionVault.preferences(MainActivity.this).getString("status","");
+        boolean alreadyLive=SessionVault.preferences(MainActivity.this).getBoolean("live",false);
         if("EMITIENDO".equals(status)&&isActiveRoom()){
             if(alreadyLive){
                 showTab(2);
@@ -1472,11 +1472,11 @@ public final class MainActivity extends Activity {
         tvDiscoveryButton=button("📺 Hacer visible esta sala para Android TV (5 min)");
         addButton(net,tvDiscoveryButton,false);
         tvDiscoveryButton.setOnClickListener(v->{
-            String state=SessionVault.preferences(this).getString("status","");
+            String state=SessionVault.preferences(MainActivity.this).getString("status","");
             if(!isActiveRoom()){
                 CinemaNotice.makeText(this,"Primero inicia tu sala.",Toast.LENGTH_LONG).show();return;
             }
-            long expires=SessionVault.preferences(this).getLong("tvDiscoverUntil",0);
+            long expires=SessionVault.preferences(MainActivity.this).getLong("tvDiscoverUntil",0);
             boolean enable=expires<=System.currentTimeMillis();
             Intent action=new Intent(this,ShareService.class)
                 .setAction(ShareService.ACTION_TV_DISCOVERY)
@@ -1648,7 +1648,7 @@ public final class MainActivity extends Activity {
         stopLiveButton=button("■  Detener LIVE · conservar mi sala");
         addButton(cast,stopLiveButton,false);
         stopLiveButton.setOnClickListener(v->{
-            if(!SessionVault.preferences(this).getBoolean("live",false)){
+            if(!SessionVault.preferences(MainActivity.this).getBoolean("live",false)){
                 CinemaNotice.makeText(this,"No hay pantalla compartida. La sala sigue disponible.",Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -1716,7 +1716,7 @@ public final class MainActivity extends Activity {
         Button remoteStart=button("◎ Habilitar acceso remoto LIVE");
         addButton(remoteSettings,remoteStart,true);
         remoteStart.setOnClickListener(v->{
-            boolean activeLive=SessionVault.preferences(this).getBoolean("live",false);
+            boolean activeLive=SessionVault.preferences(MainActivity.this).getBoolean("live",false);
             if(!activeLive){
                 CinemaNotice.makeText(this,"Inicia primero LIVE SHARE con consentimiento Android",Toast.LENGTH_LONG).show();
                 return;
@@ -1744,7 +1744,7 @@ public final class MainActivity extends Activity {
         addButton(remote,remoteCopyButton,false);
         remoteCopyButton.setEnabled(false);
         remoteCopyButton.setOnClickListener(v->{
-            String url=SessionVault.preferences(this).getString("remoteWatchUrl","");
+            String url=SessionVault.preferences(MainActivity.this).getString("remoteWatchUrl","");
             if(url.isEmpty())return;
             ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
                 .setPrimaryClip(ClipData.newPlainText("CINEMA ZERO remoto",url));
@@ -1763,7 +1763,7 @@ public final class MainActivity extends Activity {
         remoteChatSend.setOnClickListener(v->{
             String draft=remoteChatInput.getText().toString();
             if(ShareService.sendRemoteChat(draft)){
-                pendingRemoteDraft=draft;pendingRemoteInvite=SessionVault.preferences(this).getString("remoteWatchUrl","");
+                pendingRemoteDraft=draft;pendingRemoteInvite=SessionVault.preferences(MainActivity.this).getString("remoteWatchUrl","");
                 remoteChatSend.setEnabled(false);remoteChatStatus.setText("Enviando…");
             }else remoteChatStatus.setText("Escribe un mensaje y espera a que la sala esté disponible.");
         });
@@ -1791,7 +1791,7 @@ public final class MainActivity extends Activity {
         try{
             String installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
             compatibilityPanel.addView(text("Versión instalada de la APK: "+installed,12,CZ_MUTED));
-        }catch(Exception ignored){}
+        }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         Button lastCrash=button("Copiar diagnóstico del último cierre");
         addButton(compatibilityPanel,lastCrash,false);
         final String previousCrash=CrashDiagnostics.lastReport(this);
@@ -1810,6 +1810,15 @@ public final class MainActivity extends Activity {
                 }
             });
         }
+        Button currentDiagnostics=button("Copiar diagnóstico de esta sesión");
+        addButton(compatibilityPanel,currentDiagnostics,false);
+        currentDiagnostics.setOnClickListener(v->{
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if(clipboard!=null){
+                clipboard.setPrimaryClip(ClipData.newPlainText("CINEMA PRO diagnóstico",CrashDiagnostics.nonFatalReport()));
+                CinemaNotice.makeText(this,"Diagnóstico de esta sesión copiado",Toast.LENGTH_SHORT).show();
+            }
+        });
         LinearLayout privacyPanel=panel(optionsPage);
         sectionLead(privacyPanel,R.drawable.cz_art_privacy,"SEGURIDAD DE SALA",
             "Privacidad y permisos","El control de la experiencia está en tus manos.",CZ_MINT);
@@ -2006,7 +2015,7 @@ public final class MainActivity extends Activity {
         // The icon is a centered drawable; no platform text glyph or fake PIN.
         inviteCodeCopy.setForeground(new android.graphics.drawable.InsetDrawable(pinCopyArt,dp(13)));
         inviteCodeCopy.setOnClickListener(v->{
-            String pin=SessionVault.preferences(this).getString("pin","");
+            String pin=SessionVault.preferences(MainActivity.this).getString("pin","");
             if(!isActiveRoom()||pin.isEmpty())return;
             ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
                 .setPrimaryClip(ClipData.newPlainText("Código de sala",pin));
@@ -2351,7 +2360,7 @@ public final class MainActivity extends Activity {
             }
         }catch(Exception unsupported){
             return "Pistas no identificadas; el archivo puede requerir otro decodificador.";
-        }finally{try{extractor.release();}catch(Exception ignored){}}
+        }finally{try{extractor.release();}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}}
         return "Vídeo "+video+" · audio "+audio+" · "+size+" · "+fps;
     }
     private void importMediaUri(Uri uri){
@@ -2371,13 +2380,13 @@ public final class MainActivity extends Activity {
                 if(n>=0&&!cursor.isNull(n))name=cursor.getString(n);
                 if(s>=0&&!cursor.isNull(s))hint=cursor.getLong(s);
             }
-        }catch(Exception ignored){}
+        }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         if("vídeo".equals(name)&&uri.getLastPathSegment()!=null)
             name=uri.getLastPathSegment();
         name=name.replaceAll("[\\p{Cc}\\p{Cf}]"," ").trim();
         if(name.length()>100)name=name.substring(0,100);
         String mime=null;
-        try{mime=getContentResolver().getType(uri);}catch(Exception ignored){}
+        try{mime=getContentResolver().getType(uri);}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         FormatSupport.Kind kind=FormatSupport.detect(name);
         if(!FormatSupport.canImportLocal(kind))kind=FormatSupport.fromMime(mime);
         if(!FormatSupport.canImportLocal(kind)){
@@ -2464,7 +2473,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void startLiveShare(){
-        String state=SessionVault.preferences(this).getString("status","");
+        String state=SessionVault.preferences(MainActivity.this).getString("status","");
         if(!isActiveRoom()){
             CinemaNotice.makeText(this,"La sala no está disponible. Espera la recuperación o crea una nueva.",Toast.LENGTH_LONG).show();
             return;
@@ -2776,13 +2785,13 @@ public final class MainActivity extends Activity {
         if(!android.text.TextUtils.equals(view.getText(),value))view.setText(value);
     }
     private void updateStatus() {
-        String status = SessionVault.preferences(this).getString("status", "DETENIDO");
-        String token = SessionVault.preferences(this).getString("token","");
-        String pin = SessionVault.preferences(this).getString("pin","");
-        String owner = SessionVault.preferences(this).getString("ownerSecret","");
-        boolean live=SessionVault.preferences(this).getBoolean("live",false);
-        String liveError=SessionVault.preferences(this).getString("liveError","");
-        long tvUntil=SessionVault.preferences(this).getLong("tvDiscoverUntil",0);
+        String status = SessionVault.preferences(MainActivity.this).getString("status", "DETENIDO");
+        String token = SessionVault.preferences(MainActivity.this).getString("token","");
+        String pin = SessionVault.preferences(MainActivity.this).getString("pin","");
+        String owner = SessionVault.preferences(MainActivity.this).getString("ownerSecret","");
+        boolean live=SessionVault.preferences(MainActivity.this).getBoolean("live",false);
+        String liveError=SessionVault.preferences(MainActivity.this).getString("liveError","");
+        long tvUntil=SessionVault.preferences(MainActivity.this).getLong("tvDiscoverUntil",0);
         boolean tvVisible=tvUntil>System.currentTimeMillis();
         if(tvDiscoveryButton!=null)setTextIfChanged(tvDiscoveryButton,tvVisible?
             "■ Ocultar sala a televisores · visible "+
@@ -2843,7 +2852,7 @@ public final class MainActivity extends Activity {
         }
         if(homeContinueCard!=null){
             homeContinueCard.setVisibility(roomActive?View.VISIBLE:View.GONE);
-            if(roomActive){String actualTitle=SessionVault.preferences(this).getString("resumeTitle","");
+            if(roomActive){String actualTitle=SessionVault.preferences(MainActivity.this).getString("resumeTitle","");
                 setTextIfChanged(homeContinueTitle,actualTitle.isEmpty()?"Mi sala":actualTitle);
                 setTextIfChanged(homeContinueState,live?"Pantalla compartida · sala activa":"Sala privada activa");}
         }
@@ -2923,9 +2932,9 @@ public final class MainActivity extends Activity {
             if(inviteQrAction!=null)setTextIfChanged(inviteQrAction,"▧  Mostrar QR");
         }
         if(remoteStatusText!=null){
-            String state=SessionVault.preferences(this)
+            String state=SessionVault.preferences(MainActivity.this)
                 .getString("remoteState","Acceso remoto no configurado");
-            String invite=SessionVault.preferences(this)
+            String invite=SessionVault.preferences(MainActivity.this)
                 .getString("remoteWatchUrl","");
             setTextIfChanged(remoteStatusText,state);
             setTextIfChanged(remoteInviteText,invite.isEmpty()?
@@ -2944,7 +2953,7 @@ public final class MainActivity extends Activity {
                     lastRemoteChat=snapshot;StringBuilder messages=new StringBuilder();
                     try{org.json.JSONArray chat=new org.json.JSONArray(snapshot);for(int i=0;i<chat.length();i++){
                         org.json.JSONObject item=chat.optJSONObject(i);if(item!=null)messages.append(item.optString("name")).append(": ").append(item.optString("text")).append('\n');
-                    }}catch(org.json.JSONException ignored){}
+                    }}catch(org.json.JSONException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
                     setTextIfChanged(remoteChatFeed,messages.length()==0?"Sin mensajes":messages.toString());
                 }
             }
@@ -2992,7 +3001,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         // When Android killed the old service, restore the room without ever
         // reusing an old MediaProjection permission or opening a dead URL.
-        android.content.SharedPreferences session=SessionVault.preferences(this);
+        android.content.SharedPreferences session=SessionVault.preferences(MainActivity.this);
         if(session.getBoolean("resumeRoom",false)&&
             !ShareService.isRoomServing(session.getString("resumeToken",""))&&
             !ShareService.isPreparingRoom()){
@@ -3015,7 +3024,7 @@ public final class MainActivity extends Activity {
                 manager.registerDefaultNetworkCallback(lanChanges);
                 monitoringNetwork=true;
             }
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         ui.post(ticker);
     }
     @Override protected void onPause() {
@@ -3026,7 +3035,7 @@ public final class MainActivity extends Activity {
                 android.net.ConnectivityManager manager=(android.net.ConnectivityManager)
                     getSystemService(CONNECTIVITY_SERVICE);
                 if(manager!=null)manager.unregisterNetworkCallback(lanChanges);
-            }catch(RuntimeException ignored){}
+            }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
             monitoringNetwork=false;
         }
         super.onPause();

@@ -94,7 +94,8 @@ function createRoomQueueController({document,el,request,readContext,apply,show,s
     const message=typeof response.text==='function'?await response.text():'';
     throw Error(message||'Servidor rechazó la operación ('+response.status+')');
    }
-   if(isCurrent())await apply(await response.json(),true);
+   const state=await response.json();
+   if(isCurrent())await apply(state,true);
   }catch(e){if(isCurrent())show('No se pudo modificar la cola: '+e.message,true)}
  }
  function bind(){

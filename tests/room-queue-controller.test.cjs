@@ -28,7 +28,13 @@ async function run(){
  const pending=q.queueCommand('next');ctx={...ctx,pageEpoch:2};
  resolve({ok:true,json:async()=>({queueRevision:99})});await pending;
  assert.equal(applied.length,1,'stale response changed new page');
- respond=async()=>{ctx={...ctx,pageEpoch:3};throw Error('closed');};
+ let finishJson;
+ respond=async()=>({ok:true,json:()=>new Promise(r=>finishJson=r)});
+ const parsing=q.queueCommand('next');await new Promise(r=>setImmediate(r));
+ assert.equal(typeof finishJson,'function');ctx={...ctx,pageEpoch:3};
+ finishJson({queueRevision:100});await parsing;
+ assert.equal(applied.length,1,'stale JSON parsing changed new page');
+ respond=async()=>{ctx={...ctx,pageEpoch:4};throw Error('closed');};
  const before=sent.length;await q.queueCommand('next');assert.equal(sent.length,before+1,'stale command retried after navigation');
  assert.equal(await q.referenceConfirm('Title','Message','Confirm'),true);
  console.log('PASS isolated queue controller: rendering, permissions, retry identity, stale responses and confirmation');

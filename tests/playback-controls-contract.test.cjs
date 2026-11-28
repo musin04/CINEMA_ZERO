@@ -43,13 +43,16 @@ assert.match(policy,/if\(!roomPlaying\)return Action\.OWNER_REQUIRED/);
 console.log('Playback controls PASS: host toggle + local TV activation + intact permissions');
 
 const popup=file('app/src/main/java/es/cinemazero/CinemaDialog.java');
+const nav=file('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
+const reachability=file('app/src/main/java/es/cinemazero/CinemaRoomReachability.java');
 const native=file('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 assert.match(main,/\.sourcePicker\(\)\.setTitle\("¿Qué quieres ver juntos\?"\)/);
 assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
 assert.match(main,/String\[\] tabs=\{"Inicio","Salas","Actividad","Perfil"\}/);
-assert.match(main,/PopupWindow popup=new PopupWindow\(scroll,width,-2,true\)/);
-assert.match(main,/popup\.showAsDropDown\(anchor,dp\(-5\),dp\(3\),Gravity\.END\)/);
-assert.match(main,/addNavigationMenuRow\(shortcuts,popup,R\.drawable\.cz_art_folder,"Elegir contenido",\(\)->showSession\(0\)\)/);
+assert.match(nav,/PopupWindow popup=new PopupWindow\(scroll,width,-2,true\)/);
+assert.match(nav,/popup\.showAsDropDown\(anchor,dp\(-5\),dp\(3\),Gravity\.END\)/);
+assert.match(nav,/addNavigationMenuRow\(shortcuts,popup,R\.drawable\.cz_art_folder,"Elegir contenido",\(\)->session\.accept\(0\)\)/);
+assert.match(main,/this::showSession,this::showOptionsCategory/);
 assert.match(main,/setImportCancelVisible\(boolean active\)/);
 assert.match(main,/browseButton\.setOnClickListener\(v->chooseVideo\(\)\)/);
 assert.match(main,/content\.addView\(toRoom,content\.indexOfChild\(toolsToggle\),nextLayout\)/);
@@ -57,10 +60,10 @@ assert.match(main,/toRoom\.setOnClickListener\(v->showSessionStep\(1\)\)/);
 assert.match(main,/getAssets\(\)\.open\("cinema-room-reference\.jpg\.base64"\)/);
 assert.match(main,/uploadSurface\.setStroke\(dp\(1\),0xff9369BD,dp\(5\),dp\(4\)\)/);
 assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
-assert.ok((main.match(/CinemaNotice\.makeText\(this,/g)||[]).length>=42,'Existing CinemaNotice calls must remain; new diagnostics may add notices');
+assert.ok(((main+'\n'+reachability).match(/CinemaNotice\.makeText\((?:this|MainActivity\.this|activity),/g)||[]).length>=42,'Existing CinemaNotice calls must remain; new diagnostics may add notices');
 assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,10);
-for(const [name,source,count] of [['Main',main,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
- assert.equal((source.match(/new CinemaDialog\.Builder\(this\)/g)||[]).length,count,name);
+for(const [name,source,count] of [['Main',main+'\n'+nav,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
+ assert.equal((source.match(/new CinemaDialog\.Builder\((?:this|activity)\)/g)||[]).length,count,name);
  assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name);
 }
 assert.match(popup,/0xffB174FF/);

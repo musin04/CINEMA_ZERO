@@ -24,7 +24,9 @@ assert.match(service,/new SharedRoom\(title,example,null,previousToken,previousP
 assert.match(access,/public RoomAccess\(String previousPin,String previousOwnerSecret\)/);
 assert.match(room,/String previousToken,String previousPin,String previousOwnerSecret/);
 assert.match(main,/private void withReachableRoom\(Runnable verifiedAction\)/);
-assert.match(main,/connection\.setRequestMethod\("HEAD"\)/);
+const reach=read('app/src/main/java/es/cinemazero/CinemaRoomReachability.java');
+assert.match(reach,/connection\.setRequestMethod\("HEAD"\)/);
+assert.match(main,/roomReachability\.verify\(verifiedAction\)/);
 assert.match(main,/share\.setOnClickListener\(v->withReachableRoom/);
 assert.match(main,/open\.setOnClickListener\(v->openEcosystem\(\)\)/);
 assert.match(main,/boolean roomActive="EMITIENDO"\.equals\(status\)&&ShareService\.isRoomServing\(token\)/);

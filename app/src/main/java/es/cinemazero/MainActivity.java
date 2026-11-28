@@ -59,14 +59,9 @@ public final class MainActivity extends Activity {
         }
     }
     private CinemaQrController qrController;
-    // A rapid series of invite taps keeps only the newest waiting probe.
-    private final java.util.concurrent.ThreadPoolExecutor connectionProbe =
-        new java.util.concurrent.ThreadPoolExecutor(1,1,0,java.util.concurrent.TimeUnit.MILLISECONDS,
-            new java.util.concurrent.ArrayBlockingQueue<>(1),new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
-    // Each navigation invalidates stale asynchronous link/browser actions.
-    // An old LAN probe must never open Chrome after a later Gestionar sala tap.
-    private final java.util.concurrent.atomic.AtomicInteger lanActionEpoch=
-        new java.util.concurrent.atomic.AtomicInteger();
+    private final CinemaRoomReachability roomReachability=new CinemaRoomReachability(this,ui,
+        ()->currentTab,()->currentSessionStep,()->currentRoomUrl,
+        ()->SessionVault.preferences(this).getString("token",""),ShareService::isRoomServing,this::updateStatus);
     private boolean oneTapPending;
     private boolean oneTapAutoDiscovery;
     // A first-time user can launch LIVE with one action; the demo is only a
@@ -162,58 +157,7 @@ public final class MainActivity extends Activity {
             ShareService.isRoomServing(session.getString("token",""));
     }
 
-    /** Before sharing a link or opening Chrome, prove the same LAN URL actually responds. */
-    private void withReachableRoom(Runnable verifiedAction){
-        updateStatus();
-        final int actionEpoch=lanActionEpoch.incrementAndGet();
-        final int originTab=currentTab;
-        final int originStep=currentSessionStep;
-        final String invite=currentRoomUrl;
-        final String token=SessionVault.preferences(MainActivity.this).getString("token","");
-        if(invite==null||!ShareService.isRoomServing(token)){
-            CinemaNotice.makeText(this,"La sala no está conectada. Abre CINEMA ZERO y vuelve a iniciar la sala.",
-                Toast.LENGTH_LONG).show();
-            return;
-        }
-        if(isFinishing()||isDestroyed())return;
-        connectionProbe.getQueue().clear();
-        try{connectionProbe.execute(()->{
-            boolean reachable=false;
-            java.net.HttpURLConnection connection=null;
-            try{
-                connection=(java.net.HttpURLConnection)new java.net.URL(
-                    invite.substring(0,invite.indexOf('#'))).openConnection();
-                connection.setRequestMethod("HEAD");
-                connection.setInstanceFollowRedirects(false);
-                connection.setConnectTimeout(1800);
-                connection.setReadTimeout(1800);
-                connection.setUseCaches(false);
-                reachable=connection.getResponseCode()==200;
-            }catch(Exception problem){
-                CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.NETWORK_MONITOR_FAILURE);
-            }finally{
-                if(connection!=null)connection.disconnect();
-            }
-            final boolean ready=reachable;
-            ui.post(()->{
-                if(isFinishing()||isDestroyed()||
-                    actionEpoch!=lanActionEpoch.get()||
-                    currentTab!=originTab||currentSessionStep!=originStep)return;
-                if(ready&&ShareService.isRoomServing(token)&&invite.equals(currentRoomUrl))
-                    verifiedAction.run();
-                else{
-                    updateStatus();
-                    CinemaNotice.makeText(this,
-                        "No se puede abrir la sala desde esta red. Comprueba Wi-Fi, punto de acceso y aislamiento entre dispositivos; vuelve a intentar.",
-                        Toast.LENGTH_LONG).show();
-                }
-            });
-        });}catch(java.util.concurrent.RejectedExecutionException closing){
-            // Back/navigation may close the Activity before a pending LAN check
-            // enters its worker. Never turn this harmless race into a force close.
-            android.util.Log.d("CinemaOwner","LAN probe skipped: UI already closing");
-        }
-    }
+    private void withReachableRoom(Runnable verifiedAction){roomReachability.verify(verifiedAction);}
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -343,7 +287,7 @@ public final class MainActivity extends Activity {
     /** One tab at a time: no more full-app scrolling or destruction of form state. */
     private void showTab(int selected){
         if(navigationPages==null||selected<0||selected>=navigationPages.length)return;
-        if(selected!=currentTab)lanActionEpoch.incrementAndGet();
+        if(selected!=currentTab)roomReachability.invalidate();
         for(int i=0;i<navigationPages.length;i++){
             navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE);
             if(navigationTabs!=null){
@@ -367,7 +311,7 @@ public final class MainActivity extends Activity {
     /** A guided flow that preserves actual forms, state and listeners between steps. */
     private void showSessionStep(int step){
         if(sessionSteps==null||step<0||step>=sessionSteps.length)return;
-        if(step!=currentSessionStep)lanActionEpoch.incrementAndGet();
+        if(step!=currentSessionStep)roomReachability.invalidate();
         currentSessionStep=step;
         if(sessionIntro!=null)sessionIntro.setVisibility(step==2?View.GONE:View.VISIBLE);
         for(int i=0;i<sessionSteps.length;i++){
@@ -387,7 +331,7 @@ public final class MainActivity extends Activity {
     /** Phone owns controls only; never copies the owner's secret into guest links. */
     private void openEcosystem(){
         // The explicit owner tap wins over any delayed browser / share action.
-        lanActionEpoch.incrementAndGet();
+        roomReachability.invalidate();
         if(ownerRoomUrl==null){
             new CinemaDialog.Builder(this)
                 .setTitle("Ecosistema CINEMA ZERO")
@@ -2517,8 +2461,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         screenResumed=false;
         lanScanner.invalidate();
-        connectionProbe.getQueue().clear();
-        lanActionEpoch.incrementAndGet();
+        roomReachability.invalidate();
         ui.removeCallbacks(ticker);
         if(monitoringNetwork){
             try{
@@ -2541,7 +2484,7 @@ public final class MainActivity extends Activity {
         ui.removeCallbacks(ticker);
         if(qrController!=null)qrController.close();
         lanScanner.close();
-        fileCopy.shutdownNow();connectionProbe.shutdownNow();
+        fileCopy.shutdownNow();roomReachability.close();
         super.onDestroy();
     }
 }

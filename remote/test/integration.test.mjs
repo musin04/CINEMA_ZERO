@@ -210,6 +210,23 @@ try{
     for(const req of held)req.destroy();
   }
   check((await call('DELETE',cp+'/host',concurrent.data.ownerToken)).status===200,'concurrent test room released');
+  // A token must expire even between periodic prune ticks. Refreshing the
+  // host must not revive an expired guest.
+  const expiring=await call('POST','/api/rooms',admin,{});
+  check(expiring.status===201,'expiry test room created');
+  const ep='/api/rooms/'+expiring.data.room;
+  const guest=await call('POST',ep+'/join',null,{pin:expiring.data.pin});
+  check(guest.status===200,'expiry guest joined');
+  const time=Date.now;
+  try{
+    Date.now=()=>time()+61_000;
+    check((await call('GET',ep+'/host/events?since=0',expiring.data.ownerToken)).status===200,'host can resume within grace period');
+    check((await call('GET',ep+'/guest/poll',guest.data.token)).status===403,'expired peer cannot be revived before prune');
+    const events=await call('GET',ep+'/host/events?since=0',expiring.data.ownerToken);
+    check(!events.data.peers.includes(guest.data.peerId),'expired peer slot released');
+    Date.now=()=>time()+250_000;
+    check((await call('GET',ep+'/host/events?since=0',expiring.data.ownerToken)).status===404,'host grace expiry enforced without prune');
+  }finally{Date.now=time;}
   console.log('PASS CINEMA ZERO remote broker '+assertions+' contract checks');
 }finally{
   await new Promise(resolve=>server.close(resolve));

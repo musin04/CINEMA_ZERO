@@ -103,6 +103,7 @@ async function body(req,max=16_384){
 function roomById(id,allowHostResume=false){
   const r=rooms.get(id);
   if(!r || r.expires<now())fail(404,'Sala no disponible');
+  if(r.hostSeen+180_000<now()){releaseRoom(id,r);fail(404,'Sala no disponible');}
   if(!allowHostResume&&r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
   return r;
 }
@@ -113,6 +114,7 @@ function peer(req,r){
   const token=bearer(req);
   const entry=[...r.peers.values()].find(p=>same(token,p.token));
   if(!entry)fail(403,'Sesión de espectador no válida');
+  if(entry.seen+PEER_TTL_MS<now()){releasePeer(r,entry);fail(403,'Sesión de espectador no válida');}
   entry.seen=now();
   return entry;
 }
@@ -368,6 +370,7 @@ const server=http.createServer(async(req,res)=>{
         }).catch(error=>{r.hostIcePromise=null;throw error;});
       }
       const availableIce=await r.hostIcePromise;
+      if(rooms.get(id)!==r||r.expires<now())fail(410,'Sala cerrada durante la negociación');
       reply(res,200,{iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
     }
     if(action==='host'&&req.method==='DELETE'){
@@ -376,6 +379,7 @@ const server=http.createServer(async(req,res)=>{
     if(action==='guest/offer'&&req.method==='POST'){
       const v=peer(req,r);const b=await body(req,40_000);
       if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
+      if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
       if(v.offer||typeof b.sdp!=='string'||b.sdp.length>32_000||
          !b.sdp.startsWith('v=0')||!b.sdp.includes('m=video'))fail(400,'SDP inválido o repetido');
       v.offer=true;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
@@ -386,6 +390,7 @@ const server=http.createServer(async(req,res)=>{
       if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
       const b=await body(req,4_000);
       if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
+      if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
       if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
       if(typeof b.candidate!=='string'||!b.candidate.startsWith('candidate:')||
          b.candidate.length>2048||!Number.isInteger(b.line)||b.line<0||b.line>32||

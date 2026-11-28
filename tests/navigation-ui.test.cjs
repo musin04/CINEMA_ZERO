@@ -6,6 +6,7 @@ const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
 const home=read('app/src/main/java/es/cinemazero/CinemaHomeView.java');
 const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
 const source=read('app/src/main/java/es/cinemazero/CinemaSourceView.java');
+const invitation=read('app/src/main/java/es/cinemazero/CinemaInvitationView.java');
 const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
 const local=read('app/src/main/assets/watch.html');
 const remote=read('remote/watch/index.html');
@@ -27,7 +28,7 @@ check(native.includes('String[] tabs={"Inicio","Salas","Actividad","Perfil"}')&&
 check(native.includes('sessionSteps=new LinearLayout[stepLabels.length]')&&
  native.includes('String[] stepLabels={"01 · Elegir","02 · Crear","03 · Invitar"}'),
  'session must have an interactive three-stage flow');
-check(native.includes('moveControl(invite,control)')&&
+check(invitation.includes('moveControl(invite,control)')&&
  native.includes('showSession(2); // The code/QR become available as soon as the server is ready.'),
  'invitation links and controls must follow successful room creation');
 check(source.includes('sourcePickerPanels=new LinearLayout[2]')&&

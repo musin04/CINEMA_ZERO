@@ -18,7 +18,11 @@ public final class RoomDiagnostics {
         STORAGE_FAILURE("storage","commit_failed","check_storage",3),
         STORAGE_RECOVERED("storage","commit_confirmed","none",0),
         STORAGE_ROLLBACK_FAILED("storage","rollback_failed","restart_room",4),
-        REQUEST_FAILURE("http","operation_failed","retry_with_backoff",1);
+        REQUEST_FAILURE("http","operation_failed","retry_with_backoff",1),
+        UI_FAILURE("ui","operation_failed","retry_action",1),
+        CLEANUP_FAILURE("lifecycle","cleanup_failed","retry_action",2),
+        NETWORK_MONITOR_FAILURE("network","monitor_failed","check_network",1),
+        CAST_FAILURE("cast","operation_failed","retry_cast",2);
         final String component,reason,action; final int severity;
         Code(String component,String reason,String action,int severity){
             this.component=component;this.reason=reason;this.action=action;this.severity=severity;

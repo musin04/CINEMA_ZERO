@@ -74,6 +74,7 @@ public final class ShareService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        SessionVault.migrate(this);
         CrashDiagnostics.install(getApplicationContext());
         activeService=this;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -85,14 +86,14 @@ public final class ShareService extends Service {
     }
     /** Secondary commands must not cancel START_STICKY room recovery. */
     private int roomRestartPolicy(){
-        return getSharedPreferences("session",MODE_PRIVATE).getBoolean("resumeRoom",false)?
+        return SessionVault.preferences(this).getBoolean("resumeRoom",false)?
             START_STICKY:START_NOT_STICKY;
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         // Android may restart a START_STICKY foreground service without its old Intent.
         // Recreate the LAN room; MediaProjection is NEVER resumed without consent.
         if(intent==null){
-            if(!getSharedPreferences("session",MODE_PRIVATE).getBoolean("resumeRoom",false)){
+            if(!SessionVault.preferences(this).getBoolean("resumeRoom",false)){
                 stopSelf(startId);return START_NOT_STICKY;
             }
             intent=new Intent(this,ShareService.class).setAction(ACTION_RECOVER);
@@ -100,7 +101,7 @@ public final class ShareService extends Service {
         final Intent command=intent;
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
-            getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
+            SessionVault.preferences(this).edit().putBoolean("resumeRoom",false).apply();
             generation.incrementAndGet();
             liveGeneration.incrementAndGet();
             // Immediately inform the UI, but never close the HTTP/WebRTC
@@ -147,7 +148,7 @@ public final class ShareService extends Service {
                     try{startLive(command,requestEpoch);}
                     catch(RuntimeException|LinkageError failure){
                         android.util.Log.e("CinemaLive","LIVE initialization failed",failure);
-                        getSharedPreferences("session",MODE_PRIVATE).edit()
+                        SessionVault.preferences(this).edit()
                             .putBoolean("live",false)
                             .putString("liveError","No se pudo iniciar la captura: "+failure.getClass().getSimpleName()).apply();
                         try{startVisibleNotification(false);}catch(RuntimeException ignored){}
@@ -155,7 +156,7 @@ public final class ShareService extends Service {
                 });
             }catch(RuntimeException|LinkageError error){
                 android.util.Log.e("CinemaLive","Screen sharing permission/foreground error",error);
-                getSharedPreferences("session",MODE_PRIVATE).edit()
+                SessionVault.preferences(this).edit()
                     .putBoolean("live",false)
                     .putString("liveError","Android rechazó el inicio de LIVE: "+error.getClass().getSimpleName()).apply();
                 try{if(roomServer!=null)startVisibleNotification(false);
@@ -166,7 +167,7 @@ public final class ShareService extends Service {
         }
         final boolean recovering=ACTION_RECOVER.equals(action);
         if (!ACTION_START.equals(action)&&!recovering) return START_NOT_STICKY;
-        android.content.SharedPreferences previous=getSharedPreferences("session",MODE_PRIVATE);
+        android.content.SharedPreferences previous=SessionVault.preferences(this);
         if(recovering){
             if(!previous.getBoolean("resumeRoom",false)){
                 stopSelf(startId);return START_NOT_STICKY;
@@ -180,6 +181,7 @@ public final class ShareService extends Service {
                 // Never keep resurrecting a broken foreground process in a
                 // tight loop. Users can still create a fresh room explicitly.
                 previous.edit().putBoolean("resumeRoom",false)
+                    .remove("resumeToken").remove("resumePin").remove("resumeOwnerSecret").remove("resumePath")
                     .putBoolean("live",false)
                     .putString("status","ERROR: Recuperación automática detenida tras tres intentos. Crea una nueva sala.")
                     .apply();
@@ -298,7 +300,7 @@ public final class ShareService extends Service {
                 // Store only app-private recovery data. Cookies are deliberately not persisted.
                 // Rejoining clients reauthenticate with their existing private invitation PIN.
                 String replacedToken=previous.getString("resumeToken","");
-                boolean savedResume=getSharedPreferences("session",MODE_PRIVATE).edit()
+                boolean savedResume=SessionVault.preferences(this).edit()
                     .putBoolean("resumeRoom",true)
                     // A successful socket bind during an automatic recovery is
                     // NOT proof of process stability. Preserve the retry budget
@@ -324,12 +326,13 @@ public final class ShareService extends Service {
                 // TV pairing still demands the private PIN; ownerSecret is never broadcast.
                 if(discoverTv)
                     advertiseTvRoom();
-                getSharedPreferences("session",MODE_PRIVATE).edit()
+                SessionVault.preferences(this).edit()
                     .putBoolean("live",false).remove("liveError").apply();
             } catch (Exception e) {
                 if (epoch == generation.get()) {
-                    getSharedPreferences("session",MODE_PRIVATE).edit()
-                        .putBoolean("resumeRoom",false).putBoolean("live",false).apply();
+                    SessionVault.preferences(this).edit()
+                        .putBoolean("resumeRoom",false).putBoolean("live",false)
+                        .remove("resumeToken").remove("resumePin").remove("resumeOwnerSecret").remove("resumePath").apply();
                     state("ERROR: " + e.getMessage(), "");
                     stopSelf();
                 }
@@ -345,7 +348,7 @@ public final class ShareService extends Service {
             // thread or leave a permanent "Preparando sala…" indicator.
             android.util.Log.w("CinemaLive","Room creation ignored during service shutdown");
             preparingRoom=false;
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(this).edit()
                 .putBoolean("resumeRoom",false)
                 .putBoolean("live",false).apply();
             state("DETENIDO", "");
@@ -392,7 +395,7 @@ public final class ShareService extends Service {
         state(message,token,"","");
     }
     private void state(String message, String token, String pin, String ownerSecret) {
-        getSharedPreferences("session", MODE_PRIVATE).edit()
+        SessionVault.preferences(this).edit()
             .putString("status",message).putString("token",token)
             .putString("pin",pin).putString("ownerSecret",ownerSecret).apply();
     }
@@ -402,7 +405,7 @@ public final class ShareService extends Service {
         RoomHttpServer server;
         synchronized(this){server=roomServer;}
         if(server==null){
-            getSharedPreferences("session",MODE_PRIVATE).edit().putString("liveError","Primero inicia una sala").apply();
+            SessionVault.preferences(this).edit().putString("liveError","Primero inicia una sala").apply();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             return;
@@ -411,7 +414,7 @@ public final class ShareService extends Service {
         if(Build.VERSION.SDK_INT>=33)capture=intent.getParcelableExtra(EXTRA_PROJECTION,Intent.class);
         else capture=(Intent)intent.getParcelableExtra(EXTRA_PROJECTION);
         if(capture==null){
-            getSharedPreferences("session",MODE_PRIVATE).edit().putString("liveError","Sin consentimiento de pantalla").apply();
+            SessionVault.preferences(this).edit().putString("liveError","Sin consentimiento de pantalla").apply();
             try{startVisibleNotification(false);}catch(RuntimeException ignored){}
             return;
         }
@@ -442,7 +445,7 @@ public final class ShareService extends Service {
                 if(roomServer!=null)startVisibleNotification(false);
                 return;
             }
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(this).edit()
                 .putBoolean("live",true).remove("liveError").apply();
         }catch(Exception|LinkageError error){
             if(host!=null){try{host.close();}catch(RuntimeException cleanup){
@@ -453,14 +456,14 @@ public final class ShareService extends Service {
                 android.util.Log.w("CinemaLive","Could not restore foreground notification",restore);
             }
             android.util.Log.e("CinemaLive","LIVE capture failed",error);
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(this).edit()
                 .putBoolean("live",false).putString("liveError",
                     error.getMessage()==null?"No se pudo iniciar WebRTC":error.getMessage()).apply();
         }
     }
     private synchronized void startRemote(Intent intent){
         if(roomServer==null||liveHost==null){
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(this).edit()
                 .putString("remoteState","Inicia primero la sala y LIVE SHARE").apply();
             return;
         }
@@ -471,7 +474,7 @@ public final class ShareService extends Service {
                 intent.getStringExtra(EXTRA_REMOTE_KEY));
             remoteBridge.start();
         }catch(Exception error){
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(this).edit()
                 .putString("remoteState","Error de configuración remota: "+error.getMessage()).apply();
         }
     }
@@ -492,7 +495,7 @@ public final class ShareService extends Service {
             oldRemote=remoteBridge;remoteBridge=null;
             oldHost=liveHost;liveHost=null;
         }
-        getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
+        SessionVault.preferences(this).edit().putBoolean("live",false).apply();
         if(restoreNotification){
             try{if(roomServer!=null)startVisibleNotification(false);}
             catch(RuntimeException failure){
@@ -533,7 +536,7 @@ public final class ShareService extends Service {
      */
     private synchronized void advertiseTvRoom(){
         if(roomServer==null||activeRoom==null){
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(this).edit()
                 .putString("tvDiscoverError","Primero inicia una sala").apply();
             return;
         }
@@ -541,12 +544,12 @@ public final class ShareService extends Service {
         try{
             roomAdvertiser=new RoomAdvertiser(this,activeRoom.title,roomServer.port(),activeRoom.token);
             long until=System.currentTimeMillis()+5*60*1000L;
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(this).edit()
                 .putLong("tvDiscoverUntil",until).remove("tvDiscoverError").apply();
             mainHandler.postDelayed(hideTvRunnable,5*60*1000L);
         }catch(RuntimeException problem){
             roomAdvertiser=null;
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(this).edit()
                 .putString("tvDiscoverError","mDNS no disponible en esta red")
                 .putLong("tvDiscoverUntil",0).apply();
         }
@@ -555,7 +558,7 @@ public final class ShareService extends Service {
         mainHandler.removeCallbacks(hideTvRunnable);
         if(roomAdvertiser!=null){roomAdvertiser.close();roomAdvertiser=null;}
         // The timeout callback must release the advertiser, never recurse.
-        getSharedPreferences("session",MODE_PRIVATE).edit()
+        SessionVault.preferences(this).edit()
             .putLong("tvDiscoverUntil",0).apply();
     }
     private void stopEngineOnly() {
@@ -575,7 +578,7 @@ public final class ShareService extends Service {
         }
         // The UI checks room availability under the same monitor. Release it
         // before closing sockets or waiting for WebRTC/EGL.
-        getSharedPreferences("session",MODE_PRIVATE).edit()
+        SessionVault.preferences(this).edit()
             .putBoolean("live",false).putLong("tvDiscoverUntil",0).apply();
         mainHandler.removeCallbacks(hideTvRunnable);
         try{
@@ -597,10 +600,12 @@ public final class ShareService extends Service {
         return new File(new File(getNoBackupFilesDir(),"room-checkpoints"),token+".bin");
     }
     private void stopSharing() {
-        String token=getSharedPreferences("session",MODE_PRIVATE).getString("resumeToken","");
+        String token=SessionVault.preferences(this).getString("resumeToken","");
         stopEngineOnly();
         if(token.matches("[0-9a-f]{40}"))checkpointFile(token).delete();
-        getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
+        SessionVault.preferences(this).edit().putBoolean("resumeRoom",false)
+            .remove("resumeToken").remove("resumePin").remove("resumeOwnerSecret")
+            .remove("resumePath").remove("remoteWatchUrl").remove("remotePin").apply();
         state("DETENIDO", "");
         stopForeground(STOP_FOREGROUND_REMOVE);
     }
@@ -612,7 +617,7 @@ public final class ShareService extends Service {
         generation.incrementAndGet();
         liveGeneration.incrementAndGet();
         // Preserve the diagnostic error message if server startup failed.
-        String status = getSharedPreferences("session", MODE_PRIVATE).getString("status", "");
+        String status = SessionVault.preferences(this).getString("status", "");
         if ("EMITIENDO".equals(status) || status.startsWith("Preparando")) {
             state("DETENIDO", "");
         }

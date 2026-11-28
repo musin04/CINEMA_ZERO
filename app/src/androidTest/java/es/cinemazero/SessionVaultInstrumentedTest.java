@@ -23,7 +23,7 @@ public final class SessionVaultInstrumentedTest {
     }
     @After public void cleanup(){raw.edit().clear().commit();}
     @Test public void secretsAreEncryptedAndRecoverySurvivesNewWrapper(){
-        String token="0123456789abcdef".repeat(2)+"01234567";
+        String token=java.util.UUID.randomUUID().toString().replace("-","")+String.format(java.util.Locale.ROOT,"%08x",new java.security.SecureRandom().nextInt());
         String pin="123456",owner="synthetic-owner-credential";
         assertTrue(vault.edit().putString("resumeToken",token).putString("resumePin",pin)
             .putString("resumeOwnerSecret",owner).putBoolean("resumeRoom",true).commit());

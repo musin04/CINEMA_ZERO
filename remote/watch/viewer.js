@@ -3,7 +3,7 @@ const room = location.pathname.split('/').pop();
 const base = '/api/rooms/' + room;
 const element = id => document.getElementById(id);
 const info = element('status'),video=element('video'),stage=element('stage');
-let rotation=0;
+let rotation=0,receiverAudio=null;
 let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
@@ -485,14 +485,20 @@ async function connect(auto=false){
     connection.addTransceiver('video',{direction:'recvonly'});
     connection.addTransceiver('audio',{direction:'recvonly'});
     const audio=connection.createDataChannel('cz-internal-pcm',{ordered:false,maxRetransmits:0});
+    receiverAudio=audio;
     audio.binaryType='arraybuffer';
     audio.onmessage=e=>{if(peer===connection)decodePcm(e.data)};
     connection.ontrack=e=>{
       if(peer!==connection)return;
-      if(e.streams&&e.streams[0])video.srcObject=e.streams[0];
-      else{
-        if(!video.srcObject)video.srcObject=new MediaStream();
-        video.srcObject.addTrack(e.track);
+      // Audio and video may arrive as different MediaStreams (Safari/Android).
+      // Keep one receiver-owned stream instead of replacing its video with audio.
+      if(!video.srcObject)video.srcObject=new MediaStream();
+      const receiver=video.srcObject;
+      if(!receiver.getTracks().some(track=>track.id===e.track.id)){
+        for(const track of receiver.getTracks()){
+          if(track.kind===e.track.kind&&track.readyState==='ended')receiver.removeTrack(track);
+        }
+        receiver.addTrack(e.track);
       }
       video.play().catch(()=>{
         if(peer!==connection||closed)return;
@@ -574,7 +580,8 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   if(forget){suppressAutoResume=true;clearTabPin();soundRequested=false;soundAuthorizedInTab=false;}
   if(recoveryTimer!==null){clearTimeout(recoveryTimer);recoveryTimer=null;}
   if(timer!==null){clearInterval(timer);timer=null;}
-  if(peer){try{peer.close()}catch{}peer=null;}
+  if(receiverAudio){receiverAudio.onmessage=null;try{receiverAudio.close()}catch{}receiverAudio=null;}
+  if(peer){const old=peer;peer=null;old.ontrack=null;old.onicecandidate=null;old.onconnectionstatechange=null;try{old.close()}catch{}}
   if(audioCtx){try{audioCtx.close()}catch{}audioCtx=null;audioAt=0;}
   video.pause();video.srcObject=null;
   updateVideoLayout();

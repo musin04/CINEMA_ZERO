@@ -68,7 +68,14 @@ const document={
   addEventListener:(key,fn)=>{callbacks[key]=fn},
   fullscreenElement:null,pictureInPictureEnabled:false
 };
+class MockMediaStream{
+  constructor(){this.tracks=[];}
+  getTracks(){return this.tracks.slice();}
+  addTrack(track){this.tracks.push(track);}
+  removeTrack(track){this.tracks=this.tracks.filter(item=>item!==track);}
+}
 const context=vm.createContext({
+  MediaStream:MockMediaStream,
   document,location:{pathname:'/watch/'+room,hash:''},
   window:{screen:{},sessionStorage,addEventListener(){}},
   history:{replaceState(){}},URLSearchParams,RTCPeerConnection:Peer,
@@ -234,4 +241,23 @@ await elements.get('reconnect').listeners.get('click')();
 assert.equal(elements.get('video').muted,true,'manual reconnect unmuted a muted stream');
 assert.equal(elements.get('join').disabled,false,'join action remained locked after success');
 elements.get('disconnect').listeners.get('click')();
+// Track events from distinct streams must not replace the existing video.
+elements.get('pin').value='123456';await vm.runInContext('connect(false)',context);
+const trackPeer=peers.at(-1),oldTrackHandler=trackPeer.ontrack;
+const videoTrack={id:'video-one',kind:'video',readyState:'live'};
+const audioTrack={id:'audio-one',kind:'audio',readyState:'live'};
+oldTrackHandler({track:videoTrack,streams:[{getTracks:()=>[videoTrack]}]});
+const composite=elements.get('video').srcObject;
+oldTrackHandler({track:audioTrack,streams:[{getTracks:()=>[audioTrack]}]});
+oldTrackHandler({track:videoTrack,streams:[]});
+assert.equal(elements.get('video').srcObject,composite);
+assert.deepEqual(composite.getTracks().map(t=>t.id),['video-one','audio-one']);
+videoTrack.readyState='ended';
+oldTrackHandler({track:{id:'video-two',kind:'video',readyState:'live'},streams:[]});
+assert.deepEqual(composite.getTracks().map(t=>t.id),['audio-one','video-two']);
+elements.get('disconnect').listeners.get('click')();
+assert.equal(trackPeer.ontrack,null);
+assert.equal(trackPeer.onconnectionstatechange,null);
+oldTrackHandler({track:videoTrack,streams:[]});
+assert.equal(elements.get('video').srcObject,null,'stale media callback cannot restore closed video');
 console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation, negotiation watchdog, signaling backoff, accessible PIN and mute continuity');

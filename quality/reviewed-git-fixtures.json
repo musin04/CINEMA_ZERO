@@ -56,6 +56,13 @@
       "file": "app/src/androidTest/java/es/cinemazero/SessionVaultInstrumentedTest.java",
       "line": 26,
       "reason": "Reviewed deterministic hexadecimal sequence used only as a synthetic credential in the Android Keystore encryption test; never issued by a service"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "41633b894abaab148d57b45f3771bcfe07b838d4",
+      "file": "app/src/androidTest/java/es/cinemazero/SessionVaultInstrumentedTest.java",
+      "line": 26,
+      "reason": "Same synthetic sequential Keystore test token represented by repeated string fragments, reviewed at this immutable location"
     }
   ]
 }

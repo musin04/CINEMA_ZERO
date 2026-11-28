@@ -1,0 +1,75 @@
+name: CINEMA PRO | Direct private beta (manual)
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/cinema-pro-ecosystem-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          gradle-version: '8.11.1'
+          cache-read-only: true
+      - name: Validate exact source and compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node quality/verify.cjs --candidate
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0'
+          VENDOR="$(mktemp -d)"
+          trap 'rm -rf "$VENDOR"' EXIT
+          npm install --prefix "$VENDOR" --no-audit --no-fund --no-save --ignore-scripts hls.js@1.7.3 dashjs@5.3.0
+          cp "$VENDOR/node_modules/hls.js/dist/hls.min.js" app/src/main/assets/hls.min.js
+          cp "$VENDOR/node_modules/dashjs/dist/modern/umd/dash.all.min.js" app/src/main/assets/dash.min.js
+          test -s app/src/main/assets/hls.min.js
+          test -s app/src/main/assets/dash.min.js
+          gradle --no-daemon -PcinemaAbiSplits=true :app:assembleDebug
+          APK=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/cinema-certs.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" > "$RUNNER_TEMP/cinema-badging.txt"
+          version="$(node quality/version.cjs name)"
+          code="$(node quality/version.cjs code)"
+          grep -Fq "name='es.cinemazero'" "$RUNNER_TEMP/cinema-badging.txt"
+          grep -Fq "versionName='$version'" "$RUNNER_TEMP/cinema-badging.txt"
+          grep -Fq "versionCode='$code'" "$RUNNER_TEMP/cinema-badging.txt"
+          grep -q '^application-debuggable' "$RUNNER_TEMP/cinema-badging.txt"
+          test "$(unzip -Z -1 "$APK" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)" = 'arm64-v8a'
+          tag="$(node quality/release-policy.cjs .quality-report.json "$GITHUB_SHA" "$version")"
+          mkdir direct-beta
+          cp "$APK" "direct-beta/CINEMA-PRO-$version-ARM64-debug.apk"
+          cp .quality-report.json direct-beta/QUALITY-REPORT.json
+          cp "$RUNNER_TEMP/cinema-certs.txt" direct-beta/SIGNER.txt
+          (cd direct-beta && sha256sum *.apk > SHA256SUMS.txt)
+          printf 'version=%s\nversionCode=%s\ncommit=%s\nchannel=beta-debug\nproductionCertified=false\n' "$version" "$code" "$GITHUB_SHA" > direct-beta/BUILD-INFO.txt
+          printf 'CINEMA_BETA_TAG=%s\nCINEMA_BETA_VERSION=%s\n' "$tag" "$version" >> "$GITHUB_ENV"
+      - name: Publish only private immutable debug beta, no artifact service
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate --jq .isPrivate)" = true
+          if gh release view "$CINEMA_BETA_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'This commit already has a release or draft. Do not overwrite it.'; exit 1
+          fi
+          gh release create "$CINEMA_BETA_TAG" direct-beta/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "CINEMA PRO $CINEMA_BETA_VERSION beta ARM64" --notes "Debug testing only. Exact commit $GITHUB_SHA. Not signed for production. Physical certification pending."
+          gh release edit "$CINEMA_BETA_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          echo "Private beta: https://github.com/$GITHUB_REPOSITORY/releases/tag/$CINEMA_BETA_TAG" >> "$GITHUB_STEP_SUMMARY"

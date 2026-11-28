@@ -62,3 +62,10 @@ assert(manifestXml.includes('android:name=".CinemaUpdateActivity" android:export
 assert(manifestXml.includes('android:authorities="${applicationId}.updates" android:exported="false"'));
 assert.match(read('app/src/main/res/xml/cinema_update_paths.xml'),/<cache-path name="verified_updates" path="cinema-updates\/"\s*\/>/);
 assert(read('app/src/main/java/es/cinemazero/MainActivity.java').includes('CinemaUpdateActivity.class'));
+
+const direct=read('.github/workflows/candidate-direct.yml');
+assert(ci.includes('inputs.publish_direct')&&ci.includes("github.event_name == 'workflow_dispatch'"));
+assert(direct.includes('gh release create')&&direct.includes('--draft --prerelease --latest=false'));
+assert(direct.includes('quality/release-policy.cjs')&&direct.includes('gh repo view')&&!direct.includes('upload-artifact'));
+assert(!direct.includes('NEXUS_KEYSTORE')&&!direct.includes('--clobber'));
+for(const workflow of [ci,publisher,sign,direct])for(const line of workflow.split('\n').filter(l=>l.trim().startsWith('uses:')||l.trim().startsWith('- uses:')))if(!line.includes('uses: ./'))assert(/@[a-f0-9]{40}(?:\s|$)/.test(line),'unpinned action '+line);

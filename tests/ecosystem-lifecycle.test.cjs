@@ -49,6 +49,27 @@ async function main(){
  assert.equal(applied,1);
  const failure=api.command('play',8);controlRequests.shift().resolve({ok:false,status:503});await failure;
  assert.equal(polls,2);assert(notices.at(-1).includes('Comprobando'));
- console.log('PASS ecosystem lifecycle: coalesced presence, stale decoder promises, pause, abort, orientation and source-scoped controls');
+ const seekCode=extract('function seekGestureCurrent(gesture,current){','\n// Cinematic controls');
+ let seeks=[],updates=0,hidden=0,timers=[];
+ const thumb={value:'30',disabled:false},hint={hidden:true,style:{setProperty(){}}};
+ const se={seek:thumb,seekGesture:null,dragging:false,pageEpoch:1,sourceGeneration:1,activeSourceId:3,activeSourceEpoch:7,lastState:{stateGeneration:2},pageActive:true,mediaReady:true,roomControlsAllowed:()=>true,liveNow:()=>false,el:()=>hint,cinemaClearTimer:()=>hidden++,cinemaScheduleHide:()=>{},updateProgress:()=>updates++,poll:()=>{},command:(...args)=>seeks.push(args),stamp:String,paintCinemaProgress:()=>{},durationNow:()=>100,setTextIfChanged:()=>{},setTimeout:fn=>timers.push(fn)};
+ new Function('env','with(env){'+seekCode+'}')(se);
+ thumb.onpointerdown();assert(se.dragging);
+ se.activeSourceId=4;se.activeSourceEpoch=8;thumb.oninput();thumb.onchange();
+ assert.equal(seeks.length,0,'old gesture cannot seek a different source');
+ thumb.onpointerdown();thumb.oninput();thumb.onchange();
+ assert.deepEqual(seeks,[['seek',30]]);
+ thumb.onpointerdown();thumb.onpointerup();timers.shift()();
+ assert(!se.dragging&&se.seekGesture===null,'unchanged pointer release clears drag');
+ thumb.onpointerdown();se.pageEpoch++;thumb.onchange();
+ assert.equal(seeks.length,1,'gesture from previous page cannot mutate room');
+ thumb.onpointerdown();thumb.onpointercancel();assert(!se.dragging&&hint.hidden);
+ const hideCode=extract('function cinemaCanAutoHide(){','\nfunction cinemaShowControls(){');
+ let hideCalls=0,hideTimer;
+ const he={focusActive:true,controlsPinned:false,controlsLocked:false,dragging:false,el:()=>({open:false}),cinemaHideTimer:null,cinemaClearTimer:()=>{},setTimeout:fn=>{hideTimer=fn;return 1},cinemaHideControls:()=>hideCalls++};
+ const hide=new Function('env','with(env){'+hideCode+';return cinemaScheduleHide}')(he);
+ hide();he.dragging=true;hideTimer();assert.equal(hideCalls,0,'timer cannot hide controls during a gesture');
+ he.dragging=false;hide();hideTimer();assert.equal(hideCalls,1);
+ console.log('PASS ecosystem lifecycle: presence, decoder, orientation, scoped controls and timeline gesture isolation');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

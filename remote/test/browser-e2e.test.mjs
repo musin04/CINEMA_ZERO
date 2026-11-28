@@ -36,7 +36,7 @@ if(!server.listening)await new Promise(r=>server.once('listening',r));
 const base='http://127.0.0.1:'+server.address().port;
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-browser-'));
 let browser,ws,proxy,room,ownerToken,pwBrowser,page,hostBrowser,hostPage;
-let interruptPoll=false,failedPolls=0;
+let interruptPoll=false,failedPolls=0,droppedIce=null,replayedIce=false,confirmedIce=false;
 const pending=new Map();let sequence=0;
 async function until(fn,label,timeout=12000){
  const deadline=Date.now()+timeout;
@@ -78,7 +78,27 @@ try{
    res.end(JSON.stringify({error:'isolated test signaling outage'}));return;
   }
   const headers={...req.headers};if(headers.origin)headers.origin=process.env.PUBLIC_ORIGIN;
-  const upstream=http.request(base+req.url,{method:req.method,headers},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
+  const upstream=http.request(base+req.url,{method:req.method,headers},up=>{
+   if(req.method!=='GET'||!req.url.split('?')[0].endsWith('/guest/poll')||up.statusCode!==200){
+    res.writeHead(up.statusCode,up.headers);up.pipe(res);return;
+   }
+   const chunks=[];up.on('data',chunk=>chunks.push(chunk));
+   up.on('end',()=>{
+    const body=Buffer.concat(chunks),data=JSON.parse(body);
+    const sequences=(data.candidates||[]).map(c=>c.seq);
+    if(!droppedIce&&sequences.length){
+     // The real broker has completed a poll, but the response never reaches
+     // the browser. A later successful poll must carry the same sequence.
+     droppedIce=sequences;
+     res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});
+     res.end(JSON.stringify({error:'test lost upstream ICE response'}));return;
+    }
+    if(droppedIce&&droppedIce.every(seq=>sequences.includes(seq)))replayedIce=true;
+    const ack=Number(new URL(req.url,'http://fixture.invalid').searchParams.get('iceAck')||0);
+    if(replayedIce&&ack>=droppedIce.at(-1))confirmedIce=true;
+    res.writeHead(up.statusCode,up.headers);res.end(body);
+   });
+  });
   upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});req.pipe(upstream);
  });
  await new Promise(r=>proxy.listen(0,'127.0.0.1',r));
@@ -149,6 +169,8 @@ try{
   return cursor;
  }
  let cursor=await establish(offer);
+ await until(()=>droppedIce&&replayedIce&&confirmedIce,'lost broker ICE response replay and browser acknowledgement',12000);
+ console.log('PASS native '+engine+' ICE replay after discarded upstream response and browser ACK');
  if(relayTest){
   const route=await ev('('+async function(){
    const stats=await window.__guestPeer.getStats();

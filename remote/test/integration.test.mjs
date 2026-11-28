@@ -123,12 +123,14 @@ try{
   const ice=await call('GET',prefix+'/host/events?since=1',ownerToken);
   check(ice.data.events.length===1&&ice.data.events[0].candidate===candidate,
     'host ICE bridge broken');
-  const validSdp='v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=mid:0\r\n';
-  for(const answer of [null,7,'','v=0','v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96','x'.repeat(14001),validSdp.replace('m=video','m=audio'),validSdp.replace('video 9','video 99999'),validSdp+'a=mid:0\r\n',validSdp.replace('t=0 0','t=invalid')]){
+  const validSdp='v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\na=ice-ufrag:abcd\r\na=ice-pwd:'+('a'.repeat(22))+'\r\na=fingerprint:sha-256 '+Array(32).fill('AA').join(':')+'\r\na=setup:active\r\na=rtpmap:96 VP8/90000\r\n';
+  for(const answer of [null,7,'','v=0','v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96','x'.repeat(14001),validSdp.replace('m=video','m=audio'),validSdp.replace('video 9','video 99999'),validSdp+'a=mid:0\r\n',validSdp.replace('t=0 0','t=invalid'),validSdp.replace('setup:active','setup:actpass'),validSdp.replace('ice-ufrag:abcd','ice-ufrag:a'),validSdp.replace('fingerprint:sha-256','fingerprint:sha-1'),validSdp.replace('SAVPF 96','SAVPF 97')]){
     check((await call('POST',prefix+'/host/peer',ownerToken,{id:first.peerId,answer,error:'must not commit',candidates:[candidateBatch[0]]})).status===400,'invalid answer accepted');
     const unchanged=(await call('GET',prefix+'/guest/poll',first.token)).data;
     check(unchanged.answer===''&&unchanged.error===''&&unchanged.candidates.length===0,'invalid SDP committed partial state');
   }
+  check((await call('POST',prefix+'/host/peer',ownerToken,{id:first.peerId,answer:validSdp,candidates:[candidateBatch[0],null]})).status===400,'valid answer with invalid batch accepted');
+  check((await call('GET',prefix+'/guest/poll',first.token)).data.answer==='','invalid ICE batch committed answer');
   const hostPayload={id:first.peerId,answer:validSdp,
     candidates:[{mid:'0',line:0,data:Buffer.from(candidate).toString('base64')}]};
   check((await call('POST',prefix+'/host/peer',ownerToken,hostPayload)).status===200,

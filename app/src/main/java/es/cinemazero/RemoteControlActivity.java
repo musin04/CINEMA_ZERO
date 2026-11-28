@@ -409,7 +409,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         page.addView(recoveryPanel,1);
         retryButton.setOnClickListener(v->{
             reconnectFailures=0;retryAt=0;cookie="";
-            android.content.SharedPreferences session=SessionVault.preferences(this);
+            android.content.SharedPreferences session=SessionVault.preferences(RemoteControlActivity.this);
             if(session.getBoolean("resumeRoom",false)&&
                 !ShareService.isRoomServing(session.getString("resumeToken",""))&&
                 !ShareService.isPreparingRoom()){
@@ -583,10 +583,10 @@ public final class RemoteControlActivity extends FragmentActivity {
                 // Rebind ONLY to the local IP of this very same active room;
                 // never follow untrusted network discovery or weaken PIN/owner.
                 String nextIp=NetAddresses.localAddress();
-                String activeToken=SessionVault.preferences(this)
+                String activeToken=SessionVault.preferences(RemoteControlActivity.this)
                     .getString("token","");
                 boolean serverReady=ShareService.isRoomServing(activeToken);
-                boolean sameRoom=serverReady&&"EMITIENDO".equals(SessionVault.preferences(this)
+                boolean sameRoom=serverReady&&"EMITIENDO".equals(SessionVault.preferences(RemoteControlActivity.this)
                     .getString("status","")) &&
                     ConnectionRecovery.canSwitchHost(endpoint.host,nextIp,
                         activeToken,endpoint.token);
@@ -729,7 +729,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     private void stopCastDiscovery(){
         if(mediaRouter!=null&&routesRegistered){
-            try{mediaRouter.removeCallback(routeCallback);}catch(RuntimeException|LinkageError ignored){}
+            try{mediaRouter.removeCallback(routeCallback);}catch(RuntimeException|LinkageError ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CAST_FAILURE);}
             routesRegistered=false;
         }
     }
@@ -745,7 +745,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             if(castAvailable&&castState!=null&&(session==null||!session.isConnected()))
                 castState.setText("✓ Receptor Cast detectado · elige dónde reproducir");
             updateDeviceHint();
-        }catch(RuntimeException|LinkageError ignored){}
+        }catch(RuntimeException|LinkageError ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CAST_FAILURE);}
     }
     /** Cast discovery is provided by the official Google Play Services sender SDK. */
     private void initCastFramework(){
@@ -791,7 +791,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 submitNetwork(()->{
                     try{if(!cookie.isEmpty())post("/api/cast",
                         java.util.Collections.singletonMap("action","revoke"));}
-                    catch(Exception ignored){}
+                    catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
                 });
             }
             if(castContext!=null)castState.setText("Selecciona un dispositivo Cast en la misma Wi-Fi.");

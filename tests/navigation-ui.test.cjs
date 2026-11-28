@@ -4,6 +4,7 @@ const read=path=>fs.readFileSync(path,'utf8');
 const native=read('app/src/main/java/es/cinemazero/MainActivity.java');
 const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
 const home=read('app/src/main/java/es/cinemazero/CinemaHomeView.java');
+const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
 const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
 const local=read('app/src/main/assets/watch.html');
 const remote=read('remote/watch/index.html');
@@ -178,11 +179,11 @@ check(native.includes('private LinearLayout actionTile(')&&
  native.includes('private void tilePair('),
  'native feature cards need real vector illustrations and responsive layout');
 for(const title of ['Ver juntos','Sala Viva','LIVE Share','Ecosistema','Wi-Fi y red','Android TV','Diagnóstico','Privacidad']){
- check(native.includes('"'+title+'"')||home.includes('"'+title+'"'),'missing illustrated native destination '+title);
+ check(native.includes('"'+title+'"')||home.includes('"'+title+'"')||settings.includes('"'+title+'"'),'missing illustrated native destination '+title);
 }
 check(native.includes('showOptionsCategory(int category)')&&
- native.includes('optionsHub.setVisibility(category<0?View.VISIBLE:View.GONE)')&&
- native.includes('optionsPanels[i].setVisibility(i==category?View.VISIBLE:View.GONE)'),
+ settings.includes('optionsHub.setVisibility(category<0?View.VISIBLE:View.GONE)')&&
+ settings.includes('optionsPanels[i].setVisibility(i==category?View.VISIBLE:View.GONE)'),
  'options must open a single functional category instead of stacking settings');
 check(native.includes('showOptionsCategory(-1);return;'),
  'Android Back must return from an options detail to the illustrated gallery');

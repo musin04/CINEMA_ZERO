@@ -37,7 +37,8 @@ assert.doesNotMatch(ownerRoute,/Intent\.ACTION_VIEW/,
     'Room management must never fall back to Chrome');
 assert.match(main,/CrashDiagnostics\.install\(getApplicationContext\(\)\)/);
 assert.match(service,/CrashDiagnostics\.install\(getApplicationContext\(\)\)/);
-assert.match(main,/Copiar diagnóstico del último cierre/);
+const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
+assert.match(settings,/Copiar diagnóstico del último cierre/);
 assert.match(crashes,/Thread\.setDefaultUncaughtExceptionHandler/);
 assert.match(crashes,/original\.uncaughtException\(thread,error\)/);
 assert.doesNotMatch(crashes,/getMessage\(\)/,

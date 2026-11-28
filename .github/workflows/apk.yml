@@ -13,11 +13,6 @@ on:
     paths-ignore:
       - '**/*.md'
   workflow_dispatch:
-    inputs:
-      publish_direct:
-        description: 'Publicar beta Debug ARM64 pública (solo candidata, sin Actions Artifacts)'
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -130,70 +125,19 @@ jobs:
             echo "::error::Release must not be debuggable"
             exit 1
           fi
-      - name: Preserve non-installable unsigned release for owner signing
-        if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.publish_direct)
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24
-        with:
-          name: NEXUS-RELEASE-UNSIGNED-DO-NOT-INSTALL
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 7
-      - name: Stage verified main installation artifacts
-        if: success() && github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.publish_direct)
+      - name: Stage verification evidence (no installable APK)
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist-ci
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-arm64-v8a-debug.apk app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk app/build/outputs/apk/debug/app-x86_64-debug.apk dist-ci/
           cp .quality-report.json dist-ci/QUALITY-REPORT.json
-          (cd dist-ci && sha256sum *.apk > SHA256SUMS.txt)
-      - name: Publish installation APK
-        if: success() && github.event_name != 'pull_request' && !(github.event_name == 'workflow_dispatch' && inputs.publish_direct)
+          printf 'version=%s\nversionCode=%s\ncommit=%s\nchannel=ci-verification-only\nproductionCertified=false\n' "$(node quality/version.cjs name)" "$(node quality/version.cjs code)" "$(git rev-parse HEAD)" > dist-ci/BUILD-INFO.txt
+      - name: Upload verification evidence (no APK)
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24
         with:
-          name: CINEMA-ZERO-APK
-          path: dist-ci/
+          name: CINEMA-PRO-QUALITY-EVIDENCE
+          path: |
+            dist-ci/QUALITY-REPORT.json
+            dist-ci/BUILD-INFO.txt
           if-no-files-found: error
-          retention-days: 14
-
-      - name: Stage verified PR installation artifact
-        if: success() && github.event_name == 'pull_request'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist-pr
-          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk dist-pr/
-          cp .quality-report.json dist-pr/QUALITY-REPORT.json
-          (cd dist-pr && sha256sum *.apk > SHA256SUMS.txt)
-          printf 'version=%s\nversionCode=%s\ncommit=%s\nchannel=beta-debug\nproductionCertified=false\n' "$(node quality/version.cjs name)" "$(node quality/version.cjs code)" "$(git rev-parse HEAD)" > dist-pr/BUILD-INFO.txt
-
-      # PRs still build and verify all ABIs and the release above. Store only
-      # the installable ARM64 candidate to avoid exhausting private Actions storage.
-      - name: Publish ARM64 candidate (pull requests)
-        id: pr_candidate_upload
-        if: success() && github.event_name == 'pull_request'
-        # Upload is optional for PRs only; all build and test gates above stay strict.
-        continue-on-error: true
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24
-        with:
-          name: CINEMA-ZERO-APK
-          path: dist-pr/
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
-
-      - name: Report unavailable PR download explicitly
-        if: always() && steps.pr_candidate_upload.outcome == 'failure'
-        shell: bash
-        run: |
-          echo "::warning::PR APK upload failed. No downloadable artifact is guaranteed. Use Codemagic; compilation and tests are separate."
-          echo "### APK download unavailable from this run" >> "$GITHUB_STEP_SUMMARY"
-          echo "The optional PR artifact upload failed. Check its log or compile the same commit in Codemagic. This does not waive any compilation or test gate." >> "$GITHUB_STEP_SUMMARY"
-
-  direct-beta:
-    # Explicit owner-triggered run only. Never grant a PR build write access.
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_direct && github.ref == 'refs/heads/feat/cinema-pro-ecosystem-20261128'
-    needs: apk
-    permissions:
-      contents: write
-    uses: ./.github/workflows/candidate-direct.yml
+          retention-days: 7

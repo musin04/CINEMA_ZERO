@@ -71,17 +71,17 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         try{
             android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
             if(power!=null){powerSave=power.isPowerSaveMode();if(Build.VERSION.SDK_INT>=29)thermal=power.getCurrentThermalStatus();}
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);}
         try{
             android.os.BatteryManager manager=(android.os.BatteryManager)context.getSystemService(Context.BATTERY_SERVICE);
             if(manager!=null){int capacity=manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
                 if(capacity>=0&&capacity<=100)battery=capacity;}
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);}
         try{
             android.app.ActivityManager manager=(android.app.ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
             if(manager!=null){android.app.ActivityManager.MemoryInfo info=new android.app.ActivityManager.MemoryInfo();
                 manager.getMemoryInfo(info);lowMemory=info.lowMemory;}
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);}
         synchronized(this){
             if(closed||!active)return;
             ResourceBudget.Decision next=budget.sample(thermal,battery,powerSave,lowMemory,viewers.size());
@@ -113,7 +113,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     private void queueResize(int requestedWidth,int requestedHeight){
         if(closed||requestedWidth<=0||requestedHeight<=0)return;
         try{resizeWorker.execute(()->resizeCapture(requestedWidth,requestedHeight));}
-        catch(java.util.concurrent.RejectedExecutionException stopped){}
+        catch(java.util.concurrent.RejectedExecutionException stopped){/* Expected after explicit executor shutdown. */}
     }
     // Native close and SDP calls can wait for the WebRTC signaling thread.
     // Its callbacks must return before acquiring the host monitor or calling JNI.

@@ -49,9 +49,14 @@ android {
         targetSdk 36
         versionCode 46
         versionName '3.2.12'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
     buildTypes {
+        debug {
+            enableUnitTestCoverage true
+            enableAndroidTestCoverage true
+        }
         release {
             debuggable false
             minifyEnabled true
@@ -68,6 +73,10 @@ android {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     constraints {
         implementation('com.google.guava:guava:33.7.2-android') {
             because 'CVE-2026-102554 / GHSA-xxph-c9ww-hj94: fix unbounded allocation in native Java deserialization'

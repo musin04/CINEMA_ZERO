@@ -1,0 +1,33 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const source=fs.readFileSync('app/src/main/assets/watch.html','utf8');
+const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const presence=extract('function sendPresence(force=false){','\nfunction reportPlayback(){');
+const play=extract('function playingLocal(){','\nfunction seekLocal(');
+async function main(){
+ let requests=[],calls=0;
+ const env={Date:{now:()=>10000},URLSearchParams:class{constructor(value){this.value=value}},roomAuthorized:true,pageActive:true,presenceBusy:false,presencePending:false,presenceFlight:null,pageEpoch:1,lastPresenceAt:0,presenceId:'guest',displayName:'guest',isHost:false,ownerKey:'',token:'room',localState:()=> 'ready',browserCapabilities:()=>'',roomJson:()=>{calls++;return new Promise(resolve=>requests.push(resolve))}};
+ const factory=new Function('env','with(env){'+presence+';return sendPresence}');
+ const send=factory(env),a=send(true),b=send(true);
+ assert.equal(a,b,'social caller waits for the existing heartbeat');
+ assert.equal(calls,1);
+ requests.shift()({ok:true});assert.equal(await b,true);await Promise.resolve();
+ assert.equal(calls,2,'coalesced pending update is sent');
+ requests.shift()({ok:false});await Promise.resolve();await Promise.resolve();
+ const c=send(true);env.pageEpoch++;env.presenceBusy=false;env.presenceFlight=null;
+ const newer=send(true);requests.shift()({ok:true});assert.equal(await c,false);
+ assert.equal(env.presenceFlight,newer,'stale completion cannot release newer flight');
+ requests.shift()({ok:true});assert.equal(await newer,true);
+ let pending=[],confirmed=0,blocked=0,errors=0;
+ const pe={pageActive:true,roomAuthorized:true,currentScreen:'player',mediaReady:true,mediaError:null,localEnded:false,lastState:{ended:false},isYouTube:false,sourceGeneration:1,pageEpoch:1,playAttempt:0,video:{paused:false,play:()=>new Promise((resolve,reject)=>pending.push({resolve,reject})),pause(){}},onPlaybackConfirmed:()=>confirmed++,playbackBlocked:()=>blocked++,setMediaError:()=>errors++};
+ const player=new Function('env','with(env){'+play+';return {playingLocal,pausedLocal}}')(pe);
+ player.playingLocal();pe.sourceGeneration++;pending.shift().reject(Error('old decoder'));await Promise.resolve();await Promise.resolve();assert.equal(blocked,0);
+ player.playingLocal();player.pausedLocal();pending.shift().resolve();await Promise.resolve();await Promise.resolve();assert.equal(confirmed,0);
+ player.playingLocal();pending.shift().reject({name:'AbortError'});await Promise.resolve();await Promise.resolve();assert.equal(blocked,0);
+ player.playingLocal();pending.shift().reject({name:'NotSupportedError'});await Promise.resolve();await Promise.resolve();assert.equal(errors,1);
+ player.playingLocal();pending.shift().resolve();await Promise.resolve();await Promise.resolve();assert.equal(confirmed,1);
+ assert(source.includes("!el('cinemaSocialSheet').open&&document.body.classList.contains('cinema-social-open')"));
+ assert(source.includes("window.addEventListener('resize',syncSocialDialogMode)"));
+ console.log('PASS ecosystem lifecycle: coalesced presence, stale decoder promises, pause, abort and orientation guards');
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

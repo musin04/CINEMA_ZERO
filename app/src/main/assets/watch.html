@@ -2227,6 +2227,7 @@ let focusActive=false,localSeekingAt=0;
 let cinemaHideTimer=null,controlsPinned=false,controlsLocked=false,nativeFullscreenSeen=false;
 let localVerified=false,localBlocked=false,primePending=false,lastPresenceAt=0;
 let presenceBusy=false,presencePending=false,pageActive=true,pageEpoch=0;
+let presenceFlight=null,playAttempt=0;
 const pageRequests=new Set();
 let activationAttemptAt=0;
 let localEnded=false, endReportedRevision=-1, localEndRevision=-1;
@@ -2421,12 +2422,16 @@ function refreshCompass(){
  setTextIfChanged(el('compassAdvice'),report.advice);
  setTextIfChanged(el('compassTransport'),(realtimeOnline?'WebSocket activo':'HTTP local de respaldo')+' · '+(format==='youtube'?'YouTube necesita Internet':format==='hls'||format==='dash'?'La fuente puede necesitar Internet':'Un archivo local no requiere Internet exterior')+' · sin telemetría externa');
  el('compassCompanion').hidden=!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||'');
- setTextIfChanged(el('compassRepair'),report.state==='activate'?'Activar este dispositivo':'Comprobar conexión');
+ setTextIfChanged(el('compassRepair'),report.state==='activate'?'Activar este dispositivo':report.state==='source'?'Reintentar vídeo':'Comprobar conexión');
 }
 if(el('compassRepair'))el('compassRepair').onclick=()=>{
  if(!roomAuthorized||!pageActive)return;
  if(localBlocked){activateHere();return;}
  const now=performance.now();if(now-compassActionAt<3000)return;compassActionAt=now;
+ if(mediaError&&currentScreen==='player'&&compassFresh(compassConfirmedAt,now)&&!lastState?.ended&&lastState?.source?.id===activeSourceId&&lastState.sourceEpoch===activeSourceEpoch&&['mp4','webm','hls','dash','youtube'].includes(format)){
+  // Explicit retry rebuilds only this receiver.
+  switchSource(lastState.source,true);
+ }
  openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
 };
 if(el('compassCompanion'))el('compassCompanion').onclick=async()=>{
@@ -2559,7 +2564,8 @@ async function sendSocial(kind,value){
  if(kind==='chat'&&(text.length===0||Array.from(text).length>160))return;
  socialSending=true;
  try{
-  await sendPresence(true); // Bind our participant identity to the PIN session first.
+  // Await the authenticated heartbeat, including an already in-flight one.
+  if(!await sendPresence(true))throw Error('No se pudo confirmar tu presencia en la sala. Vuelve a intentarlo.');
   if(!current())return;
   const response=await roomJson('/api/social/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
@@ -3564,32 +3570,31 @@ function activationPanel(){
  hint.textContent='Para reproducir con sonido, cada teléfono necesita una pulsación propia. Después los controles se sincronizan.';
  cta.textContent='▶ Preparar vídeo y sonido';
 }
-async function sendPresence(force=false){
- // Announce loading devices too; otherwise a participant isn't visible until
- // the browser has decoded the video, which can take time on slow Wi-Fi.
- if(!roomAuthorized||!pageActive)return;
- if(presenceBusy){if(force)presencePending=true;return}
+function sendPresence(force=false){
+ if(!roomAuthorized||!pageActive)return Promise.resolve(false);
+ if(presenceBusy){if(force)presencePending=true;return presenceFlight||Promise.resolve(false)}
  const now=Date.now();
- if(!force&&now-lastPresenceAt<2600)return;
- lastPresenceAt=now;
- presenceBusy=true;
+ if(!force&&now-lastPresenceAt<2600)return Promise.resolve(false);
+ lastPresenceAt=now;presenceBusy=true;
  const epoch=pageEpoch;
- try{
-  const body=new URLSearchParams({id:presenceId,status:localState(),
-   name:displayName,caps:browserCapabilities()});
-  const result=await roomJson('/api/presence/'+token,{
-   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
-    'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
-   body,credentials:'same-origin',cache:'no-store'
-  },false);
-  if(!result.ok)throw Error('presence '+result.status);
- }catch(e){/* The next heartbeat retries. */}
- finally{
-  if(epoch===pageEpoch){
-   presenceBusy=false;
-   if(presencePending){presencePending=false;sendPresence(true)}
-  }
- }
+ const flight=(async()=>{
+  try{
+   const body=new URLSearchParams({id:presenceId,status:localState(),name:displayName,caps:browserCapabilities()});
+   const result=await roomJson('/api/presence/'+token,{
+    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
+     'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
+    body,credentials:'same-origin',cache:'no-store'
+   },false);
+   return result.ok&&epoch===pageEpoch&&pageActive&&roomAuthorized;
+  }catch(e){return false}
+ })();
+ presenceFlight=flight;
+ flight.then(()=>{
+  if(epoch!==pageEpoch||presenceFlight!==flight)return;
+  presenceBusy=false;presenceFlight=null;
+  if(presencePending){presencePending=false;sendPresence(true)}
+ });
+ return flight;
 }
 function reportPlayback(){
  activationPanel();
@@ -3677,17 +3682,23 @@ function pausedNow(){
  return video.paused;
 }
 function playingLocal(){
- if(!mediaReady||mediaError||localEnded||(lastState&&lastState.ended))return;
+ if(!pageActive||!roomAuthorized||currentScreen==='companion'||!mediaReady||mediaError||localEnded||(lastState&&lastState.ended))return;
  if(isYouTube){
   try{yt.playVideo()}catch(e){playbackBlocked('YouTube no ha permitido iniciar el vídeo. Toca Activar aquí.');}
   return;
  }
+ const generation=sourceGeneration,epoch=pageEpoch,attempt=++playAttempt;
+ const current=()=>generation===sourceGeneration&&epoch===pageEpoch&&attempt===playAttempt&&pageActive&&roomAuthorized&&currentScreen!=='companion'&&!isYouTube;
  video.play().then(()=>{
-  // A successful play promise is a real browser playback acknowledgement.
-  if(!video.paused)onPlaybackConfirmed();
- }).catch(()=>playbackBlocked('Chrome ha bloqueado el inicio con sonido. Toca Activar aquí.'));
+  if(current()&&!video.paused)onPlaybackConfirmed();
+ }).catch(error=>{
+  if(!current()||error?.name==='AbortError')return;
+  if(error?.name==='NotSupportedError'){setMediaError('El navegador no admite esta fuente.');return;}
+  playbackBlocked('El navegador no ha permitido iniciar el vídeo. Toca Activar aquí.');
+ });
 }
 function pausedLocal(){
+ ++playAttempt;
  if(!mediaReady)return;
  if(isYouTube){try{yt.pauseVideo()}catch(e){};return}
  video.pause();
@@ -3823,7 +3834,7 @@ function initializeYoutube(){
      updateProgress();activationPanel();poll(true);
     },
     onError:event=>{if(generation===sourceGeneration)ytError(event.data)},
-    onAutoplayBlocked:()=>playbackBlocked('YouTube o Chrome ha bloqueado el inicio con sonido. Pulsa Activar aquí en este móvil.'),
+    onAutoplayBlocked:()=>{if(generation===sourceGeneration&&pageActive&&roomAuthorized&&currentScreen!=='companion')playbackBlocked('YouTube o Chrome ha bloqueado el inicio con sonido. Pulsa Activar aquí en este móvil.')},
     onStateChange:event=>{
      if(generation!==sourceGeneration)return;
      updateProgress();
@@ -3979,7 +3990,7 @@ function switchSource(next,reload=false){
 
 quality.onchange=()=>{resetMediaPolicy();if(hls)hls.currentLevel=Number(quality.value)};
 video.onloadedmetadata=()=>{mediaReady=true;overlay.hidden=true;updateProgress();activationPanel();poll(true)};
-video.onplaying=()=>{onPlaybackConfirmed();updateCinemaTransport()};
+video.onplaying=()=>{if(!pageActive||!roomAuthorized||currentScreen==='companion'||isYouTube||!mediaReady)return;onPlaybackConfirmed();updateCinemaTransport()};
 video.onpause=()=>updateCinemaTransport();
 video.onended=()=>finishLocal();
 video.ontimeupdate=updateProgress;
@@ -4247,6 +4258,7 @@ async function command(action,t,revision=null){
  }catch(e){show('No se pudo enviar el control compartido: '+e.message,true)}
 }
 function activateHere(){
+ if(!roomAuthorized||!pageActive||currentScreen==='companion')return;
  if(lastState&&lastState.ended){
   show('El vídeo ha terminado. Pulsa Reproducir de nuevo para iniciar otra vez.');
   return;
@@ -4378,7 +4390,7 @@ function cinemaOpenSocial(pane){
  const tab=el(sideTabs[pane]);
  if(tab&&typeof tab.onclick==='function')tab.onclick();
  const dialog=el('cinemaSocialSheet'),panel=el('roomSide');
- cinemaSocialReturn=document.activeElement;
+ if(!document.body.classList.contains('cinema-social-open'))cinemaSocialReturn=document.activeElement;
  document.body.classList.add('cinema-social-open');
  if(typeof dialog.showModal==='function'&&typeof dialog.appendChild==='function'){
   cinemaClearTimer();
@@ -4392,6 +4404,17 @@ function cinemaOpenSocial(pane){
  updateCinemaTransport();
  el('cinemaSideClose').focus?.({preventScroll:true});
 }
+function syncSocialDialogMode(){
+ const dialog=el('cinemaSocialSheet');
+ if(!dialog?.open||typeof dialog.show!=='function'||typeof dialog.matches!=='function'||typeof window.matchMedia!=='function')return;
+ const nonModal=window.matchMedia('(orientation: landscape) and (min-width: 560px)').matches;
+ let modal;try{modal=dialog.matches(':modal')}catch(e){return}
+ if(modal!==nonModal)return;
+ const active=document.activeElement;
+ dialog.close();if(nonModal)dialog.show();else dialog.showModal();
+ if(active&&dialog.contains?.(active))active.focus?.({preventScroll:true});
+}
+window.addEventListener('resize',syncSocialDialogMode);
 function cinemaCloseSocial(restoreFocus=true){
  const dialog=el('cinemaSocialSheet'),panel=el('roomSide'),anchor=el('cinemaSocialAnchor');
  if(dialog.open&&typeof dialog.close==='function')dialog.close();
@@ -4404,7 +4427,7 @@ function cinemaCloseSocial(restoreFocus=true){
 el('cinemaPeople').onclick=()=>cinemaOpenSocial('people');
 el('cinemaChat').onclick=()=>cinemaOpenSocial('chat');
 el('cinemaSideClose').onclick=()=>cinemaCloseSocial();
-el('cinemaSocialSheet').onclose=()=>{if(document.body.classList.contains('cinema-social-open'))cinemaCloseSocial()};
+el('cinemaSocialSheet').onclose=()=>{if(!el('cinemaSocialSheet').open&&document.body.classList.contains('cinema-social-open'))cinemaCloseSocial()};
 el('cinemaInviteMore').onclick=async()=>{
  if(!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||''))return;
  const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin);
@@ -4757,7 +4780,7 @@ window.addEventListener('pagehide',()=>{
  joinAttemptInProgress=false;
  for(const request of pageRequests)request.abort();
  pageRequests.clear();
- polling=false;liveStatusBusy=false;presenceBusy=false;presencePending=false;
+ polling=false;liveStatusBusy=false;presenceBusy=false;presencePending=false;presenceFlight=null;++playAttempt;
  if(format==='hls'||format==='dash')++sourceGeneration;
  // Release only this receiver; do NOT set the user's opt-out on refresh.
  leaveLive();

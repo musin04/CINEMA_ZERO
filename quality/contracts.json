@@ -56,7 +56,8 @@
         "tests/background-resume-contract.test.cjs",
         "tests/deep-lifecycle-contract.test.cjs",
         "remote/test/viewer-resilience.test.mjs",
-        "tests/cinema-compass.test.cjs"
+        "tests/cinema-compass.test.cjs",
+        "tests/ecosystem-lifecycle.test.cjs"
       ]
     },
     {

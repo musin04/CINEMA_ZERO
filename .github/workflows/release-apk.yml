@@ -1,115 +1,13 @@
-name: CINEMA PRO | APK beta directa en Releases
-
-# Read-only CI remains isolated. This publisher runs only on successful
-# push-to-main builds from this exact repository.
+name: CINEMA PRO | Automatic debug publication disabled
 on:
-  workflow_run:
-    workflows: ["CINEMA ZERO | Android CI"]
-    types: [completed]
-    branches: [main]
-
-permissions: {}
-
-concurrency:
-  group: cinema-zero-releases
-  cancel-in-progress: false
-
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  publish:
-    name: Publicar APK directa (sin ZIP)
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+  blocked:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: write
     steps:
-      - name: Checkout exact verified source
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5, Node 24
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          persist-credentials: false
-
-      - name: Read and validate app version
-        id: version
-        shell: bash
+      - name: Require owner-signed non-debug APK
         run: |
-          set -euo pipefail
-          version="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([^']+)'.*/\1/p" app/build.gradle | head -n 1)"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Unexpected or missing Android versionName"
-            exit 1
-          fi
-          echo "name=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version-beta.${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
-          echo "apk=CINEMA-ZERO-v$version.apk" >> "$GITHUB_OUTPUT"
-          echo "arm64=CINEMA-ZERO-v$version-arm64.apk" >> "$GITHUB_OUTPUT"
-          echo "arm32=CINEMA-ZERO-v$version-arm32.apk" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5, Node 24
-        with:
-          node-version: '22'
-      - name: Retrieve APK produced by successful CI
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CI_RUN_ID: ${{ github.event.workflow_run.id }}
-        run: |
-          set -euo pipefail
-          mkdir -p release
-          gh run download "$CI_RUN_ID" \
-            --repo "$GITHUB_REPOSITORY" \
-            --name CINEMA-ZERO-APK \
-            --dir release
-          test -s release/app-debug.apk
-          test -s release/app-arm64-v8a-debug.apk
-          test -s release/app-armeabi-v7a-debug.apk
-          test -s release/QUALITY-REPORT.json
-          test -s release/SHA256SUMS.txt
-          (cd release && sha256sum --check SHA256SUMS.txt)
-          test "$(node quality/release-policy.cjs release/QUALITY-REPORT.json '${{ github.event.workflow_run.head_sha }}' '${{ steps.version.outputs.name }}')" = '${{ steps.version.outputs.tag }}'
-          mv release/app-debug.apk "release/${{ steps.version.outputs.apk }}"
-          mv release/app-arm64-v8a-debug.apk "release/${{ steps.version.outputs.arm64 }}"
-          mv release/app-armeabi-v7a-debug.apk "release/${{ steps.version.outputs.arm32 }}"
-          (cd release && sha256sum "${{ steps.version.outputs.apk }}" \
-            "${{ steps.version.outputs.arm64 }}" \
-            "${{ steps.version.outputs.arm32 }}" > SHA256SUMS.txt)
-          printf 'version=%s\ncommit=%s\nchannel=beta-debug\nproductionCertified=false\n' '${{ steps.version.outputs.name }}' '${{ github.event.workflow_run.head_sha }}' > release/BUILD-INFO.txt
-
-      - name: Publish downloadable APK to GitHub Releases
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          RELEASE_ASSET: ${{ steps.version.outputs.apk }}
-          RELEASE_ARM64: ${{ steps.version.outputs.arm64 }}
-          RELEASE_ARM32: ${{ steps.version.outputs.arm32 }}
-          RELEASE_VERSION: ${{ steps.version.outputs.name }}
-          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::notice::La beta de este commit ya existe; no se sobrescribe."
-            exit 0
-          fi
-          gh release create "$RELEASE_TAG" \
-            "release/$RELEASE_ASSET" \
-            "release/$RELEASE_ARM64" \
-            "release/$RELEASE_ARM32" \
-            "release/SHA256SUMS.txt" \
-            "release/QUALITY-REPORT.json" \
-            "release/BUILD-INFO.txt" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$VERIFIED_SHA" \
-            --title "CINEMA PRO $RELEASE_VERSION · Beta Debug" \
-            --notes "Candidata de pruebas para el commit $VERIFIED_SHA. APK Debug; la firma puede cambiar y no acredita una actualización de producción. No se han certificado las pruebas físicas." \
-            --prerelease --latest=false
-          echo "### APK directa" >> "$GITHUB_STEP_SUMMARY"
-          echo "ARM64 ligero: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ARM64" >> "$GITHUB_STEP_SUMMARY"
-          echo "ARM32 ligero: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ARM32" >> "$GITHUB_STEP_SUMMARY"
-          echo "Universal: https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$RELEASE_ASSET" >> "$GITHUB_STEP_SUMMARY"
-          echo "Vista de versiones de prueba: https://github.com/$GITHUB_REPOSITORY/releases" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Automatic debug publication disabled. Use sign-release.yml with the protected production-signing environment."
+          exit 1

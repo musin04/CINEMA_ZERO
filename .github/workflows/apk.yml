@@ -84,10 +84,13 @@ jobs:
           done
           AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
           APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
+          VERSION_CODE="$(node quality/version.cjs code)"
+          VERSION_NAME="$(node quality/version.cjs name)"
           for apk in "$UNIVERSAL" "$ARM64" "$ARM32" "$X64"; do
             "$APKSIGNER" verify "$apk"
-            "$AAPT" dump badging "$apk" | grep -q "versionCode='45'"
-            "$AAPT" dump badging "$apk" | grep -q "versionName='3.2.11'"
+            "$AAPT" dump badging "$apk" > "$RUNNER_TEMP/cinema-badging.txt"
+            grep -Fq "versionCode='$VERSION_CODE'" "$RUNNER_TEMP/cinema-badging.txt"
+            grep -Fq "versionName='$VERSION_NAME'" "$RUNNER_TEMP/cinema-badging.txt"
           done
           arm64_archs="$(unzip -Z -1 "$ARM64" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
           arm32_archs="$(unzip -Z -1 "$ARM32" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
@@ -144,6 +147,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Stage verified PR installation artifact
+        if: success() && github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-pr
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk dist-pr/
+          cp .quality-report.json dist-pr/QUALITY-REPORT.json
+          (cd dist-pr && sha256sum *.apk > SHA256SUMS.txt)
+          printf 'version=%s\nversionCode=%s\ncommit=%s\nchannel=beta-debug\nproductionCertified=false\n' "$(node quality/version.cjs name)" "$(node quality/version.cjs code)" "$(git rev-parse HEAD)" > dist-pr/BUILD-INFO.txt
+
       # PRs still build and verify all ABIs and the release above. Store only
       # the installable ARM64 candidate to avoid exhausting private Actions storage.
       - name: Publish ARM64 candidate (pull requests)
@@ -154,7 +168,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CINEMA-ZERO-APK
-          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          path: dist-pr/
           if-no-files-found: error
           retention-days: 1
           compression-level: 0

@@ -7,8 +7,13 @@ const gradle=read('app/build.gradle');
 const ci=read('.github/workflows/apk.yml');
 const publisher=read('.github/workflows/release-apk.yml');
 const sign=read('.github/workflows/sign-release.yml');
-assert.match(gradle,/versionCode\s+45/);
-assert.match(gradle,/versionName '3\.2\.11'/);
+const {readVersion}=require('../quality/version.cjs');
+const version=readVersion(gradle);
+assert(version.code>0);
+assert.deepEqual(readVersion("versionName '4.1.0'\nversionCode 46\n"),{name:'4.1.0',code:46});
+for(const bad of ["versionCode 0\nversionName '4.1.0'", "versionCode 46\nversionCode 47\nversionName '4.1.0'", "versionCode 46\nversionName '04.1.0'"])assert.throws(()=>readVersion(bad));
+for(const workflow of [ci,read('codemagic.yaml')]){assert(workflow.includes('node quality/version.cjs code'));assert(workflow.includes('node quality/version.cjs name'));}
+assert(ci.includes('dist-pr/QUALITY-REPORT.json')&&ci.includes('dist-pr/BUILD-INFO.txt'),'PR candidate provenance retained');
 assert.match(gradle,/providers\.gradleProperty\('cinemaAbiSplits'\)/);
 assert.match(gradle,/universalApk true/);
 for(const arch of ['arm64-v8a','armeabi-v7a','x86','x86_64']) {
@@ -45,7 +50,7 @@ assert.match(sign,/BUILD-INFO\.txt/);
 const {candidateTag,verifyReport}=require('../quality/release-policy.cjs');
 const crypto=require('node:crypto'),raw=read('quality/contracts.json'),manifest=JSON.parse(raw),sha='a'.repeat(40);
 const report={schema:1,commit:sha,mode:'candidate',automated:'passed',productionCertified:false,contractDigest:crypto.createHash('sha256').update(raw).digest('hex'),passed:manifest.groups.flatMap(g=>['java','js'].flatMap(kind=>g[kind].map(name=>({group:g.id,kind,name})))),physicalEvidence:manifest.physicalEvidence.map(id=>({id,status:'not_verified'}))};
-assert.equal(candidateTag('3.2.11',sha),'v3.2.11-beta.'+sha);
+assert.equal(candidateTag(version.name,sha),'v'+version.name+'-beta.'+sha);
 assert(verifyReport(report,raw,sha));
 for(const invalid of [{...report,commit:'b'.repeat(40)},{...report,mode:'release'},{...report,contractDigest:'bad'},{...report,passed:report.passed.slice(1)},{...report,physicalEvidence:[]},{...report,productionCertified:true}])assert.throws(()=>verifyReport(invalid,raw,sha));
 assert.throws(()=>candidateTag('invalid',sha));

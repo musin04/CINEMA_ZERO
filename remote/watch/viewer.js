@@ -297,6 +297,12 @@ function summarizeLiveStats(stats,videoQuality,intervalMs){
 function rtcConfig(registration,relayOnly){
   return {iceServers:registration.iceServers||[],...(relayOnly?{iceTransportPolicy:'relay'}:{})};
 }
+function livePacketLossPercent(before,after){
+  const delta=key=>Number.isFinite(before[key])&&Number.isFinite(after[key])&&after[key]>=before[key]?after[key]-before[key]:null;
+  const lost=delta('packetsLost'),received=delta('packetsReceived');
+  if(lost===null||received===null||lost+received===0)return null;
+  return lost*100/(lost+received);
+}
 async function exportLiveMetrics(){
   if(metricsBusy||!peer||closed)return;
   const connection=peer,epoch=connectionEpoch,started=Date.now();
@@ -310,7 +316,7 @@ async function exportLiveMetrics(){
     const delta=(key)=>before[key]!==null&&after[key]!==null&&after[key]>=before[key]?after[key]-before[key]:null;
     const frames=delta('framesDecoded'),drops=delta('droppedVideoFrames'),total=delta('totalVideoFrames'),bytes=delta('bytesReceived');
     const report={schema:1,scope:'local receiver',collectedAt:new Date().toISOString(),forcedRelay:relayDiagnostic,
-      before,after,measuredDecodedFps:frames===null?null:frames*1000/after.intervalMs,
+      before,after,packetLossPercent:livePacketLossPercent(before,after),measuredDecodedFps:frames===null?null:frames*1000/after.intervalMs,
       droppedFramePercent:drops===null||!total?null:drops*100/total,
       receivedBitrateBps:bytes===null?null:bytes*8000/after.intervalMs,
       note:'RTT is round-trip network time, not glass-to-glass latency; no physical certification implied'};

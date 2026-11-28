@@ -2054,6 +2054,11 @@ body.theater-open #imperialIntroduction{display:none!important}
  #activateCard[data-state=error]{border-color:#a86fbd;background:linear-gradient(145deg,#2c1b42,#171126)}
  #activateCard .activation-copy{min-width:0;overflow-wrap:anywhere}
  #activateCard #activateNow{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .imperial-invite-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin-top:8px}
+ .imperial-invite-actions[hidden]{display:none!important}
+ .imperial-invite-actions button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .imperial-invite-actions p{grid-column:1/-1}
+ :is(#cinemaInviteStatus,#cinemaDeviceInviteStatus,#compassInviteStatus):empty{display:none}
 </style>
 </head>
 <body>
@@ -2172,7 +2177,7 @@ body.theater-open #imperialIntroduction{display:none!important}
   <div class="cinema-setting-row"><span>Velocidad</span><small>1× · reproducción compartida</small></div>
   <div class="cinema-setting-row"><span>Sincronización</span><strong id="cinemaSyncValue">Sin medir</strong><button id="cinemaSyncNow" class="btn btn-quiet" type="button">Sincronizar</button></div>
   <div class="cinema-setting-row"><span>Vista de salón</span><button id="cinemaTVSettings" class="btn btn-quiet" type="button">Vista TV</button></div>
-  <details id="cinemaDevicePanel" class="cinema-device-panel"><summary>Enviar a dispositivo</summary><div id="cinemaDeviceList" class="cinema-device-list" aria-live="polite"></div><p class="cinema-setting-note">Android TV debe entrar en esta sala. Chromecast se gestiona desde el mando Android; esta página no promete detectar receptores que el navegador no puede utilizar.</p></details>
+  <details id="cinemaDevicePanel" class="cinema-device-panel"><summary>Enviar a dispositivo</summary><div id="cinemaDeviceList" class="cinema-device-list" aria-live="polite"></div><div id="cinemaDeviceInviteActions" class="imperial-invite-actions" hidden><button id="cinemaDeviceInvite" class="btn btn-primary" type="button">＋ Invitar a ver</button><button id="cinemaDeviceCompanion" class="btn btn-quiet" type="button">Conectar segunda pantalla</button><p id="cinemaDeviceInviteStatus" class="cinema-setting-note" role="status"></p></div><p class="cinema-setting-note">Android TV debe entrar en esta sala. Chromecast se gestiona desde el mando Android; esta página no promete detectar receptores que el navegador no puede utilizar.</p></details>
   <p class="cinema-setting-note">Los ajustes locales no cambian la reproducción de otras personas. Las opciones dependen del vídeo y del navegador.</p>
  </dialog>
  <div id="status" class="status" role="status" aria-live="polite"><span class="status-indicator"></span><span class="status-content" id="statusText">Preparando la sala…</span></div>
@@ -2214,7 +2219,7 @@ body.theater-open #imperialIntroduction{display:none!important}
    <p id="compassAdvice" class="imperial-compass-advice" role="status" aria-live="polite">La sala comprobará su estado al conectar.</p>
    <div class="cinema-compass-actions">
     <button id="compassRepair" type="button" class="btn btn-quiet">Comprobar conexión</button>
-    <button id="compassCompanion" type="button" class="btn btn-quiet" hidden>Invitar segunda pantalla</button>
+    <button id="compassCompanion" type="button" class="btn btn-quiet" hidden>Invitar segunda pantalla</button><p id="compassInviteStatus" class="cinema-setting-note" role="status"></p>
    </div>
    <p id="compassTransport" class="cz-muted">Diagnóstico local, sin enviar estadísticas a terceros.</p>
   </details>
@@ -2334,6 +2339,7 @@ body.theater-open #imperialIntroduction{display:none!important}
  </div><button class="btn btn-quiet" id="renameGuest" type="button">✎ Mi nombre</button></div>
  <div id="participants" class="people-list" aria-live="polite">Esperando participantes…</div>
  <button id="cinemaInviteMore" class="btn btn-primary" type="button" hidden>＋ Invitar más</button>
+ <p id="cinemaInviteStatus" class="cinema-setting-note" role="status"></p>
  <div id="kickGuestTools" class="owner-tools" hidden aria-label="Administrar invitados conectados"></div>
  <div id="ownerTools" class="owner-tools" hidden>
   <span id="controlModeLabel">Control reservado al anfitrión</span>
@@ -2342,7 +2348,7 @@ body.theater-open #imperialIntroduction{display:none!important}
 </section>
 </aside>
 <section id="infoDashboard" class="options-hub" aria-label="Centro visual de opciones">
-<div class="options-head"><span class="kicker">CINEMA ZERO · LUMEN</span><h2>Tu sala, a tu manera.</h2><p>Elige una tarjeta para descubrir sus herramientas. Sin menús interminables.</p></div>
+<div class="options-head"><span class="kicker">CINEMA PRO · IMPERIAL</span><h2>Tu sala, a tu manera.</h2><p>Elige una tarjeta para descubrir sus herramientas. Sin menús interminables.</p></div>
 <div class="options-tiles"><button id="infoQuality" type="button" class="option-card color-sky" aria-label="Estado y calidad. Resolución, conexiones y reproducción."><span class="option-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="12" width="34" height="25" rx="4"/><path d="m19 19 12 5-12 6V19Z"/><path d="M12 7h7m5 0h7m5 0h3"/></svg></span><span class="option-copy"><strong>Estado y calidad</strong><small>Resolución, conexiones y reproducción.</small></span><span class="option-arrow" aria-hidden="true">↗</span></button>
 <button id="infoDiagnostics" type="button" class="option-card color-gold" aria-label="Diagnóstico. Búfer, FPS, red y sincronización."><span class="option-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7v34h35M12 31l8-12 9 7 11-17"/><path d="M16 40v-5m10 5v-8m10 5V26"/></svg></span><span class="option-copy"><strong>Diagnóstico</strong><small>Búfer, FPS, red y sincronización.</small></span><span class="option-arrow" aria-hidden="true">↗</span></button>
 <button id="infoHelp" type="button" class="option-card color-lilac" aria-label="Cómo funciona. Privacidad, formatos y restricciones."><span class="option-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 4 40 12v12c0 11-7 17-16 21C15 41 8 35 8 24V12L24 4Z"/><path d="m16 24 6 6 12-13"/></svg></span><span class="option-copy"><strong>Cómo funciona</strong><small>Privacidad, formatos y restricciones.</small></span><span class="option-arrow" aria-hidden="true">↗</span></button>
@@ -2362,11 +2368,11 @@ body.theater-open #imperialIntroduction{display:none!important}
 </section>
 <div id="diagLauncher" style="display:flex;justify-content:flex-end;margin:0 0 10px"><button id="diagToggle" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="diagPanel">⚙ Diagnóstico técnico</button></div>
 <section id="infoDetails" class="details">
- <div class="info"><h2>Diseñado para compartir momentos</h2><p id="sourceHelp">Para usar la sala, conecta los dispositivos a la misma Wi-Fi. Los botones de CINEMA ZERO sincronizan la reproducción entre participantes. El modo cine amplía la experiencia sin ocultar los controles.</p></div>
+ <div class="info"><h2>Diseñado para compartir momentos</h2><p id="sourceHelp">Para usar la sala, conecta los dispositivos a la misma Wi-Fi. Los botones de CINEMA PRO sincronizan la reproducción entre participantes. El modo cine amplía la experiencia sin ocultar los controles.</p></div>
  <div class="info"><h2>Tu espacio, tu control</h2><p id="sourceNotes">Los enlaces son privados. Para compartir contenido online el anfitrión necesita Internet; los invitados a MP4/HLS no necesitan conexión exterior.</p><div class="tips"><span>✦</span><a id="externalLink" class="about-link" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>Ajustar subtítulos en YouTube</a></div></div>
 </section>
 </main>
-<footer class="footer">CINEMA ZERO · AURA 3.1 · CINEMA ZERO · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
+<footer class="footer">CINEMA PRO · IMPERIAL · La calidad y disponibilidad dependen del vídeo original, del navegador y de la red. Nunca se eliminan marcas, restricciones o anuncios obligatorios de plataformas externas.</footer>
 </div>
 <script>
 'use strict';
@@ -2731,14 +2737,39 @@ if(el('compassRepair'))el('compassRepair').onclick=()=>{
  const now=performance.now();if(now-compassActionAt<3000)return;compassActionAt=now;
  openRealtime();poll(true);refreshLiveStatus();sendPresence(true);
 };
-if(el('compassCompanion'))el('compassCompanion').onclick=async()=>{
- if(!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||''))return;
- // Exactly the private guest invitation; never include host credentials.
- const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin)+'&view=companion';
- try{if(typeof navigator.share==='function'){await navigator.share({title:'CINEMA PRO · Segunda pantalla',url});return;}}catch(e){if(e?.name==='AbortError')return;}
- try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);show('Invitación de segunda pantalla copiada.');return;}}catch(e){}
- if(typeof window.prompt==='function')window.prompt('Abre este enlace en la segunda pantalla de confianza',url);
-};
+// Construct only a guest invitation from the current room, never from location.href.
+function guestInvitation(origin,room,pin,companion=false){
+ if(typeof origin!=='string'||!/^https?:\/\/[^\/?#@]+$/.test(origin)||typeof room!=='string'||!room||typeof pin!=='string'||!/^\d{6}$/.test(pin))return '';
+ return origin+'/room/'+encodeURIComponent(room)+'#pin='+encodeURIComponent(pin)+(companion?'&view=companion':'');
+}
+let invitationBusy=false;
+function inviteFeedback(message){
+ for(const id of ['cinemaInviteStatus','cinemaDeviceInviteStatus','compassInviteStatus'])if(el(id))setTextIfChanged(el(id),message);
+}
+async function shareGuestInvitation(companion=false){
+ if(!pageActive||!roomAuthorized||!isHost||invitationBusy)return;
+ const pin=joinPin,epoch=pageEpoch,url=guestInvitation(window.location.origin,token,pin,companion);
+ if(!url)return;
+ const current=()=>pageActive&&pageEpoch===epoch&&roomAuthorized&&isHost&&joinPin===pin;
+ invitationBusy=true;inviteFeedback('');
+ try{
+  try{
+   if(typeof navigator!=='undefined'&&typeof navigator.share==='function'){
+    await navigator.share({title:companion?'CINEMA PRO · Segunda pantalla':'CINEMA PRO · Sala privada',url});
+    if(current())inviteFeedback('Invitación compartida.');return;
+   }
+  }catch(error){if(error?.name==='AbortError'||!current())return;}
+  if(!current())return;
+  try{
+   if(typeof navigator!=='undefined'&&typeof navigator.clipboard?.writeText==='function'){
+    await navigator.clipboard.writeText(url);
+    if(current())inviteFeedback('Invitación copiada.');return;
+   }
+  }catch(error){if(!current())return;}
+  if(current()&&typeof window.prompt==='function')window.prompt('Copia este enlace y compártelo solo con personas de confianza',url);
+ }finally{if(pageEpoch===epoch)invitationBusy=false;}
+}
+if(el('compassCompanion'))el('compassCompanion').onclick=()=>shareGuestInvitation(true);
 function momentTime(seconds){
  const value=Math.floor(seconds),h=Math.floor(value/3600),m=Math.floor(value/60)%60,s=value%60;
  return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
@@ -2995,7 +3026,7 @@ function renderPeople(shared){
    roster.replaceChildren(...rows);
   }
  }
- el('cinemaInviteMore').hidden=!isHost||!roomAuthorized;
+ el('cinemaInviteMore').hidden=!isHost||!roomAuthorized||!/^\d{6}$/.test(joinPin||'');
  setTextIfChanged(el('roomRole'),isHost?'Eres el anfitrión · acceso privado':
   'Eres invitado · controles '+(shared.guestControls?'permitidos':'del anfitrión'));
  el('ownerTools').hidden=!isHost;
@@ -4795,22 +4826,12 @@ el('cinemaPeople').onclick=()=>cinemaOpenSocial('people');
 el('cinemaChat').onclick=()=>cinemaOpenSocial('chat');
 el('cinemaSideClose').onclick=()=>cinemaCloseSocial();
 el('cinemaSocialSheet').onclose=()=>{if(!el('cinemaSocialSheet').open&&document.body.classList.contains('cinema-social-open'))cinemaCloseSocial()};
-el('cinemaInviteMore').onclick=async()=>{
- if(!roomAuthorized||!isHost||!/^\d{6}$/.test(joinPin||''))return;
- const url=window.location.origin+'/room/'+encodeURIComponent(token)+'#pin='+encodeURIComponent(joinPin);
- // Guest link only: never copy or share the owner secret.
- try{
-  if(typeof navigator!=='undefined'&&typeof navigator.share==='function'){await navigator.share({title:'CINEMA PRO · Sala privada',url});return}
- }catch(e){if(e?.name==='AbortError')return}
- try{
-  if(typeof navigator!=='undefined'&&navigator.clipboard&&typeof navigator.clipboard.writeText==='function'){
-   await navigator.clipboard.writeText(url);show('Invitación copiada.');return;
-  }
- }catch(e){}
- if(typeof window.prompt==='function')window.prompt('Copia este enlace para invitar a tu sala privada',url);
-};
+el('cinemaInviteMore').onclick=()=>shareGuestInvitation(false);
+el('cinemaDeviceInvite').onclick=()=>shareGuestInvitation(false);
+el('cinemaDeviceCompanion').onclick=()=>shareGuestInvitation(true);
 function cinemaRenderDevices(){
  const list=el('cinemaDeviceList'),state=lastState;
+ el('cinemaDeviceInviteActions').hidden=!(roomAuthorized&&isHost&&/^\d{6}$/.test(joinPin||''));
  const tvs=Array.isArray(state?.participants)?state.participants.filter(p=>!p.owner&&String(p.capabilities||'').includes('device=tv')):[];
  const fingerprint=JSON.stringify([roomAuthorized,isHost,localVerified,state?.primaryDisplayId,state?.ended,cinemaDisplayBusy,tvs.map(p=>[p.id,p.name,p.state])]);
  if(fingerprint===cinemaDeviceFingerprint)return;
@@ -4837,18 +4858,24 @@ function cinemaRenderDevices(){
  list.replaceChildren(here,...rows);
 }
 async function cinemaSelectDisplay(id){
- if(!roomAuthorized||!isHost||!lastState||lastState.ended||cinemaDisplayBusy)return;
+ if(!pageActive||!roomAuthorized||!isHost||!lastState||lastState.ended||cinemaDisplayBusy)return;
  const candidate=(lastState.participants||[]).find(p=>p.id===id&&!p.owner&&String(p.capabilities||'').includes('device=tv')&&['ready','playing'].includes(p.state));
  if(!candidate)return;
+ const epoch=pageEpoch,sourceEpoch=lastState.sourceEpoch,generation=lastState.stateGeneration;
+ const current=()=>pageActive&&pageEpoch===epoch&&roomAuthorized&&isHost;
  cinemaDisplayBusy=true;cinemaRenderDevices();
  try{
-  const response=await fetch('/api/display/'+token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},body:new URLSearchParams({action:'select',id}),credentials:'same-origin',cache:'no-store'});
-  if(!response.ok)throw Error('HTTP '+response.status);
-  const selected=await response.json();await apply(selected,true);
-  if(!selected.playing&&!selected.ended)await command('play',selected.position);
-  show('Pantalla principal solicitada. Comprueba el estado de Android TV.');
- }catch(e){show('No se pudo seleccionar la pantalla: '+String(e.message||e),true)}
- finally{cinemaDisplayBusy=false;cinemaRenderDevices()}
+  const response=await roomJson('/api/display/'+token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Cinema-Control':'1','X-Cinema-Owner':ownerKey},body:new URLSearchParams({action:'select',id}),credentials:'same-origin',cache:'no-store'});
+  if(!current())return;
+  if(!response.ok||!response.data)throw Error('No se pudo conectar con la pantalla.');
+  await apply(response.data,true);
+  if(!current())return;
+  const state=lastState;
+  // Do not start an obsolete source after another device changed the room.
+  if(state?.primaryDisplayId===id&&state.sourceEpoch===sourceEpoch&&state.stateGeneration===generation&&!state.playing&&!state.ended&&Number.isFinite(state.position))await command('play',state.position);
+  if(current())show('Pantalla principal solicitada. Comprueba la imagen en tu televisor.');
+ }catch(e){if(current())show('No se pudo conectar con la pantalla. Comprueba que sigue en la sala.',true)}
+ finally{if(pageEpoch===epoch){cinemaDisplayBusy=false;cinemaRenderDevices()}}
 }
 function cinemaPaintAmbient(){
  if(document.hidden||!pageActive||isYouTube||!mediaReady||!video.videoWidth||!video.videoHeight||currentScreen!=='player'||
@@ -4942,7 +4969,7 @@ const imperialActions={
  imperialCardContinuity:()=>{el('cinemaCompass').open=true;el('cinemaCompass').scrollIntoView?.({block:'nearest'})},
  imperialCardGuardian:()=>{el('cinemaCompass').open=true;el('cinemaCompass').scrollIntoView?.({block:'nearest'})},
  imperialCardEverywhere:()=>el('cinemaDevices').onclick(),
- imperialCardZeroConfig:()=>cinemaOpenSocial('people'),
+ imperialCardZeroConfig:()=>roomAuthorized&&isHost?shareGuestInvitation(false):cinemaOpenSocial('people'),
  imperialCardOfflineFirst:()=>{cinemaScreen('info');el('infoHelp').onclick()},
  imperialCardSocial:()=>cinemaOpenSocial('chat'),
  imperialIntroWatch:()=>el('stage').scrollIntoView?.({block:'nearest'}),imperialIntroChat:()=>cinemaOpenSocial('chat'),
@@ -5164,6 +5191,7 @@ window.addEventListener('pagehide',()=>{
  compassConfirmedAt=null;compassObservation=compassStall(compassObservation,{active:false});
  socialSending=false;
  joinAttemptInProgress=false;setAccessBusy(false);
+ invitationBusy=false;cinemaDisplayBusy=false;cinemaDeviceFingerprint='';inviteFeedback('');
  for(const request of pageRequests)request.abort();
  pageRequests.clear();
  polling=false;liveStatusBusy=false;presenceBusy=false;presencePending=false;presenceFlight=null;++playAttempt;

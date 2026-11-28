@@ -40,4 +40,6 @@ const accessMessage=new Function(s.slice(accessStart,accessEnd)+';return accessM
 assert(accessMessage(403).includes('código'));assert(accessMessage(404).includes('invitación'));assert(accessMessage(429).includes('intentos'));assert(accessMessage(503).includes('conexión'));
 assert(s.includes('setAccessBusy(true)')&&s.includes('joinAttemptInProgress=false;setAccessBusy(false)'));
 assert(s.includes("event.key==='Enter'&&!event.isComposing"));
+for(const id of ['cinemaDeviceInvite','cinemaDeviceCompanion','cinemaInviteStatus','cinemaDeviceInviteStatus','compassInviteStatus'])assert.equal((s.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+assert(s.includes('CINEMA PRO · IMPERIAL')&&!s.includes('CINEMA ZERO · LUMEN')&&!s.includes('CINEMA ZERO · AURA 3.1'));
 console.log('PASS Imperial reference: real navigation, source-scoped timeline pins, native surfaces, compact dialogs, chat anchoring and accessible access');

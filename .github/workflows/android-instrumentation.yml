@@ -1,7 +1,7 @@
 name: CINEMA PRO | Android instrumentation
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/cinema-pro-ecosystem-20261128]
   workflow_dispatch:
 permissions:
   contents: read

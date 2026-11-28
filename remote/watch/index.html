@@ -226,6 +226,8 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 .options-menu summary{min-height:44px}
 .remote-option-text{overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){button,.remote-option-card{transition:none!important;animation:none!important}}
+#gate input[aria-invalid=true]{border-color:#ed9ca8;outline-color:#ed9ca8}
+#join[aria-busy=true]{cursor:progress;opacity:.8}
 </style>
 </head>
 <body>
@@ -234,7 +236,7 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 <section class="panel" id="gate">
 <h2 class="gate-heading">Tu invitación empieza aquí.</h2>
 <label for="pin">Código de acceso de seis cifras</label>
-<div class="controls"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+<div class="controls"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-describedby="gateStatus" placeholder="000000">
 <button id="join">Entrar y conectar</button></div>
 <p id="gateStatus" class="gate-status" role="status" aria-live="polite">Introduce el PIN que te ha facilitado el anfitrión.</p>
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>

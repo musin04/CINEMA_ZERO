@@ -62,3 +62,6 @@ Main CI creates flat Debug artifacts with hashes and a contract report. The publ
 
 ## Receiver experience — resilience
 Remote LIVE distinguishes a signaling outage from media failure. Signaling requests back off from one to eight seconds (60 seconds after HTTP 429), without closing a connected stream solely due to a failed poll. A foreground negotiation stuck in new/connecting for at least 35 seconds requests bounded recovery. Exiting LIVE leaves fullscreen and PiP where supported. Internal PCM follows receiver volume, and either ICE candidate being relay is reported as TURN. Tests use a simulated receiver, not a physical network or decoder.
+
+## Low-friction access
+LAN and HTTPS access gates now show understandable, status-specific feedback, lock the input and action while a request is active, reset the busy state after completion or lifecycle cancellation, support Enter without submitting IME composition, and expose invalid PIN state to accessibility APIs. The remote reconnect action preserves the muted state rather than treating reconnection as consent to audio. Fresh remote invitations still require a deliberate join action; no bypass of PIN or browser autoplay policies. Tests cover the messages, keyboard and mute continuity; physical usability is not certified.

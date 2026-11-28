@@ -312,6 +312,19 @@ async function poll(){
     }
   }finally{if(epoch===connectionEpoch)pollBusy=false;}
 }
+function setJoinBusy(busy){
+  const button=element('join'),input=element('pin');
+  button.disabled=busy;input.disabled=busy;
+  button.setAttribute('aria-busy',String(busy));
+  button.textContent=busy?'Entrando…':'Entrar y conectar';
+}
+function joinMessage(status,accepted){
+  if(status===403&&!accepted)return 'Comprueba el PIN que te ha facilitado el anfitrión.';
+  if(status===404||status===410)return 'Esta sala ya no está disponible. Pide una nueva invitación.';
+  if(status===409)return 'La sala está completa. Pide al anfitrión que libere una plaza.';
+  if(status===429)return 'Demasiados intentos. Espera un minuto antes de volver a conectar.';
+  return 'No se pudo conectar con el directo. Comprueba tu conexión e inténtalo de nuevo.';
+}
 async function connect(auto=false){
   if(connecting||(peer&&!closed))return;
   if(!auto)suppressAutoResume=false;
@@ -326,15 +339,15 @@ async function connect(auto=false){
   let credentialsAccepted=false;
   const pin=element('pin').value.trim();
   if(!/^\d{6}$/.test(pin)){
-    message('PIN incorrecto: deben ser seis cifras');connecting=false;return;
+    message('PIN incorrecto: deben ser seis cifras');element('pin').setAttribute('aria-invalid','true');element('pin').focus?.();connecting=false;return;
   }
-  element('join').disabled=true;
+  setJoinBusy(true);element('pin').setAttribute('aria-invalid','false');
   closed=false;
   // A fresh tab resumes silently; a reconnect within this tab preserves a prior choice.
   if(!auto){soundRequested=true;soundAuthorizedInTab=true;}
   video.muted=!soundRequested;
   try{
-    message('Validando PIN y negociando WebRTC…');
+    message('Conectando con el directo…');
     const registration=await api('join',{method:'POST',
       body:{pin,resumeToken:storedPeerToken()},authToken:''});
     if(epoch!==connectionEpoch){
@@ -428,12 +441,12 @@ async function connect(auto=false){
       if(invalidPin||roomGone)clearTabPin();
       const retry=(auto||credentialsAccepted)&&!invalidPin&&!roomGone&&!!tabPin();
       disconnect(true,false,retry);
-      message(retry?'No hay señal temporalmente. Recuperando conexión…':
-        'No se pudo conectar: '+e.message);
+      if(invalidPin)element('pin').setAttribute('aria-invalid','true');
+      message(retry?'No hay señal temporalmente. Recuperando conexión…':joinMessage(e.status,credentialsAccepted));
       if(e.status===429)retryNotBefore=Math.max(retryNotBefore,Date.now()+60000);
       if(retry)queueRecovery(e.status===429?60000:4200);
     }
-  }finally{if(epoch===connectionEpoch)connecting=false;}
+  }finally{if(epoch===connectionEpoch){connecting=false;setJoinBusy(false);}}
 }
 function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
@@ -452,7 +465,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   // authenticated resumeToken lets the server reclaim the old slot on retry.
   const leaving=send?revokeSessionToken(oldToken):Promise.resolve();
   iceQueue=[];iceSending=false;pollBusy=false;pollFailures=0;nextPollAt=0;
-  element('join').disabled=false;
+  setJoinBusy(false);
   if(!preserveScreen){
     // Leave fullscreen/theater/PiP before showing the PIN form.
     if(document.fullscreenElement===stage&&document.exitFullscreen){try{Promise.resolve(document.exitFullscreen()).catch(()=>{});}catch{}}
@@ -469,6 +482,8 @@ if(/^\d{6}$/.test(incomingPin))element('pin').value=incomingPin;
 else if(restoredPin)element('pin').value=restoredPin;
 history.replaceState(null,'',location.pathname);
 element('join').addEventListener('click',()=>connect(false));
+element('pin').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();connect(false)}});
+element('pin').addEventListener('input',()=>element('pin').setAttribute('aria-invalid','false'));
 if(restoredPin&&element('pin').value===restoredPin){
   // Display the receiver immediately instead of flashing the PIN / logo UI
   // on refresh; a failed authentication will return to the form.
@@ -510,8 +525,10 @@ element('disconnect').addEventListener('click',()=>{
 });
 element('reconnect').addEventListener('click',async()=>{
   if(Date.now()<retryNotBefore){message('Espera unos segundos antes de volver a conectar.');return;}
+  if(connecting||suppressAutoResume)return;
   disconnect(true,false,true);
-  await connect(false);
+  // Reconnecting is not a request to unmute the stream.
+  await connect(true);
 });
 element('activate').addEventListener('click',async()=>{
   if(closed||!peer)return;

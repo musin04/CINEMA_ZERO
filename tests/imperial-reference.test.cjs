@@ -35,4 +35,9 @@ assert.equal(scrollTarget({nearBottom:false,previousTop:210,height:800,clientHei
 assert.equal(scrollTarget({nearBottom:false,previousTop:10,height:800,clientHeight:200,anchorBefore:100,anchorAfter:0}),0);
 assert.equal(scrollTarget({nearBottom:false,previousTop:300,height:400,clientHeight:200}),200);
 assert(s.includes('chatPending===0')&&s.includes('id="socialCatchUp"'));
-console.log('PASS Imperial reference: real navigation, source-scoped timeline pins, native surfaces, compact dialogs and chat anchoring');
+const accessStart=s.indexOf('function accessMessage('),accessEnd=s.indexOf('\n}',accessStart)+2;
+const accessMessage=new Function(s.slice(accessStart,accessEnd)+';return accessMessage')();
+assert(accessMessage(403).includes('código'));assert(accessMessage(404).includes('invitación'));assert(accessMessage(429).includes('intentos'));assert(accessMessage(503).includes('conexión'));
+assert(s.includes('setAccessBusy(true)')&&s.includes('joinAttemptInProgress=false;setAccessBusy(false)'));
+assert(s.includes("event.key==='Enter'&&!event.isComposing"));
+console.log('PASS Imperial reference: real navigation, source-scoped timeline pins, native surfaces, compact dialogs, chat anchoring and accessible access');

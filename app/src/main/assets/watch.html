@@ -2049,6 +2049,8 @@ body.theater-open #imperialIntroduction{display:none!important}
 .social-catch-up[hidden]{display:none!important}
 #socialFeed:focus-visible{outline:2px solid #e1b8ff;outline-offset:-2px}
 #socialFeed{overflow-anchor:none}
+ #accessGate input[aria-invalid=true]{border-color:#ed9ca8!important;outline-color:#ed9ca8}
+ #accessGate button[aria-busy=true]{cursor:progress;opacity:.8}
 </style>
 </head>
 <body>
@@ -2067,7 +2069,7 @@ body.theater-open #imperialIntroduction{display:none!important}
   <div class="gate-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="gateImperialBrand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0aaff"/><stop offset=".52" stop-color="#a44af4"/><stop offset="1" stop-color="#5625d9"/></linearGradient></defs><path fill="url(#gateImperialBrand)" d="M7 4Q3 2 3 10v20q0 8 7 5l25-12q5-3 0-7L10 4Q8 3 7 4Z"/><path fill="#10091e" d="M13 11q-3-2-3 2v14q0 3 3 2l15-8q3-1 0-3z"/></svg><span>CINEMA PRO</span></div>
   <h2>Sala privada</h2>
   <label for="pinInput">Código de sala de 6 dígitos</label>
-  <input id="pinInput" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000"/>
+  <input id="pinInput" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" aria-describedby="pinMessage" placeholder="000000"/>
   <button class="btn btn-primary" id="enterRoom" type="button">Entrar en la sala</button>
   <p class="gate-message" id="pinMessage" role="status">La conexión requiere autorización del anfitrión.</p>
  </div>
@@ -3037,16 +3039,30 @@ async function kickGuest(client,name){
   show('Invitado expulsado; la sesión y sus retransmisiones LIVE han sido revocadas.');
  }catch(e){show('No se pudo expulsar: '+String(e.message||e),true)}
 }
+function accessMessage(status){
+ if(status===400||status===403)return 'Comprueba el código de la sala. Si has hecho varios intentos, espera un momento.';
+ if(status===404||status===410)return 'Esta sala ya no está disponible. Pide una nueva invitación.';
+ if(status===429)return 'Demasiados intentos. Espera un momento antes de volver a entrar.';
+ return 'No se pudo contactar con el anfitrión. Comprueba tu conexión e inténtalo de nuevo.';
+}
+function setAccessBusy(busy){
+ const button=el('enterRoom'),input=el('pinInput');
+ button.disabled=busy;input.disabled=busy;
+ button.setAttribute('aria-busy',String(busy));
+ setTextIfChanged(button,busy?'Entrando…':'Entrar en la sala');
+}
 async function enterPrivateRoom(code){
  if(!pageActive||joinAttemptInProgress)return;
  const epoch=pageEpoch;
  if(!/^[0-9]{6}$/.test(code||'')){
   el('accessGate').hidden=false;
   el('pinMessage').textContent='Introduce los 6 números que facilita el anfitrión.';
+  el('pinInput').setAttribute('aria-invalid','true');el('pinInput').focus?.();
   return;
  }
  joinAttemptInProgress=true;
- el('pinMessage').textContent='Verificando acceso…';
+ setAccessBusy(true);el('pinInput').setAttribute('aria-invalid','false');
+ el('pinMessage').textContent='Conectando con tu sala…';
  try{
   const response=await roomJson('/api/join/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
@@ -3054,7 +3070,7 @@ async function enterPrivateRoom(code){
    body:new URLSearchParams({code}),credentials:'same-origin',cache:'no-store'
   });
   if(epoch!==pageEpoch)return;
-  if(!response.ok)throw Error('Código incorrecto o acceso limitado ('+response.status+')');
+  if(!response.ok){const failure=Error(accessMessage(response.status));failure.status=response.status;throw failure;}
   const data=response.data;
   if(data.joined!==true)throw Error('El acceso no se ha autorizado');
   roomAuthorized=true;isHost=data.owner===true;
@@ -3069,10 +3085,13 @@ async function enterPrivateRoom(code){
   if(epoch!==pageEpoch)return;
   roomAuthorized=false;isHost=false;compassConfirmedAt=null;
   el('accessGate').hidden=false;
-  el('pinMessage').textContent=error.message||'No se pudo acceder a la sala.';
- }finally{if(epoch===pageEpoch)joinAttemptInProgress=false}
+  el('pinMessage').textContent=accessMessage(error.status);
+  if(error.status===400||error.status===403)el('pinInput').setAttribute('aria-invalid','true');
+ }finally{if(epoch===pageEpoch){joinAttemptInProgress=false;setAccessBusy(false)}}
 }
 el('enterRoom').onclick=()=>enterPrivateRoom(String(el('pinInput').value||'').trim());
+el('pinInput').onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();el('enterRoom').onclick()}};
+el('pinInput').oninput=()=>el('pinInput').setAttribute('aria-invalid','false');
 el('renameGuest').onclick=()=>{
  const result=window.prompt?window.prompt('Nombre visible en la sala (máximo 28 caracteres)',displayName):null;
  if(result===null)return;
@@ -5132,7 +5151,7 @@ window.addEventListener('pagehide',()=>{
  pageActive=false;++pageEpoch;
  compassConfirmedAt=null;compassObservation=compassStall(compassObservation,{active:false});
  socialSending=false;
- joinAttemptInProgress=false;
+ joinAttemptInProgress=false;setAccessBusy(false);
  for(const request of pageRequests)request.abort();
  pageRequests.clear();
  polling=false;liveStatusBusy=false;presenceBusy=false;presencePending=false;presenceFlight=null;++playAttempt;

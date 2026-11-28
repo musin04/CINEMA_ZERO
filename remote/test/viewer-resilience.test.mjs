@@ -18,7 +18,7 @@ for(const id of ids)elements.set(id,{
   value:'',textContent:'',hidden:false,disabled:false,muted:false,
   classList:classes(),style:{setProperty(){}},listeners:new Map(),
   addEventListener(name,fn){this.listeners.set(name,fn)},
-  setAttribute(){},getBoundingClientRect(){return {width:800,height:450}},
+  setAttribute(name,value){this[name]=value;},getBoundingClientRect(){return {width:800,height:450}},
   play:async()=>{},pause(){},videoWidth:0,videoHeight:0
 });
 const callbacks={},pendingTimers=new Map(),peers=[];
@@ -213,4 +213,21 @@ document.fullscreenElement=elements.get('stage');
 document.exitFullscreen=async()=>{fullscreenExits++;document.fullscreenElement=null};
 elements.get('disconnect').listeners.get('click')();
 assert.equal(fullscreenExits,1,'leaving LIVE did not exit fullscreen');
-console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation, negotiation watchdog, signaling backoff and explicit exit');
+// The gate can be submitted by keyboard; validation and error messages stay local.
+assert.equal(vm.runInContext('joinMessage(409,false)',context),'La sala está completa. Pide al anfitrión que libere una plaza.');
+assert(vm.runInContext('joinMessage(429,false)',context).includes('un minuto'));
+elements.get('pin').value='123';
+let prevented=0;elements.get('pin').listeners.get('keydown')({key:'Enter',isComposing:true,preventDefault(){prevented++}});
+assert.equal(prevented,0,'IME composition must not submit the PIN');
+elements.get('pin').listeners.get('keydown')({key:'Enter',isComposing:false,preventDefault(){prevented++}});
+assert.equal(prevented,1,'Enter did not submit PIN');
+assert.equal(elements.get('pin')['aria-invalid'],'true');
+elements.get('pin').listeners.get('input')();
+assert.equal(elements.get('pin')['aria-invalid'],'false');
+elements.get('pin').value='123456';await vm.runInContext('connect(false)',context);
+vm.runInContext('soundRequested=false;video.muted=true',context);
+await elements.get('reconnect').listeners.get('click')();
+assert.equal(elements.get('video').muted,true,'manual reconnect unmuted a muted stream');
+assert.equal(elements.get('join').disabled,false,'join action remained locked after success');
+elements.get('disconnect').listeners.get('click')();
+console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation, negotiation watchdog, signaling backoff, accessible PIN and mute continuity');

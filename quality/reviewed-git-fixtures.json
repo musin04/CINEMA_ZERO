@@ -49,6 +49,13 @@
       "file": "tests/RoomWebSocketTest.java",
       "line": 32,
       "reason": "Same RFC 6455 handshake example nonce in an older immutable commit"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "a7898a6a8047bcf8d816b1258055ae7c7b00342b",
+      "file": "app/src/androidTest/java/es/cinemazero/SessionVaultInstrumentedTest.java",
+      "line": 26,
+      "reason": "Reviewed deterministic hexadecimal sequence used only as a synthetic credential in the Android Keystore encryption test; never issued by a service"
     }
   ]
 }

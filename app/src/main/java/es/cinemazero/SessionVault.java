@@ -72,9 +72,10 @@ final class SessionVault implements SharedPreferences {
     @Override public String getString(String name,String fallback){
         if(!SENSITIVE.contains(name))return raw.getString(name,fallback);
         synchronized(LOCK){
-            String value=raw.getString(name,null);
-            if(value==null||value.isEmpty())return fallback;
             try{
+                String value=raw.getString(name,null);
+                if(value==null)return fallback;
+                if(value.isEmpty()){raw.edit().remove(name).commit();return fallback;}
                 if(value.startsWith(PREFIX))return unseal(name,value);
                 // Upgrade an existing installation without discarding its room.
                 // Commit the encrypted replacement before returning plaintext.
@@ -82,7 +83,8 @@ final class SessionVault implements SharedPreferences {
                     throw new IllegalStateException("Migration could not be committed");
                 return value;
             }catch(Exception failure){
-                raw.edit().remove(name).commit();
+                if(!raw.edit().remove(name).commit())
+                    CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.STORAGE_FAILURE);
                 Log.w("CinemaSession","Session credential unavailable; fresh authentication required");
                 return fallback;
             }
@@ -116,17 +118,18 @@ final class SessionVault implements SharedPreferences {
     private static final class VaultEditor implements Editor {
         private final Editor raw;
         VaultEditor(Editor raw){this.raw=raw;}
+        private void requireOrdinary(String name){if(SENSITIVE.contains(name))throw new IllegalArgumentException("Sensitive session fields require encrypted strings");}
         @Override public Editor putString(String k,String v){
             if(SENSITIVE.contains(k)){
                 if(v==null||v.isEmpty())raw.remove(k);else raw.putString(k,seal(k,v));
             }else raw.putString(k,v);
             return this;
         }
-        @Override public Editor putStringSet(String k,Set<String> v){raw.putStringSet(k,v);return this;}
-        @Override public Editor putInt(String k,int v){raw.putInt(k,v);return this;}
-        @Override public Editor putLong(String k,long v){raw.putLong(k,v);return this;}
-        @Override public Editor putFloat(String k,float v){raw.putFloat(k,v);return this;}
-        @Override public Editor putBoolean(String k,boolean v){raw.putBoolean(k,v);return this;}
+        @Override public Editor putStringSet(String k,Set<String> v){requireOrdinary(k);raw.putStringSet(k,v);return this;}
+        @Override public Editor putInt(String k,int v){requireOrdinary(k);raw.putInt(k,v);return this;}
+        @Override public Editor putLong(String k,long v){requireOrdinary(k);raw.putLong(k,v);return this;}
+        @Override public Editor putFloat(String k,float v){requireOrdinary(k);raw.putFloat(k,v);return this;}
+        @Override public Editor putBoolean(String k,boolean v){requireOrdinary(k);raw.putBoolean(k,v);return this;}
         @Override public Editor remove(String k){raw.remove(k);return this;}
         @Override public Editor clear(){raw.clear();return this;}
         @Override public boolean commit(){synchronized(LOCK){return raw.commit();}}

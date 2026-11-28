@@ -284,6 +284,8 @@ try{
   check(metrics.data.counters.requests>0&&metrics.data.activeRooms>=0,'bounded aggregate metrics');
   check(metrics.data.topology==='single-instance-in-memory','deployment topology explicit');
   check(!JSON.stringify(metrics.data).includes(ownerToken)&&!JSON.stringify(metrics.data).includes(room),'metrics contain no room credentials or identifiers');
+  for(let i=0;i<9;i++)check((await call('GET','/api/admin/metrics',admin)).status===200,'metrics polling within budget');
+  check((await call('GET','/api/admin/metrics',admin)).status===429,'metrics polling rate-limited');
   console.log('PASS CINEMA ZERO remote broker '+assertions+' contract checks');
 }finally{
   await new Promise(resolve=>server.close(resolve));

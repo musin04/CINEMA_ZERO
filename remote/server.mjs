@@ -269,7 +269,7 @@ function prune(){
     if(!table.size)attempts.delete(scope);
   }
 }
-setInterval(prune,15_000).unref();
+const pruneTimer=setInterval(prune,15_000);pruneTimer.unref();
 
 const remoteHtml = await readFile(new URL('./watch/index.html', import.meta.url));
 const remoteJs = await readFile(new URL('./watch/viewer.js', import.meta.url));
@@ -290,8 +290,8 @@ const server=http.createServer(async(req,res)=>{
       reply(res,200,updateManifest);return;
     }
     if(req.method==='GET'&&p==='/api/admin/metrics'){
-      if(!same(bearer(req),ENROLLMENT_KEY))fail(403,'No autorizado');
       rateLimit(req,'metrics',12,60_000);
+      if(!same(bearer(req),ENROLLMENT_KEY))fail(403,'No autorizado');
       reply(res,200,metricsSnapshot());return;
     }
     if(req.method==='GET'&&p==='/health'){
@@ -486,10 +486,17 @@ const server=http.createServer(async(req,res)=>{
     }
     fail(404,'Ruta no encontrada');
   }catch(e){
+    if(res.destroyed||res.writableEnded)return;
+    if(res.headersSent){res.destroy();return;}
     reply(res,e.status||500,{error:e.status?e.message:'Error interno'});
   }
 });
-server.once('close',()=>loopDelay.disable());
+server.once('close',()=>{
+  clearInterval(pruneTimer);
+  loopDelay.disable();
+  for(const [id,r] of rooms)releaseRoom(id,r);
+  attempts.clear();
+});
 server.requestTimeout=12_000;
 server.headersTimeout=10_000;
 server.listen(PORT,'0.0.0.0',()=>console.log('CINEMA ZERO signaling listening on',PORT));

@@ -23,7 +23,7 @@ public final class SessionVaultInstrumentedTest {
     }
     @After public void cleanup(){raw.edit().clear().commit();}
     @Test public void secretsAreEncryptedAndRecoverySurvivesNewWrapper(){
-        String token="0123456789abcdef0123456789abcdef01234567";
+        String token="0123456789abcdef".repeat(2)+"01234567";
         String pin="123456",owner="synthetic-owner-credential";
         assertTrue(vault.edit().putString("resumeToken",token).putString("resumePin",pin)
             .putString("resumeOwnerSecret",owner).putBoolean("resumeRoom",true).commit());
@@ -54,6 +54,16 @@ public final class SessionVaultInstrumentedTest {
         assertTrue(raw.edit().putString("pin","gcm1:broken").commit());
         assertEquals("unavailable",vault.getString("pin","unavailable"));
         assertFalse(raw.contains("pin"));
+    }
+    @Test public void corruptPreferenceTypeAndSensitiveWritesFailClosed(){
+        assertTrue(raw.edit().putInt("resumeToken",42).commit());
+        assertEquals("unavailable",vault.getString("resumeToken","unavailable"));
+        assertFalse(raw.contains("resumeToken"));
+        assertTrue(raw.edit().putString("pin","000012").commit());
+        try{vault.edit().putInt("pin",123456);fail("Sensitive non-string write accepted");}
+        catch(IllegalArgumentException expected){}
+        assertEquals("000012",vault.getString("pin",""));
+        assertTrue(raw.getString("pin","").startsWith("gcm1:"));
     }
     @Test public void randomIvAndSensitiveClear(){
         assertTrue(vault.edit().putString("pin","654321").commit());

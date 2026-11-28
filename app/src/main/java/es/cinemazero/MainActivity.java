@@ -60,7 +60,7 @@ public final class MainActivity extends Activity {
     }
     private CinemaQrController qrController;
     private final CinemaRoomReachability roomReachability=new CinemaRoomReachability(this,ui,
-        ()->currentTab,()->currentSessionStep,()->currentRoomUrl,
+        ()->this.currentTab,()->this.currentSessionStep,()->this.currentRoomUrl,
         ()->SessionVault.preferences(this).getString("token",""),ShareService::isRoomServing,this::updateStatus);
     private boolean oneTapPending;
     private boolean oneTapAutoDiscovery;

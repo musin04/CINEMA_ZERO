@@ -409,7 +409,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         page.addView(recoveryPanel,1);
         retryButton.setOnClickListener(v->{
             reconnectFailures=0;retryAt=0;cookie="";
-            android.content.SharedPreferences session=getSharedPreferences("session",MODE_PRIVATE);
+            android.content.SharedPreferences session=SessionVault.preferences(this);
             if(session.getBoolean("resumeRoom",false)&&
                 !ShareService.isRoomServing(session.getString("resumeToken",""))&&
                 !ShareService.isPreparingRoom()){
@@ -583,10 +583,10 @@ public final class RemoteControlActivity extends FragmentActivity {
                 // Rebind ONLY to the local IP of this very same active room;
                 // never follow untrusted network discovery or weaken PIN/owner.
                 String nextIp=NetAddresses.localAddress();
-                String activeToken=getSharedPreferences("session",MODE_PRIVATE)
+                String activeToken=SessionVault.preferences(this)
                     .getString("token","");
                 boolean serverReady=ShareService.isRoomServing(activeToken);
-                boolean sameRoom=serverReady&&"EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
+                boolean sameRoom=serverReady&&"EMITIENDO".equals(SessionVault.preferences(this)
                     .getString("status","")) &&
                     ConnectionRecovery.canSwitchHost(endpoint.host,nextIp,
                         activeToken,endpoint.token);

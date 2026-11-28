@@ -72,7 +72,8 @@
       "id": "resources",
       "java": [
         "ResourceBudgetTest",
-        "PcmCaptureLoopTest"
+        "PcmCaptureLoopTest",
+        "MediaCopyPolicyTest"
       ],
       "js": [
         "tests/adaptive-resource-policy.test.cjs",

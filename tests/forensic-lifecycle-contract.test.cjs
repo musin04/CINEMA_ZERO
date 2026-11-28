@@ -67,11 +67,16 @@ assert.match(remote,/private void handoff\([\s\S]*?submitNetwork\(\(\)->\{/);
 
 // MainActivity must not publish a partially copied file or update views of
 // a destroyed Activity. The worker obeys cancellation.
-assert.match(main,/private boolean submitFileCopy\(Runnable worker\)/);
-assert.match(main,/Thread\.currentThread\(\)\.isInterrupted\(\)/);
-assert.match(main,/if\(!submitFileCopy\(\(\) -> \{/);
-assert.match(main,/if\(!submitFileCopy\(\(\)->\{/);
-assert.match(main,/if\(isFinishing\(\)\|\|isDestroyed\(\)\)\{target\.delete\(\);return;\}/);
+const importer=read('app/src/main/java/es/cinemazero/CinemaMediaImporter.java');
+const copy=read('app/src/main/java/es/cinemazero/core/MediaCopyPolicy.java');
+assert.match(importer,/Executors\.newSingleThreadExecutor\(\)/);
+assert.match(copy,/Thread\.currentThread\(\)\.isInterrupted\(\)/);
+assert.match(main,/mediaImporter\.loadDemo\(autoStart\)/);
+assert.match(main,/mediaImporter\.importUri\(uri,autoStart\)/);
+assert.match(importer,/if\(!current\(operation\)\|\|operation\.cancelled\.get\(\)\)/);
+assert.match(importer,/if\(target!=null\)target\.delete\(\)/);
+assert.match(main,/mediaImporter\.close\(\)/);
+assert.match(importer,/worker\.shutdownNow\(\)/);
 
 // Host credentials must stay on local loopback, not an old LAN address.
 assert.match(ownerRoute,/if\(!ownedServerIsRunning\)/);

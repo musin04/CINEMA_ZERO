@@ -1,0 +1,140 @@
+package es.cinemazero;
+
+import android.app.Activity;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Handler;
+import android.provider.OpenableColumns;
+import java.io.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import es.cinemazero.core.FormatSupport;
+import es.cinemazero.core.MediaCopyPolicy;
+
+/** Owns provider metadata, bounded copies, codec inspection and import cancellation.
+ * Host callbacks and active operation ownership are confined to the main thread.
+ */
+final class CinemaMediaImporter {
+    interface Host {
+        void started(boolean demo,boolean autoStart);
+        void status(String message);
+        void completed(File target,String title,String properties,boolean requiresAdaptation,boolean demo,boolean autoStart);
+        void failed(String reason,boolean demo);
+    }
+    private static final long MAX_IMPORTED_BYTES=1_500_000_000L,RESERVE=64_000_000L;
+    private static final class Operation {
+        final boolean demo,autoStart;
+        final AtomicBoolean cancelled=new AtomicBoolean();
+        Operation(boolean demo,boolean autoStart){this.demo=demo;this.autoStart=autoStart;}
+    }
+    private final Activity activity;
+    private final Handler ui;
+    private final Host host;
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private Operation active;
+    private volatile boolean closed;
+    CinemaMediaImporter(Activity activity,Handler ui,Host host){
+        this.activity=activity;this.ui=ui;this.host=host;
+    }
+    boolean isBusy(){return active!=null;}
+    void cancel(){if(active!=null)active.cancelled.set(true);}
+    void close(){closed=true;cancel();active=null;worker.shutdownNow();}
+    private boolean current(Operation operation){
+        return !closed&&active==operation&&!activity.isFinishing()&&!activity.isDestroyed();
+    }
+    void importUri(Uri uri,boolean autoStart){
+        if(uri==null||(!"content".equalsIgnoreCase(uri.getScheme())&&!"file".equalsIgnoreCase(uri.getScheme()))){
+            host.status("Solo se aceptan archivos content:// o file:// compartidos.");return;
+        }
+        start(uri,false,autoStart);
+    }
+    void loadDemo(boolean autoStart){start(null,true,autoStart);}
+    private void start(Uri uri,boolean demo,boolean autoStart){
+        if(closed||active!=null||activity.isFinishing()||activity.isDestroyed())return;
+        final Operation operation=new Operation(demo,autoStart);
+        active=operation;host.started(demo,autoStart);
+        host.status(demo?"Preparando vídeo de prueba...":"Importando vídeo · cancelar si necesitas…");
+        try{worker.execute(()->copy(operation,uri));}
+        catch(RejectedExecutionException stopped){
+            active=null;host.failed("Importación detenida: pantalla cerrada",demo);
+        }
+    }
+    private static final class Source {
+        final String title,suffix;
+        final long expected;
+        final FormatSupport.Kind kind;
+        Source(String title,String suffix,long expected,FormatSupport.Kind kind){
+            this.title=title;this.suffix=suffix;this.expected=expected;this.kind=kind;
+        }
+    }
+    private Source describe(Uri uri)throws IOException{
+        String name="vídeo";long hint=-1;
+        try(Cursor cursor=activity.getContentResolver().query(uri,null,null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst()){
+                int n=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                int s=cursor.getColumnIndex(OpenableColumns.SIZE);
+                if(n>=0&&!cursor.isNull(n))name=cursor.getString(n);
+                if(s>=0&&!cursor.isNull(s))hint=cursor.getLong(s);
+            }
+        }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
+        if(name==null||"vídeo".equals(name))name=uri.getLastPathSegment();
+        if(name==null)name="vídeo";
+        name=name.replaceAll("[\\p{Cc}\\p{Cf}]"," ").trim();
+        if(name.length()>100)name=name.substring(0,100);
+        String mime=null;
+        try{mime=activity.getContentResolver().getType(uri);}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
+        FormatSupport.Kind kind=FormatSupport.detect(name);
+        if(!FormatSupport.canImportLocal(kind))kind=FormatSupport.fromMime(mime);
+        if(!FormatSupport.canImportLocal(kind))throw new IOException("Formato local no admitido. Comparte MP4, WebM, MKV o MPEG-TS.");
+        String suffix=kind==FormatSupport.Kind.WEBM?".webm":kind==FormatSupport.Kind.MATROSKA?".mkv":
+            kind==FormatSupport.Kind.MPEG_TS?".ts":".mp4";
+        return new Source(name,suffix,hint,kind);
+    }
+    private void copy(Operation operation,Uri uri){
+        File target=null;
+        try{
+            Source source=operation.demo?new Source("Demostración CINEMA ZERO",".mp4",-1,FormatSupport.Kind.MP4):describe(uri);
+            File cache=activity.getCacheDir();
+            if(source.expected>MAX_IMPORTED_BYTES)throw new IOException("El archivo supera el límite local de 1,5 GB.");
+            if(source.expected>0&&source.expected+RESERVE>cache.getUsableSpace())
+                throw new IOException("Espacio insuficiente para importar sin agotar el almacenamiento.");
+            if(closed||operation.cancelled.get())throw new IOException("Importación cancelada");
+            if(!operation.demo)ui.post(()->{if(current(operation)&&!operation.cancelled.get())
+                host.status("Importando "+source.title+" · cancelar si necesitas…");});
+            target=File.createTempFile(operation.demo?"cinema-video-demo-":"cinema-video-",source.suffix,cache);
+            try(InputStream input=operation.demo?activity.getAssets().open("prueba-cinema-zero.mp4"):
+                    activity.getContentResolver().openInputStream(uri);
+                OutputStream output=new BufferedOutputStream(new FileOutputStream(target))){
+                MediaCopyPolicy.copy(input,output,MAX_IMPORTED_BYTES,RESERVE,
+                    ()->closed||operation.cancelled.get(),cache::getUsableSpace);
+            }
+            String properties=operation.demo?"":CinemaMediaInspector.inspectLocalMedia(target);
+            boolean adaptMp4=false;
+            if(!operation.demo&&source.kind==FormatSupport.Kind.MP4){
+                try{adaptMp4=!CinemaMediaInspector.compatibleMp4(target);}
+                catch(IOException|RuntimeException inspectionUnavailable){properties+=" · comprueba la reproducción con tus invitados";}
+            }
+            final boolean requiresAdaptation=adaptMp4;
+            final String mediaProperties=properties;
+            final File ready=target;
+            if(!ui.post(()->{
+                if(!current(operation)||operation.cancelled.get()){
+                    ready.delete();
+                    if(current(operation)){active=null;host.failed("Importación detenida: Importación cancelada",operation.demo);}
+                    return;
+                }
+                active=null;
+                host.completed(ready,source.title,mediaProperties,requiresAdaptation,operation.demo,operation.autoStart);
+            }))ready.delete();
+        }catch(Exception failure){
+            if(target!=null)target.delete();
+            ui.post(()->{
+                if(!current(operation))return;
+                active=null;
+                host.failed((operation.demo?"No se pudo cargar la demostración: ":"Importación detenida: ")+failure.getMessage(),operation.demo);
+            });
+        }
+    }
+}

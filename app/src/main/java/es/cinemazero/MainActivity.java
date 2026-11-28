@@ -4,20 +4,16 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.*;
-import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import es.cinemazero.core.FormatSupport;
 
 public final class MainActivity extends Activity {
@@ -48,16 +44,33 @@ public final class MainActivity extends Activity {
     private boolean selectedLiveMic=false;
     private boolean selectedLiveInternal=false;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ExecutorService fileCopy = Executors.newSingleThreadExecutor();
-    /** Reject late media tasks after Activity recreation or destruction. */
-    private boolean submitFileCopy(Runnable worker){
-        if(isFinishing()||isDestroyed())return false;
-        try{fileCopy.execute(worker);return true;}
-        catch(java.util.concurrent.RejectedExecutionException stopped){
-            android.util.Log.d("CinemaOwner","Media copy cancelled: screen already closed");
-            return false;
+    private final CinemaMediaImporter mediaImporter=new CinemaMediaImporter(this,ui,new CinemaMediaImporter.Host(){
+        public void started(boolean demo,boolean autoStart){
+            oneTapAutoDiscovery=autoStart;
+            if(browseButton!=null)browseButton.setEnabled(false);
+            setImportCancelVisible(!demo);
         }
-    }
+        public void status(String message){if(chosenText!=null)chosenText.setText(message);}
+        public void completed(File target,String title,String mediaProperties,boolean requiresAdaptation,boolean demo,boolean autoStart){
+            localPath=target.getAbsolutePath();localTitle=title;
+            localMp4NeedsAdaptation=requiresAdaptation;
+            urlInput.setText("");
+            showSourcePicker(0);
+            status(demo?"✓ Vídeo de prueba listo. Pulsa Crear sala.":
+                "✓ "+title+" · "+mediaProperties+" · compatibilidad final depende del receptor");
+            updateSourceMode();
+            if(browseButton!=null)browseButton.setEnabled(true);
+            setImportCancelVisible(false);
+            if(autoStart&&!isFinishing()&&!isDestroyed())startRoom();
+        }
+        public void failed(String reason,boolean demo){
+            status(reason);
+            if(demo){guidedLivePending=false;guidedLiveDeadline=0L;}
+            oneTapAutoDiscovery=false;
+            if(browseButton!=null)browseButton.setEnabled(true);
+            setImportCancelVisible(false);
+        }
+    });
     private CinemaQrController qrController;
     private final CinemaRoomReachability roomReachability=new CinemaRoomReachability(this,ui,
         ()->this.currentTab,()->this.currentSessionStep,()->this.currentRoomUrl,
@@ -124,12 +137,11 @@ public final class MainActivity extends Activity {
     private static final String[] MAIN_AREAS={"Inicio","Salas","Compartir","Ajustes"};
 
     private ImageView qrView;
-    private volatile boolean importing;
     private boolean shareOriginalOnce;
     private boolean projectionRequestPending;
     private String failedConversionSource;
     private final CinemaVideoConversion videoConversion=new CinemaVideoConversion(this,ui,new CinemaVideoConversion.Host(){
-        public boolean importing(){return importing;}
+        public boolean importing(){return mediaImporter.isBusy();}
         public String sourcePath(){return localPath;}
         public void setBusy(boolean busy){
             if(browseButton!=null)browseButton.setEnabled(!busy);
@@ -399,7 +411,7 @@ public final class MainActivity extends Activity {
      * The permission token is NEVER cached or reused.
      */
     private void startGuidedScreenShare(){
-        if(importing||videoConversion.isConverting()){
+        if(mediaImporter.isBusy()||videoConversion.isConverting()){
             CinemaNotice.makeText(this,"Se está preparando un vídeo. Termina o cancela la importación primero.",
                 Toast.LENGTH_LONG).show();
             return;
@@ -477,7 +489,7 @@ public final class MainActivity extends Activity {
     /** The picker makes only one source visible and marks the selected mode. */
     /** Main path: select a source, validate it and open the room automatically. */
     private void startOneTap(){
-        if(importing||videoConversion.isConverting()){
+        if(mediaImporter.isBusy()||videoConversion.isConverting()){
             CinemaNotice.makeText(this,"Termina la preparación actual antes de empezar otra.",Toast.LENGTH_SHORT).show();
             return;
         }
@@ -549,7 +561,7 @@ public final class MainActivity extends Activity {
 
     /** Visible quick-source cards use the same real import/URL/demo workflows. */
     private void quickSource(int mode){
-        if(importing||videoConversion.isConverting()){
+        if(mediaImporter.isBusy()||videoConversion.isConverting()){
             CinemaNotice.makeText(this,"La preparación del vídeo aún está en marcha",Toast.LENGTH_SHORT).show();
             return;
         }
@@ -885,7 +897,7 @@ public final class MainActivity extends Activity {
             if(videoConversion.isConverting()){
                 cancelVideoConversion();
             }else{
-                cancelImport=true;
+                mediaImporter.cancel();
                 chosenText.setText("Cancelación solicitada. Se eliminará la copia temporal.");
             }
         });
@@ -1790,52 +1802,8 @@ public final class MainActivity extends Activity {
     private void loadDemo() {
         final boolean autoStart=oneTapPending;
         oneTapPending=false;
-        if (importing) return;
-        oneTapAutoDiscovery=autoStart;
-        importing = true;
-        browseButton.setEnabled(false);
-        chosenText.setText("Preparando vídeo de prueba...");
-        if(!submitFileCopy(() -> {
-            File target = new File(getCacheDir(),
-                "cinema-video-demo-" + android.os.SystemClock.elapsedRealtime() + ".mp4");
-            try (InputStream source = getAssets().open("prueba-cinema-zero.mp4");
-                 OutputStream dest = new BufferedOutputStream(new FileOutputStream(target))) {
-                byte[] data = new byte[32768];
-                int n;
-                while ((n = source.read(data)) != -1) {
-                    if(Thread.currentThread().isInterrupted())
-                        throw new IOException("Preparación cancelada al salir");
-                    dest.write(data, 0, n);
-                }
-                ui.post(() -> {
-                    if(isFinishing()||isDestroyed()){target.delete();return;}
-                    // Never publish a partially copied video to UI state.
-                    localPath = target.getAbsolutePath();
-                    localTitle = "Demostración CINEMA ZERO";
-                    localMp4NeedsAdaptation=false;
-                    urlInput.setText("");
-                    showSourcePicker(0);
-                    chosenText.setText("✓ Vídeo de prueba listo. Pulsa Crear sala.");
-                    updateSourceMode();
-                    importing = false;
-                    browseButton.setEnabled(true);
-                    if(autoStart&&!isFinishing()&&!isDestroyed())startRoom();
-                });
-            } catch (Exception e) {
-                target.delete();
-                ui.post(() -> {
-                    if(isFinishing()||isDestroyed())return;
-                    chosenText.setText("No se pudo cargar la demostración: " + e.getMessage());
-                    guidedLivePending=false;guidedLiveDeadline=0L;
-                    oneTapAutoDiscovery=false;
-                    importing = false;
-                    browseButton.setEnabled(true);
-                });
-            }
-        })){
-            importing=false;oneTapAutoDiscovery=false;
-            browseButton.setEnabled(true);
-        }
+        if(mediaImporter.isBusy()||videoConversion.isConverting())return;
+        mediaImporter.loadDemo(autoStart);
     }
 
     private void chooseVideo() {
@@ -1849,7 +1817,7 @@ public final class MainActivity extends Activity {
     }
     /** Host-only Media3 preview; it never claims the guest browser can decode MKV/TS/DASH. */
     private void openNativePreview() {
-        if (importing) { CinemaNotice.makeText(this,"Termina la importación primero",Toast.LENGTH_SHORT).show(); return; }
+        if (mediaImporter.isBusy()) { CinemaNotice.makeText(this,"Termina la importación primero",Toast.LENGTH_SHORT).show(); return; }
         String raw=urlInput.getText().toString().trim();
         String source;
         String description;
@@ -1918,119 +1886,15 @@ public final class MainActivity extends Activity {
         importMediaUri(data.getData());
     }
 
-    private static final long MAX_IMPORTED_BYTES=1_500_000_000L;
-    private volatile boolean cancelImport;
     private Button cancelImportButton;
     private void setImportCancelVisible(boolean active){if(cancelImportButton!=null){cancelImportButton.setEnabled(active);cancelImportButton.setVisibility(active?View.VISIBLE:View.GONE);}}
-    private String inspectLocalMedia(File file){return CinemaMediaInspector.inspectLocalMedia(file);}
     private void importMediaUri(Uri uri){
         final boolean autoStart=oneTapPending;
         oneTapPending=false;
-        if(importing){chosenText.setText("Ya hay una importación en curso; puedes cancelarla.");return;}
-        if(uri==null||(!"content".equalsIgnoreCase(uri.getScheme())&&
-            !"file".equalsIgnoreCase(uri.getScheme()))){
-            chosenText.setText("Solo se aceptan archivos content:// o file:// compartidos.");return;
+        if(mediaImporter.isBusy()||videoConversion.isConverting()){
+            chosenText.setText("Ya hay una importación o conversión en curso; puedes cancelarla.");return;
         }
-        String name="vídeo";
-        long hint=-1;
-        try(Cursor cursor=getContentResolver().query(uri,null,null,null,null)){
-            if(cursor!=null&&cursor.moveToFirst()){
-                int n=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                int s=cursor.getColumnIndex(OpenableColumns.SIZE);
-                if(n>=0&&!cursor.isNull(n))name=cursor.getString(n);
-                if(s>=0&&!cursor.isNull(s))hint=cursor.getLong(s);
-            }
-        }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
-        if("vídeo".equals(name)&&uri.getLastPathSegment()!=null)
-            name=uri.getLastPathSegment();
-        name=name.replaceAll("[\\p{Cc}\\p{Cf}]"," ").trim();
-        if(name.length()>100)name=name.substring(0,100);
-        String mime=null;
-        try{mime=getContentResolver().getType(uri);}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
-        FormatSupport.Kind kind=FormatSupport.detect(name);
-        if(!FormatSupport.canImportLocal(kind))kind=FormatSupport.fromMime(mime);
-        if(!FormatSupport.canImportLocal(kind)){
-            chosenText.setText("Formato local no admitido. Comparte MP4, WebM, MKV o MPEG-TS.");
-            return;
-        }
-        final String suffix=kind==FormatSupport.Kind.WEBM?".webm":
-            kind==FormatSupport.Kind.MATROSKA?".mkv":
-            kind==FormatSupport.Kind.MPEG_TS?".ts":".mp4";
-        final String title=name;final long expected=hint;
-        final FormatSupport.Kind importedKind=kind;
-        if(expected>MAX_IMPORTED_BYTES){
-            chosenText.setText("El archivo supera el límite local de 1,5 GB.");return;
-        }
-        if(expected>0&&expected+64_000_000L>getCacheDir().getUsableSpace()){
-            chosenText.setText("Espacio insuficiente para importar sin agotar el almacenamiento.");return;
-        }
-        importing=true;cancelImport=false;
-        oneTapAutoDiscovery=autoStart;
-        if(browseButton!=null)browseButton.setEnabled(false);
-        if(cancelImportButton!=null)setImportCancelVisible(true);
-        chosenText.setText("Importando "+title+" · cancelar si necesitas…");
-        if(!submitFileCopy(()->{
-            File target=new File(getCacheDir(),"cinema-video-"+System.currentTimeMillis()+suffix);
-            try{
-                try(InputStream in=getContentResolver().openInputStream(uri);
-                    OutputStream out=new BufferedOutputStream(new FileOutputStream(target))){
-                    if(in==null)throw new IOException("No se pudo leer el archivo compartido");
-                    byte[] block=new byte[128*1024];int n;long total=0;
-                    while((n=in.read(block))!=-1){
-                        if(cancelImport||Thread.currentThread().isInterrupted())
-                            throw new IOException("Importación cancelada");
-                        total+=n;
-                        if(total>MAX_IMPORTED_BYTES)throw new IOException("Archivo superior a 1,5 GB");
-                        if(getCacheDir().getUsableSpace()<64_000_000L)
-                            throw new IOException("Espacio insuficiente; copia detenida de forma segura");
-                        out.write(block,0,n);
-                    }
-                    if(total==0)throw new IOException("Archivo vacío");
-                }
-                if(cancelImport)throw new IOException("Importación cancelada");
-                String properties=inspectLocalMedia(target);
-                boolean adaptMp4=false;
-                if(importedKind==FormatSupport.Kind.MP4){
-                    try{adaptMp4=!compatibleMp4(target);}
-                    catch(IOException|RuntimeException inspectionUnavailable){
-                        // Unknown codec metadata is not proof that conversion is required.
-                        properties+=" · comprueba la reproducción con tus invitados";
-                    }
-                }
-                final boolean requiresAdaptation=adaptMp4;
-                final String mediaProperties=properties;
-                // Old cache copies are not automatically removed while an active
-                // room may still be serving them; clean up only if not in use.
-                ui.post(()->{
-                    if(isFinishing()||isDestroyed()){target.delete();return;}
-                    localPath=target.getAbsolutePath();localTitle=title;
-                    localMp4NeedsAdaptation=requiresAdaptation;
-                    urlInput.setText("");
-                    showSourcePicker(0);
-                    chosenText.setText("✓ "+title+" · "+mediaProperties+
-                        " · compatibilidad final depende del receptor");
-                    updateSourceMode();
-                    importing=false;
-                    if(browseButton!=null)browseButton.setEnabled(true);
-                    if(cancelImportButton!=null)setImportCancelVisible(false);
-                    if(autoStart&&!isFinishing()&&!isDestroyed())startRoom();
-                });
-            }catch(Exception failure){
-                target.delete();
-                ui.post(()->{
-                    if(isFinishing()||isDestroyed())return;
-                    chosenText.setText("Importación detenida: "+failure.getMessage());
-                    oneTapAutoDiscovery=false;
-                    importing=false;
-                    if(browseButton!=null)browseButton.setEnabled(true);
-                    if(cancelImportButton!=null)setImportCancelVisible(false);
-                });
-            }
-        })){
-            importing=false;oneTapAutoDiscovery=false;
-            if(browseButton!=null)browseButton.setEnabled(true);
-            if(cancelImportButton!=null)setImportCancelVisible(false);
-        }
+        mediaImporter.importUri(uri,autoStart);
     }
     private void startLiveShare(){
         String state=SessionVault.preferences(MainActivity.this).getString("status","");
@@ -2138,7 +2002,6 @@ public final class MainActivity extends Activity {
             requestProjection();
         }
     }
-    private static boolean compatibleMp4(File file)throws IOException{return CinemaMediaInspector.compatibleMp4(file);}
     private void cancelVideoConversion(){videoConversion.cancel();}
     private void convertLocalVideo(boolean startAfter){videoConversion.start(startAfter);}
     private void conversionFailed(String reason,boolean startAfter){
@@ -2165,7 +2028,7 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Más tarde",null).show();
             return;
         }
-        if(importing||videoConversion.isConverting()) { CinemaNotice.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
+        if(mediaImporter.isBusy()||videoConversion.isConverting()) { CinemaNotice.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
         if(sourcePickerMode==0&&localPath!=null&&!shareOriginalOnce){
             FormatSupport.Kind kind=FormatSupport.detect(localPath);
             if((kind==FormatSupport.Kind.MATROSKA||kind==FormatSupport.Kind.MPEG_TS||
@@ -2484,7 +2347,7 @@ public final class MainActivity extends Activity {
         ui.removeCallbacks(ticker);
         if(qrController!=null)qrController.close();
         lanScanner.close();
-        fileCopy.shutdownNow();roomReachability.close();
+        mediaImporter.close();roomReachability.close();
         super.onDestroy();
     }
 }

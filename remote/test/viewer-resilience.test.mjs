@@ -163,4 +163,20 @@ assert.equal(joinAttempts,limitedAttempts,'event or manual action bypassed rate 
 vm.runInContext('retryNotBefore=Date.now()-1;lastRecoveryAt=0;maybeRecover()',context);
 await flush();
 assert.equal(joinAttempts,limitedAttempts+1,'recovery did not resume after cooldown');
+// An audio activation that resolves after exit must not restart playback.
+let lateAudio;
+context.window.AudioContext=class{
+  resume(){return new Promise(resolve=>{lateAudio=resolve;});}
+  close(){return Promise.resolve();}
+};
+let played=0;
+elements.get('video').play=async()=>{played++;};
+const activate=elements.get('activate').listeners.get('click')();
+await flush();
+assert.equal(typeof lateAudio,'function','activation did not reach audio resume');
+elements.get('disconnect').listeners.get('click')();
+const afterExit=played;
+lateAudio();await activate;await flush();
+assert.equal(played,afterExit,'late audio activation played after exit');
+assert.equal(vm.runInContext('soundRequested',context),false,'exit must reset audio preference');
 console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation and explicit exit');

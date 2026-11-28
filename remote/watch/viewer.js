@@ -9,6 +9,7 @@ let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let iceQueue=[],iceSending=false,pollBusy=false;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
 let peerCreatedAt=0,suppressAutoResume=false,retryNotBefore=0;
+let soundRequested=false, soundAuthorizedInTab=false;
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
 const resumeKey='cz_remote_pin_'+room,peerKey='cz_remote_session_'+room;
@@ -154,7 +155,7 @@ async function togglePip(){
   }catch{message('El navegador no ha permitido la ventana flotante.');}
 }
 function decodePcm(bytes) {
-  if (!audioCtx || audioCtx.state!=='running' || !(bytes instanceof ArrayBuffer) ||
+  if (video.muted || !audioCtx || audioCtx.state!=='running' || !(bytes instanceof ArrayBuffer) ||
       !bytes.byteLength || bytes.byteLength>4096 || (bytes.byteLength&1))return;
   const view=new DataView(bytes),count=bytes.byteLength/2,buf=audioCtx.createBuffer(1,count,48000);
   const out=buf.getChannelData(0);
@@ -303,7 +304,9 @@ async function connect(auto=false){
   }
   element('join').disabled=true;
   closed=false;
-  video.muted=!!auto; // Resume silently; sound always needs a user gesture.
+  // A fresh tab resumes silently; a reconnect within this tab preserves a prior choice.
+  if(!auto){soundRequested=true;soundAuthorizedInTab=true;}
+  video.muted=!soundRequested;
   try{
     message('Validando PIN y negociando WebRTC…');
     const registration=await api('join',{method:'POST',
@@ -319,8 +322,11 @@ async function connect(auto=false){
     rememberPeerToken(registration.token);
     // AudioContext is enabled by the deliberate click, and closed at disconnect.
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-    if(AudioContextClass&&!auto){
-      try{audioCtx=new AudioContextClass({sampleRate:48000});await audioCtx.resume();}
+    if(AudioContextClass&&(!auto||soundAuthorizedInTab&&soundRequested)){
+      try{
+        audioCtx=new AudioContextClass({sampleRate:48000});
+        if(auto){Promise.resolve(audioCtx.resume()).catch(()=>{});}else await audioCtx.resume();
+      }
       catch{
         if(epoch===connectionEpoch&&audioCtx){
           audioCtx.close().catch(()=>{});audioCtx=null;
@@ -344,7 +350,11 @@ async function connect(auto=false){
         video.srcObject.addTrack(e.track);
       }
       video.play().catch(()=>{
-        if(peer===connection&&!closed)message('Pulsa Activar imagen y sonido.');
+        if(peer!==connection||closed)return;
+        // Browser autoplay rules can change on reconnect. Keep image available.
+        video.muted=true;
+        video.play().catch(()=>{});
+        message('Pulsa Activar imagen y sonido.');
       });
       updateVideoLayout();
     };
@@ -403,7 +413,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
   closed=true;
   connecting=false;
-  if(forget){suppressAutoResume=true;clearTabPin();}
+  if(forget){suppressAutoResume=true;clearTabPin();soundRequested=false;soundAuthorizedInTab=false;}
   if(recoveryTimer!==null){clearTimeout(recoveryTimer);recoveryTimer=null;}
   if(timer!==null){clearInterval(timer);timer=null;}
   if(peer){try{peer.close()}catch{}peer=null;}
@@ -468,20 +478,31 @@ element('disconnect').addEventListener('click',()=>{
   disconnect(true,true);message('Has salido del directo.');
 });
 element('reconnect').addEventListener('click',async()=>{
+  if(Date.now()<retryNotBefore){message('Espera unos segundos antes de volver a conectar.');return;}
   disconnect(true,false,true);
   await connect(false);
 });
 element('activate').addEventListener('click',async()=>{
+  if(closed||!peer)return;
+  const epoch=connectionEpoch,connection=peer;
+  soundRequested=true;soundAuthorizedInTab=true;
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
   if(!audioCtx&&AudioContextClass){
     try{audioCtx=new AudioContextClass({sampleRate:48000});}catch{}
   }
   if(audioCtx&&audioCtx.state!=='running')await audioCtx.resume().catch(()=>{});
+  if(epoch!==connectionEpoch||peer!==connection||closed)return;
   video.muted=false;
-  await video.play().catch(()=>message('Tu navegador no ha autorizado la reproducción.'));
+  await video.play().catch(()=>{
+    if(epoch===connectionEpoch&&peer===connection&&!closed)message('Tu navegador no ha autorizado la reproducción.');
+  });
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeRecover();});
 addEventListener('focus',()=>maybeRecover());
 addEventListener('online',()=>maybeRecover());
 addEventListener('pageshow',event=>{if(event&&event.persisted)maybeRecover();});
-addEventListener('pagehide',()=>disconnect(true,false,true));
+addEventListener('pagehide',()=>{soundRequested=false;soundAuthorizedInTab=false;disconnect(true,false,true);});
+video.addEventListener('volumechange',()=>{
+  // Programmatic autoplay fallback is not a new authorization. Muting is respected.
+  if(!closed&&peer&&video.muted)soundRequested=false;
+});

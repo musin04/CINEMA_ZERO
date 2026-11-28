@@ -1,6 +1,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { isIP } from 'node:net';
+import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { readFile } from 'node:fs/promises';
 import { stableUpdateManifest } from './update-manifest.mjs';
 
@@ -29,6 +30,26 @@ const RATE_SECRET=crypto.randomBytes(32);
 const PIN_FAILURE_LIMIT=30, PIN_FAILURE_WINDOW=600_000;
 const random = n => crypto.randomBytes(n).toString('hex');
 const now = () => Date.now();
+// Aggregate operational metrics, no IP addresses, room IDs, tokens, PINs,
+// URLs, SDP, messages or individual request logs.
+const metrics={requests:0,completed:0,clientErrors:0,serverErrors:0,throttled:0,pinFailures:0,roomLocks:0,latencyMsTotal:0};
+const loopDelay=monitorEventLoopDelay({resolution:20});
+loopDelay.enable();
+const increment=(name,by=1)=>{metrics[name]=Math.min(Number.MAX_SAFE_INTEGER,metrics[name]+by);};
+function metricsSnapshot(){
+  let peers=0,pending=0,locked=0;
+  for(const r of rooms.values()){
+    peers+=r.peers.size;pending+=r.pendingJoins;
+    if(r.pinFailures.until>now()&&r.pinFailures.count>=PIN_FAILURE_LIMIT)locked++;
+  }
+  const memory=process.memoryUsage();
+  const p95=loopDelay.percentile(95)/1e6;
+  return {schema:1,uptimeSeconds:Math.floor(process.uptime()),activeRooms:rooms.size,activePeers:peers,pendingJoins:pending,lockedRooms:locked,
+    counters:{...metrics},meanResponseMs:metrics.completed?metrics.latencyMsTotal/metrics.completed:null,
+    eventLoopP95Ms:loopDelay.count>0&&Number.isFinite(p95)?p95:null,rssBytes:memory.rss,heapUsedBytes:memory.heapUsed,
+    alerts:{capacity:rooms.size>=MAX_ROOMS,roomPinLock:locked>0,eventLoopDelay:loopDelay.count>0&&p95>100},
+    topology:'single-instance-in-memory'};
+}
 
 if (!ORIGIN.startsWith('https://') || new URL(ORIGIN).origin !== ORIGIN ||
     ENROLLMENT_KEY.length < 32) {
@@ -253,12 +274,25 @@ setInterval(prune,15_000).unref();
 const remoteHtml = await readFile(new URL('./watch/index.html', import.meta.url));
 const remoteJs = await readFile(new URL('./watch/viewer.js', import.meta.url));
 const server=http.createServer(async(req,res)=>{
+  const started=performance.now();
+  increment('requests');
+  res.once('finish',()=>{
+    increment('completed');increment('latencyMsTotal',Math.max(0,performance.now()-started));
+    if(res.statusCode>=500)increment('serverErrors');
+    else if(res.statusCode>=400)increment('clientErrors');
+    if(res.statusCode===429)increment('throttled');
+  });
   try{
     checkOrigin(req);
     const url=new URL(req.url,'http://localhost');
     const p=url.pathname;
     if(req.method==='GET'&&p==='/api/update/android'){
       reply(res,200,updateManifest);return;
+    }
+    if(req.method==='GET'&&p==='/api/admin/metrics'){
+      if(!same(bearer(req),ENROLLMENT_KEY))fail(403,'No autorizado');
+      rateLimit(req,'metrics',12,60_000);
+      reply(res,200,metricsSnapshot());return;
     }
     if(req.method==='GET'&&p==='/health'){
       reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:TURN_ENABLED,updateChannel:true,stableUpdateAvailable:updateManifest.available===true,protocolRevision:2,commit:deploymentCommit});return;
@@ -314,6 +348,8 @@ const server=http.createServer(async(req,res)=>{
         const budget=roomPinBudget(r);
         if(!budget.count)budget.until=now()+PIN_FAILURE_WINDOW;
         budget.count++;
+        increment('pinFailures');
+        if(budget.count===PIN_FAILURE_LIMIT)increment('roomLocks');
         rateLimit(req,badScope,6,60_000);
         fail(403,'PIN incorrecto');
       }
@@ -453,6 +489,7 @@ const server=http.createServer(async(req,res)=>{
     reply(res,e.status||500,{error:e.status?e.message:'Error interno'});
   }
 });
+server.once('close',()=>loopDelay.disable());
 server.requestTimeout=12_000;
 server.headersTimeout=10_000;
 server.listen(PORT,'0.0.0.0',()=>console.log('CINEMA ZERO signaling listening on',PORT));

@@ -12,8 +12,6 @@ jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      ANDROID_AVD_HOME: ${{ runner.temp }}/cinema-avds
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -37,6 +35,8 @@ jobs:
           "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'emulator' 'system-images;android-34;google_apis;x86_64'
           test -e /dev/kvm
           sudo setfacl -m "u:$USER:rw" /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/cinema-avds"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$AVDMANAGER" create avd --force --name cinema-ci --path "$ANDROID_AVD_HOME/cinema-ci.avd" --package 'system-images;android-34;google_apis;x86_64'
           test -s "$ANDROID_AVD_HOME/cinema-ci.ini"

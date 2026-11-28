@@ -306,49 +306,18 @@ public final class MainActivity extends Activity {
         setIntent(intent);
         acceptSharedYouTube(intent);
     }
-    /** Android Shares and VIEW: bounded import, or direct HTTPS/YouTube media links. */
+    /** Android Shares and VIEW: parse outside the Activity; retain existing navigation. */
     private void acceptSharedYouTube(Intent intent) {
-        if(intent==null)return;
-        final String action=intent.getAction();
-        Uri incoming=null;
-        if(Intent.ACTION_SEND.equals(action)){
-            if("text/plain".equals(intent.getType())){
-                String text=intent.getStringExtra(Intent.EXTRA_TEXT);
-                String youtube=es.cinemazero.core.YouTubeSource.findSharedUrl(text);
-                String candidate=youtube!=null?youtube:es.cinemazero.core.MediaShareLink.findSupportedLink(text);
-                if(candidate!=null){
-                    urlInput.setText(candidate);
-                    chosenText.setText("✓ Enlace recibido desde Compartir · "+
-                        FormatSupport.label(FormatSupport.detect(candidate)));
-                    showSourcePicker(1);showSession(0);return;
-                }
-            }
-            if(Build.VERSION.SDK_INT>=33)
-                incoming=intent.getParcelableExtra(Intent.EXTRA_STREAM,Uri.class);
-            else incoming=(Uri)intent.getParcelableExtra(Intent.EXTRA_STREAM);
-        }else if(Intent.ACTION_VIEW.equals(action)) {
-            incoming=intent.getData();
-        }
+        CinemaIncomingMedia.Result incoming=CinemaIncomingMedia.parse(intent);
         if(incoming==null)return;
-        final String scheme=incoming.getScheme();
-        if("https".equalsIgnoreCase(scheme)){
-            String raw=incoming.toString();
-            try{
-                if(FormatSupport.detect(raw)!=FormatSupport.Kind.UNKNOWN){
-                    urlInput.setText(raw);
-                    chosenText.setText("✓ Enlace multimedia abierto · "+
-                        FormatSupport.label(FormatSupport.detect(raw)));
-                    showSourcePicker(1);showSession(0);return;
-                }
-            }catch(IllegalArgumentException invalid){
-                chosenText.setText("Enlace externo rechazado: "+invalid.getMessage());return;
-            }
-        }else if("content".equalsIgnoreCase(scheme)||"file".equalsIgnoreCase(scheme)){
+        if(incoming.link!=null){
+            urlInput.setText(incoming.link);
+            chosenText.setText(incoming.message);
+            showSourcePicker(1);showSession(0);
+        }else if(incoming.file!=null){
             showSourcePicker(0);showSession(0);
-            importMediaUri(incoming);
-            return;
-        }
-        chosenText.setText("No se reconoce este tipo de contenido. Comparte un archivo local o enlace HTTPS directo.");
+            importMediaUri(incoming.file);
+        }else chosenText.setText(incoming.message);
     }
     private final CinemaUiFactory design=new CinemaUiFactory(this);
     private int dp(float number){return design.dp(number);}

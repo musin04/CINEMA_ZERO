@@ -36,6 +36,9 @@ async function main(){
  const ce={pageActive:true,pageEpoch:1,roomAuthorized:true,isHost:true,ownerKey:'owner',token:'room',lastState:{source:{id:3},sourceEpoch:7,stateGeneration:2},roomControlsAllowed:()=>true,URLSearchParams:class{constructor(v){this.v=v}set(k,v){this.v[k]=v}},roomJson:(url,opts)=>new Promise(resolve=>controlRequests.push({opts,resolve})),apply:async()=>{applied++},show:msg=>notices.push(msg),poll:()=>polls++};
  const api=new Function('env','with(env){'+control+';return {command,controlSourceContext}}')(ce);
  assert.equal(api.controlSourceContext({source:{id:3},sourceEpoch:7}),null);
+ const confirmedState=ce.lastState;ce.lastState={source:{id:3},sourceEpoch:7};
+ await api.command('seek',8);assert.equal(controlRequests.length,0,'incomplete context must not send a mutation');
+ assert.equal(polls,1);assert.equal(notices.length,1);polls=0;notices=[];ce.lastState=confirmedState;
  const old=api.command('seek',8);
  assert.deepEqual(controlRequests[0].opts.body.v.controlSource,'3');
  assert.equal(controlRequests[0].opts.body.v.controlEpoch,'7');

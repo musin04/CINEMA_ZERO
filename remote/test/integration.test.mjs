@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import http from 'node:http';
 process.env.PORT='0';
 process.env.PUBLIC_ORIGIN='https://cinema.test.example';
 process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);
@@ -160,6 +161,41 @@ try{
     'brute-force PIN retries were not throttled independently');
   check((await call('DELETE',rp+'/host',recover.data.ownerToken)).status===200,
     'independent test room was not released');
+  // Hold all HTTP bodies until each request has crossed the initial limiter.
+  // Count expensive verification calls, not merely the eventual HTTP status.
+  const concurrent=await call('POST','/api/rooms',admin,{});
+  check(concurrent.status===201,'concurrent test room created');
+  const cp='/api/rooms/'+concurrent.data.room;
+  const wrong=concurrent.data.pin==='000000'?'111111':'000000';
+  const payload=JSON.stringify({pin:wrong});
+  const held=[];let arrived=0,release,timeout;
+  const allArrived=new Promise((resolve,reject)=>{
+    release=resolve;timeout=setTimeout(()=>reject(Error('concurrent HTTP barrier timeout')),5000);
+  });
+  const observe=req=>{if(req.url===cp+'/join'&&++arrived===12)release();};
+  server.on('request',observe);
+  const originalScrypt=crypto.scryptSync;let verifications=0;
+  crypto.scryptSync=function(...args){verifications++;return originalScrypt.apply(this,args);};
+  try{
+    const responses=Array.from({length:12},()=>new Promise((resolve,reject)=>{
+      const req=http.request(base+cp+'/join',{method:'POST',agent:false,headers:{
+        'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload)}},res=>{
+        res.resume();res.on('end',()=>resolve(res.statusCode));
+      });
+      req.on('error',reject);held.push(req);req.flushHeaders();
+    }));
+    const allResponses=Promise.all(responses);allResponses.catch(()=>{});
+    await allArrived;
+    for(const req of held)req.end(payload);
+    const statuses=await allResponses;
+    check(statuses.filter(s=>s===403).length===6,'six invalid attempts admitted');
+    check(statuses.filter(s=>s===429).length===6,'remaining concurrent attempts throttled');
+    check(verifications===6,'concurrent attempts cannot bypass the cryptographic work budget');
+  }finally{
+    clearTimeout(timeout);server.off('request',observe);crypto.scryptSync=originalScrypt;
+    for(const req of held)req.destroy();
+  }
+  check((await call('DELETE',cp+'/host',concurrent.data.ownerToken)).status===200,'concurrent test room released');
   console.log('PASS CINEMA ZERO remote broker '+assertions+' contract checks');
 }finally{
   await new Promise(resolve=>server.close(resolve));

@@ -56,7 +56,9 @@ function makeMock(format, options={}) {
   };
   elements.set(id,el);return el;
  }
- let shared={playing:true,ended:false,position:42,revision:1,guestControls:false,participants:[]};
+ const initialSource={id:1,title:'Vídeo de prueba',format,youtubeId:format==='youtube'?'M7lc1UVf-VE':''};
+ const withSource=s=>({source:initialSource,sourceEpoch:1,stateGeneration:1,...s});
+ let shared=withSource({playing:true,ended:false,position:42,revision:1,guestControls:false,participants:[]});
  if(options.queue)shared={
   ...shared,revision:5,position:10,queueRevision:1,sourceEpoch:1,autoNext:true,
   queueIndex:options.staleStart?1:0,
@@ -268,7 +270,8 @@ function makeMock(format, options={}) {
    .replace('__ROOM_TOKEN__','testroom')
    .replace('__ROOM_FORMAT__',format)
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
-   .replace('__SOURCE_ID__',options.queue?'11':'1');
+   .replace('__SOURCE_ID__',options.queue?'11':'1')
+   .replace('__SOURCE_EPOCH__','1');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,displayActions,sockets,
    rtcPeers,livePosts,
@@ -278,7 +281,7 @@ function makeMock(format, options={}) {
    releaseOffers(){for(const finish of pendingOfferResolves.splice(0))finish()},
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
-   setShared(s){shared=s},getShared(){return shared},listen:listeners,windowListen:windowListeners,presence,
+   setShared(s){shared=withSource(s)},getShared(){return shared},listen:listeners,windowListen:windowListeners,presence,
    blockNextPlay(value){shouldBlock=value},
    fireYouTubeState(state){ytState=state;ytOptions.events.onStateChange({data:state})},
    fireAutoplayBlocked(){ytOptions.events.onAutoplayBlocked()},

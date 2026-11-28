@@ -253,11 +253,17 @@ const server=http.createServer(async(req,res)=>{
       // Wi-Fi recovery as six wrong PIN attempts and block every guest.
       rateLimit(req,'join-all:'+id,48,60_000);
       const badKey='join-invalid:'+id+':'+ip(req);
-      const failures=attempts.get(badKey);
-      if(failures&&failures.until>=now()&&failures.count>=6)
-        fail(429,'Demasiados PIN incorrectos; inténtalo después');
+      const checkPinLimit=()=>{
+        const failures=attempts.get(badKey);
+        if(failures&&failures.until>=now()&&failures.count>=6)
+          fail(429,'Demasiados PIN incorrectos; inténtalo después');
+      };
+      checkPinLimit();
       const b=await body(req,256);
       if(rooms.get(id)!==r||r.expires<now()||r.hostSeen+45_000<now())fail(410,'Sala no disponible');
+      // Requests may have passed the earlier check concurrently while reading their bodies.
+      // No await occurs between this check, PIN verification and charging an invalid attempt.
+      checkPinLimit();
       if(typeof b.pin!=='string'||!/^\d{6}$/.test(b.pin)||
          !crypto.timingSafeEqual(crypto.scryptSync(b.pin,id,32),r.pinDigest)){
         rateLimit(req,'join-invalid:'+id,6,60_000);

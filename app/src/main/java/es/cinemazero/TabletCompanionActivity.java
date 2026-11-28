@@ -79,7 +79,9 @@ public final class TabletCompanionActivity extends Activity {
         header.setPadding(dp(14),dp(11),dp(14),dp(9));
         header.setBackground(background(CARD,BORDER,0));
         Button exit=button("← Volver",false);
-        header.addView(exit,new LinearLayout.LayoutParams(dp(98),dp(52)));
+        exit.setMinWidth(dp(48));exit.setMinimumWidth(dp(48));
+        exit.setPadding(dp(12),dp(8),dp(12),dp(8));
+        header.addView(exit,new LinearLayout.LayoutParams(-2,-2));
         exit.setOnClickListener(v->{if(connected)disconnect();else finish();});
         ImageView brand=new ImageView(this);brand.setImageResource(R.drawable.cz_pro_mark);brand.setContentDescription(null);
         LinearLayout.LayoutParams brandParams=new LinearLayout.LayoutParams(dp(36),dp(36));brandParams.leftMargin=dp(12);header.addView(brand,brandParams);

@@ -4041,6 +4041,7 @@ function finishLocal(force=false){
   sendPresence(true);
  }
  if(!lastState||lastState.ended||!lastState.playing)return;
+ if(!controlSourceContext(lastState)){poll(true);return;}
  if(endReportedRevision===lastState.revision)return;
  endReportedRevision=lastState.revision;
  command('end',d,lastState.revision);
@@ -4645,11 +4646,12 @@ async function command(action,t,revision=null){
   show('El anfitrión ha reservado los controles de la sala.',true);return;
  }
  const epoch=pageEpoch,scope=controlSourceContext(lastState);
+ if(!scope){show('Actualizando el estado de la sala antes de enviar el control…');poll(true);return;}
  const current=()=>pageActive&&pageEpoch===epoch&&roomAuthorized;
- const sameSource=()=>!scope||JSON.stringify(scope)===JSON.stringify(controlSourceContext(lastState));
+ const sameSource=()=>JSON.stringify(scope)===JSON.stringify(controlSourceContext(lastState));
  try{
   const commandId='cmd'+Date.now().toString(36)+Math.random().toString(36).slice(2,18);
-  const data=new URLSearchParams({action:action,time:String(Math.max(0,t)),commandId,...(scope||{})});
+  const data=new URLSearchParams({action:action,time:String(Math.max(0,t)),commandId,...scope});
   if(action==='end'&&Number.isSafeInteger(revision)){
    data.set('revision',String(revision));
   }

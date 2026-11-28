@@ -344,6 +344,18 @@ public final class SharedRoom {
         return command(action,time,expectedRevision,id);
     }
 
+    /** Browser controls are scoped to the source instance observed at the tap. */
+    public synchronized Snapshot sourceScopedCommand(boolean owner,String cookie,String action,
+            double time,long expectedRevision,String id,long sourceId,long sourceEpoch,long generation){
+        if(!access.authenticated(cookie)||!canControl(owner))
+            throw new SecurityException("Control no autorizado");
+        if(sourceId<=0||sourceEpoch<=0||generation<=0)
+            throw new IllegalArgumentException("Referencia de fuente incorrecta");
+        if(queue.current().id!=sourceId||queue.epoch()!=sourceEpoch||stateGeneration!=generation)
+            return null;
+        return authorizedCommand(owner,cookie,action,time,expectedRevision,id);
+    }
+
     private Snapshot rememberCommand(String id,MutationState previous,boolean changed){
         if(id!=null){
             remember(recentCommands,id,revision);

@@ -4632,25 +4632,40 @@ async function poll(force=false){
   show('Se perdió la conexión con el anfitrión. Comprueba el Wi-Fi.',true);
  }finally{if(epoch===pageEpoch)polling=false}
 }
+function controlSourceContext(state){
+ const id=state?.source?.id,epoch=state?.sourceEpoch,generation=state?.stateGeneration;
+ if(![id,epoch,generation].every(n=>Number.isSafeInteger(n)&&n>0))return null;
+ return {controlSource:String(id),controlEpoch:String(epoch),controlGeneration:String(generation)};
+}
 async function command(action,t,revision=null){
- if(!roomAuthorized){show('Acceso a la sala pendiente',true);return}
+ if(!pageActive||!roomAuthorized){return}
  if(!roomControlsAllowed()){
   show('El anfitrión ha reservado los controles de la sala.',true);return;
  }
+ const epoch=pageEpoch,scope=controlSourceContext(lastState);
+ const current=()=>pageActive&&pageEpoch===epoch&&roomAuthorized;
+ const sameSource=()=>!scope||JSON.stringify(scope)===JSON.stringify(controlSourceContext(lastState));
  try{
   const commandId='cmd'+Date.now().toString(36)+Math.random().toString(36).slice(2,18);
-   const data=new URLSearchParams({action:action,time:String(Math.max(0,t)),commandId});
+  const data=new URLSearchParams({action:action,time:String(Math.max(0,t)),commandId,...(scope||{})});
   if(action==='end'&&Number.isSafeInteger(revision)){
    data.set('revision',String(revision));
   }
-  const response=await fetch('/api/control/'+token,{
+  const response=await roomJson('/api/control/'+token,{
    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',
     'X-Cinema-Control':'1','X-Cinema-Owner':isHost?ownerKey:''},
    body:data,credentials:'same-origin',cache:'no-store'
   });
-  if(!response.ok)throw Error('HTTP '+response.status);
-  await apply(await response.json(),true);
- }catch(e){show('No se pudo enviar el control compartido: '+e.message,true)}
+  if(!current())return;
+  if(response.status===409){
+   if(sameSource())show('El contenido de la sala ha cambiado. Actualizando…');
+   poll(true);return;
+  }
+  if(!response.ok||!response.data)throw Error('Control no confirmado');
+  await apply(response.data,true);
+ }catch(e){
+  if(current()&&sameSource()){show('No se pudo confirmar el control. Comprobando la sala…',true);poll(true);}
+ }
 }
 function activateHere(){
  if(!roomAuthorized||!pageActive||currentScreen==='companion')return;

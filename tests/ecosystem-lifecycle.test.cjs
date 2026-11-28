@@ -31,6 +31,24 @@ async function main(){
  assert(source.includes('const current=()=>pageActive&&livePc===peer&&liveGeneration===generation'));
  assert(source.includes('if(current())el(\'liveJoin\').textContent'));
  assert(source.includes('liveVideo.muted||liveVideo.volume===0'));
- console.log('PASS ecosystem lifecycle: coalesced presence, stale decoder promises, pause, abort and orientation guards');
+ const control=extract('function controlSourceContext(state){','\nfunction activateHere(){');
+ let controlRequests=[],applied=0,notices=[],polls=0;
+ const ce={pageActive:true,pageEpoch:1,roomAuthorized:true,isHost:true,ownerKey:'owner',token:'room',lastState:{source:{id:3},sourceEpoch:7,stateGeneration:2},roomControlsAllowed:()=>true,URLSearchParams:class{constructor(v){this.v=v}set(k,v){this.v[k]=v}},roomJson:(url,opts)=>new Promise(resolve=>controlRequests.push({opts,resolve})),apply:async()=>{applied++},show:msg=>notices.push(msg),poll:()=>polls++};
+ const api=new Function('env','with(env){'+control+';return {command,controlSourceContext}}')(ce);
+ assert.equal(api.controlSourceContext({source:{id:3},sourceEpoch:7}),null);
+ const old=api.command('seek',8);
+ assert.deepEqual(controlRequests[0].opts.body.v.controlSource,'3');
+ assert.equal(controlRequests[0].opts.body.v.controlEpoch,'7');
+ assert.equal(controlRequests[0].opts.body.v.controlGeneration,'2');
+ ce.pageEpoch++;controlRequests.shift().resolve({ok:true,status:200,data:{}});await old;
+ assert.equal(applied,0,'old page response must not apply');
+ const conflict=api.command('seek',8);ce.lastState={source:{id:4},sourceEpoch:8,stateGeneration:2};
+ controlRequests.shift().resolve({ok:false,status:409});await conflict;
+ assert.equal(applied,0);assert.equal(polls,1);assert.equal(notices.length,0,'obsolete source cannot replace fresh status');
+ const accepted=api.command('pause',8);controlRequests.shift().resolve({ok:true,status:200,data:{}});await accepted;
+ assert.equal(applied,1);
+ const failure=api.command('play',8);controlRequests.shift().resolve({ok:false,status:503});await failure;
+ assert.equal(polls,2);assert(notices.at(-1).includes('Comprobando'));
+ console.log('PASS ecosystem lifecycle: coalesced presence, stale decoder promises, pause, abort, orientation and source-scoped controls');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

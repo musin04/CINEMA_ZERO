@@ -760,6 +760,15 @@ public final class RoomHttpServer implements AutoCloseable {
                         if(result==null){
                             respondText(output,409,"Conflict","Evento Cast desactualizado");return;
                         }
+                    }else if(q.containsKey("controlSource")||q.containsKey("controlEpoch")||q.containsKey("controlGeneration")){
+                        if(!q.containsKey("controlSource")||!q.containsKey("controlEpoch")||!q.containsKey("controlGeneration")){
+                            respondText(output,400,"Bad Request","Referencia de control incompleta");return;
+                        }
+                        result=room.sourceScopedCommand(owner,headers.get("cookie"),q.get("action"),t,expected,q.get("commandId"),
+                            Long.parseLong(q.get("controlSource")),Long.parseLong(q.get("controlEpoch")),Long.parseLong(q.get("controlGeneration")));
+                        if(result==null){
+                            respondText(output,409,"Conflict","El vídeo de la sala ha cambiado");return;
+                        }
                     }else result=room.authorizedCommand(owner,headers.get("cookie"),
                         q.get("action"),t,expected,q.get("commandId"));
                     }

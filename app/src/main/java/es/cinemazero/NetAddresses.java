@@ -42,7 +42,7 @@ public final class NetAddresses {
                     found.add(new Candidate(addr.getHostAddress(), priority));
                 }
             }
-        } catch (Exception ignored) { return null; }
+        } catch (Exception ignored) { CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.NETWORK_MONITOR_FAILURE); return null; }
         Collections.sort(found, (a, b) -> Integer.compare(a.priority, b.priority));
         return found.isEmpty() ? null : found.get(0).ip;
     }

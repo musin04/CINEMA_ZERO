@@ -86,6 +86,29 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   guard(inside(rect(e('imperialIntelligence')),panel)&&inside(rect(e('cinemaCompass')),panel),'health card clipped');
   if(width>=1600){const intro=rect(e('imperialIntroduction'));guard(panel.left>=shell.right-1,'wide health column overlaps player');guard(intro.right<=shell.left+1&&intro.width/width>=.14&&intro.width/width<=.19,'reference intro proportions');guard(shell.width/width>=.43&&shell.width/width<=.51,'reference player proportions');for(const b of e('imperialIntroduction').querySelectorAll('button'))guard(inside(rect(b),intro)&&rect(b).height>=43,'intro button clipped '+b.id);const local=e('imperialLocalTools');guard(shown(local)&&inside(rect(e('imperialInlineCC')),shell),'local tools clipped');guard(!overlap(rect(e('imperialInlineCC')),dock)&&!overlap(rect(e('imperialInlineVolume')),dock),'inline local controls overlap transport');}else guard(!shown(e('imperialIntroduction')),'desktop intro leaks into compact viewport');
   if(width>=1180){const rail=rect(e('imperialRail'));guard(inside(rail,shell)&&!overlap(rail,screen),'tool rail overlaps video');for(const button of e('imperialRail').querySelectorAll('button'))guard(rect(button).height>=43,'tool rail target too small');}
+  // The docked social panel must be tested with actual long user content, not only empty shells.
+  if(width>=1000){
+   const sidebar=e('roomSide'),social=e('socialSection'),feed=e('socialFeed');
+   sidebar.dataset.pane='chat';
+   const message=doc.createElement('div');message.className='social-message';
+   const meta=doc.createElement('div');meta.className='social-message-meta';meta.textContent='NombreMuyLargoDeUnParticipante';
+   const body=doc.createElement('div');body.className='social-message-body';body.textContent='MensajeSinEspacios'.repeat(12);
+   message.append(meta,body);feed.replaceChildren(message);
+   const side=rect(sidebar);
+   guard(shown(social)&&inside(rect(feed),side),'desktop chat feed missing or clipped');
+   guard(feed.scrollWidth<=feed.clientWidth+1,'desktop chat has horizontal overflow');
+   guard(shown(e('socialForm'))&&inside(rect(e('socialSend')),side),'desktop send action clipped');
+   for(const id of ['sideChat','sidePeople','sideMoments','sideQueue'])guard(shown(e(id))&&inside(rect(e(id)),side)&&rect(e(id)).height>=43,'desktop tab clipped '+id);
+   if(width>=1600){
+    guard(side.left>=shell.right-1&&side.right<=panel.left+1,'reference social column overlaps adjacent panels');
+    guard(side.width/width>=.10&&side.width/width<=.17,'reference social column proportions');
+   }
+   sidebar.dataset.pane='moments';e('cinemaMoments').open=true;
+   guard(shown(e('cinemaMoments'))&&shown(e('socialStatus'))&&!shown(e('socialForm')),'desktop moments feedback hidden or chat leaks');
+   sidebar.dataset.pane='people';guard(shown(e('roomPeople'))&&!shown(social),'desktop people tab not isolated');
+   sidebar.dataset.pane='queue';guard(shown(e('queueSection'))&&!shown(e('roomPeople')),'desktop queue tab not isolated');
+   sidebar.dataset.pane='chat';
+  }
   const both=[...actions,...main];
   for(let i=0;i<both.length;i++)for(let j=i+1;j<both.length;j++)guard(!overlap(rect(both[i]),rect(both[j])),'overlapping touch targets '+both[i].id+' / '+both[j].id);
   if(dock.width>=284&&width>300){
@@ -128,7 +151,7 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
     guard(!dialog.matches(':modal'),'landscape chat blocks playback');
     for(const id of ['cinemaSideClose','cinemaSidePlay']){const r=rect(e(id));guard(shown(e(id))&&inside(r,pane)&&r.width>=43&&r.height>=43,'chat header action clipped '+id)}
     guard(!overlap(rect(e('cinemaSideClose')),rect(e('cinemaSidePlay'))),'chat controls overlap');
-    panel.dataset.pane='moments';e('cinemaMoments').open=true;guard(shown(e('cinemaMoments'))&&!shown(e('socialForm')),'Moments tab leaks chat');
+    panel.dataset.pane='moments';e('cinemaMoments').open=true;guard(shown(e('cinemaMoments'))&&shown(e('socialStatus'))&&!shown(e('socialForm')),'Moments tab loses feedback or leaks chat');
     guard(inside(rect(e('sideMoments')),pane),'Moments tab clipped');
     panel.dataset.pane='chat';guard(shown(e('socialForm'))&&!shown(e('cinemaMoments')),'chat leaks Moments');
     dialog.close();anchor.parentNode.insertBefore(panel,anchor.nextSibling);doc.body.classList.remove('cinema-social-open');

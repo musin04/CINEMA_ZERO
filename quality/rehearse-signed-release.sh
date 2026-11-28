@@ -50,3 +50,35 @@ if "$tools/apksigner" verify --min-sdk-version 26 "$work/tampered.apk" >/dev/nul
  echo "Tampered signature accepted" >&2; exit 1
 fi
 echo 'PASS signed Release rehearsal: two real signatures, correct package/version, wrong signer/version and tampered APK rejected; no production key or APK published'
+# Optional second input is a locally built older-version fixture on an isolated emulator.
+if [ "$#" -eq 2 ]; then
+ previous="$2"
+ adb="${ADB:?isolated emulator ADB required}"
+ "$tools/apksigner" sign --ks "$work/a.p12" --ks-key-alias rehearsal \
+   --ks-pass env:CINEMA_TEST_KEY_PASSWORD --key-pass env:CINEMA_TEST_KEY_PASSWORD \
+   --v1-signing-enabled true --v2-signing-enabled true --out "$work/previous.apk" "$previous"
+ bash quality/verify-signed-apk.sh "$work/previous.apk" "$expected" "$((code-1))" '0.0.0' >/dev/null
+ # Debug instrumentation ran first. All package/data operations are on the CI AVD only.
+ "$adb" uninstall es.cinemazero
+ "$adb" install "$work/previous.apk"
+ installed_code(){
+   "$adb" shell dumpsys package es.cinemazero | tr -d '\r' | sed -nE 's/^[[:space:]]*versionCode=([0-9]+).*/\1/p' | head -n 1
+ }
+ test "$(installed_code)" = "$((code-1))"
+ "$adb" install -r "$work/a.apk"
+ test "$(installed_code)" = "$code"
+ expect_reject(){
+   local apk="$1" reason="$2" output
+   if output="$("$adb" install -r "$apk" 2>&1)"; then
+     echo "Unexpected Android package installation success" >&2; exit 1
+   fi
+   grep -F "$reason" <<<"$output" >/dev/null || { printf '%s\n' "$output" >&2; exit 1; }
+   test "$(installed_code)" = "$code"
+ }
+ expect_reject "$work/b.apk" INSTALL_FAILED_UPDATE_INCOMPATIBLE
+ expect_reject "$work/previous.apk" INSTALL_FAILED_VERSION_DOWNGRADE
+ "$adb" shell am start -W -n es.cinemazero/.MainActivity
+ "$adb" shell pidof es.cinemazero >/dev/null
+ "$adb" uninstall es.cinemazero
+ echo 'PASS Android emulator: install old signed Release, upgrade to current signer, reject wrong signer and downgrade, start updated app'
+fi

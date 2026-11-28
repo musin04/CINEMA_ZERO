@@ -62,6 +62,7 @@ jobs:
           "$ADB" shell input keyevent 82
           ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace
           ./gradlew --no-daemon :app:createDebugAndroidTestCoverageReport --stacktrace
+          bash quality/rehearse-emulator-upgrade.sh
       - name: Store test evidence only
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

@@ -106,7 +106,7 @@ body.theater-open .timeline,.stage:fullscreen .timeline{margin:0 0 5px}
  .controls .play{grid-column:span 2;min-width:0;padding:9px 8px}
  .controls .spacer{display:none}.controls .quality{grid-column:span 2;max-width:none;width:100%;font-size:11px}
  #full{grid-column:span 2}
- .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:last-child{grid-column:span 2}
+ .stat:last-child{grid-column:span 2}
  .details{grid-template-columns:1fr}
  body.theater-open .stage,.stage:fullscreen{padding:calc(4px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom))}
  body.theater-open .screen,.stage:fullscreen .screen{width:min(100%,calc((100dvh - 235px)*1.77777778))}

@@ -22,8 +22,6 @@ import java.io.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import es.cinemazero.core.FormatSupport;
-import android.media.MediaExtractor;
-import android.media.MediaFormat;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.transformer.Composition;
@@ -646,7 +644,7 @@ public final class MainActivity extends Activity {
                 try{
                     valid=raw.startsWith("https://") &&
                         FormatSupport.detect(raw)!=FormatSupport.Kind.UNKNOWN;
-                }catch(IllegalArgumentException invalid){}
+                }catch(IllegalArgumentException invalid){/* Invalid candidate link: the form remains editable. */}
                 if(!valid){
                     CinemaNotice.makeText(this,"Se necesita un enlace HTTPS compatible",Toast.LENGTH_LONG).show();
                     showSession(0);showSourcePicker(1);
@@ -1600,6 +1598,16 @@ public final class MainActivity extends Activity {
         Button privateRoom=button("▶  Revisar PIN e invitaciones");
         addButton(privacyPanel,privateRoom,false);
         privateRoom.setOnClickListener(v->showSession(2));
+        Button privacyNotice=button("Aviso de privacidad");
+        addButton(privacyPanel,privacyNotice,false);
+        TextView privacyDetails=text("Las salas LAN comparten vídeo, estado y chat por HTTP local. Usa una Wi-Fi de confianza. LIVE requiere consentimiento de Android y puedes detenerlo en cualquier momento. El acceso remoto usa señalización HTTPS y WebRTC; el proveedor TURN y el alojamiento pueden procesar metadatos de conexión. El chat remoto es efímero. Las credenciales de recuperación se cifran en este dispositivo. Los diagnósticos son locales y solo los compartes voluntariamente. Puedes gestionar permisos y borrar datos desde Ajustes de Android. Los servicios externos tienen sus propias condiciones.",13,CZ_MUTED);
+        privacyDetails.setVisibility(View.GONE);
+        privacyPanel.addView(privacyDetails);
+        privacyNotice.setOnClickListener(v->{
+            boolean expand=privacyDetails.getVisibility()!=View.VISIBLE;
+            privacyDetails.setVisibility(expand?View.VISIBLE:View.GONE);
+            privacyNotice.setText(expand?"Ocultar aviso de privacidad":"Aviso de privacidad");
+        });
         // LUMEN HOME: one prominent current state, one primary CTA, four illustrated journeys.
         LinearLayout overview=panel(body);
         overview.setPadding(dp(13),dp(9),dp(13),dp(10));

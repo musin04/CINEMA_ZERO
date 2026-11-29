@@ -358,23 +358,30 @@ const server=http.createServer(async(req,res)=>{
       // authenticated peer; do not consume a second of the four viewer slots.
       const previous=typeof b.resumeToken==='string'&&/^[a-f0-9]{64}$/.test(b.resumeToken)?
         [...r.peers.values()].find(p=>same(b.resumeToken,p.token)):null;
-      if(previous)releasePeer(r,previous);
-      // Reserve before the awaited TURN provider call. Otherwise simultaneous
-      // joins can all observe a free slot and overflow the room capacity.
-      if(r.peers.size+r.pendingJoins>=MAX_PEERS)fail(409,'Sala completa');
+      // Keep the old authenticated session until replacement credentials exist.
+      // A replacement reserves its existing slot, not a second viewer slot.
+      if(previous&&previous.replacing)fail(409,'Reconexión en curso');
+      const replacing=[...r.peers.values()].filter(p=>p.replacing).length;
+      if(!previous&&r.peers.size+r.pendingJoins-replacing>=MAX_PEERS)fail(409,'Sala completa');
+      if(previous)previous.replacing=true;
       r.pendingJoins++;
       try{
         const peerId='r'+random(12),token=random(32);
         const availableIce=await iceServers(peerId);
         const turnUsername=trackTurn(r,availableIce);
         // The room may have been closed while an external TURN call was pending.
-        if(rooms.get(id)!==r || r.expires<now() || r.hostSeen+45_000<now()){
+        if(rooms.get(id)!==r || r.expires<now() || r.hostSeen+45_000<now() ||
+           (previous&&r.peers.get(previous.id)!==previous)){
           if(turnUsername){r.turnUsers.delete(turnUsername);revokeTurn(turnUsername);}
-          fail(410,'Sala cerrada durante la negociación');
+          fail(410,'Sala o sesión cerrada durante la negociación');
         }
+        if(previous)releasePeer(r,previous);
         r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],iceKeys:new Set(),iceSeq:0,iceDelivered:0,iceAck:0,offer:false,offerSdp:'',guestIceKeys:new Set(),iceCount:0,error:'',turnUsername});
         reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
-      }finally{r.pendingJoins--;}
+      }finally{
+        if(previous)previous.replacing=false;
+        r.pendingJoins--;
+      }
     }
     // An authenticated host may resume after 45s offline (before room expiry).
     // Guests remain blocked until the host has confirmed its presence again.

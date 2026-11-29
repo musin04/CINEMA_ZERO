@@ -50,6 +50,30 @@ public final class HlsRelayTest {
         rejects(()->HlsRelay.rejectPrivateNetwork(URI.create("https://localhost/secret")),"localhost forbidden");
         ok(HlsRelay.isPlaylist("https://example.org/video/master.m3u8?token=abc"),"HLS detection with query");
         ok(!HlsRelay.isPlaylist("https://example.org/video/clip.mp4"),"MP4 detection");
+        // Isolated fake transport: no DNS or internet, but the actual redirect and
+        // handoff loop runs. Every failed attempt must disconnect its connection.
+        Class<?> check=Class.forName("es.cinemazero.core.HlsRelay$NetworkCheck");
+        Class<?> factory=Class.forName("es.cinemazero.core.HlsRelay$ConnectionFactory");
+        java.lang.reflect.Method open=HlsRelay.class.getDeclaredMethod("open",URI.class,String.class,String.class,check,factory);
+        open.setAccessible(true);
+        Object checker=java.lang.reflect.Proxy.newProxyInstance(check.getClassLoader(),new Class<?>[]{check},(o,m,a)->null);
+        for(int code:new int[]{-1,302,200}){
+            final boolean[] disconnected={false};
+            java.net.HttpURLConnection fake=new java.net.HttpURLConnection(new java.net.URL("https://cdn.example.org/")){
+                public void connect(){}
+                public boolean usingProxy(){return false;}
+                public void disconnect(){disconnected[0]=true;}
+                public int getResponseCode()throws IOException{if(code<0)throw new IOException("fixture read failure");return code;}
+                public String getHeaderField(String name){return null;}
+            };
+            Object maker=java.lang.reflect.Proxy.newProxyInstance(factory.getClassLoader(),new Class<?>[]{factory},(o,m,a)->fake);
+            try{
+                Object result=open.invoke(null,URI.create(base),"GET",null,checker,maker);
+                ok(code==200&&result==fake&&!disconnected[0],"successful connection handed to caller");
+            }catch(java.lang.reflect.InvocationTargetException failure){
+                ok(code!=200&&failure.getCause() instanceof IOException&&disconnected[0],"failed response or redirect disconnected");
+            }
+        }
         System.out.println("PASS HlsRelayTest: "+assertions+" assertions");
     }
 }

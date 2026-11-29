@@ -110,30 +110,46 @@ public final class HlsRelay {
     }
 
     public static HttpURLConnection open(URI start, String method, String range) throws IOException {
+        return open(start,method,range,HlsRelay::rejectPrivateNetwork,
+            target->(HttpURLConnection)target.toURL().openConnection());
+    }
+    @FunctionalInterface private interface NetworkCheck{void check(URI target)throws IOException;}
+    @FunctionalInterface private interface ConnectionFactory{HttpURLConnection open(URI target)throws IOException;}
+    private static HttpURLConnection open(URI start,String method,String range,
+                                          NetworkCheck check,ConnectionFactory factory)throws IOException{
         URI target=start;
         for (int hop=0; hop<4; hop++) {
             target=validateUri(target.toString());
-            rejectPrivateNetwork(target);
-            HttpURLConnection conn=(HttpURLConnection)target.toURL().openConnection();
-            conn.setInstanceFollowRedirects(false);
-            conn.setRequestMethod(method);
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(20000);
-            conn.setRequestProperty("Accept-Encoding", "identity");
-            conn.setRequestProperty("User-Agent", "CinemaZero/0.3");
-            if (range!=null && range.startsWith("bytes=") && range.length()<160)
-                conn.setRequestProperty("Range",range);
-            int code=conn.getResponseCode();
-            if (code==301 || code==302 || code==303 || code==307 || code==308) {
-                String location=conn.getHeaderField("Location");
-                conn.disconnect();
-                if (location==null) throw new IOException("Redireccion sin Location");
-                target=validateUri(target.resolve(location).toString());
-                continue;
+            check.check(target);
+            HttpURLConnection conn=factory.open(target);
+            boolean handedOff=false;
+            try{
+                int code=prepareConnection(conn,method,range);
+                if (code==301 || code==302 || code==303 || code==307 || code==308) {
+                    String location=conn.getHeaderField("Location");
+                    if (location==null) throw new IOException("Redireccion sin Location");
+                    target=validateUri(target.resolve(location).toString());
+                    continue;
+                }
+                handedOff=true;
+                return conn;
+            }finally{
+                if(!handedOff)conn.disconnect();
             }
-            return conn;
         }
         throw new IOException("Demasiadas redirecciones HTTPS");
+    }
+
+    private static int prepareConnection(HttpURLConnection conn,String method,String range)throws IOException{
+        conn.setInstanceFollowRedirects(false);
+        conn.setRequestMethod(method);
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(20000);
+        conn.setRequestProperty("Accept-Encoding", "identity");
+        conn.setRequestProperty("User-Agent", "CinemaZero/0.3");
+        if(range!=null&&range.startsWith("bytes=")&&range.length()<160)
+            conn.setRequestProperty("Range",range);
+        return conn.getResponseCode();
     }
 
     public String itemPath(URI uri) throws IOException {

@@ -87,7 +87,7 @@ check(/id="liveFullscreen"/.test(html)&&/id="liveLandscape"/.test(html)&&
  /id="liveRotate"/.test(html)&&/id="livePip"/.test(html)&&
  /updateLiveLayout\(/.test(html),'LAN LIVE has full viewer orientation toolkit');
 check(/internalAudioReady/.test(rtc)&&/DataChannel\.State\.OPEN/.test(rtc)&&
- /bufferedAmount\(\)>160_000L/.test(rtc),
+ /LivePcmBudget\.canEnqueue\(channel\.bufferedAmount\(\),block\.length\)/.test(rtc)&&/MAX_BYTES=19_200L/.test(read('app/src/main/java/es/cinemazero/core/LivePcmBudget.java')),
  'WebRTC audio transport drops queued packets instead of growing latency');
 check(/getMediaProjection\(\)/.test(rtc)&&/internalCapture\.close\(\)/.test(rtc),
  'internal audio shares capture authorization and is stopped with LIVE');

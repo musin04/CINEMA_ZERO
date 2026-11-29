@@ -143,7 +143,13 @@ try{
    // The production host is Android libwebrtc, not a second WebKit peer.
    // Isolate synthetic capture/encoding from the actual WebKit receiver.
    // Still require native decoded frames, no mocks, direct ICE and broker HTTP.
-   hostBrowser=await playwright.chromium.launch({headless:true,channel:'chromium'});
+   // Android's native sender does not depend on cross-browser mDNS name
+   // resolution. The synthetic Chromium host runs ONLY against the isolated
+   // loopback fixture; expose its runner-local numeric host candidates there.
+   // Keep WebKit receiver defaults, real ICE, SDP, RTP, and all assertions.
+   hostBrowser=await playwright.chromium.launch({headless:true,channel:'chromium',
+    args:['--disable-features=WebRtcHideLocalIpsWithMdns']});
+   console.log('Isolated synthetic host Chromium '+hostBrowser.version()+' / WebKit guest '+pwBrowser.version());
    hostPage=await hostBrowser.newPage({viewport:{width:640,height:360}});
    hostPage.on('crash',()=>console.error('Native synthetic host page crashed'));
    await hostPage.goto('http://127.0.0.1:'+proxy.address().port+'/__cinema_fixture_host');
@@ -190,16 +196,24 @@ try{
   }.toString()+')('+JSON.stringify(offer.sdp)+','+JSON.stringify(hostConfig)+')');
   await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,answer});
   let cursor=offer.seq,nextDiagnostic=Date.now()+5000;
+  const candidateKinds={host:{numeric:0,mdns:0,other:0},guest:{numeric:0,mdns:0,other:0}};
+  function recordCandidate(side,candidate){
+   const address=String(candidate).trim().split(/\s+/)[4]||'';
+   const kind=/\.local\.?$/i.test(address)?'mdns':/^[0-9.]+$/.test(address)||address.includes(':')?'numeric':'other';
+   candidateKinds[side][kind]++;
+  }
   await ev('window.__negotiatingGuest=window.__guestPeer');
   await until(async()=>{
    const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);
-   for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id)await hostEv('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}
+   for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id){recordCandidate('guest',event.candidate);await hostEv('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}}
    const ice=await hostEv('window.__hostIce.splice(0,32)');
+   for(const c of ice)recordCandidate('host',c.candidate);
    if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
-   if(Date.now()>=nextDiagnostic){nextDiagnostic=Date.now()+5000;await reportRtc('negotiating');}
+   if(Date.now()>=nextDiagnostic){nextDiagnostic=Date.now()+5000;console.error('ICE candidate address categories (counts only): '+JSON.stringify(candidateKinds));await reportRtc('negotiating');}
    if(!await ev('window.__guestPeer===window.__negotiatingGuest')){await reportRtc('unexpected peer replacement');throw Error('Guest replaced peer before fixture finished negotiating the original offer');}
    return ev('(window.__guestPeer.connectionState==="connected" || ["connected","completed"].includes(window.__guestPeer.iceConnectionState)) && document.getElementById("video").videoWidth>0');
   },'native WebRTC video',45000);
+  console.log('ICE candidate address categories (counts only): '+JSON.stringify(candidateKinds));
   return cursor;
  }
  let cursor=await establish(offer);

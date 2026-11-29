@@ -141,12 +141,14 @@ final class CinemaMediaImporter {
             if(closed||operation.cancelled.get())throw new IOException("Importación cancelada");
             if(!operation.demo)ui.post(()->{if(current(operation)&&!operation.cancelled.get())
                 host.status("Importando "+source.title+" · cancelar si necesitas…");});
-            target=MediaStaging.create(cache,source.suffix,System.currentTimeMillis());
+            target=MediaStaging.create(cache,source.suffix,System.currentTimeMillis(),Math.max(0,source.expected),RESERVE);
+            final File staging=target;
             try(InputStream input=openSource(operation,uri);
                 OutputStream output=new BufferedOutputStream(new FileOutputStream(target))){
                 operation.io.attach(input);
                 try{MediaCopyPolicy.copy(input,output,MAX_IMPORTED_BYTES,RESERVE,
-                    ()->closed||operation.cancelled.get(),cache::getUsableSpace);}
+                    ()->closed||operation.cancelled.get(),
+                    ()->MediaStaging.availableFor(cache,staging,cache.getUsableSpace()));}
                 finally{operation.io.detach(input);}
             }
             if(operation.cancelled.get())throw new IOException("Importación cancelada");

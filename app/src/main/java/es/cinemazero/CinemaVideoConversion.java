@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import java.io.File;
 import java.io.IOException;
 import es.cinemazero.core.FormatSupport;
+import es.cinemazero.core.MediaStaging;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.transformer.Composition;
@@ -42,7 +43,7 @@ final class CinemaVideoConversion {
         @Override public void run(){
             if(!converting||mediaTransformer==null)return;
             if(conversionOutput!=null&&(conversionOutput.length()>1_500_000_000L||
-                activity.getCacheDir().getUsableSpace()<64_000_000L)){
+                MediaStaging.availableFor(activity.getCacheDir(),conversionOutput,activity.getCacheDir().getUsableSpace())<64_000_000L)){
                 cancel();
                 host.status("Conversión detenida: límite de 1,5 GB o reserva mínima de 64 MB alcanzados. Original conservado.");
                 return;
@@ -67,7 +68,7 @@ final class CinemaVideoConversion {
         catch(RuntimeException|LinkageError failure){
             CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);
         }finally{
-            if(abandoned!=null)abandoned.delete();
+            if(abandoned!=null)MediaStaging.abandon(abandoned);
             host.setBusy(false);
             host.status("Conversión cancelada: se conserva el vídeo original.");
         }
@@ -77,7 +78,7 @@ final class CinemaVideoConversion {
         converting=false;epoch++;
         ui.removeCallbacks(conversionProgress);
         mediaTransformer=null;
-        if(conversionOutput!=null){conversionOutput.delete();conversionOutput=null;}
+        if(conversionOutput!=null){MediaStaging.abandon(conversionOutput);conversionOutput=null;}
         host.setBusy(false);host.failed(reason,startAfter);
     }
     void start(boolean startAfter){
@@ -94,11 +95,8 @@ final class CinemaVideoConversion {
         try{
             if(!input.getCanonicalFile().getParentFile().equals(activity.getCacheDir().getCanonicalFile()))
                 throw new IOException("El archivo debe estar importado en la aplicación.");
-            long required=Math.max(128_000_000L,input.length()+64_000_000L);
-            if(activity.getCacheDir().getUsableSpace()<required)
-                throw new IOException("Espacio insuficiente para crear una copia MP4.");
-            final File output=new File(activity.getCacheDir(),
-                "cinema-video-compatible-"+SystemClock.elapsedRealtime()+".mp4");
+            long expected=Math.max(64_000_000L,input.length());
+            final File output=MediaStaging.reserveConversion(activity.getCacheDir(),expected,64_000_000L);
             conversionOutput=output;converting=true;
             host.setBusy(true);
             host.status("Preparando MP4 H.264/AAC · no cierres la aplicación durante el proceso");
@@ -113,11 +111,12 @@ final class CinemaVideoConversion {
                                 throw new IOException("Tamaño de MP4 incompatible o fuera de límite");
                             if(!CinemaMediaInspector.compatibleMp4(output))
                                 throw new IOException("El resultado no tiene pistas H.264/AAC compatibles");
+                            File ready=MediaStaging.publishCompatible(output);
                             converting=false;epoch++;
                             mediaTransformer=null;conversionOutput=null;
                             ui.removeCallbacks(conversionProgress);
                             host.setBusy(false);
-                            host.completed(output,startAfter);
+                            host.completed(ready,startAfter);
                         }catch(IOException|RuntimeException bad){fail(attempt,bad.getMessage(),startAfter);}
                     }
                     @Override public void onError(Composition composition,ExportResult result,ExportException error){

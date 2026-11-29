@@ -69,6 +69,21 @@ public final class MediaCopyPolicyTest {
             java.io.File cancelledFile=es.cinemazero.core.MediaStaging.create(dir,".webm",now);
             es.cinemazero.core.MediaStaging.abandon(cancelledFile);
             check(!cancelledFile.exists(),"discard cancelled partial");
+            java.io.File first=es.cinemazero.core.MediaStaging.create(dir,".mp4",now,1000,0);
+            java.io.File second=es.cinemazero.core.MediaStaging.reserveConversion(dir,2000,0);
+            try{
+                check(!second.exists(),"Media3 output must not already exist");
+                check(es.cinemazero.core.MediaStaging.availableFor(dir,first,10_000)==8000,"conversion reservation protected from import");
+                java.nio.file.Files.write(second.toPath(),new byte[500]);
+                check(es.cinemazero.core.MediaStaging.availableFor(dir,first,10_000)==8500,"written bytes are not reserved twice");
+                check(es.cinemazero.core.MediaStaging.availableFor(dir,second,10_000)==9000,"import reservation protected from conversion");
+                java.io.File converted=es.cinemazero.core.MediaStaging.publishCompatible(second);
+                check(converted.getName().startsWith("cinema-video-compatible-")&&converted.length()==500,"compatible media published with legacy prefix");
+                check(es.cinemazero.core.MediaStaging.availableFor(dir,first,10_000)==10_000,"completed file releases reservation");
+            }finally{
+                es.cinemazero.core.MediaStaging.abandon(first);
+                es.cinemazero.core.MediaStaging.abandon(second);
+            }
         }finally{for(java.io.File file:dir.listFiles())file.delete();dir.delete();}
         System.out.println("PASS MediaCopyPolicyTest: bounded size, storage, cancellation, EOF and fragmented reads");
     }

@@ -29,3 +29,7 @@ Los resultados de CI, las cuotas del proveedor, la firma propietaria y las prueb
 ## Estándar de excelencia
 
 Aplicar [los criterios de calidad](QUALITY_STANDARD.md) a cada cambio. El verificador rechaza reducciones del inventario mínimo y descubre contratos ejecutables no registrados. Una prueba nueva debe incorporarse al inventario canónico en el mismo cambio. Los datos de CI no sustituyen la aceptación física.
+
+### Almacenamiento multimedia
+
+Las importaciones y conversiones nuevas usan nombres temporales separados, publican mediante renombrado y comparten reservas de bytes aún no escritos. Se conserva la reserva mínima de 64 MB y los límites individuales anteriores. Los archivos completos consumen espacio real y no se eliminan por antigüedad: podrían pertenecer a la cola, a un borrador o a un reproductor. Las copias temporales propias inactivas de más de 24 horas se limpian al preparar una importación; no se elimina retrospectivamente ningún archivo con el prefijo de un vídeo publicado. La gestión de una cuota total de vídeos completos requiere un inventario de referencias y una política de retención explícita.

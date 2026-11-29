@@ -40,3 +40,7 @@ assert.match(relay,/\.proxy\(Proxy\.NO_PROXY\)/);
 assert.match(relay,/\.followRedirects\(false\)\.followSslRedirects\(false\)/);
 assert.match(read(java+'CinemaRoomPreparation.java'),/CinemaRelayTransport::open/);
 assert.match(read(java+'core/RoomHttpServer.java'),/TransportPolicy\.allowLanPeer\(socket\.getInetAddress\(\)\)/);
+
+assert.match(relay,/response\.priorResponse\(\)!=null/);
+assert.match(read(java+'CinemaMediaImporter.java'),/MediaStaging\.availableFor\(/);
+assert.match(read(java+'CinemaVideoConversion.java'),/MediaStaging\.reserveConversion\(/);

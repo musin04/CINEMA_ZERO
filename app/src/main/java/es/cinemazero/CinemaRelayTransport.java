@@ -44,6 +44,9 @@ final class CinemaRelayTransport {
         String host=ready.url().host();
         if(host.indexOf(':')>=0||host.matches("[0-9.]+"))checkedDns(host);
         Response response=CLIENT.newCall(ready).execute();
+        if(response.priorResponse()!=null||!response.request().url().equals(ready.url())){
+            response.close();throw new IOException("Redirección automática no permitida");
+        }
         return new HlsRelay.RelayResponse(){
             public int getResponseCode(){return response.code();}
             // Automatic redirects are disabled; the original URI is used for

@@ -276,7 +276,7 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
  #gate:not([hidden]),#actions:not([hidden]),#remoteChat:not([hidden]),.options-menu[open] .options-grid{
   animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
  }
- #gate[aria-busy="true"] .gate-status{
+ #gate:has(#join[aria-busy="true"]) .gate-status{
   animation:imperial-motion-signal 540ms ease-in-out 2;
  }
  @keyframes imperial-motion-enter{from{opacity:.84}to{opacity:1}}

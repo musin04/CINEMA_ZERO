@@ -161,6 +161,18 @@ try{
  if(page){await page.addInitScript({content:init});await page.goto(url);}
  else{await cdp('Page.addScriptToEvaluateOnNewDocument',{source:init});await cdp('Page.navigate',{url});}
  await until(()=>ev('document.readyState==="complete" && !!document.getElementById("join") && document.getElementById("pin").value.length===6'),'viewer ready');
+
+ const emulateMotion=async value=>{
+  if(page)await page.emulateMedia({reducedMotion:value});
+  else await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value}]});
+  assert(await ev('matchMedia("(prefers-reduced-motion: '+value+')").matches'),'remote media preference not applied');
+ };
+ await emulateMotion('no-preference');
+ assert.equal(await ev('getComputedStyle(document.getElementById("gate")).animationName'),'imperial-motion-enter','remote invitation entry');
+ await emulateMotion('reduce');
+ assert.equal(await ev('getComputedStyle(document.getElementById("gate")).animationName'),'none','reduced remote invitation');
+ assert.equal(await ev('getComputedStyle(document.getElementById("join")).transitionDuration'),'0s','reduced remote press');
+ await emulateMotion('no-preference');
  if(page){await page.locator('#pin').focus();await page.keyboard.press('Tab');assert(await ev('document.activeElement.id==="join"'),'PIN must lead to Join by keyboard');await page.locator('#join').click();}
  else await ev('document.getElementById("join").click()');
  let offer=await until(async()=>{const d=await request('GET',prefix+'/host/events?since=0',ownerToken);return d.events.find(e=>e.type==='offer')},'real browser SDP offer');

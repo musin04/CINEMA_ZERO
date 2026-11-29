@@ -41,3 +41,5 @@ No fusionar, habilitar el canal estable ni desplegar el broker hasta validar la 
 [Configuración única por el propietario y descarga directa](docs/PRIVATE_BETA.md). La plantilla no publica APK en este repositorio público ni usa las claves oficiales.
 
 La CI ejecuta el inventario completo de contratos también en Windows con Node 26.13.0 y Chromium. Git conserva finales de línea canónicos para evitar diferencias de generación entre plataformas.
+
+Consulta [Imperial Motion](docs/IMPERIAL_MOTION.md) para los tokens de animación, accesibilidad y pruebas de regresión.

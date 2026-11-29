@@ -1,6 +1,10 @@
 package es.cinemazero;
 
 import android.animation.StateListAnimator;
+import android.Manifest;
+import android.os.Build;
+import android.widget.FrameLayout;
+import androidx.test.core.app.ActivityScenario;
 import android.content.Context;
 import android.view.View;
 import androidx.test.core.app.ApplicationProvider;
@@ -39,6 +43,34 @@ public final class CinemaMotionInstrumentedTest {
             assertTrue(view.performClick());
             assertEquals(2,clicks[0]);
         });
+    }
+
+    @Test public void rapidAttachedVisibilityNeverLeavesStaleOutgoingContent(){
+        Context context=ApplicationProvider.getApplicationContext();
+        if(Build.VERSION.SDK_INT>=33){
+            InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                .grantRuntimePermission(context.getPackageName(),Manifest.permission.POST_NOTIFICATIONS);
+        }
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(activity->{
+                FrameLayout content=activity.findViewById(android.R.id.content);
+                View panel=new View(activity);
+                content.addView(panel,new FrameLayout.LayoutParams(1,1));
+                try{
+                    for(int i=0;i<20;i++){
+                        CinemaMotion.visible(panel,false);
+                        assertEquals(View.GONE,panel.getVisibility());
+                        assertEquals(1f,panel.getAlpha(),0f);
+                        CinemaMotion.visible(panel,true);
+                        assertEquals(View.VISIBLE,panel.getVisibility());
+                        if(!CinemaMotion.enabled())assertEquals(1f,panel.getAlpha(),0f);
+                    }
+                    CinemaMotion.visible(panel,false);
+                    assertEquals(View.GONE,panel.getVisibility());
+                    assertEquals(1f,panel.getAlpha(),0f);
+                }finally{content.removeView(panel);}
+            });
+        }
     }
 
     @Test public void existingStateAnimatorIsNeverOverwritten(){

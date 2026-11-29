@@ -57,6 +57,20 @@ async function run(){
   }
   await until(()=>ev('document.readyState==="complete" && !!document.getElementById("enterRoom")'),'LAN viewer loaded');
   assert(await ev('!document.getElementById("accessGate").hidden && document.getElementById("authorizedRoom").inert'),'private gate must isolate the background from keyboard and accessibility navigation');
+
+  // Exercise live CSS, including dynamically changed system preference.
+  // Never simulate reduced motion with a test-only CSS class.
+  const emulateMotion=async value=>{
+   if(page)await page.emulateMedia({reducedMotion:value});
+   else await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value}]});
+   assert(await ev('matchMedia("(prefers-reduced-motion: '+value+')").matches'),'media preference not applied');
+  };
+  await emulateMotion('no-preference');
+  assert.equal(await ev('getComputedStyle(document.querySelector("#accessGate .gate-panel")).animationName'),'imperial-motion-enter','LAN gate entry');
+  await emulateMotion('reduce');
+  assert.equal(await ev('getComputedStyle(document.querySelector("#accessGate .gate-panel")).animationName'),'none','reduced LAN gate');
+  assert.equal(await ev('getComputedStyle(document.getElementById("enterRoom")).transitionDuration'),'0s','reduced LAN press');
+  await emulateMotion('no-preference');
   await ev('document.getElementById("pinInput").focus();document.getElementById("pinInput").dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}))');
   assert.equal(await ev('document.activeElement.id'),'enterRoom','PIN gate forward Tab');
   await ev('document.getElementById("enterRoom").dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}))');
@@ -88,6 +102,11 @@ async function run(){
      return {overlap,side:p.right<=c.left+1,below:p.bottom<=c.top+1,video:p.width>40&&p.height>40,modal:document.getElementById('cinemaSocialSheet').matches(':modal')};
    }.toString()+')()');
    assert(geometry.video&&!geometry.overlap&&!geometry.modal&&(landscape?geometry.side:geometry.below),'real chat geometry regression '+width);
+   assert.equal(await ev('getComputedStyle(document.getElementById("cinemaSocialSheet")).animationName'),'imperial-motion-enter','chat motion must not change its geometry');
+   await emulateMotion('reduce');
+   assert.equal(await ev('getComputedStyle(document.getElementById("cinemaSocialSheet")).animationName'),'none','reduced chat motion');
+   assert(await ev('document.getElementById("cinemaSocialSheet").open'),'changing motion preference must not close chat');
+   await emulateMotion('no-preference');
    if(landscape){
     await ev('document.getElementById("socialText").value="LAN chat integration";document.getElementById("socialForm").requestSubmit()');
     await until(()=>ev('document.getElementById("socialFeed").textContent.includes("LAN chat integration")'),'real authenticated chat delivery');
@@ -103,5 +122,6 @@ async function run(){
   try{await terminateBrowser(browser);}finally{java.kill();await removeBrowserProfile(temp);}
  }
  console.log('PASS actual '+engine+' LAN browser: PIN, real script, authenticated chat, landscape/portrait split and close');
+ console.log('PASS actual '+engine+' LAN motion and dynamic reduced-motion preference');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

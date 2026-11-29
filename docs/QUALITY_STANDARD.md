@@ -39,3 +39,5 @@ La complejidad debe resolverla CINEMA PRO, nunca el usuario. El 10/10 no se decl
 ## Compatibilidad del entorno de desarrollo
 
 La puerta de calidad ejecuta el mismo inventario en Linux (Node 22) y Windows (Node 26.13.0, Git autocrlf=true y Chromium real). Ambos jobs deben finalizar correctamente; no se omiten contratos para producir un APK. `.gitattributes` fija LF en fuentes y HTML generado, conserva CRLF en lanzadores Windows y excluye binarios. Los contratos de distribución y generación de módulos comprueban explícitamente entradas LF/CRLF, mutaciones efectivas y rechazo de marcadores inválidos. Esto no sustituye la compilación Android local ni la validación física.
+
+Las animaciones deben respetar el [contrato Imperial Motion](IMPERIAL_MOTION.md), mantener acciones sin esperas y conservar el inventario de compatibilidad. Verificar la preferencia de movimiento reducido tanto en Android como en navegadores reales.

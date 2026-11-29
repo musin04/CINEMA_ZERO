@@ -4,7 +4,7 @@ import { isIP } from 'node:net';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { readFile } from 'node:fs/promises';
 import { stableUpdateManifest } from './update-manifest.mjs';
-import { validAnswer, MAX_HOST_ICE, candidateKey } from './signaling.mjs';
+import { validAnswer, validOffer, candidateMatches, validCandidate, MAX_HOST_ICE, candidateKey } from './signaling.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const ORIGIN = (process.env.PUBLIC_ORIGIN || '').replace(/\/$/, '');
@@ -372,7 +372,7 @@ const server=http.createServer(async(req,res)=>{
           if(turnUsername){r.turnUsers.delete(turnUsername);revokeTurn(turnUsername);}
           fail(410,'Sala cerrada durante la negociación');
         }
-        r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],iceKeys:new Set(),iceSeq:0,iceDelivered:0,iceAck:0,offer:false,offerSdp:'',iceCount:0,error:'',turnUsername});
+        r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],iceKeys:new Set(),iceSeq:0,iceDelivered:0,iceAck:0,offer:false,offerSdp:'',guestIceKeys:new Set(),iceCount:0,error:'',turnUsername});
         reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
       }finally{r.pendingJoins--;}
     }
@@ -430,8 +430,9 @@ const server=http.createServer(async(req,res)=>{
              typeof c.data!=='string'||!c.data.length||c.data.length>4000||
              !/^[A-Za-z0-9+/]+={0,2}$/.test(c.data))fail(400,'ICE no válido');
           const decoded=Buffer.from(c.data,'base64');
-          if(decoded.toString('base64')!==c.data||!decoded.toString('utf8').startsWith('candidate:')||
-             /[\r\n\u0000]/.test(decoded.toString('utf8')))fail(400,'ICE no válido');
+          if(decoded.toString('base64')!==c.data||!validCandidate(decoded.toString('utf8')))fail(400,'ICE no válido');
+          const description=b.answer||target.answer||target.offerSdp;
+          if(description&&!candidateMatches(description,c.line,c.mid))fail(400,'ICE no corresponde al SDP');
           const key=candidateKey(c);
           if(!target.iceKeys.has(key))additions.set(key,{line:c.line,mid:c.mid,data:c.data});
         }
@@ -473,22 +474,25 @@ const server=http.createServer(async(req,res)=>{
       const v=peer(req,r);const b=await body(req,40_000);
       if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
       if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
-      if(v.offer||typeof b.sdp!=='string'||b.sdp.length>32_000||
-         !b.sdp.startsWith('v=0')||!b.sdp.includes('m=video'))fail(400,'SDP inválido o repetido');
+      if(!validOffer(b.sdp))fail(400,'Oferta SDP inválida');
+      if(v.offer){
+        if(v.offerSdp!==b.sdp)fail(409,'Oferta SDP ya establecida');
+        reply(res,200,{ok:true});return;
+      }
       v.offer=true;v.offerSdp=b.sdp;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
       reply(res,200,{ok:true});return;
     }
     if(action==='guest/candidate'&&req.method==='POST'){
       const v=peer(req,r);if(!v.offer)fail(409,'ICE antes de oferta');
-      if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
       const b=await body(req,4_000);
       if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
       if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
+      if(!validCandidate(b.candidate)||!Number.isInteger(b.line)||b.line<0||b.line>32||
+         typeof b.mid!=='string'||b.mid.length>16||!candidateMatches(v.offerSdp,b.line,b.mid))fail(400,'ICE inválido');
+      const key=candidateKey({line:b.line,mid:b.mid,data:b.candidate});
+      if(v.guestIceKeys.has(key)){reply(res,200,{ok:true});return;}
       if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
-      if(typeof b.candidate!=='string'||!b.candidate.startsWith('candidate:')||
-         b.candidate.length>2048||!Number.isInteger(b.line)||b.line<0||b.line>32||
-         typeof b.mid!=='string'||b.mid.length>16)fail(400,'ICE inválido');
-      v.iceCount++;
+      v.guestIceKeys.add(key);v.iceCount++;
       addEvent(r,{type:'ice',id:v.id,mid:b.mid,line:b.line,candidate:b.candidate});
       reply(res,200,{ok:true});return;
     }

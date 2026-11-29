@@ -120,21 +120,29 @@ try{
   const expected=crypto.createHmac('sha1',process.env.TURN_AUTH_SECRET)
     .update(turn.username).digest('base64');
   check(turn.credential===expected,'coturn time-limited password invalid');
-  const offer='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96';
+  const validSdp='v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\na=ice-ufrag:abcd\r\na=ice-pwd:'+('a'.repeat(22))+'\r\na=fingerprint:sha-256 '+Array(32).fill('AA').join(':')+'\r\na=setup:active\r\na=rtpmap:96 VP8/90000\r\n';
+  const offer=validSdp.replace('setup:active','setup:actpass');
+  for(const sdp of [null,'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96',offer.replace('a=mid:0','a=mid:'),offer.replace('ice-pwd:','invalid:')]){
+    check((await call('POST',prefix+'/guest/offer',first.token,{sdp})).status===400,'malformed guest offer accepted');
+  }
   check((await call('POST',prefix+'/guest/offer',first.token,{sdp:offer})).status===200,
     'SDP offer rejected');
-  check((await call('POST',prefix+'/guest/offer',first.token,{sdp:offer})).status===400,
-    'replayed SDP offer accepted');
+  check((await call('POST',prefix+'/guest/offer',first.token,{sdp:offer})).status===200,
+    'identical offer retry rejected');
+  check((await call('POST',prefix+'/guest/offer',first.token,{sdp:offer.replace('o=- 1 2','o=- 1 3')})).status===409,'conflicting offer accepted');
   const events=await call('GET',prefix+'/host/events?since=0',ownerToken);
   check(events.data.events.length===1&&events.data.events[0].sdp===offer,
     'host did not receive offer');
   const candidate='candidate:1 1 UDP 123 192.168.0.1 5500 typ host';
   check((await call('POST',prefix+'/guest/candidate',first.token,{
     candidate,mid:'0',line:0})).status===200,'guest candidate rejected');
+  check((await call('POST',prefix+'/guest/candidate',first.token,{candidate,mid:'0',line:0})).status===200,'guest ICE retry failed');
+  for(const invalid of [{candidate,mid:'wrong',line:0},{candidate,mid:'0',line:1},{candidate:'candidate:bad',mid:'0',line:0}]){
+    check((await call('POST',prefix+'/guest/candidate',first.token,invalid)).status===400,'invalid guest ICE accepted');
+  }
   const ice=await call('GET',prefix+'/host/events?since=1',ownerToken);
   check(ice.data.events.length===1&&ice.data.events[0].candidate===candidate,
     'host ICE bridge broken');
-  const validSdp='v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 0.0.0.0\r\na=mid:0\r\na=ice-ufrag:abcd\r\na=ice-pwd:'+('a'.repeat(22))+'\r\na=fingerprint:sha-256 '+Array(32).fill('AA').join(':')+'\r\na=setup:active\r\na=rtpmap:96 VP8/90000\r\n';
   for(const answer of [null,7,'','v=0','v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96','x'.repeat(14001),validSdp.replace('m=video','m=audio'),validSdp.replace('video 9','video 99999'),validSdp+'a=mid:0\r\n',validSdp.replace('t=0 0','t=invalid'),validSdp.replace('setup:active','setup:actpass'),validSdp.replace('ice-ufrag:abcd','ice-ufrag:a'),validSdp.replace('fingerprint:sha-256','fingerprint:sha-1'),validSdp.replace('SAVPF 96','SAVPF 97')]){
     check((await call('POST',prefix+'/host/peer',ownerToken,{id:first.peerId,answer,error:'must not commit',candidates:[candidateBatch[0]]})).status===400,'invalid answer accepted');
     const unchanged=(await call('GET',prefix+'/guest/poll',first.token)).data;

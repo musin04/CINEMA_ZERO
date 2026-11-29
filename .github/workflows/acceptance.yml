@@ -1,7 +1,7 @@
 name: CINEMA PRO | Extended browser and dependency acceptance
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/cinema-pro-ecosystem-20261128]
   workflow_dispatch:
 permissions:
   contents: read
@@ -116,7 +116,7 @@ jobs:
         run: bash quality/scan-git-secrets.sh
 
   deployed-broker:
-    # Only the canonical candidate; no external endpoint checks from forks.
+    # Production endpoint is separate from candidate-only isolated security checks.
     if: github.repository == 'musin04/CINEMA_ZERO' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == 'musin04/CINEMA_ZERO' && github.event.pull_request.head.ref == 'feat/cinema-pro-ecosystem-20261128'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -17,3 +17,9 @@ for(const match of server.matchAll(/from '\.\/([^']+)'/g)){
 }
 assert(!docker.includes('COPY . ')&&!docker.includes('CZ_ENROLLMENT_KEY'));
 assert(fs.readFileSync('remote/.dockerignore','utf8').includes('.env'));
+
+const acceptance=fs.readFileSync('.github/workflows/acceptance.yml','utf8');
+assert(acceptance.includes('branches: [main, feat/cinema-pro-ecosystem-20261128]'),'extended security gates must run on candidate PRs');
+for(const job of ['dependency-audit','container-smoke','git-history-secrets','turn-relay'])
+ assert(acceptance.includes('  '+job+':'),'missing candidate security job '+job);
+assert(acceptance.includes('contents: read')&&!acceptance.includes('contents: write'),'security workflow must stay read-only');

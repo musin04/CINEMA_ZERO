@@ -37,6 +37,17 @@ public final class ExtractedViewsInstrumentedTest {
         }
         return null;
     }
+    private static View findDescription(View view,String description){
+        if(description.contentEquals(view.getContentDescription()==null?"":view.getContentDescription()))return view;
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                View found=findDescription(group.getChildAt(i),description);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
     @Test public void settingsKeepExactlyOneCategoryVisible(){
         grantNotifications();
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
@@ -125,7 +136,9 @@ public final class ExtractedViewsInstrumentedTest {
                 ImageView image=new ImageView(activity);drawer.addView(image);
                 for(View control:new View[]{link,pin,notice,qr,drawer,copy,share,open})staging.addView(control);
                 invitation.build(root,link,pin,notice,qr,drawer,image,copy,share,open);
-                View owner=findText(root,"▶  Abrir mando de reproducción");assertNotNull(owner);
+                View owner=findDescription(root,"Abrir el mando del anfitrión para reproducir o pausar la sala");
+                assertNotNull("Playback action must remain discoverable by its accessible label",owner);
+                assertTrue(owner instanceof Button);
                 invitation.render("DETENIDO",false,false,false,"",null,null);
                 assertEquals("—",pin.getText().toString());assertEquals(View.GONE,share.getVisibility());assertEquals(View.GONE,owner.getVisibility());
                 active[0]=true;

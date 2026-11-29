@@ -366,7 +366,7 @@ function setAccessGate(open,focus=false){
   app.inert=false;
   gate.hidden=true;
   if(focus){
-   const selected=el('czNav').querySelector('[aria-selected="true"]');
+   const selected=el(czTabButtons[currentScreen==='companion'?'party':currentScreen]||czTabButtons.player);
    selected?.focus?.({preventScroll:true});
   }
  }

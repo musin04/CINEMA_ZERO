@@ -38,7 +38,8 @@ async function run(){
   const url=await until(()=>{if(java.exitCode!==null)throw Error('LAN fixture exited');return output.match(/^READY (http:[^\r\n]+)$/m)?.[1];},'real room HTTP server');
   const inviteUrl=new URL(url),pin=new URLSearchParams(inviteUrl.hash.slice(1)).get('pin');
   assert(/^\d{6}$/.test(pin||''),'fixture invitation must include PIN');
-  inviteUrl.hash='';const gateUrl=inviteUrl.href;
+  const gateParams=new URLSearchParams(inviteUrl.hash.slice(1));gateParams.delete('pin');
+  inviteUrl.hash=gateParams.toString();const gateUrl=inviteUrl.href;
   if(!playwright){
   browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+temp,'about:blank'],{stdio:'ignore'});
   const port=await until(()=>{if(browser.exitCode!==null)throw Error('Chromium exited');try{return fs.readFileSync(path.join(temp,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}},'Chromium DevTools');

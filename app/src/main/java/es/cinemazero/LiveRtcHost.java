@@ -368,7 +368,12 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             @Override public void onIceCandidate(IceCandidate candidate){
                 postSignaling(()->{
                     Viewer v=slot.get();
-                    if(v!=null&&viewers.get(id)==v&&v.pending.size()<128)v.pending.add(candidate);
+                    if(v==null||viewers.get(id)!=v)return;
+                    if(v.pending.size()>=es.cinemazero.core.RemoteIceDeliveryPolicy.BUFFER_LIMIT){
+                        // No silent loss: the receiver will see missing and renegotiate.
+                        leave(id);return;
+                    }
+                    v.pending.add(candidate);
                 });
             }
             @Override public void onIceCandidatesRemoved(IceCandidate[] candidates){}

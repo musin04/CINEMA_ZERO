@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.webrtc.PeerConnection;
+import es.cinemazero.core.RemoteIceDeliveryPolicy;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -70,6 +71,10 @@ public final class RemoteLiveBridge implements AutoCloseable {
     private synchronized void state(String message){
         if(!closed)session().edit().putString("remoteState",message).apply();
     }
+    private static final class HttpFailure extends IOException {
+        final int status;
+        HttpFailure(int status){super("Señalización remota HTTP "+status);this.status=status;}
+    }
     private JSONObject request(String method,String path,String token,JSONObject body)
             throws IOException {
         HttpURLConnection conn=(HttpURLConnection)new URL(origin+path).openConnection();
@@ -91,7 +96,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
                 try(OutputStream out=conn.getOutputStream()){out.write(payload);}
             }
             int status=conn.getResponseCode();
-            if(status<200||status>=300)throw new IOException("Señalización remota HTTP "+status);
+            if(status<200||status>=300)throw new HttpFailure(status);
             try(InputStream stream=conn.getInputStream();
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
                 byte[] buf=new byte[4096];int n;
@@ -234,23 +239,49 @@ public final class RemoteLiveBridge implements AutoCloseable {
             }
         }
     }
+    private void reportPeerFailure(String peer,String reason)throws Exception{
+        if(closed)return;
+        JSONObject payload=new JSONObject().put("id",peer).put("error",reason);
+        try{
+            JSONObject response=request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
+            if(!Boolean.TRUE.equals(response.opt("ok")))throw new IOException("Confirmación remota ausente");
+        }catch(HttpFailure failure){
+            if(failure.status!=404&&failure.status!=410)throw failure;
+        }
+        endViewer(peer);
+    }
     private void sendStatus(String peer){
-        JSONObject data;
-        try{data=new JSONObject(live.poll(peer));}
-        catch(org.json.JSONException|RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);return;}
-        String answer=data.optString("answer","");
-        JSONArray candidates=data.optJSONArray("candidates");
-        if(candidates==null)candidates=new JSONArray();
+        if(closed)return;
         JSONArray backlog=pendingIce.get(peer);
         if(backlog==null)backlog=new JSONArray();
-        for(int i=0;i<candidates.length();i++)if(backlog.length()<128)
-            backlog.put(candidates.optJSONObject(i));
-        pendingIce.put(peer,backlog);
-        if((answer.isEmpty()||answer.equals(answers.get(peer)))&&backlog.length()==0)return;
+        String answer="";
         try{
-            // Limit to 16 so even 4KB candidate blobs stay below our JSON cap. Sending the
-            // entire 128-entry retry queue returned 413 forever in 1.6.0.
-            final int batchSize=Math.min(16,backlog.length());
+            // poll() consumes up to 32 native candidates. Never drain it when
+            // there is not enough space for the entire batch in the retry queue.
+            if(RemoteIceDeliveryPolicy.canDrainNative(backlog.length())){
+                JSONObject data=new JSONObject(live.poll(peer));
+                if(!data.optBoolean("active",false)||data.optBoolean("missing",false)){
+                    reportPeerFailure(peer,"El receptor necesita renegociar la sesión LIVE");return;
+                }
+                answer=data.optString("answer","");
+                JSONArray candidates=data.optJSONArray("candidates");
+                if(candidates!=null){
+                    if(!RemoteIceDeliveryPolicy.canAppend(backlog.length(),candidates.length())){
+                        reportPeerFailure(peer,"Límite ICE de la sesión alcanzado; vuelve a conectar");return;
+                    }
+                    for(int i=0;i<candidates.length();i++){
+                        JSONObject entry=candidates.optJSONObject(i);
+                        if(entry==null){
+                            reportPeerFailure(peer,"Candidato ICE nativo inválido; vuelve a conectar");return;
+                        }
+                        backlog.put(entry);
+                    }
+                }
+            }
+            if(closed)return;
+            pendingIce.put(peer,backlog);
+            if((answer.isEmpty()||answer.equals(answers.get(peer)))&&backlog.length()==0)return;
+            final int batchSize=RemoteIceDeliveryPolicy.httpBatch(backlog.length());
             JSONArray batch=new JSONArray();
             for(int i=0;i<batchSize;i++)batch.put(backlog.get(i));
             JSONObject payload=new JSONObject();
@@ -260,13 +291,22 @@ public final class RemoteLiveBridge implements AutoCloseable {
                 payload.put("answer",new String(decoded,StandardCharsets.UTF_8));
             }
             payload.put("candidates",batch);
-            request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
-            // Advance the queue ONLY on HTTP 2xx; preserve it after timeouts.
+            JSONObject response=request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
+            // A successful HTTP status without an explicit JSON ACK is not delivery.
+            if(!Boolean.TRUE.equals(response.opt("ok")))throw new IOException("Confirmación remota ausente");
+            if(closed)return;
             JSONArray remaining=new JSONArray();
             for(int i=batchSize;i<backlog.length();i++)remaining.put(backlog.get(i));
             if(remaining.length()==0)pendingIce.remove(peer);
             else pendingIce.put(peer,remaining);
             if(!answer.isEmpty())answers.put(peer,answer);
+        }catch(HttpFailure failure){
+            if(failure.status==404||failure.status==410){endViewer(peer);return;}
+            if(RemoteIceDeliveryPolicy.permanentRejection(failure.status)){
+                try{reportPeerFailure(peer,"La señalización fue rechazada; vuelve a conectar");return;}
+                catch(Exception retry){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
+            }
+            state("Reintentando ICE/SDP remoto…");
         }catch(Exception issue){
             state("Reintentando ICE/SDP remoto…");
         }

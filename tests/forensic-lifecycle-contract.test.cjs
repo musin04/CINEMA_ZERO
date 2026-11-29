@@ -91,3 +91,8 @@ assert.match(ci,/node quality\/verify\.cjs --candidate/);
 assert.ok(read('quality/contracts.json').includes('tests/forensic-lifecycle-contract.test.cjs'));
 assert(require('../quality/version.cjs').readVersion(read('app/build.gradle')).code>0);
 console.log('PASS forensic lifecycle: native teardown, stale WebRTC callbacks, worker races, verified owner loopback, HTTP listener');
+
+assert.match(bridge,/RemoteIceDeliveryPolicy\.canDrainNative\(backlog\.length\(\)\)/);
+assert.match(bridge,/RemoteIceDeliveryPolicy\.canAppend\(backlog\.length\(\),candidates\.length\(\)\)/);
+assert.match(bridge,/Boolean\.TRUE\.equals\(response\.opt\("ok"\)\)/);
+assert.match(bridge,/reportPeerFailure\(peer,/);

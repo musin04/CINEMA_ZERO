@@ -54,7 +54,8 @@
         "RoomAdversarialTest",
         "ConnectionRecoveryTest",
         "LiveSignalingHttpTest",
-        "RoomDiagnosticsTest"
+        "RoomDiagnosticsTest",
+        "RemoteIceDeliveryPolicyTest"
       ],
       "js": [
         "tests/live-lifecycle-contract.test.cjs",

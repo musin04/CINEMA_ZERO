@@ -67,8 +67,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     private final String presenceId="remote"+UUID.randomUUID().toString().replace("-","").substring(0,20);
     private volatile TvRoomLink.Endpoint endpoint;
     private String ownerSecret="";
-    // Written from HTTP worker and the UI retry button, read from both.
-    private volatile String cookie="";
+    private final CinemaOwnerHttpClient ownerHttp=new CinemaOwnerHttpClient();
     private volatile boolean active=false;
     private int pollCount=0;
     private JSONObject lastState;
@@ -408,7 +407,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         page.removeView(recoveryPanel);
         page.addView(recoveryPanel,1);
         retryButton.setOnClickListener(v->{
-            reconnectFailures=0;retryAt=0;cookie="";
+            reconnectFailures=0;retryAt=0;ownerHttp.clearSession();
             android.content.SharedPreferences session=SessionVault.preferences(RemoteControlActivity.this);
             if(session.getBoolean("resumeRoom",false)&&
                 !ShareService.isRoomServing(session.getString("resumeToken",""))&&
@@ -459,87 +458,9 @@ public final class RemoteControlActivity extends FragmentActivity {
         }else if(mediaRouter!=null)refreshCastRoutes();
         else if(castState!=null)castState.setText("Google Cast no está conectado. Prueba de nuevo más tarde.");
     }
-    private HttpURLConnection connection(String path,boolean post)throws IOException{
-        // This Android device is the room owner: use loopback while our own
-        // server is alive. The Wi-Fi/hotspot IP may change between screens
-        // without affecting playback, PIN cookies or local owner controls.
-        // Do NOT modify the guest invitation or authentication headers.
-        boolean local=ShareService.isRoomServing(endpoint.token);
-        String base=OwnerControlRoute.baseUrl(endpoint.host,endpoint.port,local);
-        HttpURLConnection c=(HttpURLConnection)new URL(base+path+"/"+endpoint.token).openConnection();
-        c.setConnectTimeout(2500);c.setReadTimeout(3500);c.setInstanceFollowRedirects(false);
-        c.setUseCaches(false);
-        if(!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
-        if(post){
-            c.setRequestMethod("POST");c.setDoOutput(true);
-            c.setRequestProperty("X-Cinema-Control","1");
-            c.setRequestProperty("X-Cinema-Owner",ownerSecret);
-            c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
-        }
-        return c;
-    }
-    private static String form(Map<String,String> data)throws IOException{
-        StringBuilder out=new StringBuilder();
-        for(Map.Entry<String,String> entry:data.entrySet()){
-            if(out.length()>0)out.append('&');
-            out.append(URLEncoder.encode(entry.getKey(),"UTF-8")).append('=')
-               .append(URLEncoder.encode(entry.getValue(),"UTF-8"));
-        }
-        return out.toString();
-    }
-    private JSONObject post(String path,Map<String,String> args)throws Exception{
-        HttpURLConnection c=connection(path,true);
-        byte[] body=form(args).getBytes(StandardCharsets.UTF_8);
-        c.setFixedLengthStreamingMode(body.length);
-        try{
-            try(OutputStream out=c.getOutputStream()){out.write(body);}
-            int response=c.getResponseCode();
-            if(response!=200)throw new IOException("Control rechazado: HTTP "+response);
-            return new JSONObject(read(c,65536));
-        }finally{c.disconnect();}
-    }
-    private static String read(HttpURLConnection c,int limit)throws IOException{
-        try(InputStream in=c.getInputStream()){
-            byte[] block=new byte[2048];
-            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-            for(int n;(n=in.read(block))!=-1;){
-                if(out.size()+n>limit)throw new IOException("Respuesta excesiva");
-                out.write(block,0,n);
-            }
-            return out.toString("UTF-8");
-        }
-    }
-    private void join()throws Exception{
-        HttpURLConnection c=connection("/api/join",true);
-        byte[] bytes=form(java.util.Collections.singletonMap("code",endpoint.pin))
-            .getBytes(StandardCharsets.UTF_8);
-        c.setFixedLengthStreamingMode(bytes.length);
-        try{
-            try(OutputStream out=c.getOutputStream()){out.write(bytes);}
-            if(c.getResponseCode()!=200)throw new IOException("No autorizado: comprueba tu sala");
-            String header=c.getHeaderField("Set-Cookie");
-            String session=header==null?"":header.split(";",2)[0];
-            if(!session.matches("cz_session=[A-Za-z0-9_-]{16,256}"))
-                throw new IOException("Sesión de sala inválida");
-            JSONObject response=new JSONObject(read(c,2048));
-            if(!response.optBoolean("owner",false))
-                throw new IOException("La sesión no tiene permisos de anfitrión");
-            cookie=session;
-        }finally{c.disconnect();}
-    }
-    private JSONObject state()throws Exception{
-        HttpURLConnection c=connection("/api/state",false);
-        try{
-            int code=c.getResponseCode();
-            if(code==401){
-                // Rejoin on the next poll instead of recursively retrying forever.
-                cookie="";
-                throw new IOException("Sesión caducada: reconectando de forma segura");
-            }
-            if(code!=200)throw new IOException("Estado HTTP "+code);
-            return new JSONObject(read(c,65536));
-        }finally{c.disconnect();}
-    }
+    private JSONObject post(String path,Map<String,String> args)throws Exception{return ownerHttp.post(endpoint,ownerSecret,path,args);}
+    private void join()throws Exception{ownerHttp.join(endpoint,ownerSecret);}
+    private JSONObject state()throws Exception{return ownerHttp.state(endpoint,ownerSecret);}
     private void announce()throws Exception{
         Map<String,String> data=new LinkedHashMap<>();
         data.put("id",presenceId);data.put("name","Mando");
@@ -560,7 +481,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             System.currentTimeMillis()<retryAt||!polling.compareAndSet(false,true))return;
         try{network.execute(()->{
             try{
-                if(cookie.isEmpty())join();
+                if(!ownerHttp.hasSession())join();
                 if(++pollCount%3==0)announce();
                 JSONObject snapshot=state();
                 reconnectFailures=0;retryAt=0;
@@ -592,7 +513,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                         activeToken,endpoint.token);
                 if(sameRoom){
                     endpoint=TvRoomLink.create(nextIp,endpoint.port,endpoint.token,endpoint.pin);
-                    cookie="";
+                    ownerHttp.clearSession();
                 }
                 reconnectFailures=Math.min(32,reconnectFailures+1);
                 long pause=ConnectionRecovery.delayMs(reconnectFailures);
@@ -789,7 +710,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 castPending=false;castRetryAfter=0;
                 // No PIN is ever sent to a receiver; revoke its previous bearer.
                 submitNetwork(()->{
-                    try{if(!cookie.isEmpty())post("/api/cast",
+                    try{if(ownerHttp.hasSession())post("/api/cast",
                         java.util.Collections.singletonMap("action","revoke"));}
                     catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
                 });
@@ -818,7 +739,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             final long target=id,sourceEpoch=epoch;
             if(!submitNetwork(()->{
                 try{
-                    if(cookie.isEmpty())join();
+                    if(!ownerHttp.hasSession())join();
                     JSONObject grant=post("/api/cast",
                         java.util.Collections.singletonMap("action","issue"));
                     String relative=grant.optString("path","");
@@ -984,7 +905,7 @@ public final class RemoteControlActivity extends FragmentActivity {
      * guest is given owner credentials and the server remains the authority. */
     private void toggleGuestPermission(){
         if(!active||!uiReady||isFinishing()||isDestroyed()||guestPermissionInFlight)return;
-        if(lastState==null||cookie.isEmpty()){
+        if(lastState==null||!ownerHttp.hasSession()){
             CinemaNotice.makeText(this,"Conecta primero el mando a tu sala.",Toast.LENGTH_LONG).show();
             return;
         }
@@ -1035,7 +956,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         action("control","seek",Math.max(0,lastState.optDouble("position",0)+delta),"");
     }
     private void action(String route,String verb,double position,String id){
-        if(lastState==null||cookie.isEmpty()){
+        if(lastState==null||!ownerHttp.hasSession()){
             CinemaNotice.makeText(this,"Conecta primero el mando",Toast.LENGTH_SHORT).show();return;
         }
         if("play".equals(verb)&&lastState.optBoolean("ended",false))verb="replay";

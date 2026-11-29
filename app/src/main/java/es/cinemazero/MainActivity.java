@@ -252,6 +252,14 @@ public final class MainActivity extends Activity {
         }else chosenText.setText(incoming.message);
     }
     private final CinemaUiFactory design=new CinemaUiFactory(this);
+    private final CinemaEcosystemNavigation ecosystemNavigation=new CinemaEcosystemNavigation(this,new CinemaEcosystemNavigation.Actions(){
+        public String ownerRoomUrl(){return MainActivity.this.ownerRoomUrl;}
+        public String currentRoomUrl(){return MainActivity.this.currentRoomUrl;}
+        public boolean isActiveRoom(){return MainActivity.this.isActiveRoom();}
+        public void showSession(int step){MainActivity.this.showSession(step);}
+        public void invalidate(){roomReachability.invalidate();}
+        public void withReachableRoom(Runnable action){MainActivity.this.withReachableRoom(action);}
+    });
     private final CinemaRemoteLiveView remoteLiveView=new CinemaRemoteLiveView(this,design,target->{
         if(navigationScroll!=null)navigationScroll.post(()->navigationScroll.smoothScrollTo(0,target.getTop()));
     });
@@ -367,70 +375,10 @@ public final class MainActivity extends Activity {
     }
     private void showSession(int step){showTab(1);showSessionStep(step);}
     /** Phone owns controls only; never copies the owner's secret into guest links. */
-    private void openEcosystem(){
-        // The explicit owner tap wins over any delayed browser / share action.
-        roomReachability.invalidate();
-        if(ownerRoomUrl==null){
-            new CinemaDialog.Builder(this)
-                .setTitle("Ecosistema CINEMA ZERO")
-                .setMessage("¿Este dispositivo va a dirigir una sala o acompañarla?")
-                .setItems(new CharSequence[]{"Crear sala como anfitrión",
-                    "Unirme como segunda pantalla"},(dialog,choice)->{
-                        if(choice==0)showSession(0);
-                        else openTabletCompanion();
-                    }).show();
-            return;
-        }
-        if(!isActiveRoom()){
-            CinemaNotice.makeText(this,"Tu sala no está conectada. Vuelve a Salas y crea o recupera la sala.",
-                Toast.LENGTH_LONG).show();
-            showSession(2);
-            return;
-        }
-        try{
-            // Manage the host ONLY inside Android. Never redirect owner access
-            // to Chrome or expose its private credentials to an external app.
-            startActivity(new Intent(this,RemoteControlActivity.class)
-                // Reuse an already-open controller instead of piling up
-                // extra WebRTC/Cast screens after returning from Chrome.
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(RemoteControlActivity.EXTRA_OWNER_INVITE,ownerRoomUrl));
-        }catch(RuntimeException launchFailure){
-            android.util.Log.e("CinemaOwner","Native owner remote could not start",launchFailure);
-            CinemaNotice.makeText(this,"No se pudo abrir el mando. Tu sala sigue en Salas.",
-                Toast.LENGTH_LONG).show();
-        }
-    }
-    private void openTabletCompanion(){
-        startActivity(new Intent(this,TabletCompanionActivity.class));
-    }
-    private void shareTabletLink(){
-        if(currentRoomUrl==null){
-            CinemaNotice.makeText(this,"Inicia la sala antes de invitar una tablet",Toast.LENGTH_LONG).show();
-            showSession(0);return;
-        }
-        // Guest PIN only. Never include the owner's remote-control secret.
-        String tablet=currentRoomUrl+"&view=companion";
-        Intent send=new Intent(Intent.ACTION_SEND);
-        send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_TEXT,
-            "CINEMA ZERO · Segunda pantalla\nConecta la tablet a la misma Wi-Fi y abre:\n"+tablet);
-        startActivity(Intent.createChooser(send,"Enviar enlace para tablet"));
-    }
-    private void openSalaViva(){
-        if(ownerRoomUrl==null){
-            CinemaNotice.makeText(this,"Crea una sala privada para activar Sala Viva",Toast.LENGTH_SHORT).show();
-            showSession(0);return;
-        }
-        withReachableRoom(()->{
-            try{
-                startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ownerRoomUrl+"&view=party")));
-            }catch(RuntimeException browserUnavailable){
-                CinemaNotice.makeText(this,"No se puede abrir Sala Viva en un navegador de este dispositivo.",
-                    Toast.LENGTH_LONG).show();
-            }
-        });
-    }
+    private void openEcosystem(){ecosystemNavigation.openEcosystem();}
+    private void openTabletCompanion(){ecosystemNavigation.openTabletCompanion();}
+    private void shareTabletLink(){ecosystemNavigation.shareTabletLink();}
+    private void openSalaViva(){ecosystemNavigation.openSalaViva();}
     /**
      * Screen-first onboarding. When no room exists, prepare a private demo room
      * and then request Android's mandatory MediaProjection consent.

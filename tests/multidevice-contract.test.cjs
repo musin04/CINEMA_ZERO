@@ -96,18 +96,21 @@ check(/EXTRA_INTERNAL_AUDIO/.test(host)&&/selectedLiveInternal/.test(main),
  'internal audio consent choice passed through foreground service');
 // NEXUS 2.4: native smartphone remote + owner-authenticated continuity + silent tablet.
 const handset=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
+const navigation=read('app/src/main/java/es/cinemazero/CinemaEcosystemNavigation.java');
+const transport=read('app/src/main/java/es/cinemazero/CinemaOwnerHttpClient.java');
+const media=read('app/src/main/java/es/cinemazero/core/RoomHttpMedia.java');
 const server=read('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');
 const room=read('app/src/main/java/es/cinemazero/core/SharedRoom.java');
 const sockets=read('app/src/main/java/es/cinemazero/core/RoomSocketBridge.java');
 check(/android:name="\.RemoteControlActivity"/.test(manifest)&&
  /android:exported="false"/.test(manifest),'host mobile controller stays internal');
 check(/openEcosystem\(\)/.test(main)&&
- /RemoteControlActivity\.EXTRA_OWNER_INVITE/.test(main),
+ /RemoteControlActivity\.EXTRA_OWNER_INVITE/.test(navigation)&&main.includes('ecosystemNavigation.openEcosystem()'),
  'the owner home tile must open actual native controller');
 check(/TvRoomLink\.parse\(invite\)/.test(handset)&&
  /ownerSecret\.matches\("\[0-9a-f\]\{64\}"\)/.test(handset),
  'native host controller verifies LAN and rejects missing owner key');
-check(/X-Cinema-Owner/.test(handset)&&/X-Cinema-Control/.test(handset)&&
+check(/X-Cinema-Owner/.test(transport)&&/X-Cinema-Control/.test(transport)&&
  /room\.access\.isOwner|room\.canControl/.test(server),
  'phone remote uses session and owner authorization');
 check(/action\("control","play"/.test(handset)&&
@@ -138,8 +141,8 @@ check(/'device='\+\(currentScreen==='companion'\?'tablet':'browser'\)/.test(html
 check(/if\(currentScreen==='companion'\)\{[\s\S]*?activeSourceId=shared\.source\.id;/.test(html)&&
  /previous==='companion'&&roomAuthorized/.test(html),
  'companion does not download video but may switch to playback explicitly');
-check(/currentRoomUrl\+"&view=companion"/.test(main)&&
- /!ownerRoomUrl\.equals|Never include the owner's remote-control secret/.test(main),
+check(/actions\.currentRoomUrl\(\)\+"&view=companion"/.test(navigation)&&
+ /Never include the owner's remote-control secret/.test(navigation),
  'tablet invitations must contain guest PIN, never owner credentials');
 // The same APK also contains a safe tablet companion, not just a browser URL.
 const tabletApp=read('app/src/main/java/es/cinemazero/TabletCompanionActivity.java');
@@ -168,7 +171,7 @@ check(/setMediaPlaybackRequiresUserGesture\(true\)/.test(tabletApp)&&
  /setDomStorageEnabled\(true\)/.test(tabletApp),
  'companion supports authenticated chat without unauthorized autoplay');
 check(/private void openTabletCompanion\(\)/.test(main)&&
- /new Intent\(this,TabletCompanionActivity\.class\)/.test(main),
+ /new Intent\(activity,TabletCompanionActivity\.class\)/.test(navigation),
  'native tablet role must be reachable from the ecosystem navigation');
 check(require('../quality/version.cjs').readVersion(gradle).code>0,
  'APK version must have a valid positive versionCode');
@@ -198,7 +201,7 @@ check(/MessageDigest\.isEqual/.test(castApi)&&
  /sourceId!=itemId/.test(castApi),
  'media bearer is constant-time verified, expires and binds to exact item');
 check(/streamLocal\(output,source\.file,headers\.get\("range"\),head,true\)/.test(server)&&
- /Access-Control-Allow-Origin/.test(server)&&
+ /Access-Control-Allow-Origin/.test(media)&&
  /castTickets\.close\(\)/.test(server),
  'Cast receives HTTP Range/CORS while owner can revoke on room shutdown');
 console.log('PASS multidevice-contract.test.cjs: '+count+' checks');

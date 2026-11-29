@@ -31,8 +31,10 @@ assert.match(service,/RoomRecoveryPolicy\.canTry\(now,started,attempts\)/);
 assert.match(service,/\.putInt\("recoveryAttempts",recovering\?/);
 assert.match(service,/\.putLong\("recoveryWindowStarted",recovering\?/);
 assert.match(main,/private void openEcosystem\(\)/);
-const ownerRoute=main.split('private void openEcosystem(){')[1].split('private void openTabletCompanion(){')[0];
-assert.match(ownerRoute,/new Intent\(this,RemoteControlActivity\.class\)/);
+const navigation=read('app/src/main/java/es/cinemazero/CinemaEcosystemNavigation.java');
+assert.match(main,/ecosystemNavigation\.openEcosystem\(\)/);
+const ownerRoute=navigation.split('void openEcosystem(){')[1].split('void openTabletCompanion(){')[0];
+assert.match(ownerRoute,/new Intent\(activity,RemoteControlActivity\.class\)/);
 assert.doesNotMatch(ownerRoute,/Intent\.ACTION_VIEW/,
     'Room management must never fall back to Chrome');
 assert.match(main,/CrashDiagnostics\.install\(getApplicationContext\(\)\)/);

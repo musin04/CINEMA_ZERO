@@ -20,9 +20,9 @@ assert.doesNotMatch(main.slice(main.indexOf('@Override protected void onPause()'
   /stopSharing\(|ACTION_STOP/);
 assert.match(manifest,/android:launchMode="singleTop"/);
 
-const notification=service.slice(service.indexOf('private void startVisibleNotification(boolean live)'),
-  service.indexOf('private void state('));
-assert.match(notification,/getLaunchIntentForPackage\(getPackageName\(\)\)/);
+const notification=read('app/src/main/java/es/cinemazero/CinemaForegroundNotification.java');
+assert.match(service,/notification\.show\(live\)/);
+assert.match(notification,/getLaunchIntentForPackage\(service\.getPackageName\(\)\)/);
 assert.match(notification,/FLAG_ACTIVITY_NEW_TASK\|Intent\.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED/);
 assert.doesNotMatch(notification,/FLAG_ACTIVITY_CLEAR_TOP/);
 

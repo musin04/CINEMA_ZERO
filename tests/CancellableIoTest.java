@@ -32,7 +32,34 @@ public final class CancellableIoTest {
         CancellableIo finished=new CancellableIo();finished.enter();finished.exit();finished.cancel(tasks::add);
         check(!Thread.currentThread().isInterrupted(),"retired worker interrupted");
         saturation();
+        importWorkerSaturation();
         System.out.println("PASS CancellableIoTest: asynchronous close, idempotency, late attachment, retired worker fence, bounded saturation and recovery");
+    }
+    private static void importWorkerSaturation()throws Exception{
+        try(ImportCancellationBudget budget=new ImportCancellationBudget()){
+            CountDownLatch running=new CountDownLatch(2),release=new CountDownLatch(1);
+            AtomicBoolean unexpected=new AtomicBoolean();
+            Runnable blocked=()->{
+                running.countDown();
+                while(true){try{release.await();break;}catch(InterruptedException ignored){}}
+            };
+            try{
+                check(budget.tryStartImport(blocked),"first provider worker rejected");
+                check(budget.tryStartImport(blocked),"second provider worker rejected");
+                check(running.await(2,TimeUnit.SECONDS),"provider workers did not start");
+                for(int i=0;i<100;i++)
+                    check(!budget.tryStartImport(()->unexpected.set(true)),"blocked providers admitted unbounded work");
+            }finally{release.countDown();}
+            CountDownLatch recovered=new CountDownLatch(1);
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+            boolean admitted=false;
+            while(!(admitted=budget.tryStartImport(recovered::countDown))&&System.nanoTime()<deadline)
+                Thread.sleep(5);
+            check(admitted&&recovered.await(2,TimeUnit.SECONDS),"import worker capacity did not recover");
+            check(!unexpected.get(),"rejected import was executed or queued");
+            budget.close();
+            check(!budget.tryStartImport(()->unexpected.set(true)),"closed import pool accepted work");
+        }
     }
     private static void saturation()throws Exception{
         try(ImportCancellationBudget budget=new ImportCancellationBudget()){

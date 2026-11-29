@@ -73,14 +73,17 @@ assert.match(remote,/private void handoff\([\s\S]*?submitNetwork\(\(\)->\{/);
 // a destroyed Activity. The worker obeys cancellation.
 const importer=read('app/src/main/java/es/cinemazero/CinemaMediaImporter.java');
 const copy=read('app/src/main/java/es/cinemazero/core/MediaCopyPolicy.java');
-assert.match(importer,/Executors\.newSingleThreadExecutor\(\)/);
+assert.match(importer,/private static final ImportCancellationBudget cancellation=new ImportCancellationBudget\(\)/);
+assert.match(importer,/cancellation\.tryStartImport\(\(\)->copy\(operation,uri\)\)/);
+assert.doesNotMatch(importer,/Executors\.newSingleThreadExecutor\(\)/);
 assert.match(copy,/Thread\.currentThread\(\)\.isInterrupted\(\)/);
 assert.match(main,/mediaImporter\.loadDemo\(autoStart\)/);
 assert.match(main,/mediaImporter\.importUri\(uri,autoStart\)/);
 assert.match(importer,/if\(!current\(operation\)\|\|operation\.cancelled\.get\(\)\)/);
 assert.match(importer,/if\(target!=null\)target\.delete\(\)/);
 assert.match(main,/mediaImporter\.close\(\)/);
-assert.match(importer,/worker\.shutdownNow\(\)/);
+assert.match(importer,/closed=true;cancel\(\);active=null;/);
+assert.doesNotMatch(importer,/cancellation\.close\(\)/);
 
 // Host credentials must stay on local loopback, not an old LAN address.
 assert.match(ownerRoute,/if\(!ownedServerIsRunning\)/);

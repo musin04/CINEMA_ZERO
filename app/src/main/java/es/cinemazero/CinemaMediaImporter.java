@@ -11,9 +11,6 @@ import android.net.Uri;
 import android.os.Handler;
 import android.provider.OpenableColumns;
 import java.io.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import es.cinemazero.core.FormatSupport;
 import es.cinemazero.core.MediaCopyPolicy;
@@ -47,7 +44,6 @@ final class CinemaMediaImporter {
     // Closing a foreign provider or cancelling a Binder call can itself block.
     // Bound the process-wide cancellation workers and never run them on the UI.
     private static final ImportCancellationBudget cancellation=new ImportCancellationBudget();
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Operation active;
     private volatile boolean closed;
     CinemaMediaImporter(Activity activity,Handler ui,Host host){
@@ -63,7 +59,7 @@ final class CinemaMediaImporter {
         if(!closed&&host!=null)host.status("Cancelando importación…");
     }
     void close(){
-        closed=true;cancel();active=null;worker.shutdownNow();
+        closed=true;cancel();active=null;
         // A provider that ignores cancellation must not retain a destroyed Activity.
         activity=null;host=null;
     }
@@ -84,9 +80,9 @@ final class CinemaMediaImporter {
         final Operation operation=new Operation(demo,autoStart,cleanup);
         active=operation;host.started(demo,autoStart);
         host.status(demo?"Preparando vídeo de prueba...":"Importando vídeo · cancelar si necesitas…");
-        try{worker.execute(()->copy(operation,uri));}
-        catch(RejectedExecutionException stopped){
-            cleanup.close();active=null;host.failed("Importación detenida: pantalla cerrada",demo);
+        if(!cancellation.tryStartImport(()->copy(operation,uri))){
+            cleanup.close();active=null;
+            host.failed("Importación temporalmente no disponible: hay proveedores de archivos ocupados. Inténtalo de nuevo cuando respondan.",demo);
         }
     }
     private static final class Source {

@@ -14,8 +14,22 @@ public final class ImportCancellationBudget implements AutoCloseable {
         new ArrayBlockingQueue<>(CAPACITY),task->{
             Thread thread=new Thread(task,"CinemaImportCancel");thread.setDaemon(true);return thread;
         },new ThreadPoolExecutor.AbortPolicy());
+    // Provider reads/metadata calls can ignore both interruption and cancellation.
+    // Bound the actual import workers process-wide as well as their cleanup calls.
+    private final ThreadPoolExecutor imports=new ThreadPoolExecutor(2,2,30,TimeUnit.SECONDS,
+        new SynchronousQueue<>(),task->{
+            Thread thread=new Thread(task,"CinemaImport");thread.setDaemon(true);return thread;
+        },new ThreadPoolExecutor.AbortPolicy());
     private final AtomicBoolean closed=new AtomicBoolean();
-    public ImportCancellationBudget(){executor.allowCoreThreadTimeOut(true);}
+    public ImportCancellationBudget(){
+        executor.allowCoreThreadTimeOut(true);
+        imports.allowCoreThreadTimeOut(true);
+    }
+    public boolean tryStartImport(Runnable task){
+        if(closed.get())return false;
+        try{imports.execute(task);return true;}
+        catch(RejectedExecutionException busy){return false;}
+    }
     public Lease tryReserve(){
         if(closed.get()||!slots.tryAcquire(PER_IMPORT))return null;
         if(closed.get()){slots.release(PER_IMPORT);return null;}
@@ -34,5 +48,7 @@ public final class ImportCancellationBudget implements AutoCloseable {
             slots.release(unused);unused=0;
         }
     }
-    @Override public void close(){if(closed.compareAndSet(false,true))executor.shutdown();}
+    @Override public void close(){
+        if(closed.compareAndSet(false,true)){imports.shutdown();executor.shutdown();}
+    }
 }

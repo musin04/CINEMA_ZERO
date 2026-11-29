@@ -97,7 +97,7 @@ public final class TabletCompanionActivity extends Activity {
         root.addView(loginScroll,new LinearLayout.LayoutParams(-1,0,1));
         add(login,text("Control complementario (tablet / TV)",25,INK,true),8);
         add(login,text("Consulta el vídeo actual, conversa, reacciona y gestiona la cola sin duplicar sonido. Usa el enlace privado enviado por el anfitrión, en la misma Wi-Fi.",14,MUTED,false),18);
-        inviteInput=new EditText(this);inviteInput.setTextColor(INK);
+        inviteInput=new EditText(this);inviteInput.setContentDescription("Enlace privado de la sala");inviteInput.setTextColor(INK);
         inviteInput.setHintTextColor(MUTED);inviteInput.setHint("http://192.168…:8765/room/…#pin=…");
         inviteInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         inviteInput.setSingleLine(false);inviteInput.setMinLines(2);inviteInput.setMaxLines(4);
@@ -200,7 +200,7 @@ public final class TabletCompanionActivity extends Activity {
     }
     @Override protected void onDestroy(){
         if(companion!=null){
-            try{companion.stopLoading();companion.loadUrl("about:blank");}catch(Exception ignored){}
+            try{companion.stopLoading();companion.loadUrl("about:blank");}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);}
             companion.destroy();
         }
         super.onDestroy();

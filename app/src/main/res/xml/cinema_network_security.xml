@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Dynamic numeric LAN addresses and user-selected HTTP media cannot be
+         represented by CIDR in Android domain-config. Keep these compatible.
+         Credential-bearing app requests separately enforce TransportPolicy. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">cinema-zero-https-production.up.railway.app</domain>
+    </domain-config>
+</network-security-config>

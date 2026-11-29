@@ -15,4 +15,8 @@ assert.equal(s.packetsLost,null);assert(!JSON.stringify(s).includes('PRIVATE_IP'
 assert.equal(ctx.summarizeLiveStats(new Map(),null,0).route,'unknown');
 assert.equal(ctx.rtcConfig({iceServers:[]},true).iceTransportPolicy,'relay');
 assert.equal(ctx.rtcConfig({iceServers:[]},false).iceTransportPolicy,undefined);
+assert.equal(ctx.livePacketLossPercent({packetsLost:2,packetsReceived:100},{packetsLost:7,packetsReceived:195}),5);
+assert.equal(ctx.livePacketLossPercent({packetsLost:7,packetsReceived:100},{packetsLost:2,packetsReceived:195}),null);
+assert.equal(ctx.livePacketLossPercent({packetsLost:null,packetsReceived:100},{packetsLost:2,packetsReceived:195}),null);
+assert.equal(ctx.livePacketLossPercent({packetsLost:0,packetsReceived:1},{packetsLost:0,packetsReceived:1}),null);
 console.log('PASS private local WebRTC metrics and explicit relay configuration');

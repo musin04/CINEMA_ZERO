@@ -34,8 +34,7 @@ public final class ShareService extends Service {
     public static final String EXTRA_KIND = "kind";
     public static final String EXTRA_PATH = "path";
     public static final String EXTRA_TITLE = "title";
-    private static final String CHANNEL = "cinemazero-local-stream";
-    private static final int NOTIF_ID = 731;
+    private final CinemaForegroundNotification notification=new CinemaForegroundNotification(this);
     private static final int PORT = 8765;
     private final ExecutorService tasks = Executors.newSingleThreadExecutor();
     private static volatile ShareService activeService;
@@ -74,25 +73,21 @@ public final class ShareService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        SessionVault.migrate(this);
         CrashDiagnostics.install(getApplicationContext());
         activeService=this;
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL, "Sala CINEMA ZERO",
-                NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Servidor local activo para compartir vídeos");
-            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
-        }
+        notification.createChannel();
     }
     /** Secondary commands must not cancel START_STICKY room recovery. */
     private int roomRestartPolicy(){
-        return getSharedPreferences("session",MODE_PRIVATE).getBoolean("resumeRoom",false)?
+        return SessionVault.preferences(ShareService.this).getBoolean("resumeRoom",false)?
             START_STICKY:START_NOT_STICKY;
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         // Android may restart a START_STICKY foreground service without its old Intent.
         // Recreate the LAN room; MediaProjection is NEVER resumed without consent.
         if(intent==null){
-            if(!getSharedPreferences("session",MODE_PRIVATE).getBoolean("resumeRoom",false)){
+            if(!SessionVault.preferences(ShareService.this).getBoolean("resumeRoom",false)){
                 stopSelf(startId);return START_NOT_STICKY;
             }
             intent=new Intent(this,ShareService.class).setAction(ACTION_RECOVER);
@@ -100,7 +95,7 @@ public final class ShareService extends Service {
         final Intent command=intent;
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
-            getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
+            SessionVault.preferences(ShareService.this).edit().putBoolean("resumeRoom",false).apply();
             generation.incrementAndGet();
             liveGeneration.incrementAndGet();
             // Immediately inform the UI, but never close the HTTP/WebRTC
@@ -147,26 +142,26 @@ public final class ShareService extends Service {
                     try{startLive(command,requestEpoch);}
                     catch(RuntimeException|LinkageError failure){
                         android.util.Log.e("CinemaLive","LIVE initialization failed",failure);
-                        getSharedPreferences("session",MODE_PRIVATE).edit()
+                        SessionVault.preferences(ShareService.this).edit()
                             .putBoolean("live",false)
                             .putString("liveError","No se pudo iniciar la captura: "+failure.getClass().getSimpleName()).apply();
-                        try{startVisibleNotification(false);}catch(RuntimeException ignored){}
+                        try{startVisibleNotification(false);}catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);}
                     }
                 });
             }catch(RuntimeException|LinkageError error){
                 android.util.Log.e("CinemaLive","Screen sharing permission/foreground error",error);
-                getSharedPreferences("session",MODE_PRIVATE).edit()
+                SessionVault.preferences(ShareService.this).edit()
                     .putBoolean("live",false)
                     .putString("liveError","Android rechazó el inicio de LIVE: "+error.getClass().getSimpleName()).apply();
                 try{if(roomServer!=null)startVisibleNotification(false);
                     else{stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}}
-                catch(RuntimeException ignored){stopSelf();}
+                catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);stopSelf();}
             }
             return roomRestartPolicy();
         }
         final boolean recovering=ACTION_RECOVER.equals(action);
         if (!ACTION_START.equals(action)&&!recovering) return START_NOT_STICKY;
-        android.content.SharedPreferences previous=getSharedPreferences("session",MODE_PRIVATE);
+        android.content.SharedPreferences previous=SessionVault.preferences(ShareService.this);
         if(recovering){
             if(!previous.getBoolean("resumeRoom",false)){
                 stopSelf(startId);return START_NOT_STICKY;
@@ -180,6 +175,7 @@ public final class ShareService extends Service {
                 // Never keep resurrecting a broken foreground process in a
                 // tight loop. Users can still create a fresh room explicitly.
                 previous.edit().putBoolean("resumeRoom",false)
+                    .remove("resumeToken").remove("resumePin").remove("resumeOwnerSecret").remove("resumePath")
                     .putBoolean("live",false)
                     .putString("status","ERROR: Recuperación automática detenida tras tres intentos. Crea una nueva sala.")
                     .apply();
@@ -217,88 +213,21 @@ public final class ShareService extends Service {
             try {
                 stopEngineOnly();
                 if (epoch != generation.get()) return;
-                SharedRoom newRoom;
-                if ("file".equals(kind)) {
-                    if (path == null) throw new IOException("Falta seleccionar un vídeo");
-                    File f = new File(path).getCanonicalFile();
-                    File cache = getCacheDir().getCanonicalFile();
-                    if (!f.getParentFile().equals(cache) || !f.getName().startsWith("cinema-video-")) {
-                        throw new IOException("Solo se permiten archivos importados en la aplicación");
-                    }
-                    newRoom = new SharedRoom(title,f,null,previousToken,previousPin,previousOwner);
-                } else if ("demo".equals(kind)) {
-                    // The beginner's LIVE room must survive Activity recreation/rotation.
-                    // Prepare its bounded local placeholder within this foreground service.
-                    File example = new File(getCacheDir(),
-                        "cinema-video-live-"+android.os.SystemClock.elapsedRealtime()+".mp4");
-                    createdDemo=example;
-                    try (InputStream source=getAssets().open("prueba-cinema-zero.mp4");
-                         OutputStream destination=new BufferedOutputStream(new FileOutputStream(example))) {
-                        byte[] block=new byte[32*1024];int got;long copied=0;
-                        while((got=source.read(block))!=-1){
-                            copied+=got;
-                            if(copied>50_000_000L)throw new IOException("Vídeo de prueba demasiado grande");
-                            destination.write(block,0,got);
-                        }
-                        if(copied==0)throw new IOException("Vídeo de prueba vacío");
-                    }catch(IOException failure){
-                        example.delete();
-                        throw failure;
-                    }
-                    newRoom = new SharedRoom(title,example,null,previousToken,previousPin,previousOwner);
-                } else if ("url".equals(kind)) {
-                    newRoom = new SharedRoom(title,null,path,previousToken,previousPin,previousOwner);
-                } else throw new IOException("Fuente de vídeo inválida");
-                // App-private, excluded from Android backup. Restore before accepting requests.
-                newRoom.attachCheckpoint(new RoomCheckpointStore(checkpointFile(newRoom.token)),recovering);
-                String template;
-                try (InputStream input = getAssets().open("watch.html")) {
-                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-                    byte[] bytes = new byte[4096]; int n;
-                    while ((n = input.read(bytes)) != -1) buffer.write(bytes, 0, n);
-                    template = buffer.toString(StandardCharsets.UTF_8.name());
+                CinemaRoomPreparation.Prepared prepared=CinemaRoomPreparation.prepare(this,PORT,kind,path,title,previousToken,previousPin,previousOwner,recovering);
+                createdDemo=prepared.createdDemo;
+                SharedRoom newRoom=prepared.room;
+                RoomHttpServer server=prepared.server;
+                try{server.start();}catch(IOException|RuntimeException failure){server.close();throw failure;}
+                boolean accepted;
+                synchronized(this){
+                    accepted=epoch==generation.get();
+                    if(accepted){roomServer=server;activeRoom=newRoom;}
                 }
-                byte[] hlsPlayer = new byte[0];
-                // HLS can be introduced later by the playlist; keep its
-                // browser decoder available for every room from the start.
-                {
-                    try (InputStream js = getAssets().open("hls.min.js")) {
-                        ByteArrayOutputStream library = new ByteArrayOutputStream();
-                        byte[] block = new byte[16384]; int count;
-                        while ((count = js.read(block)) != -1) {
-                            if (library.size() + count > 2_000_000) throw new IOException("HLS.js excede el límite");
-                            library.write(block, 0, count);
-                        }
-                        hlsPlayer = library.toByteArray();
-                    }catch(java.io.FileNotFoundException decoderMissing){
-                        // The optional browser HLS decoder is injected by CI or
-                        // the local build script. A direct Android Studio build
-                        // must not prevent MP4, demo rooms or LIVE sharing.
-                        android.util.Log.w("CinemaLive","HLS.js bundle unavailable; continuing with other formats");
-                    }
-                }
-                RoomHttpServer server = new RoomHttpServer(newRoom, PORT, template, hlsPlayer);
-                // DASH.js is served entirely over the private host LAN; no CDN required.
-                try(InputStream js=getAssets().open("dash.min.js");
-                    ByteArrayOutputStream library=new ByteArrayOutputStream()){
-                    byte[] block=new byte[16384];int n;
-                    while((n=js.read(block))!=-1){
-                        if(library.size()+n>4_000_000)throw new IOException("DASH.js excesivo");
-                        library.write(block,0,n);
-                    }
-                    server.setDashPlayer(library.toByteArray());
-                }catch(java.io.FileNotFoundException libraryNotBundled){
-                    // Local IDE builds may not have run CI's npm bundling yet.
-                    // Keep MP4/HLS/YouTube/Live/TV running instead of aborting the room.
-                    // The guest DASH decoder explicitly reports that its JS asset is absent.
-                }
-                server.start();
-                if (epoch != generation.get()) { server.close(); return; }
-                synchronized (this) { roomServer=server;activeRoom=newRoom; }
+                if(!accepted){server.close();return;}
                 // Store only app-private recovery data. Cookies are deliberately not persisted.
                 // Rejoining clients reauthenticate with their existing private invitation PIN.
                 String replacedToken=previous.getString("resumeToken","");
-                boolean savedResume=getSharedPreferences("session",MODE_PRIVATE).edit()
+                boolean savedResume=SessionVault.preferences(ShareService.this).edit()
                     .putBoolean("resumeRoom",true)
                     // A successful socket bind during an automatic recovery is
                     // NOT proof of process stability. Preserve the retry budget
@@ -324,12 +253,13 @@ public final class ShareService extends Service {
                 // TV pairing still demands the private PIN; ownerSecret is never broadcast.
                 if(discoverTv)
                     advertiseTvRoom();
-                getSharedPreferences("session",MODE_PRIVATE).edit()
+                SessionVault.preferences(ShareService.this).edit()
                     .putBoolean("live",false).remove("liveError").apply();
             } catch (Exception e) {
                 if (epoch == generation.get()) {
-                    getSharedPreferences("session",MODE_PRIVATE).edit()
-                        .putBoolean("resumeRoom",false).putBoolean("live",false).apply();
+                    SessionVault.preferences(ShareService.this).edit()
+                        .putBoolean("resumeRoom",false).putBoolean("live",false)
+                        .remove("resumeToken").remove("resumePin").remove("resumeOwnerSecret").remove("resumePath").apply();
                     state("ERROR: " + e.getMessage(), "");
                     stopSelf();
                 }
@@ -345,7 +275,7 @@ public final class ShareService extends Service {
             // thread or leave a permanent "Preparando sala…" indicator.
             android.util.Log.w("CinemaLive","Room creation ignored during service shutdown");
             preparingRoom=false;
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(ShareService.this).edit()
                 .putBoolean("resumeRoom",false)
                 .putBoolean("live",false).apply();
             state("DETENIDO", "");
@@ -356,43 +286,12 @@ public final class ShareService extends Service {
     }
 
     private void startVisibleNotification() { startVisibleNotification(false); }
-    private void startVisibleNotification(boolean live) {
-        // Return to the running task without destroying a visible controller.
-        // CLEAR_TOP previously removed child screens when tapping this notification.
-        Intent open=getPackageManager().getLaunchIntentForPackage(getPackageName());
-        if(open==null)open=new Intent(this,MainActivity.class)
-            .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        PendingIntent pending = PendingIntent.getActivity(this, 0, open,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent stopPending = PendingIntent.getService(this, 1,
-            new Intent(this, ShareService.class).setAction(live?ACTION_LIVE_STOP:ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent closeRoomPending = PendingIntent.getService(this, 2,
-            new Intent(this, ShareService.class).setAction(ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder notificationBuilder = new Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(live?"CINEMA ZERO · LIVE SHARE activo":"CINEMA ZERO · Compartiendo vídeo")
-            .setContentText(live?"Pantalla en directo · detener LIVE no cierra la sala":"Sala de invitados abierta · puedes cerrarla")
-            .setContentIntent(pending)
-            .addAction(new Notification.Action.Builder(
-                android.R.drawable.ic_media_pause, live?"Detener LIVE":"Cerrar sala", stopPending).build())
-            .setOngoing(true);
-        if(live)notificationBuilder.addAction(new Notification.Action.Builder(
-            android.R.drawable.ic_delete, "Cerrar sala", closeRoomPending).build());
-        Notification notification=notificationBuilder.build();
-        if (Build.VERSION.SDK_INT >= 29) {
-            int type=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
-            if(live)type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
-            startForeground(NOTIF_ID, notification, type);
-        } else startForeground(NOTIF_ID, notification);
-    }
+    private void startVisibleNotification(boolean live){notification.show(live);}
     private void state(String message, String token) {
         state(message,token,"","");
     }
     private void state(String message, String token, String pin, String ownerSecret) {
-        getSharedPreferences("session", MODE_PRIVATE).edit()
+        SessionVault.preferences(ShareService.this).edit()
             .putString("status",message).putString("token",token)
             .putString("pin",pin).putString("ownerSecret",ownerSecret).apply();
     }
@@ -402,7 +301,7 @@ public final class ShareService extends Service {
         RoomHttpServer server;
         synchronized(this){server=roomServer;}
         if(server==null){
-            getSharedPreferences("session",MODE_PRIVATE).edit().putString("liveError","Primero inicia una sala").apply();
+            SessionVault.preferences(ShareService.this).edit().putString("liveError","Primero inicia una sala").apply();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             return;
@@ -411,8 +310,8 @@ public final class ShareService extends Service {
         if(Build.VERSION.SDK_INT>=33)capture=intent.getParcelableExtra(EXTRA_PROJECTION,Intent.class);
         else capture=(Intent)intent.getParcelableExtra(EXTRA_PROJECTION);
         if(capture==null){
-            getSharedPreferences("session",MODE_PRIVATE).edit().putString("liveError","Sin consentimiento de pantalla").apply();
-            try{startVisibleNotification(false);}catch(RuntimeException ignored){}
+            SessionVault.preferences(ShareService.this).edit().putString("liveError","Sin consentimiento de pantalla").apply();
+            try{startVisibleNotification(false);}catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);}
             return;
         }
         stopLive(false);
@@ -442,7 +341,7 @@ public final class ShareService extends Service {
                 if(roomServer!=null)startVisibleNotification(false);
                 return;
             }
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(ShareService.this).edit()
                 .putBoolean("live",true).remove("liveError").apply();
         }catch(Exception|LinkageError error){
             if(host!=null){try{host.close();}catch(RuntimeException cleanup){
@@ -453,14 +352,14 @@ public final class ShareService extends Service {
                 android.util.Log.w("CinemaLive","Could not restore foreground notification",restore);
             }
             android.util.Log.e("CinemaLive","LIVE capture failed",error);
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(ShareService.this).edit()
                 .putBoolean("live",false).putString("liveError",
                     error.getMessage()==null?"No se pudo iniciar WebRTC":error.getMessage()).apply();
         }
     }
     private synchronized void startRemote(Intent intent){
         if(roomServer==null||liveHost==null){
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(ShareService.this).edit()
                 .putString("remoteState","Inicia primero la sala y LIVE SHARE").apply();
             return;
         }
@@ -471,7 +370,7 @@ public final class ShareService extends Service {
                 intent.getStringExtra(EXTRA_REMOTE_KEY));
             remoteBridge.start();
         }catch(Exception error){
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(ShareService.this).edit()
                 .putString("remoteState","Error de configuración remota: "+error.getMessage()).apply();
         }
     }
@@ -492,7 +391,7 @@ public final class ShareService extends Service {
             oldRemote=remoteBridge;remoteBridge=null;
             oldHost=liveHost;liveHost=null;
         }
-        getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("live",false).apply();
+        SessionVault.preferences(ShareService.this).edit().putBoolean("live",false).apply();
         if(restoreNotification){
             try{if(roomServer!=null)startVisibleNotification(false);}
             catch(RuntimeException failure){
@@ -533,7 +432,7 @@ public final class ShareService extends Service {
      */
     private synchronized void advertiseTvRoom(){
         if(roomServer==null||activeRoom==null){
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(ShareService.this).edit()
                 .putString("tvDiscoverError","Primero inicia una sala").apply();
             return;
         }
@@ -541,12 +440,12 @@ public final class ShareService extends Service {
         try{
             roomAdvertiser=new RoomAdvertiser(this,activeRoom.title,roomServer.port(),activeRoom.token);
             long until=System.currentTimeMillis()+5*60*1000L;
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(ShareService.this).edit()
                 .putLong("tvDiscoverUntil",until).remove("tvDiscoverError").apply();
             mainHandler.postDelayed(hideTvRunnable,5*60*1000L);
         }catch(RuntimeException problem){
             roomAdvertiser=null;
-            getSharedPreferences("session",MODE_PRIVATE).edit()
+            SessionVault.preferences(ShareService.this).edit()
                 .putString("tvDiscoverError","mDNS no disponible en esta red")
                 .putLong("tvDiscoverUntil",0).apply();
         }
@@ -555,7 +454,7 @@ public final class ShareService extends Service {
         mainHandler.removeCallbacks(hideTvRunnable);
         if(roomAdvertiser!=null){roomAdvertiser.close();roomAdvertiser=null;}
         // The timeout callback must release the advertiser, never recurse.
-        getSharedPreferences("session",MODE_PRIVATE).edit()
+        SessionVault.preferences(ShareService.this).edit()
             .putLong("tvDiscoverUntil",0).apply();
     }
     private void stopEngineOnly() {
@@ -575,7 +474,7 @@ public final class ShareService extends Service {
         }
         // The UI checks room availability under the same monitor. Release it
         // before closing sockets or waiting for WebRTC/EGL.
-        getSharedPreferences("session",MODE_PRIVATE).edit()
+        SessionVault.preferences(ShareService.this).edit()
             .putBoolean("live",false).putLong("tvDiscoverUntil",0).apply();
         mainHandler.removeCallbacks(hideTvRunnable);
         try{
@@ -589,18 +488,19 @@ public final class ShareService extends Service {
             try{
                 if(oldDemo.getCanonicalFile().getParentFile().equals(getCacheDir().getCanonicalFile()))
                     oldDemo.delete();
-            }catch(IOException ignored){}
+            }catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);}
         }
     }
     private File checkpointFile(String token){
-        if(token==null||!token.matches("[0-9a-f]{40}"))throw new IllegalArgumentException("Sala inválida");
-        return new File(new File(getNoBackupFilesDir(),"room-checkpoints"),token+".bin");
+        return CinemaRoomPreparation.checkpointFile(this,token);
     }
     private void stopSharing() {
-        String token=getSharedPreferences("session",MODE_PRIVATE).getString("resumeToken","");
+        String token=SessionVault.preferences(ShareService.this).getString("resumeToken","");
         stopEngineOnly();
         if(token.matches("[0-9a-f]{40}"))checkpointFile(token).delete();
-        getSharedPreferences("session",MODE_PRIVATE).edit().putBoolean("resumeRoom",false).apply();
+        SessionVault.preferences(ShareService.this).edit().putBoolean("resumeRoom",false)
+            .remove("resumeToken").remove("resumePin").remove("resumeOwnerSecret")
+            .remove("resumePath").remove("remoteWatchUrl").remove("remotePin").apply();
         state("DETENIDO", "");
         stopForeground(STOP_FOREGROUND_REMOVE);
     }
@@ -612,7 +512,7 @@ public final class ShareService extends Service {
         generation.incrementAndGet();
         liveGeneration.incrementAndGet();
         // Preserve the diagnostic error message if server startup failed.
-        String status = getSharedPreferences("session", MODE_PRIVATE).getString("status", "");
+        String status = SessionVault.preferences(ShareService.this).getString("status", "");
         if ("EMITIENDO".equals(status) || status.startsWith("Preparando")) {
             state("DETENIDO", "");
         }

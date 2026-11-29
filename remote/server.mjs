@@ -1,7 +1,10 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { isIP } from 'node:net';
+import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { readFile } from 'node:fs/promises';
 import { stableUpdateManifest } from './update-manifest.mjs';
+import { validAnswer, validOffer, candidateMatches, validCandidate, MAX_HOST_ICE, candidateKey } from './signaling.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const ORIGIN = (process.env.PUBLIC_ORIGIN || '').replace(/\/$/, '');
@@ -21,9 +24,33 @@ const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
 const PEER_TTL_MS = 60_000;
 const rooms = new Map();
 const attempts = new Map();
-const MAX_RATE_ENTRIES=4096;
+// Bounded per-scope counters; overflow buckets preserve live counters instead
+// of evicting them or denying every new address when a table fills.
+const MAX_RATE_ENTRIES=256, OVERFLOW_BUCKETS=64;
+const RATE_SECRET=crypto.randomBytes(32);
+const PIN_FAILURE_LIMIT=30, PIN_FAILURE_WINDOW=600_000;
 const random = n => crypto.randomBytes(n).toString('hex');
 const now = () => Date.now();
+// Aggregate operational metrics, no IP addresses, room IDs, tokens, PINs,
+// URLs, SDP, messages or individual request logs.
+const metrics={requests:0,completed:0,clientErrors:0,serverErrors:0,throttled:0,pinFailures:0,roomLocks:0,turnRevokeFailures:0,turnRevokeExhausted:0,latencyMsTotal:0};
+const loopDelay=monitorEventLoopDelay({resolution:20});
+loopDelay.enable();
+const increment=(name,by=1)=>{metrics[name]=Math.min(Number.MAX_SAFE_INTEGER,metrics[name]+by);};
+function metricsSnapshot(){
+  let peers=0,pending=0,locked=0;
+  for(const r of rooms.values()){
+    peers+=r.peers.size;pending+=r.pendingJoins;
+    if(r.pinFailures.until>now()&&r.pinFailures.count>=PIN_FAILURE_LIMIT)locked++;
+  }
+  const memory=process.memoryUsage();
+  const p95=loopDelay.percentile(95)/1e6;
+  return {schema:1,uptimeSeconds:Math.floor(process.uptime()),activeRooms:rooms.size,activePeers:peers,pendingJoins:pending,lockedRooms:locked,
+    counters:{...metrics},meanResponseMs:metrics.completed?metrics.latencyMsTotal/metrics.completed:null,
+    eventLoopP95Ms:loopDelay.count>0&&Number.isFinite(p95)?p95:null,rssBytes:memory.rss,heapUsedBytes:memory.heapUsed,
+    alerts:{capacity:rooms.size>=MAX_ROOMS,roomPinLock:locked>0,eventLoopDelay:loopDelay.count>0&&p95>100},
+    topology:'single-instance-in-memory'};
+}
 
 if (!ORIGIN.startsWith('https://') || new URL(ORIGIN).origin !== ORIGIN ||
     ENROLLMENT_KEY.length < 32) {
@@ -67,24 +94,51 @@ function checkOrigin(req){
   if (origin && origin!==ORIGIN) fail(403,'Origen no permitido');
 }
 function ip(req){
-  // TRUST_PROXY_CLIENT_IP=1 only behind an edge that OVERWRITES X-Real-IP
-  // and denies direct access. Otherwise ignore attacker-controlled headers.
+  // Enable only when the edge overwrites X-Real-IP and denies direct access.
   const real=process.env.TRUST_PROXY_CLIENT_IP==='1'?req.headers['x-real-ip']:'';
-  return String(real||req.socket.remoteAddress||'unknown').trim().slice(0,64);
+  const raw=String(real||req.socket.remoteAddress||'').trim();
+  if(isIP(raw)===4)return raw;
+  if(isIP(raw)!==6)return 'unknown';
+  // WHATWG URL canonicalizes IPv6, including dotted IPv4-mapped addresses.
+  const canonical=new URL('http://['+raw.split('%')[0]+']/').hostname.slice(1,-1);
+  const halves=canonical.split('::');
+  const left=halves[0]?halves[0].split(':'):[];
+  const right=halves.length===2&&halves[1]?halves[1].split(':'):[];
+  const words=(halves.length===2?left.concat(Array(8-left.length-right.length).fill('0'),right):left).map(x=>parseInt(x,16));
+  if(words.length!==8)return 'unknown';
+  if(words.slice(0,5).every(x=>x===0)&&words[5]===65535)
+    return [words[6]>>>8,words[6]&255,words[7]>>>8,words[7]&255].join('.');
+  return words.slice(0,4).map(x=>x.toString(16)).join(':')+'::/64';
+}
+function counter(req,scope,max,period,charge){
+  let table=attempts.get(scope);
+  if(!table){table=new Map();attempts.set(scope,table);}
+  const time=now(), address=ip(req);
+  let key='ip:'+address, old=table.get(key);
+  if(old&&old.until<=time){table.delete(key);old=null;}
+  if(!old&&table.size>=MAX_RATE_ENTRIES){
+    for(const [id,entry] of table)if(entry.until<=time)table.delete(id);
+    // Always retain a live overflow counter even if a direct slot becomes free.
+  }
+  const bucket='overflow:'+ (crypto.createHmac('sha256',RATE_SECRET).update(address).digest().readUInt32BE(0)%OVERFLOW_BUCKETS);
+  const spill=table.get(bucket);
+  if(!old&&(table.size>=MAX_RATE_ENTRIES||(spill&&spill.until>time))){
+    key=bucket;old=spill&&spill.until>time?spill:null;
+  }
+  const current=old||{count:0,until:time+period};
+  if(charge){current.count=Math.min(max+1,current.count+1);table.set(key,current);}
+  return current.count;
 }
 function rateLimit(req,scope,max=8,period=60_000){
-  const key=scope+':'+ip(req);
+  if(counter(req,scope,max,period,true)>max)fail(429,'Demasiados intentos; vuelve más tarde');
+}
+function pinDigest(pin,key){
+  return crypto.createHmac('sha256',key).update('cinema-pin-v1:'+pin).digest();
+}
+function roomPinBudget(r){
   const time=now();
-  const old=attempts.get(key);
-  if(!old&&attempts.size>=MAX_RATE_ENTRIES){
-    for(const [id,entry] of attempts)if(entry.until<time)attempts.delete(id);
-    // Never evict live counters: doing so reopens a brute-force window.
-    if(attempts.size>=MAX_RATE_ENTRIES)fail(429,'Capacidad temporal de acceso agotada');
-  }
-  const current=!old||old.until<time?{count:0,until:time+period}:old;
-  current.count=Math.min(max+1,current.count+1);
-  attempts.set(key,current);
-  if(current.count>max)fail(429,'Demasiados intentos; vuelve más tarde');
+  if(r.pinFailures.until<=time)r.pinFailures={count:0,until:0};
+  return r.pinFailures;
 }
 async function body(req,max=16_384){
   if(String(req.headers['content-type']||'').split(';',1)[0].trim().toLowerCase()!=='application/json')fail(415,'Solo JSON');
@@ -178,16 +232,33 @@ function trackTurn(r,servers){
   if(turn){r.turnUsers.add(turn.username);return turn.username;}
   return '';
 }
+// Bound retries and retain no identifiers in operational metrics. Expiry is
+// the fallback when the external TURN provider cannot confirm revocation.
+const revocations=new Set();
+const MAX_REVOCATIONS=128;
 function revokeTurn(username){
-  if(!CF_TURN||!username)return;
-  // Best effort: do not delay room teardown if Cloudflare is unavailable.
-  fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+
-    encodeURIComponent(CF_TURN_KEY_ID)+'/credentials/'+
-    encodeURIComponent(username)+'/revoke',{
-      method:'POST',redirect:'error',
-      headers:{Authorization:'Bearer '+CF_TURN_API_TOKEN},
-      signal:AbortSignal.timeout(5000)
-    }).catch(()=>{});
+  if(!CF_TURN||!username||revocations.has(username))return;
+  if(revocations.size>=MAX_REVOCATIONS){increment('turnRevokeExhausted');return;}
+  revocations.add(username);
+  async function attempt(number){
+    try{
+      const response=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+
+        encodeURIComponent(CF_TURN_KEY_ID)+'/credentials/'+encodeURIComponent(username)+'/revoke',{
+          method:'POST',redirect:'error',
+          headers:{Authorization:'Bearer '+CF_TURN_API_TOKEN},
+          signal:AbortSignal.timeout(5000)
+        });
+      if(response.ok||response.status===404){revocations.delete(username);return;}
+      if(response.body)await response.body.cancel().catch(()=>{});
+      throw Error('TURN revocation not confirmed');
+    }catch{
+      increment('turnRevokeFailures');
+      if(number>=3){revocations.delete(username);increment('turnRevokeExhausted');return;}
+      const timer=setTimeout(()=>attempt(number+1),number*1000);
+      timer.unref();
+    }
+  }
+  void attempt(1);
 }
 function releasePeer(r,p){
   r.peers.delete(p.id);
@@ -196,6 +267,7 @@ function releasePeer(r,p){
 }
 function releaseRoom(id,r){
   rooms.delete(id);
+  attempts.delete('join-all:'+id);attempts.delete('join-invalid:'+id);
   for(const username of r.turnUsers)revokeTurn(username);
   r.turnUsers.clear();
 }
@@ -210,19 +282,35 @@ function prune(){
       }
     }
   }
-  for(const [id,entry] of attempts)if(entry.until<now())attempts.delete(id);
+  for(const [scope,table] of attempts){
+    for(const [id,entry] of table)if(entry.until<=now())table.delete(id);
+    if(!table.size)attempts.delete(scope);
+  }
 }
-setInterval(prune,15_000).unref();
+const pruneTimer=setInterval(prune,15_000);pruneTimer.unref();
 
 const remoteHtml = await readFile(new URL('./watch/index.html', import.meta.url));
 const remoteJs = await readFile(new URL('./watch/viewer.js', import.meta.url));
 const server=http.createServer(async(req,res)=>{
+  const started=performance.now();
+  increment('requests');
+  res.once('finish',()=>{
+    increment('completed');increment('latencyMsTotal',Math.max(0,performance.now()-started));
+    if(res.statusCode>=500)increment('serverErrors');
+    else if(res.statusCode>=400)increment('clientErrors');
+    if(res.statusCode===429)increment('throttled');
+  });
   try{
     checkOrigin(req);
     const url=new URL(req.url,'http://localhost');
     const p=url.pathname;
     if(req.method==='GET'&&p==='/api/update/android'){
       reply(res,200,updateManifest);return;
+    }
+    if(req.method==='GET'&&p==='/api/admin/metrics'){
+      rateLimit(req,'metrics',12,60_000);
+      if(!same(bearer(req),ENROLLMENT_KEY))fail(403,'No autorizado');
+      reply(res,200,metricsSnapshot());return;
     }
     if(req.method==='GET'&&p==='/health'){
       reply(res,200,{ok:true,service:'cinema-zero-signal',turnConfigured:TURN_ENABLED,updateChannel:true,stableUpdateAvailable:updateManifest.available===true,protocolRevision:2,commit:deploymentCommit});return;
@@ -245,7 +333,8 @@ const server=http.createServer(async(req,res)=>{
       if(rooms.size>=MAX_ROOMS)fail(429,'Capacidad de salas agotada');
       const id=random(20),ownerToken=random(32);
       const pin=String(crypto.randomInt(0,1_000_000)).padStart(6,'0');
-      const r={id,owner:ownerToken,pinDigest:crypto.scryptSync(pin,id,32),
+      const pinKey=crypto.randomBytes(32);
+      const r={id,owner:ownerToken,pinKey,pinDigest:pinDigest(pin,pinKey),pinFailures:{count:0,until:0},
         expires:now()+ROOM_TTL_MS,hostSeen:now(),sequence:0,events:[],peers:new Map(),
         pendingJoins:0,hostIcePromise:null,turnUsers:new Set(),chat:[],chatSeq:0,chatBudget:{until:0,count:0},hostChatAt:null};
       rooms.set(id,r);
@@ -260,10 +349,10 @@ const server=http.createServer(async(req,res)=>{
       // Four valid viewers can share one public IP. Do not interpret normal
       // Wi-Fi recovery as six wrong PIN attempts and block every guest.
       rateLimit(req,'join-all:'+id,48,60_000);
-      const badKey='join-invalid:'+id+':'+ip(req);
+      const badScope='join-invalid:'+id;
       const checkPinLimit=()=>{
-        const failures=attempts.get(badKey);
-        if(failures&&failures.until>=now()&&failures.count>=6)
+        if(roomPinBudget(r).count>=PIN_FAILURE_LIMIT||
+           counter(req,badScope,6,60_000,false)>=6)
           fail(429,'Demasiados PIN incorrectos; inténtalo después');
       };
       checkPinLimit();
@@ -273,31 +362,43 @@ const server=http.createServer(async(req,res)=>{
       // No await occurs between this check, PIN verification and charging an invalid attempt.
       checkPinLimit();
       if(typeof b.pin!=='string'||!/^\d{6}$/.test(b.pin)||
-         !crypto.timingSafeEqual(crypto.scryptSync(b.pin,id,32),r.pinDigest)){
-        rateLimit(req,'join-invalid:'+id,6,60_000);
+         !crypto.timingSafeEqual(pinDigest(b.pin,r.pinKey),r.pinDigest)){
+        const budget=roomPinBudget(r);
+        if(!budget.count)budget.until=now()+PIN_FAILURE_WINDOW;
+        budget.count++;
+        increment('pinFailures');
+        if(budget.count===PIN_FAILURE_LIMIT)increment('roomLocks');
+        rateLimit(req,badScope,6,60_000);
         fail(403,'PIN incorrecto');
       }
       // If a refresh could not deliver guest/leave, replace only this tab's
       // authenticated peer; do not consume a second of the four viewer slots.
       const previous=typeof b.resumeToken==='string'&&/^[a-f0-9]{64}$/.test(b.resumeToken)?
         [...r.peers.values()].find(p=>same(b.resumeToken,p.token)):null;
-      if(previous)releasePeer(r,previous);
-      // Reserve before the awaited TURN provider call. Otherwise simultaneous
-      // joins can all observe a free slot and overflow the room capacity.
-      if(r.peers.size+r.pendingJoins>=MAX_PEERS)fail(409,'Sala completa');
+      // Keep the old authenticated session until replacement credentials exist.
+      // A replacement reserves its existing slot, not a second viewer slot.
+      if(previous&&previous.replacing)fail(409,'Reconexión en curso');
+      const replacing=[...r.peers.values()].filter(p=>p.replacing).length;
+      if(!previous&&r.peers.size+r.pendingJoins-replacing>=MAX_PEERS)fail(409,'Sala completa');
+      if(previous)previous.replacing=true;
       r.pendingJoins++;
       try{
         const peerId='r'+random(12),token=random(32);
         const availableIce=await iceServers(peerId);
         const turnUsername=trackTurn(r,availableIce);
         // The room may have been closed while an external TURN call was pending.
-        if(rooms.get(id)!==r || r.expires<now() || r.hostSeen+45_000<now()){
+        if(rooms.get(id)!==r || r.expires<now() || r.hostSeen+45_000<now() ||
+           (previous&&r.peers.get(previous.id)!==previous)){
           if(turnUsername){r.turnUsers.delete(turnUsername);revokeTurn(turnUsername);}
-          fail(410,'Sala cerrada durante la negociación');
+          fail(410,'Sala o sesión cerrada durante la negociación');
         }
-        r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],offer:false,iceCount:0,error:'',turnUsername});
+        if(previous)releasePeer(r,previous);
+        r.peers.set(peerId,{id:peerId,token,seen:now(),answer:'',candidates:[],iceKeys:new Set(),iceSeq:0,iceDelivered:0,iceAck:0,offer:false,offerSdp:'',guestIceKeys:new Set(),iceCount:0,error:'',turnUsername});
         reply(res,200,{peerId,token,iceServers:availableIce,turnConfigured:TURN_ENABLED});return;
-      }finally{r.pendingJoins--;}
+      }finally{
+        if(previous)previous.replacing=false;
+        r.pendingJoins--;
+      }
     }
     // An authenticated host may resume after 45s offline (before room expiry).
     // Guests remain blocked until the host has confirmed its presence again.
@@ -326,7 +427,8 @@ const server=http.createServer(async(req,res)=>{
       const first=r.events.length?r.events[0].seq:r.sequence+1;
       reply(res,200,{seq:r.sequence,reset:since<first-1,
         events:r.events.filter(e=>e.seq>since).slice(0,16),
-        peers:[...r.peers.keys()],chat:r.chat});return;
+        peers:[...r.peers.keys()],chat:r.chat,
+        pinAccessLimitedUntil:roomPinBudget(r).count>=PIN_FAILURE_LIMIT?r.pinFailures.until:null});return;
     }
     if(action==='host/peer'&&req.method==='POST'){
       owner(req,r);r.hostSeen=now();
@@ -334,22 +436,38 @@ const server=http.createServer(async(req,res)=>{
       if(typeof b.id!=='string'||!/^[a-zA-Z0-9_-]{12,64}$/.test(b.id))fail(400,'Peer inválido');
       const target=r.peers.get(b.id);
       if(!target)fail(404,'Peer caducado');
-      // Validate the entire batch before committing any answer or candidate.
+      // Validate the entire request before mutating peer state. An identical
+      // answer or ICE batch may be retried after losing the HTTP response.
+      if(Object.hasOwn(b,'answer')){
+        if(!target.offer||!validAnswer(b.answer,target.offerSdp))fail(400,'Respuesta SDP inválida');
+        if(target.answer&&target.answer!==b.answer)fail(409,'Respuesta SDP ya establecida');
+      }
+      if(Object.hasOwn(b,'error')&&(typeof b.error!=='string'||!b.error.length||b.error.length>=160))
+        fail(400,'Error de señalización inválido');
+      if(Object.hasOwn(b,'candidates')&&!Array.isArray(b.candidates))fail(400,'Lote ICE inválido');
+      const additions=new Map();
       if(Array.isArray(b.candidates)){
         if(b.candidates.length>32)fail(413,'Demasiados candidatos');
         for(const c of b.candidates){
           if(!c||typeof c!=='object'||Array.isArray(c)||!Number.isInteger(c.line)||c.line<0||c.line>32||
              typeof c.mid!=='string'||c.mid.length>16||
-             typeof c.data!=='string'||c.data.length>4000)fail(400,'ICE no válido');
+             typeof c.data!=='string'||!c.data.length||c.data.length>4000||
+             !/^[A-Za-z0-9+/]+={0,2}$/.test(c.data))fail(400,'ICE no válido');
+          const decoded=Buffer.from(c.data,'base64');
+          if(decoded.toString('base64')!==c.data||!validCandidate(decoded.toString('utf8')))fail(400,'ICE no válido');
+          const description=b.answer||target.answer||target.offerSdp;
+          if(description&&!candidateMatches(description,c.line,c.mid))fail(400,'ICE no corresponde al SDP');
+          const key=candidateKey(c);
+          if(!target.iceKeys.has(key))additions.set(key,{line:c.line,mid:c.mid,data:c.data});
         }
       }
-      if(rooms.get(id)!==r||r.expires<now())fail(410,'Sala cerrada durante la solicitud');
-      if(typeof b.answer==='string'&&b.answer.length<=14_000&&b.answer.length)target.answer=b.answer;
-      if(typeof b.error==='string'&&b.error.length<160)target.error=b.error;
-      if(Array.isArray(b.candidates)){
-        for(const c of b.candidates){
-          if(target.candidates.length<128)target.candidates.push({line:c.line,mid:c.mid,data:c.data});
-        }
+      if(target.iceKeys.size+additions.size>MAX_HOST_ICE)fail(429,'Límite ICE del anfitrión alcanzado');
+      if(rooms.get(id)!==r||r.expires<now()||r.peers.get(b.id)!==target)fail(410,'Sala cerrada durante la solicitud');
+      if(Object.hasOwn(b,'answer'))target.answer=b.answer;
+      if(Object.hasOwn(b,'error'))target.error=b.error;
+      for(const [key,candidate] of additions){
+        target.iceKeys.add(key);
+        target.candidates.push({...candidate,seq:++target.iceSeq});
       }
       reply(res,200,{ok:true});return;
     }
@@ -380,27 +498,45 @@ const server=http.createServer(async(req,res)=>{
       const v=peer(req,r);const b=await body(req,40_000);
       if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
       if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
-      if(v.offer||typeof b.sdp!=='string'||b.sdp.length>32_000||
-         !b.sdp.startsWith('v=0')||!b.sdp.includes('m=video'))fail(400,'SDP inválido o repetido');
-      v.offer=true;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
+      if(!validOffer(b.sdp))fail(400,'Oferta SDP inválida');
+      if(v.offer){
+        if(v.offerSdp!==b.sdp)fail(409,'Oferta SDP ya establecida');
+        reply(res,200,{ok:true});return;
+      }
+      v.offer=true;v.offerSdp=b.sdp;addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
       reply(res,200,{ok:true});return;
     }
     if(action==='guest/candidate'&&req.method==='POST'){
       const v=peer(req,r);if(!v.offer)fail(409,'ICE antes de oferta');
-      if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
       const b=await body(req,4_000);
       if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
       if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
+      if(!validCandidate(b.candidate)||!Number.isInteger(b.line)||b.line<0||b.line>32||
+         typeof b.mid!=='string'||b.mid.length>16||!candidateMatches(v.offerSdp,b.line,b.mid))fail(400,'ICE inválido');
+      const key=candidateKey({line:b.line,mid:b.mid,data:b.candidate});
+      if(v.guestIceKeys.has(key)){reply(res,200,{ok:true});return;}
       if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
-      if(typeof b.candidate!=='string'||!b.candidate.startsWith('candidate:')||
-         b.candidate.length>2048||!Number.isInteger(b.line)||b.line<0||b.line>32||
-         typeof b.mid!=='string'||b.mid.length>16)fail(400,'ICE inválido');
-      v.iceCount++;
+      v.guestIceKeys.add(key);v.iceCount++;
       addEvent(r,{type:'ice',id:v.id,mid:b.mid,line:b.line,candidate:b.candidate});
       reply(res,200,{ok:true});return;
     }
     if(action==='guest/poll'&&req.method==='GET'){
-      const v=peer(req,r);const candidates=v.candidates.splice(0,32);
+      const v=peer(req,r);
+      const ackValues=url.searchParams.getAll('iceAck');
+      if(ackValues.length){
+        const raw=ackValues[0];
+        if(ackValues.length!==1||!/^(0|[1-9][0-9]{0,2})$/.test(raw)||Number(raw)>v.iceDelivered)
+          fail(400,'Confirmación ICE inválida');
+        const ack=Number(raw);
+        if(ack>v.iceAck){
+          v.iceAck=ack;
+          v.candidates=v.candidates.filter(c=>c.seq>ack);
+        }
+      }
+      // Never consume a candidate on GET. Only an authenticated cumulative
+      // acknowledgement of a previously delivered sequence retires entries.
+      const candidates=v.candidates.slice(0,32);
+      if(candidates.length)v.iceDelivered=Math.max(v.iceDelivered,candidates.at(-1).seq);
       reply(res,200,{active:true,answer:v.answer,candidates,error:v.error,chat:r.chat,viewers:r.peers.size});return;
     }
     if(action==='guest/leave'&&req.method==='POST'){
@@ -409,10 +545,19 @@ const server=http.createServer(async(req,res)=>{
     }
     fail(404,'Ruta no encontrada');
   }catch(e){
+    if(res.destroyed||res.writableEnded)return;
+    if(res.headersSent){res.destroy();return;}
     reply(res,e.status||500,{error:e.status?e.message:'Error interno'});
   }
 });
+server.once('close',()=>{
+  clearInterval(pruneTimer);
+  loopDelay.disable();
+  for(const [id,r] of rooms)releaseRoom(id,r);
+  attempts.clear();
+});
 server.requestTimeout=12_000;
 server.headersTimeout=10_000;
-server.listen(PORT,'0.0.0.0',()=>console.log('CINEMA ZERO signaling listening on',PORT));
+// Local capacity fixtures may opt into loopback; deployed brokers retain the default bind.
+server.listen(PORT,process.env.CZ_BIND_LOOPBACK==='1'?'127.0.0.1':'0.0.0.0',()=>console.log('CINEMA ZERO signaling listening on',PORT));
 export { server };

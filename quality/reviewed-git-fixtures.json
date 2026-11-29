@@ -49,6 +49,27 @@
       "file": "tests/RoomWebSocketTest.java",
       "line": 32,
       "reason": "Same RFC 6455 handshake example nonce in an older immutable commit"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "a7898a6a8047bcf8d816b1258055ae7c7b00342b",
+      "file": "app/src/androidTest/java/es/cinemazero/SessionVaultInstrumentedTest.java",
+      "line": 26,
+      "reason": "Reviewed deterministic hexadecimal sequence used only as a synthetic credential in the Android Keystore encryption test; never issued by a service"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "41633b894abaab148d57b45f3771bcfe07b838d4",
+      "file": "app/src/androidTest/java/es/cinemazero/SessionVaultInstrumentedTest.java",
+      "line": 26,
+      "reason": "Same synthetic sequential Keystore test token represented by repeated string fragments, reviewed at this immutable location"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "d662cfa83df9c96caa2c8f40450fd0b02575f4de",
+      "file": "remote/test/cloudflare.test.mjs",
+      "line": 25,
+      "reason": "Reviewed deterministic synthetic TURN credential in intercepted test-only fetch response, reintroduced in diff when concurrent fixture IDs were fixed; never issued by Cloudflare."
     }
   ]
 }

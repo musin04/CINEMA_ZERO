@@ -62,13 +62,14 @@ public final class RemoteControlActivity extends FragmentActivity {
     private static final int TEXT=0xffFAF6FF,MUTED=0xffC6BBD6,ACCENT=0xffB174FF;
     private static final int BORDER=0xff42305F,GREEN=0xff59E09F,GOLD=0xffFFCC82;
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ThreadPoolExecutor network=new java.util.concurrent.ThreadPoolExecutor(
+        1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,
+        new java.util.concurrent.ArrayBlockingQueue<>(8),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
     private final AtomicBoolean polling=new AtomicBoolean(false);
     private final String presenceId="remote"+UUID.randomUUID().toString().replace("-","").substring(0,20);
     private volatile TvRoomLink.Endpoint endpoint;
     private String ownerSecret="";
-    // Written from HTTP worker and the UI retry button, read from both.
-    private volatile String cookie="";
+    private final CinemaOwnerHttpClient ownerHttp=new CinemaOwnerHttpClient();
     private volatile boolean active=false;
     private int pollCount=0;
     private JSONObject lastState;
@@ -106,62 +107,15 @@ public final class RemoteControlActivity extends FragmentActivity {
     private final Runnable updater=new Runnable(){
         @Override public void run(){if(active&&uiReady){refresh();ui.postDelayed(this,1100);}}
     };
-    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
-    private GradientDrawable bg(int color,int stroke,int radius){
-        GradientDrawable draw=new GradientDrawable();
-        draw.setColor(color);draw.setCornerRadius(dp(radius));
-        if(stroke!=0)draw.setStroke(dp(1),stroke);
-        return draw;
-    }
-    private GradientDrawable linear(int top,int bottom,int stroke,int radius){
-        GradientDrawable draw=new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,new int[]{top,bottom});
-        draw.setCornerRadius(dp(radius));
-        if(stroke!=0)draw.setStroke(dp(1),stroke);
-        return draw;
-    }
-    private TextView text(String value,int size,int color,boolean bold){
-        TextView v=new TextView(this);v.setText(value);v.setTextSize(size);v.setTextColor(color);
-        if(bold)v.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        v.setPadding(0,dp(5),0,dp(5));return v;
-    }
-    private Button button(String value,boolean prominent){
-        Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);
-        b.setTextColor(TEXT);
-        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));b.setMinWidth(0);b.setMinimumWidth(0);
-        b.setPadding(dp(10),dp(8),dp(10),dp(8));b.setGravity(Gravity.CENTER);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55CF81FF),
-            prominent?linear(0xffC56EFF,0xff8024D5,0xffBD6AFE,23):
-                linear(RAISED,0xff171024,BORDER,17),null));
-        b.setStateListAnimator(null);
-        return b;
-    }
-    private LinearLayout group(LinearLayout parent){
-        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(13),dp(13),dp(13),dp(14));
-        card.setBackground(linear(0xff271A38,0xff15111E,0xff614481,22));
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
-        params.bottomMargin=dp(13);parent.addView(card,params);return card;
-    }
-    private void add(LinearLayout parent,View child,int margin){
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.bottomMargin=dp(margin);parent.addView(child,p);
-    }
-    private void pair(LinearLayout parent,Button a,Button b){
-        LinearLayout row=new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        // Match the tallest wrapped label, never clip text to a fixed height.
-        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-1,1);
-        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-1,1);
-        a.setMinHeight(dp(48));a.setMinimumHeight(dp(48));
-        b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
-        a.setTextSize(13);b.setTextSize(13);
-        row.setBaselineAligned(false);
-        left.rightMargin=dp(5);right.leftMargin=dp(5);
-        row.addView(a,left);row.addView(b,right);
-        add(parent,row,10);
-    }
+    private final CinemaOwnerDesign design=new CinemaOwnerDesign(this);
+    private int dp(int value){return design.dp(value);}
+    private GradientDrawable bg(int color,int stroke,int radius){return design.bg(color,stroke,radius);}
+    private GradientDrawable linear(int top,int bottom,int stroke,int radius){return design.linear(top,bottom,stroke,radius);}
+    private TextView text(String value,int size,int color,boolean bold){return design.text(value,size,color,bold);}
+    private Button button(String value,boolean prominent){return design.button(value,prominent);}
+    private LinearLayout group(LinearLayout parent){return design.group(parent);}
+    private void add(LinearLayout parent,View child,int margin){design.add(parent,child,margin);}
+    private void pair(LinearLayout parent,Button a,Button b){design.pair(parent,a,b);}
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         try{
@@ -408,8 +362,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         page.removeView(recoveryPanel);
         page.addView(recoveryPanel,1);
         retryButton.setOnClickListener(v->{
-            reconnectFailures=0;retryAt=0;cookie="";
-            android.content.SharedPreferences session=getSharedPreferences("session",MODE_PRIVATE);
+            reconnectFailures=0;retryAt=0;ownerHttp.clearSession();
+            android.content.SharedPreferences session=SessionVault.preferences(RemoteControlActivity.this);
             if(session.getBoolean("resumeRoom",false)&&
                 !ShareService.isRoomServing(session.getString("resumeToken",""))&&
                 !ShareService.isPreparingRoom()){
@@ -459,87 +413,9 @@ public final class RemoteControlActivity extends FragmentActivity {
         }else if(mediaRouter!=null)refreshCastRoutes();
         else if(castState!=null)castState.setText("Google Cast no está conectado. Prueba de nuevo más tarde.");
     }
-    private HttpURLConnection connection(String path,boolean post)throws IOException{
-        // This Android device is the room owner: use loopback while our own
-        // server is alive. The Wi-Fi/hotspot IP may change between screens
-        // without affecting playback, PIN cookies or local owner controls.
-        // Do NOT modify the guest invitation or authentication headers.
-        boolean local=ShareService.isRoomServing(endpoint.token);
-        String base=OwnerControlRoute.baseUrl(endpoint.host,endpoint.port,local);
-        HttpURLConnection c=(HttpURLConnection)new URL(base+path+"/"+endpoint.token).openConnection();
-        c.setConnectTimeout(2500);c.setReadTimeout(3500);c.setInstanceFollowRedirects(false);
-        c.setUseCaches(false);
-        if(!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);
-        if(post){
-            c.setRequestMethod("POST");c.setDoOutput(true);
-            c.setRequestProperty("X-Cinema-Control","1");
-            c.setRequestProperty("X-Cinema-Owner",ownerSecret);
-            c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
-        }
-        return c;
-    }
-    private static String form(Map<String,String> data)throws IOException{
-        StringBuilder out=new StringBuilder();
-        for(Map.Entry<String,String> entry:data.entrySet()){
-            if(out.length()>0)out.append('&');
-            out.append(URLEncoder.encode(entry.getKey(),"UTF-8")).append('=')
-               .append(URLEncoder.encode(entry.getValue(),"UTF-8"));
-        }
-        return out.toString();
-    }
-    private JSONObject post(String path,Map<String,String> args)throws Exception{
-        HttpURLConnection c=connection(path,true);
-        byte[] body=form(args).getBytes(StandardCharsets.UTF_8);
-        c.setFixedLengthStreamingMode(body.length);
-        try{
-            try(OutputStream out=c.getOutputStream()){out.write(body);}
-            int response=c.getResponseCode();
-            if(response!=200)throw new IOException("Control rechazado: HTTP "+response);
-            return new JSONObject(read(c,65536));
-        }finally{c.disconnect();}
-    }
-    private static String read(HttpURLConnection c,int limit)throws IOException{
-        try(InputStream in=c.getInputStream()){
-            byte[] block=new byte[2048];
-            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-            for(int n;(n=in.read(block))!=-1;){
-                if(out.size()+n>limit)throw new IOException("Respuesta excesiva");
-                out.write(block,0,n);
-            }
-            return out.toString("UTF-8");
-        }
-    }
-    private void join()throws Exception{
-        HttpURLConnection c=connection("/api/join",true);
-        byte[] bytes=form(java.util.Collections.singletonMap("code",endpoint.pin))
-            .getBytes(StandardCharsets.UTF_8);
-        c.setFixedLengthStreamingMode(bytes.length);
-        try{
-            try(OutputStream out=c.getOutputStream()){out.write(bytes);}
-            if(c.getResponseCode()!=200)throw new IOException("No autorizado: comprueba tu sala");
-            String header=c.getHeaderField("Set-Cookie");
-            String session=header==null?"":header.split(";",2)[0];
-            if(!session.matches("cz_session=[A-Za-z0-9_-]{16,256}"))
-                throw new IOException("Sesión de sala inválida");
-            JSONObject response=new JSONObject(read(c,2048));
-            if(!response.optBoolean("owner",false))
-                throw new IOException("La sesión no tiene permisos de anfitrión");
-            cookie=session;
-        }finally{c.disconnect();}
-    }
-    private JSONObject state()throws Exception{
-        HttpURLConnection c=connection("/api/state",false);
-        try{
-            int code=c.getResponseCode();
-            if(code==401){
-                // Rejoin on the next poll instead of recursively retrying forever.
-                cookie="";
-                throw new IOException("Sesión caducada: reconectando de forma segura");
-            }
-            if(code!=200)throw new IOException("Estado HTTP "+code);
-            return new JSONObject(read(c,65536));
-        }finally{c.disconnect();}
-    }
+    private JSONObject post(String path,Map<String,String> args)throws Exception{return ownerHttp.post(endpoint,ownerSecret,path,args);}
+    private void join()throws Exception{ownerHttp.join(endpoint,ownerSecret);}
+    private JSONObject state()throws Exception{return ownerHttp.state(endpoint,ownerSecret);}
     private void announce()throws Exception{
         Map<String,String> data=new LinkedHashMap<>();
         data.put("id",presenceId);data.put("name","Mando");
@@ -551,7 +427,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         if(!active||!uiReady||isFinishing()||isDestroyed())return false;
         try{network.execute(work);return true;}
         catch(java.util.concurrent.RejectedExecutionException closed){
-            android.util.Log.d("CinemaOwner","Ignored network command after remote shutdown");
+            android.util.Log.d("CinemaOwner","Network command rejected: busy or closed");
+            if(active&&uiReady&&feedback!=null)feedback.setText("Mando ocupado. Inténtalo en unos segundos.");
             return false;
         }
     }
@@ -560,7 +437,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             System.currentTimeMillis()<retryAt||!polling.compareAndSet(false,true))return;
         try{network.execute(()->{
             try{
-                if(cookie.isEmpty())join();
+                if(!ownerHttp.hasSession())join();
                 if(++pollCount%3==0)announce();
                 JSONObject snapshot=state();
                 reconnectFailures=0;retryAt=0;
@@ -583,16 +460,16 @@ public final class RemoteControlActivity extends FragmentActivity {
                 // Rebind ONLY to the local IP of this very same active room;
                 // never follow untrusted network discovery or weaken PIN/owner.
                 String nextIp=NetAddresses.localAddress();
-                String activeToken=getSharedPreferences("session",MODE_PRIVATE)
+                String activeToken=SessionVault.preferences(RemoteControlActivity.this)
                     .getString("token","");
                 boolean serverReady=ShareService.isRoomServing(activeToken);
-                boolean sameRoom=serverReady&&"EMITIENDO".equals(getSharedPreferences("session",MODE_PRIVATE)
+                boolean sameRoom=serverReady&&"EMITIENDO".equals(SessionVault.preferences(RemoteControlActivity.this)
                     .getString("status","")) &&
                     ConnectionRecovery.canSwitchHost(endpoint.host,nextIp,
                         activeToken,endpoint.token);
                 if(sameRoom){
                     endpoint=TvRoomLink.create(nextIp,endpoint.port,endpoint.token,endpoint.pin);
-                    cookie="";
+                    ownerHttp.clearSession();
                 }
                 reconnectFailures=Math.min(32,reconnectFailures+1);
                 long pause=ConnectionRecovery.delayMs(reconnectFailures);
@@ -729,7 +606,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     private void stopCastDiscovery(){
         if(mediaRouter!=null&&routesRegistered){
-            try{mediaRouter.removeCallback(routeCallback);}catch(RuntimeException|LinkageError ignored){}
+            try{mediaRouter.removeCallback(routeCallback);}catch(RuntimeException|LinkageError ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CAST_FAILURE);}
             routesRegistered=false;
         }
     }
@@ -745,7 +622,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             if(castAvailable&&castState!=null&&(session==null||!session.isConnected()))
                 castState.setText("✓ Receptor Cast detectado · elige dónde reproducir");
             updateDeviceHint();
-        }catch(RuntimeException|LinkageError ignored){}
+        }catch(RuntimeException|LinkageError ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CAST_FAILURE);}
     }
     /** Cast discovery is provided by the official Google Play Services sender SDK. */
     private void initCastFramework(){
@@ -789,9 +666,9 @@ public final class RemoteControlActivity extends FragmentActivity {
                 castPending=false;castRetryAfter=0;
                 // No PIN is ever sent to a receiver; revoke its previous bearer.
                 submitNetwork(()->{
-                    try{if(!cookie.isEmpty())post("/api/cast",
+                    try{if(ownerHttp.hasSession())post("/api/cast",
                         java.util.Collections.singletonMap("action","revoke"));}
-                    catch(Exception ignored){}
+                    catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
                 });
             }
             if(castContext!=null)castState.setText("Selecciona un dispositivo Cast en la misma Wi-Fi.");
@@ -818,7 +695,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             final long target=id,sourceEpoch=epoch;
             if(!submitNetwork(()->{
                 try{
-                    if(cookie.isEmpty())join();
+                    if(!ownerHttp.hasSession())join();
                     JSONObject grant=post("/api/cast",
                         java.util.Collections.singletonMap("action","issue"));
                     String relative=grant.optString("path","");
@@ -984,7 +861,7 @@ public final class RemoteControlActivity extends FragmentActivity {
      * guest is given owner credentials and the server remains the authority. */
     private void toggleGuestPermission(){
         if(!active||!uiReady||isFinishing()||isDestroyed()||guestPermissionInFlight)return;
-        if(lastState==null||cookie.isEmpty()){
+        if(lastState==null||!ownerHttp.hasSession()){
             CinemaNotice.makeText(this,"Conecta primero el mando a tu sala.",Toast.LENGTH_LONG).show();
             return;
         }
@@ -1027,7 +904,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         });}catch(java.util.concurrent.RejectedExecutionException stopped){
             guestPermissionInFlight=false;
             if(guestPermissionButton!=null)guestPermissionButton.setEnabled(true);
-            if(active&&uiReady)feedback.setText("El mando ya no está activo. Ábrelo de nuevo.");
+            if(active&&uiReady)feedback.setText("Mando ocupado. Inténtalo en unos segundos.");
         }
     }
     private void seek(int delta){
@@ -1035,7 +912,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         action("control","seek",Math.max(0,lastState.optDouble("position",0)+delta),"");
     }
     private void action(String route,String verb,double position,String id){
-        if(lastState==null||cookie.isEmpty()){
+        if(lastState==null||!ownerHttp.hasSession()){
             CinemaNotice.makeText(this,"Conecta primero el mando",Toast.LENGTH_SHORT).show();return;
         }
         if("play".equals(verb)&&lastState.optBoolean("ended",false))verb="replay";

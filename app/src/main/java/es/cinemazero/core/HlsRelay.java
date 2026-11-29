@@ -81,9 +81,15 @@ public final class HlsRelay {
         if (host == null || host.equalsIgnoreCase("localhost") || host.endsWith(".local")) {
             throw new IOException("Destino local no permitido");
         }
-        InetAddress[] addresses = InetAddress.getAllByName(host);
-        if (addresses.length == 0) throw new IOException("Host sin DNS");
-        for (InetAddress ip : addresses) {
+        checkedPublicAddresses(java.util.Arrays.asList(InetAddress.getAllByName(host)));
+    }
+
+    /** Return exactly the addresses inspected, for use by a transport's actual DNS lookup. */
+    public static java.util.List<InetAddress> checkedPublicAddresses(java.util.List<InetAddress> addresses)throws IOException{
+        if(addresses==null||addresses.isEmpty())throw new IOException("Host sin DNS");
+        java.util.List<InetAddress> snapshot=new java.util.ArrayList<>(addresses);
+        for (InetAddress ip : snapshot) {
+            if(ip==null)throw new IOException("Dirección DNS inválida");
             byte[] b = ip.getAddress();
             if (ip.isAnyLocalAddress() || ip.isLoopbackAddress() ||
                 ip.isLinkLocalAddress() || ip.isSiteLocalAddress() ||
@@ -103,37 +109,109 @@ public final class HlsRelay {
                 }
             } else if (b.length == 16) {
                 int a=b[0]&255;
-                if ((a&254)==252 || a==0 || (a==32 && (b[1]&255)==1 && b[2]==13 && (b[3]&255)==184))
+                int second=b[1]&255,third=b[2]&255,fourth=b[3]&255;
+                // Limit to global unicast; exclude transition and documentation ranges.
+                if ((a&224)!=32 || (a==32&&second==2) ||
+                    (a==32&&second==1&&((third==0&&fourth==0)||(third==13&&fourth==184))) ||
+                    (a==63&&second==255&&(third&240)==0))
                     throw new IOException("IPv6 restringida no permitida");
-            }
+            }else throw new IOException("Dirección DNS inválida");
         }
+        return java.util.Collections.unmodifiableList(snapshot);
+    }
+
+    /** Transport-neutral response used by Android's DNS-bound HTTPS client. */
+    public interface RelayResponse extends AutoCloseable {
+        int getResponseCode()throws IOException;
+        URI uri();
+        String getHeaderField(String name);
+        default String getContentType(){return getHeaderField("Content-Type");}
+        default long getContentLengthLong(){
+            try{return Math.max(-1L,Long.parseLong(getHeaderField("Content-Length")));}
+            catch(NumberFormatException invalid){return -1L;}
+        }
+        InputStream getInputStream()throws IOException;
+        @Override void close();
+    }
+    @FunctionalInterface public interface RelayTransport {
+        RelayResponse open(URI uri,String method,String range)throws IOException;
+    }
+    /** The supplied transport opens exactly one hop. Redirects are checked and closed here. */
+    public static RelayResponse fetch(URI start,String method,String range,RelayTransport singleHop)throws IOException{
+        URI target=start;
+        for(int hop=0;hop<4;hop++){
+            target=validateUri(target.toString());
+            RelayResponse response=singleHop.open(target,method,range);
+            boolean handedOff=false;
+            try{
+                if(!target.equals(response.uri()))throw new IOException("Redirección automática no permitida");
+                int code=response.getResponseCode();
+                if(code==301||code==302||code==303||code==307||code==308){
+                    String location=response.getHeaderField("Location");
+                    if(location==null)throw new IOException("Redireccion sin Location");
+                    target=validateUri(target.resolve(location).toString());
+                    continue;
+                }
+                handedOff=true;
+                return response;
+            }finally{if(!handedOff)response.close();}
+        }
+        throw new IOException("Demasiadas redirecciones HTTPS");
+    }
+    // The dependency-free JVM harness uses this adapter; Android always injects
+    // its DNS-bound transport at room construction.
+    static RelayResponse jdkResponse(URI start,String method,String range)throws IOException{
+        HttpURLConnection conn=open(start,method,range);
+        return new RelayResponse(){
+            public int getResponseCode()throws IOException{return conn.getResponseCode();}
+            public URI uri(){return URI.create(conn.getURL().toString());}
+            public String getHeaderField(String name){return conn.getHeaderField(name);}
+            public InputStream getInputStream()throws IOException{return conn.getInputStream();}
+            public void close(){conn.disconnect();}
+        };
     }
 
     public static HttpURLConnection open(URI start, String method, String range) throws IOException {
+        return open(start,method,range,HlsRelay::rejectPrivateNetwork,
+            target->(HttpURLConnection)target.toURL().openConnection(Proxy.NO_PROXY));
+    }
+    @FunctionalInterface private interface NetworkCheck{void check(URI target)throws IOException;}
+    @FunctionalInterface private interface ConnectionFactory{HttpURLConnection open(URI target)throws IOException;}
+    private static HttpURLConnection open(URI start,String method,String range,
+                                          NetworkCheck check,ConnectionFactory factory)throws IOException{
         URI target=start;
         for (int hop=0; hop<4; hop++) {
             target=validateUri(target.toString());
-            rejectPrivateNetwork(target);
-            HttpURLConnection conn=(HttpURLConnection)target.toURL().openConnection();
-            conn.setInstanceFollowRedirects(false);
-            conn.setRequestMethod(method);
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(20000);
-            conn.setRequestProperty("Accept-Encoding", "identity");
-            conn.setRequestProperty("User-Agent", "CinemaZero/0.3");
-            if (range!=null && range.startsWith("bytes=") && range.length()<160)
-                conn.setRequestProperty("Range",range);
-            int code=conn.getResponseCode();
-            if (code==301 || code==302 || code==303 || code==307 || code==308) {
-                String location=conn.getHeaderField("Location");
-                conn.disconnect();
-                if (location==null) throw new IOException("Redireccion sin Location");
-                target=validateUri(target.resolve(location).toString());
-                continue;
+            check.check(target);
+            HttpURLConnection conn=factory.open(target);
+            boolean handedOff=false;
+            try{
+                int code=prepareConnection(conn,method,range);
+                if (code==301 || code==302 || code==303 || code==307 || code==308) {
+                    String location=conn.getHeaderField("Location");
+                    if (location==null) throw new IOException("Redireccion sin Location");
+                    target=validateUri(target.resolve(location).toString());
+                    continue;
+                }
+                handedOff=true;
+                return conn;
+            }finally{
+                if(!handedOff)conn.disconnect();
             }
-            return conn;
         }
         throw new IOException("Demasiadas redirecciones HTTPS");
+    }
+
+    private static int prepareConnection(HttpURLConnection conn,String method,String range)throws IOException{
+        conn.setInstanceFollowRedirects(false);
+        conn.setRequestMethod(method);
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(20000);
+        conn.setRequestProperty("Accept-Encoding", "identity");
+        conn.setRequestProperty("User-Agent", "CinemaZero/0.3");
+        if(range!=null&&range.startsWith("bytes=")&&range.length()<160)
+            conn.setRequestProperty("Range",range);
+        return conn.getResponseCode();
     }
 
     public String itemPath(URI uri) throws IOException {

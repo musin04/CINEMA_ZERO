@@ -70,12 +70,15 @@ public final class CastAdaptiveHttpTest {
             if("hls".equals(format)){
                 // Generate a genuine URL with the same signer used by the
                 // manifest rewrite, without relying on an Internet origin.
-                java.lang.reflect.Method signer=RoomHttpServer.class
+                java.lang.reflect.Field mediaField=RoomHttpServer.class.getDeclaredField("media");
+                mediaField.setAccessible(true);
+                Object media=mediaField.get(server);
+                java.lang.reflect.Method signer=media.getClass()
                     .getDeclaredMethod("webHlsSigner",long.class);
                 signer.setAccessible(true);
                 long epoch=room.queue.epoch();
                 es.cinemazero.core.HlsRelay original=(es.cinemazero.core.HlsRelay)
-                    signer.invoke(server,epoch);
+                    signer.invoke(media,epoch);
                 URI segment=URI.create("https://media.example.org/video/segment.ts");
                 String oldPath=original.itemPath(segment);
                 String signed=oldPath.substring(oldPath.indexOf("/item/")+6);
@@ -88,7 +91,7 @@ public final class CastAdaptiveHttpTest {
                 check(request(base,oldPath,"GET",null,owner.cookie,null).code==403,
                     "returning to an item must not revive old segment signatures");
                 es.cinemazero.core.HlsRelay current=(es.cinemazero.core.HlsRelay)
-                    signer.invoke(server,room.queue.epoch());
+                    signer.invoke(media,room.queue.epoch());
                 check(!current.itemPath(segment).equals(oldPath),"new epoch changes browser signature");
             }
         }

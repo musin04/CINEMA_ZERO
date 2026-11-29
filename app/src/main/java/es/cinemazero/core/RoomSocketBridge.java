@@ -137,10 +137,13 @@ public final class RoomSocketBridge {
             length=(high<<8)|low;
         }else if(length==127)throw new IOException("Frame demasiado grande");
         if(length>256)throw new IOException("Frame demasiado grande");
-        byte[] mask=in.readNBytes(4);
-        if(mask.length!=4)throw new EOFException();
-        byte[] body=in.readNBytes(length);
-        if(body.length!=length)throw new EOFException();
+        // DataInputStream.readFully is available on API 26; readNBytes is not
+        // available on Android until API 33. Preserve exact reads and EOF.
+        DataInputStream data=new DataInputStream(in);
+        byte[] mask=new byte[4];
+        data.readFully(mask);
+        byte[] body=new byte[length];
+        data.readFully(body);
         for(int i=0;i<length;i++)body[i]^=mask[i%4];
         return new Frame(b0&15,body);
     }

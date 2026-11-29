@@ -71,17 +71,17 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         try{
             android.os.PowerManager power=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
             if(power!=null){powerSave=power.isPowerSaveMode();if(Build.VERSION.SDK_INT>=29)thermal=power.getCurrentThermalStatus();}
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);}
         try{
             android.os.BatteryManager manager=(android.os.BatteryManager)context.getSystemService(Context.BATTERY_SERVICE);
             if(manager!=null){int capacity=manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
                 if(capacity>=0&&capacity<=100)battery=capacity;}
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);}
         try{
             android.app.ActivityManager manager=(android.app.ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
             if(manager!=null){android.app.ActivityManager.MemoryInfo info=new android.app.ActivityManager.MemoryInfo();
                 manager.getMemoryInfo(info);lowMemory=info.lowMemory;}
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.LIVE_FAILURE);}
         synchronized(this){
             if(closed||!active)return;
             ResourceBudget.Decision next=budget.sample(thermal,battery,powerSave,lowMemory,viewers.size());
@@ -110,10 +110,26 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             return sender.setParameters(parameters);
         }catch(RuntimeException|LinkageError unavailable){return false;}
     }
+    private final java.util.concurrent.atomic.AtomicReference<int[]> pendingResize=new java.util.concurrent.atomic.AtomicReference<>();
+    private final java.util.concurrent.atomic.AtomicBoolean resizeScheduled=new java.util.concurrent.atomic.AtomicBoolean();
+    private void drainResize(){
+        try{
+            int[] latest=pendingResize.getAndSet(null);
+            if(!closed&&latest!=null)resizeCapture(latest[0],latest[1]);
+        }finally{
+            resizeScheduled.set(false);
+            if(!closed&&pendingResize.get()!=null)scheduleResize();
+        }
+    }
+    private void scheduleResize(){
+        if(closed||!resizeScheduled.compareAndSet(false,true))return;
+        try{resizeWorker.execute(this::drainResize);}
+        catch(java.util.concurrent.RejectedExecutionException stopped){resizeScheduled.set(false);pendingResize.set(null);}
+    }
     private void queueResize(int requestedWidth,int requestedHeight){
         if(closed||requestedWidth<=0||requestedHeight<=0)return;
-        try{resizeWorker.execute(()->resizeCapture(requestedWidth,requestedHeight));}
-        catch(java.util.concurrent.RejectedExecutionException stopped){}
+        pendingResize.set(new int[]{requestedWidth,requestedHeight});
+        scheduleResize();
     }
     // Native close and SDP calls can wait for the WebRTC signaling thread.
     // Its callbacks must return before acquiring the host monitor or calling JNI.
@@ -262,7 +278,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
                 else{
                     try{
                         internalCapture=new InternalAudioCapture();
-                        internalCapture.start(capturer.getMediaProjection(),this::broadcastInternalPcm);
+                        internalCapture.start(context,capturer.getMediaProjection(),this::broadcastInternalPcm);
                         internalAudioReady=true;
                     }catch(RuntimeException denied){
                         internalAudioReady=false;
@@ -286,7 +302,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         for(Viewer viewer:viewers.values()){
             DataChannel channel=viewer.internalPcm;
             if(channel==null||channel.state()!=DataChannel.State.OPEN||
-               channel.bufferedAmount()>160_000L)continue;
+               !es.cinemazero.core.LivePcmBudget.canEnqueue(channel.bufferedAmount(),block.length))continue;
             try{channel.send(new DataChannel.Buffer(ByteBuffer.wrap(block),true));}
             catch(RuntimeException disconnected){/* Guest can disconnect any time. */}
         }
@@ -368,7 +384,12 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             @Override public void onIceCandidate(IceCandidate candidate){
                 postSignaling(()->{
                     Viewer v=slot.get();
-                    if(v!=null&&viewers.get(id)==v&&v.pending.size()<128)v.pending.add(candidate);
+                    if(v==null||viewers.get(id)!=v)return;
+                    if(v.pending.size()>=es.cinemazero.core.RemoteIceDeliveryPolicy.BUFFER_LIMIT){
+                        // No silent loss: the receiver will see missing and renegotiate.
+                        leave(id);return;
+                    }
+                    v.pending.add(candidate);
                 });
             }
             @Override public void onIceCandidatesRemoved(IceCandidate[] candidates){}
@@ -494,7 +515,8 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         v.seen=System.currentTimeMillis();
         IceCandidate ice=new IceCandidate(mid,line,candidate);
         if(v.remoteReady)v.peer.addIceCandidate(ice);
-        else if(v.early.size()<64)v.early.add(ice);
+        else if(v.early.size()<128)v.early.add(ice);
+        else{leave(id);throw new IllegalStateException("Cola ICE de negociación saturada; vuelve a conectar");}
     }
     @Override public synchronized void leave(String id){
         Viewer viewer=viewers.remove(id);
@@ -509,6 +531,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             viewers.clear();
         }
         resizeHandler.removeCallbacks(budgetTick);
+        pendingResize.set(null);
         resizeWorker.shutdownNow();
         if(displayManager!=null){
             safeNativeRelease("display listener",()->displayManager.unregisterDisplayListener(displayListener));

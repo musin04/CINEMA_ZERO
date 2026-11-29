@@ -47,7 +47,7 @@ public final class RoomAdvertiser implements AutoCloseable {
         if(!registered)return;
         registered=false;
         try{manager.unregisterService(callback);}
-        catch(IllegalArgumentException|IllegalStateException ignored){}
+        catch(IllegalArgumentException|IllegalStateException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.NETWORK_MONITOR_FAILURE);}
     }
     @Override public synchronized void close(){
         if(closed)return;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const realFetch=globalThis.fetch;
-let issued=0,providerDown=false,credentialGate=null;
+let issued=0,providerDown=false,credentialGate=null,revokeFailuresRemaining=0;
 const revoked=[];
 const turnUrls=[
   'turn:turn.cloudflare.com:3478?transport=udp',
@@ -14,15 +14,16 @@ globalThis.fetch=async(url,options={})=>{
     assert.equal(options.headers.Authorization,'Bearer '+process.env.CF_TURN_API_TOKEN);
     if(String(url).endsWith('/revoke')){
       assert.equal(options.method,'POST');revoked.push(String(url));
+      if(revokeFailuresRemaining>0){revokeFailuresRemaining--;return new Response('temporary failure',{status:503});}
       return new Response(null,{status:204});
     }
     assert.equal(JSON.parse(options.body).ttl,14400);
-    issued++;
+    const requestNumber=++issued;
     if(credentialGate)await credentialGate;
     if(providerDown)return new Response('down',{status:503});
     return new Response(JSON.stringify({iceServers:[
       {urls:['stun:stun.cloudflare.com:3478','stun:stun.cloudflare.com:53']},
-      {urls:turnUrls,username:'abcdef0123456789'+String(issued).padStart(2,'0'),credential:'fedcba9876543210'}
+      {urls:turnUrls,username:'abcdef0123456789'+String(requestNumber).padStart(2,'0'),credential:'fixture-'.repeat(4)}
     ]}),{status:201,headers:{'Content-Type':'application/json'}});
   }
   return realFetch(url,options);
@@ -72,6 +73,11 @@ try{
   providerDown=true;
   const unavailable=await call('POST',prefix+'/join',null,{pin:made.data.pin});
   assert.equal(unavailable.status,503,'must not issue unusable TURN-less sessions');
+  const failedResume=await call('POST',prefix+'/join',null,
+    {pin:made.data.pin,resumeToken:joined.data.token});
+  assert.equal(failedResume.status,503,'provider failure must not invalidate a live session');
+  assert.equal((await call('GET',prefix+'/guest/poll',joined.data.token)).status,200);
+  assert.equal(revoked.length,0,'failed replacement revoked the original TURN credential');
   const events=await call('GET',prefix+'/host/events?since=0',made.data.ownerToken);
   assert.deepEqual(events.data.peers,[joined.data.peerId],'failed TURN must not consume a slot');
   // The socket IP, not a forged forwarding header, must determine throttling by default.
@@ -113,9 +119,52 @@ try{
   const concurrentEvents=await call('GET',concurrentPrefix+'/host/events?since=0',
     concurrentRoom.data.ownerToken);
   assert.equal(concurrentEvents.data.peers.length,4,'room exceeded capacity');
+  const old=established[0].data;
+  credentialGate=new Promise(resolve=>{releaseGate=resolve;});
+  const replacementIssued=issued;
+  const replaceFirst=call('POST',concurrentPrefix+'/join',null,
+    {pin:concurrentRoom.data.pin,resumeToken:old.token});
+  try{
+    for(let retry=0;retry<100&&issued===replacementIssued;retry++)
+      await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(issued,replacementIssued+1,'replacement did not reach provider');
+    assert.equal((await call('GET',concurrentPrefix+'/guest/poll',old.token)).status,200,
+      'pending replacement must preserve current session');
+    assert.equal((await call('POST',concurrentPrefix+'/join',null,
+      {pin:concurrentRoom.data.pin,resumeToken:old.token})).status,409,
+      'duplicate replacement consumed another slot');
+    assert.equal((await call('POST',concurrentPrefix+'/join',null,
+      {pin:concurrentRoom.data.pin})).status,409,'replacement freed a slot too early');
+    assert.equal(issued,replacementIssued+1,'rejected joins must not mint credentials');
+  }finally{credentialGate=null;releaseGate();}
+  const replaced=await replaceFirst;
+  assert.equal(replaced.status,200);
+  assert.equal((await call('GET',concurrentPrefix+'/guest/poll',old.token)).status,403);
+  assert.equal((await call('GET',concurrentPrefix+'/guest/poll',replaced.data.token)).status,200);
+  const afterReplacement=await call('GET',concurrentPrefix+'/host/events?since=0',concurrentRoom.data.ownerToken);
+  assert.equal(afterReplacement.data.peers.length,4);
+  assert(!afterReplacement.data.peers.includes(old.peerId));
+  assert(afterReplacement.data.peers.includes(replaced.data.peerId));
   assert.equal((await call('DELETE',concurrentPrefix+'/host',
     concurrentRoom.data.ownerToken)).status,200);
 
+  // Provider HTTP failure (not just network rejection) is retried and counted.
+  const retryRoom=await call('POST','/api/rooms',process.env.CZ_ENROLLMENT_KEY,{});
+  assert.equal(retryRoom.status,201);
+  const retryPrefix='/api/rooms/'+retryRoom.data.room;
+  const retryGuest=await call('POST',retryPrefix+'/join',null,{pin:retryRoom.data.pin});
+  assert.equal(retryGuest.status,200);
+  const previousRevocations=revoked.length;
+  revokeFailuresRemaining=1;
+  assert.equal((await call('POST',retryPrefix+'/guest/leave',retryGuest.data.token,{})).status,200);
+  assert.equal(revoked.length,previousRevocations+1);
+  for(let i=0;i<100&&revoked.length<previousRevocations+2;i++)await new Promise(resolve=>setTimeout(resolve,25));
+  assert.equal(revoked.length,previousRevocations+2,'failed revocation must retry');
+  assert.equal(revoked.at(-1),revoked.at(-2),'retry must target the same retired credential');
+  const metrics=await call('GET','/api/admin/metrics',process.env.CZ_ENROLLMENT_KEY);
+  assert(metrics.data.counters.turnRevokeFailures>=1);
+  assert.equal(metrics.data.counters.turnRevokeExhausted,0);
+  assert.equal((await call('DELETE',retryPrefix+'/host',retryRoom.data.ownerToken)).status,200);
   console.log('PASS Cloudflare TURN caching, atomic joins, permissions, revocation and safe rate limits');
 }finally{
   globalThis.fetch=realFetch;

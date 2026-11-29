@@ -1,0 +1,215 @@
+# Install ONLY in musin04/CINEMA-PRO-BETA (private).
+name: CINEMA PRO | Private ARM64 beta
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: cinema-private-beta
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.repository == 'musin04/CINEMA-PRO-BETA' && github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - name: Require private destination and four green source workflows
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'build=false' >> "$GITHUB_OUTPUT"
+          test "$GITHUB_REPOSITORY" = musin04/CINEMA-PRO-BETA
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          source=musin04/CINEMA_ZERO
+          branch=fix/cinema-pro-audit-20261128
+          api="https://api.github.com/repos/$source"
+          sha="$(curl -fsS --retry 2 "$api/git/ref/heads/$branch" | jq -er .object.sha)"
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          runs="$(curl -fsS --retry 2 "$api/actions/runs?head_sha=$sha&per_page=100")"
+          for name in 'CINEMA ZERO | Android CI' 'CINEMA PRO | Android instrumentation' 'CINEMA PRO | LAN browser matrix' 'CINEMA PRO | Extended browser and dependency acceptance'; do
+            if ! jq -e --arg sha "$sha" --arg name "$name" --arg branch "$branch" '
+              [.workflow_runs[] | select(.head_sha==$sha and .head_branch==$branch and .event=="pull_request" and .name==$name)]
+              | sort_by(.created_at) | last | .status=="completed" and .conclusion=="success"
+            ' <<< "$runs" >/dev/null; then
+              echo "Not publishing: required source check not green: $name"
+              exit 0
+            fi
+          done
+          gradle="$(curl -fsS --retry 2 "https://raw.githubusercontent.com/$source/$sha/app/build.gradle")"
+          version="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]+'([0-9]+\.[0-9]+\.[0-9]+)'[[:space:]]*$/\1/p" <<< "$gradle")"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version-beta.$sha"
+          if release="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null)"; then
+            jq -e '.isDraft==false and ([.assets[].name]|index("CINEMA-PRO-BETA-ARM64.apk")!=null)' <<< "$release" >/dev/null
+            echo "Already published: $tag"
+            exit 0
+          fi
+          printf 'build=true\nsha=%s\nversion=%s\ntag=%s\n' "$sha" "$version" "$tag" >> "$GITHUB_OUTPUT"
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true' && github.repository == 'musin04/CINEMA-PRO-BETA' && github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check destination remains private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+      - name: Checkout verified public source commit (no write token or signing secrets)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: musin04/CINEMA_ZERO
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Verify source and build only for ARM64 beta
+        env:
+          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+          SOURCE_VERSION: ${{ needs.plan.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(node quality/version.cjs name)" = "$SOURCE_VERSION"
+          node quality/verify-gradle-wrapper.cjs
+          bash quality/scan-git-secrets.sh
+          node quality/verify.cjs --candidate
+          SDKMANAGER="$(command -v sdkmanager)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0'
+          vendor="$(mktemp -d)"
+          trap 'rm -rf "$vendor"' EXIT
+          npm install --prefix "$vendor" --no-audit --no-fund --no-save --ignore-scripts hls.js@1.7.3 dashjs@5.3.0
+          cp "$vendor/node_modules/hls.js/dist/hls.min.js" app/src/main/assets/hls.min.js
+          cp "$vendor/node_modules/dashjs/dist/modern/umd/dash.all.min.js" app/src/main/assets/dash.min.js
+          ./gradlew --no-daemon -PcinemaAbiSplits=true :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify "$apk"
+          test "$(unzip -Z -1 "$apk" | awk -F/ '/^lib\/.+\.so$/ {print $2}' | sort -u)" = arm64-v8a
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='es.cinemazero'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "versionName='$SOURCE_VERSION'" "$RUNNER_TEMP/badging.txt"
+          grep -q '^application-debuggable' "$RUNNER_TEMP/badging.txt"
+          mkdir -p beta-incoming
+          cp "$apk" beta-incoming/input.apk
+          printf 'commit=%s\nversion=%s\nversionCode=%s\n' "$SOURCE_SHA" "$SOURCE_VERSION" "$(node quality/version.cjs code)" > beta-incoming/SOURCE.txt
+          (cd beta-incoming && sha256sum input.apk > INPUT.sha256)
+      - name: Check visibility again before transferring APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+      - name: Transfer within private repository only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: beta-incoming
+          path: |
+            beta-incoming/input.apk
+            beta-incoming/SOURCE.txt
+            beta-incoming/INPUT.sha256
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: [plan, build]
+    if: needs.plan.outputs.build == 'true' && github.repository == 'musin04/CINEMA-PRO-BETA' && github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Recheck repository visibility before accessing the beta signer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = musin04/CINEMA-PRO-BETA
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: beta-incoming
+          path: incoming
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android verification tools (no application checkout)
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install 'build-tools;36.0.0'
+      - name: Sign with separate persistent beta key and verify APK
+        env:
+          BETA_KEYSTORE_B64: ${{ secrets.BETA_KEYSTORE_B64 }}
+          BETA_PASSWORD: ${{ secrets.BETA_PASSWORD }}
+          EXPECTED_BETA_SIGNER: ${{ vars.BETA_SIGNER_SHA256 }}
+          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+          SOURCE_VERSION: ${{ needs.plan.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_BETA_SIGNER" =~ ^[a-f0-9]{64}$ ]]
+          test -n "$BETA_KEYSTORE_B64"
+          test -n "$BETA_PASSWORD"
+          grep -Fxq "commit=$SOURCE_SHA" incoming/SOURCE.txt
+          grep -Fxq "version=$SOURCE_VERSION" incoming/SOURCE.txt
+          version_code="$(sed -nE 's/^versionCode=([0-9]+)$/\1/p' incoming/SOURCE.txt)"
+          [[ "$version_code" =~ ^[0-9]+$ ]]
+          (cd incoming && sha256sum -c INPUT.sha256)
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          umask 077
+          keystore="$(mktemp)"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$BETA_KEYSTORE_B64" | base64 --decode > "$keystore"
+          mkdir -p dist
+          apk=dist/CINEMA-PRO-BETA-ARM64.apk
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias cinema-beta --ks-pass env:BETA_PASSWORD --key-pass env:BETA_PASSWORD --out "$apk" incoming/input.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/beta-signature.txt"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/beta-signature.txt"
+          signer="$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([a-f0-9]{64})$/\1/p' "$RUNNER_TEMP/beta-signature.txt")"
+          test "$signer" = "$EXPECTED_BETA_SIGNER"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/beta-badging.txt"
+          grep -Fq "package: name='es.cinemazero'" "$RUNNER_TEMP/beta-badging.txt"
+          grep -Fq "versionName='$SOURCE_VERSION'" "$RUNNER_TEMP/beta-badging.txt"
+          grep -Fq "versionCode='$version_code'" "$RUNNER_TEMP/beta-badging.txt"
+          grep -q '^application-debuggable' "$RUNNER_TEMP/beta-badging.txt"
+          test "$(unzip -Z -1 "$apk" | awk -F/ '/^lib\/.+\.so$/ {print $2}' | sort -u)" = arm64-v8a
+          (cd dist && sha256sum CINEMA-PRO-BETA-ARM64.apk > SHA256SUMS.txt)
+          cat incoming/SOURCE.txt > dist/BUILD-INFO.txt
+          printf 'channel=private-beta\nproductionCertified=false\nsigner_sha256=%s\n' "$signer" >> dist/BUILD-INFO.txt
+      - name: Publish direct APK only to private beta releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+          SOURCE_VERSION: ${{ needs.plan.outputs.version }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = musin04/CINEMA-PRO-BETA
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          test "$TAG" = "v$SOURCE_VERSION-beta.$SOURCE_SHA"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "CINEMA PRO $SOURCE_VERSION | Private beta" \
+            --notes "ARM64 debug beta. Source: $SOURCE_SHA. Not an official release." \
+            dist/CINEMA-PRO-BETA-ARM64.apk dist/SHA256SUMS.txt dist/BUILD-INFO.txt

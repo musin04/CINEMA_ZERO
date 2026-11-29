@@ -18,11 +18,14 @@ assert.match(main,/outState\.putInt\("selectedLiveQuality",selectedLiveQuality\)
 assert.match(main,/putInt\("quality",selectedLiveQuality\)/);
 // Separately and explicitly stop only LIVE or close the whole room.
 assert.match(main,/Detener LIVE · conservar mi sala/);
-assert.match(main,/Cerrar sala definitivamente/);
-assert.match(main,/setPositiveButton\("Cerrar sala"/);
+const roomCreation=read('app/src/main/java/es/cinemazero/CinemaRoomCreationView.java');
+const notification=read('app/src/main/java/es/cinemazero/CinemaForegroundNotification.java');
+assert.match(roomCreation,/Cerrar sala definitivamente/);
+assert.match(roomCreation,/setPositiveButton\("Cerrar sala"/);
 assert.match(main,/setTextIfChanged\(liveStateCard,live\?/);
-assert.match(service,/live\?ACTION_LIVE_STOP:ACTION_STOP/);
-assert.match(service,/live\?"Detener LIVE":"Cerrar sala"/);
+assert.match(notification,/live\?ShareService\.ACTION_LIVE_STOP:ShareService\.ACTION_STOP/);
+assert.match(notification,/live\?"Detener LIVE":"Cerrar sala"/);
+assert.match(service,/notification\.show\(live\)/);
 // Critical: native WebRTC cleanup is not performed on the Android UI thread.
 assert.match(service,/tasks\.execute\(cleanup\)/);
 assert.match(service,/tasks\.execute\(\(\)->\{\s*try\{stopSharing\(\)/);

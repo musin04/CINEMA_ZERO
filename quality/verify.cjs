@@ -8,15 +8,19 @@ function validateContracts(manifest,ci,manual,exists){
  const required=['security','consistency','recovery','resources','compatibility'];
  if(manifest.schema!==1||!Array.isArray(manifest.groups)||manifest.groups.map(g=>g.id).sort().join(',')!==required.sort().join(','))
   throw Error('Invalid quality contract groups');
+ // Minimum accepted inventory as of 3.2.13. Increasing coverage is welcome;
+ // an intentional test replacement must preserve these category floors.
+ const floors={"security":20,"consistency":12,"recovery":16,"resources":13,"compatibility":30};
  const entries=[];
  for(const group of manifest.groups){
   if(!Array.isArray(group.java)||!Array.isArray(group.js)||!group.java.length||!group.js.length)throw Error('Empty contract group: '+group.id);
+  if(group.java.length+group.js.length<floors[group.id])throw Error('Contract inventory reduced: '+group.id);
   for(const name of group.java){
    if(!/^[A-Za-z][A-Za-z0-9]*Test$/.test(name)||!exists('tests/'+name+'.java'))throw Error('Missing JVM contract '+name);
    entries.push({group:group.id,kind:'java',name});
   }
   for(const name of group.js){
-   if(!/^(?:tests\/[a-z0-9-]+\.test\.cjs|remote\/test\/[a-z0-9-]+\.test\.mjs)$/.test(name)||!exists(name))throw Error('Missing JS contract '+name);
+   if(!/^(?:tests\/[a-z0-9-]+\.test\.cjs|remote\/test\/[a-z0-9-]+\.test\.mjs|quality\/verify-gradle-wrapper\.cjs)$/.test(name)||!exists(name))throw Error('Missing JS contract '+name);
    entries.push({group:group.id,kind:'js',name});
   }
  }
@@ -24,15 +28,19 @@ function validateContracts(manifest,ci,manual,exists){
  if(new Set(keys).size!==keys.length)throw Error('Duplicate quality contract');
  // Minimum guarantees cannot disappear simply by editing both build inventories.
  const essential=['RoomAccessTest','OwnerControlRouteTest','RoomCheckpointTest','RoomQueueTest',
-  'RoomAdversarialTest','RoomRecoveryTest','ResourceBudgetTest','RoomDiagnosticsTest',
-  'tests/formal-room-model.test.cjs','tests/room-differential.test.cjs','tests/room-convergence.test.cjs',
-  'tests/adaptive-resource-policy.test.cjs','tests/player-responsive.test.cjs','tests/live-lifecycle-contract.test.cjs'];
+  'RoomAdversarialTest','RoomRecoveryTest','ResourceBudgetTest','RoomDiagnosticsTest','UpdateTrustPolicyTest','RoomAccessConcurrentTest',
+  'tests/formal-room-model.test.cjs','tests/room-differential.test.cjs','tests/room-convergence.test.cjs','tests/lan-browser-e2e.test.cjs',
+  'tests/adaptive-resource-policy.test.cjs','tests/core-mutation.test.cjs','tests/player-responsive.test.cjs','tests/live-lifecycle-contract.test.cjs'];
  for(const name of essential)if(!keys.includes(name))throw Error('Essential guarantee removed: '+name);
  const physical=['android-device-matrix','two-hour-playback','network-reconnection','energy-cpu-memory-baseline','usability','signed-upgrade','chromecast-real','eight-hour-playback','twenty-four-hour-playback','remote-turn-real','browser-physical','accessibility-physical','imperial-visual-review'];
  if(!Array.isArray(manifest.physicalEvidence)||[...manifest.physicalEvidence].sort().join(',')!==physical.sort().join(','))
   throw Error('Physical evidence inventory invalid');
- // One runner, one manifest. Workflows must not maintain shadow inventories.
- for(const [label,source] of [['GitHub',ci],['Codemagic',manual]]){
+ // One manifest, one execution per supported CI platform. Do not maintain shadow inventories.
+ const windows=ci.slice(ci.indexOf('\n  windows-contracts:'));
+ const linux=ci.slice(0,ci.indexOf('\n  windows-contracts:'));
+ if(!/\bruns-on: windows-latest\b/.test(windows)||!/\bnode-version: '26\.13\.0'/.test(windows))throw Error('Windows contract platform missing');
+ if(!/\bruns-on: ubuntu-latest\b/.test(linux))throw Error('Linux contract platform missing');
+ for(const [label,source] of [['GitHub Linux',linux],['GitHub Windows',windows],['Codemagic',manual]]){
   if((source.match(/node quality\/verify\.cjs --candidate\b/g)||[]).length!==1)
    throw Error(label+' must invoke the shared candidate gate exactly once');
   if(/\bjava -ea -cp \.test-classes\b|\bnode (?:tests\/|remote\/test\/)/.test(source))
@@ -40,11 +48,24 @@ function validateContracts(manifest,ci,manual,exists){
  }
  return entries;
 }
+function validateDiscovery(entries,discovered){
+ const registered=new Set(entries.map(e=>e.kind==='java'?'tests/'+e.name+'.java':e.name));
+ for(const name of discovered)if(!registered.has(name))throw Error('Unregistered executable contract: '+name);
+}
+function discoverContracts(){
+ const list=(dir,pattern)=>fs.readdirSync(path.join(root,dir),{withFileTypes:true})
+  .filter(e=>e.isFile()&&pattern.test(e.name)).map(e=>dir+'/'+e.name);
+ return [...list('tests',/^[A-Za-z][A-Za-z0-9]*Test\.java$/),
+  ...list('tests',/^[a-z0-9-]+\.test\.cjs$/),
+  ...list('remote/test',/^[a-z0-9-]+\.test\.mjs$/)];
+}
 function selfTest(manifest,ci,manual,exists){
  const copy=()=>JSON.parse(JSON.stringify(manifest));
  const tests=[];
  const gate='node quality/verify.cjs --candidate';
  tests.push(['removed CI gate',copy(),ci.replace(gate,''),manual,exists]);
+ tests.push(['removed Windows gate',copy(),ci.slice(0,ci.lastIndexOf(gate))+ci.slice(ci.lastIndexOf(gate)+gate.length),manual,exists]);
+ tests.push(['removed Windows platform',copy(),ci.replace('runs-on: windows-latest','runs-on: ubuntu-latest'),manual,exists]);
  tests.push(['removed source',copy(),ci,manual,p=>p!=='tests/RoomQueueTest.java'&&exists(p)]);
  const duplicate=copy();duplicate.groups[0].java.push(duplicate.groups[0].java[0]);
  tests.push(['duplicate contract',duplicate,ci,manual,exists]);
@@ -60,7 +81,13 @@ function selfTest(manifest,ci,manual,exists){
   let rejected=false;try{validateContracts(...args)}catch(e){rejected=true}
   if(!rejected)throw Error('Quality verifier missed mutation: '+label);
  }
- return tests.length;
+ const registered=validateContracts(manifest,ci,manual,exists);
+ const discovered=registered.map(e=>e.kind==='java'?'tests/'+e.name+'.java':e.name);
+ validateDiscovery(registered,discovered);
+ let rejected=false;
+ try{validateDiscovery(registered,[...discovered,'tests/unregistered-regression.test.cjs']);}catch(e){rejected=true;}
+ if(!rejected)throw Error('Quality verifier missed unregistered contract');
+ return tests.length+1;
 }
 function run(){
  const read=p=>fs.readFileSync(path.join(root,p),'utf8');
@@ -71,6 +98,7 @@ function run(){
  const ci=read('.github/workflows/apk.yml'),manual=read('codemagic.yaml');
  const exists=p=>fs.existsSync(path.join(root,p));
  const entries=validateContracts(manifest,ci,manual,exists);
+ validateDiscovery(entries,discoverContracts());
  const mutations=selfTest(manifest,ci,manual,exists);
  console.log('PASS quality verifier self-test: '+mutations+' mutations rejected');
  if(process.argv.includes('--audit')){console.log('PASS contract inventory: '+entries.length);return;}
@@ -95,8 +123,8 @@ function run(){
    command('node',['--check','remote/server.mjs']);command('node',['--check','remote/watch/viewer.js']);
    for(const entry of entries){
     if(entry.kind==='java')command('java',['-ea','-cp',classes,entry.name]);
-    else command('node',entry.name==='tests/room-differential.test.cjs'?[entry.name,classes]:[entry.name]);
-    passed.push(entry);
+    else command('node',['tests/room-differential.test.cjs','tests/lan-browser-e2e.test.cjs'].includes(entry.name)?[entry.name,classes]:[entry.name],entry.name==='tests/core-mutation.test.cjs'?420000:180000);
+    passed.push({...entry,evidenceType:entry.kind==='java'?'jvm-executed':entry.name.endsWith('-contract.test.cjs')?'source-contract-or-mixed':'executed-script-not-necessarily-behavior'});
    }
   const report={schema:1,commit:sha.stdout.trim(),mode,contractDigest:crypto.createHash('sha256').update(raw).digest('hex'),
    automated:'passed',passed,physicalEvidence:manifest.physicalEvidence.map(id=>({id,status:'not_verified'})),
@@ -106,4 +134,4 @@ function run(){
  }finally{fs.rmSync(classes,{recursive:true,force:true});}
 }
 if(require.main===module)run();
-module.exports={validateContracts,selfTest};
+module.exports={validateContracts,validateDiscovery,selfTest};

@@ -19,6 +19,11 @@ public final class CastTicketsTest {
         ok(issuer.valid(first.bearer,1,1,now),"valid source ticket accepted");
         ok(issuer.valid(first.bearer,1,1,first.expiresAt-1),"still valid until expiry");
         ok(!issuer.valid(first.bearer,1,1,first.expiresAt),"expired ticket rejected");
+        ok(!issuer.valid(first.bearer,1,1,-1),"invalid clock rejected");
+        String alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        int last=alphabet.indexOf(first.bearer.charAt(42));
+        String noncanonical=first.bearer.substring(0,42)+alphabet.charAt(last+1);
+        ok(!issuer.valid(noncanonical,1,1,now),"noncanonical alias with identical decoded bytes rejected");
         ok(!issuer.valid(first.bearer,2,1,now),"ticket cannot be used for next item");
         ok(!issuer.valid(first.bearer,1,2,now),"ticket cannot be used after source switch");
         ok(!issuer.valid(first.bearer.substring(1),1,1,now),"truncated bearer rejected");

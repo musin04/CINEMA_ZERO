@@ -42,6 +42,7 @@ function makeMock(format, options={}) {
   const el={id,hidden:['diagPanel','liveSection','liveVideo','liveFrame','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,children:[],
    style:{setProperty(key,value){this[key]=value}},
     classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
+   listeners:new Map(),addEventListener(name,fn){this.listeners.set(name,fn)},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
    add(x){(this.children||=[]).push(x)},
@@ -122,6 +123,12 @@ function makeMock(format, options={}) {
   };
  }
  if(options.liveWebRTC){
+  window.MediaStream=class{
+   constructor(){this.tracks=[];}
+   getTracks(){return this.tracks.slice();}
+   addTrack(track){this.tracks.push(track);}
+   removeTrack(track){this.tracks=this.tracks.filter(item=>item!==track);}
+  };
   window.RTCPeerConnection=class{
    constructor(config){this.config=config;this.connectionState='connecting';this.transceivers=[];
     this.remoteDescription=null;this.localDescription=null;this.ice=[];rtcPeers.push(this)}
@@ -309,6 +316,18 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!y.element('activateNow').disabled,'activation button available after YouTube loads');
  assert(y.element('activateHint').textContent.includes('cada teléfono'),'first-start instructions mention per-browser gesture');
  assert.equal(y.getSeekCalls(),0,'remote play must not seek an unarmed YouTube player');
+ const navKey=y.element('czNav').listeners.get('keydown');
+ assert.equal(typeof navKey,'function','tab keyboard handler registered');
+ let navigationPrevented=0;
+ const navigate=(id,key)=>navKey({target:y.element(id),key,preventDefault(){navigationPrevented++},stopPropagation(){}});
+ navigate('czTabPlayer','ArrowRight');
+ assert.equal(y.element('czTabParty').getAttribute('aria-selected'),'true');
+ assert.equal(y.document.activeElement.id,'czTabParty');
+ navigate('czTabParty','Home');
+ assert.equal(y.element('czTabPlayer').getAttribute('aria-selected'),'true');
+ assert.equal(y.document.activeElement.id,'czTabPlayer');
+ assert.equal(navigationPrevented,2);
+
  y.element('sync').onclick();
  await tick();await tick();
  assert.equal(y.getSeekCalls(),0,'manual sync cannot thrash YouTube buffer before activation');
@@ -842,8 +861,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(liveRtc.rtcPeers[0].remoteDescription.type,'answer',
   'guest installs host SDP answer');
  assert(liveRtc.rtcPeers[0].ice.length>0,'guest installs host trickle ICE');
- liveRtc.rtcPeers[0].ontrack({streams:[{id:'video-stream'}]});
- assert.equal(liveRtc.element('liveVideo').srcObject.id,'video-stream','guest attaches received stream');
+ const track={id:'video-stream',kind:'video',readyState:'live'};
+ liveRtc.rtcPeers[0].ontrack({track,streams:[{id:'video-stream'}]});
+ const stableMedia=liveRtc.element('liveVideo').srcObject;
+ assert.equal(stableMedia.getTracks()[0].id,'video-stream','guest attaches received video');
+ liveRtc.rtcPeers[0].ontrack({track:{id:'audio-stream',kind:'audio',readyState:'live'},streams:[{id:'audio-stream'}]});
+ liveRtc.rtcPeers[0].ontrack({track,streams:[]});
+ assert.equal(liveRtc.element('liveVideo').srcObject,stableMedia,'separate audio does not replace the picture');
+ assert.deepEqual(stableMedia.getTracks().map(t=>t.id),['video-stream','audio-stream']);
  assert(!liveRtc.element('liveVideo').hidden,'LIVE video visible after remote track');
  assert(!liveRtc.element('liveFrame').hidden,'responsive LIVE viewport shown with track');
  liveRtc.element('liveVideo').videoWidth=1920;
@@ -894,11 +919,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await liveRtc.element('liveJoin').onclick();await tick();await tick();
  assert.equal(liveRtc.rtcPeers.length,2,'reentry creates one fresh receiver');
  assert.equal(liveRtc.rtcPeers[1].connectionState,'connecting','fresh receiver remains active');
- liveRtc.rtcPeers[0].ontrack({streams:[{id:'stale-frame'}]});
- assert.notEqual(liveRtc.element('liveVideo').srcObject?.id,'stale-frame',
+ liveRtc.rtcPeers[0].ontrack({track:{id:'stale-frame',kind:'video',readyState:'live'},streams:[]});
+ assert(!liveRtc.element('liveVideo').srcObject?.getTracks().some(t=>t.id==='stale-frame'),
   'closed old track cannot overwrite the new session');
- liveRtc.rtcPeers[1].ontrack({streams:[{id:'fresh-frame'}]});
- assert.equal(liveRtc.element('liveVideo').srcObject.id,'fresh-frame',
+ liveRtc.rtcPeers[1].ontrack({track:{id:'fresh-frame',kind:'video',readyState:'live'},streams:[]});
+ assert.equal(liveRtc.element('liveVideo').srcObject.getTracks()[0].id,'fresh-frame',
   'second session attaches the new stream');
  await liveRtc.element('liveRetry').onclick();await tick();
  assert.equal(liveRtc.rtcPeers.length,3,'retry releases old peer and creates replacement');

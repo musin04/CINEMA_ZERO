@@ -14,9 +14,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.net.nsd.NsdManager;
-import android.net.nsd.NsdServiceInfo;
-import android.net.wifi.WifiManager;
 import android.os.*;
 import android.text.InputType;
 import android.view.*;
@@ -39,13 +36,17 @@ import java.util.concurrent.*;
  * TV/tablet guest: genuine remote-first native Media3, without relying on a TV browser.
  * The host still owns the playback clock, queue and permissions.
  */
+// Media3's pinned playback/transformer APIs explicitly require consumer opt-in.
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class TvRoomActivity extends Activity {
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private final ThreadPoolExecutor network=new ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,
+        new ArrayBlockingQueue<>(8),new ThreadPoolExecutor.AbortPolicy());
     /** Navigation or Android activity teardown may race an HTTP submission. */
     private boolean enqueueNetwork(Runnable command){
         if(!active||isFinishing()||isDestroyed())return false;
-        try{network.execute(command);return true;}
+        final int acceptedGeneration=generation;
+        try{network.execute(()->{if(acceptedGeneration==generation)command.run();});return true;}
         catch(RejectedExecutionException closed){
             android.util.Log.d("CinemaTV","Ignored stale network operation after exit");
             return false;
@@ -64,13 +65,12 @@ public final class TvRoomActivity extends Activity {
     private boolean hostLiveActive=false,liveManuallyDismissed=false;
     private long lastWebSource=-1;
     private ExoPlayer player;
-    private NsdManager discoveryManager;
-    private NsdManager.DiscoveryListener discovery;
-    private WifiManager.MulticastLock multicastLock;
+    private CinemaTvDiscovery tvDiscovery;
     private TvRoomLink.Endpoint endpoint;
     private String cookie;
     private long activeSource=-1;
-    private int generation=0,polls=0;
+    private volatile int generation=0;
+    private int polls=0;
     private boolean active,wide,fullscreen,guestControls;
     private boolean roomPlaying;
     private TextView playHelp;
@@ -121,6 +121,11 @@ public final class TvRoomActivity extends Activity {
         if(getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)){
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         }
+        tvDiscovery=new CinemaTvDiscovery(this,ui,new CinemaTvDiscovery.Listener(){
+            public void found(String label,TvRoomLink.Endpoint e){found.put(label,e);showRooms();message("Sala encontrada. Selecciónala y escribe el PIN.");}
+            public void lost(String label){found.remove(label);showRooms();}
+            public void message(String text){TvRoomActivity.this.message(text);}
+        });
         buildLayout();
         playerView.setUseController(false);
         playerView.setKeepScreenOn(true);
@@ -131,7 +136,7 @@ public final class TvRoomActivity extends Activity {
             try{
                 TvRoomLink.Endpoint parsed=TvRoomLink.parse(link);
                 if(!parsed.pin.isEmpty())pinInput.setText(parsed.pin);
-            }catch(IllegalArgumentException ignored){}
+            }catch(IllegalArgumentException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         }
     }
     private void buildLayout(){
@@ -352,111 +357,10 @@ public final class TvRoomActivity extends Activity {
             add(roomList,choice,7);
         }
     }
-    private void startDiscovery(){
-        if(discovery!=null)return;
-        try{
-            WifiManager wifi=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
-            if(wifi!=null){
-                multicastLock=wifi.createMulticastLock("cinema-tv-discovery");
-                multicastLock.setReferenceCounted(false);multicastLock.acquire();
-            }
-            discoveryManager=(NsdManager)getSystemService(NSD_SERVICE);
-            if(discoveryManager==null)throw new IllegalStateException("mDNS no disponible");
-            discovery=new NsdManager.DiscoveryListener(){
-                @Override public void onDiscoveryStarted(String type){ui.post(()->message("Buscando salas en Wi-Fi…"));}
-                @Override public void onServiceFound(NsdServiceInfo info){
-                    if(!info.getServiceType().contains("_cinemazero._tcp"))return;
-                    try{
-                        discoveryManager.resolveService(info,new NsdManager.ResolveListener(){
-                            @Override public void onResolveFailed(NsdServiceInfo s,int error){}
-                            @Override public void onServiceResolved(NsdServiceInfo s){
-                                try{
-                                    byte[] token=s.getAttributes().get("room");
-                                    if(token==null||s.getHost()==null)return;
-                                    TvRoomLink.Endpoint e=TvRoomLink.fromDiscovery(
-                                        s.getHost().getHostAddress(),s.getPort(),
-                                        new String(token,StandardCharsets.US_ASCII));
-                                    ui.post(()->{
-                                        found.put(s.getServiceName(),e);showRooms();
-                                        message("Sala encontrada. Selecciónala y escribe el PIN.");
-                                    });
-                                }catch(IllegalArgumentException ignored){}
-                            }
-                        });
-                    }catch(RuntimeException ignored){}
-                }
-                @Override public void onServiceLost(NsdServiceInfo info){
-                    ui.post(()->{found.remove(info.getServiceName());showRooms();});
-                }
-                @Override public void onDiscoveryStopped(String type){}
-                @Override public void onStartDiscoveryFailed(String type,int error){
-                    ui.post(()->message("Descubrimiento no disponible. Introduce el enlace privado."));
-                    stopDiscovery();
-                }
-                @Override public void onStopDiscoveryFailed(String type,int error){}
-            };
-            discoveryManager.discoverServices(RoomAdvertiser.TYPE,NsdManager.PROTOCOL_DNS_SD,discovery);
-        }catch(RuntimeException error){
-            stopDiscovery();message("La red no permite buscar salas. Usa el enlace del QR.");
-        }
-    }
-    private void restartDiscovery(){
-        stopDiscovery();found.clear();showRooms();startDiscovery();
-    }
-    private void stopDiscovery(){
-        NsdManager.DiscoveryListener current=discovery;discovery=null;
-        if(current!=null&&discoveryManager!=null){
-            try{discoveryManager.stopServiceDiscovery(current);}catch(RuntimeException ignored){}
-        }
-        if(multicastLock!=null){
-            try{if(multicastLock.isHeld())multicastLock.release();}catch(RuntimeException ignored){}
-            multicastLock=null;
-        }
-    }
+    private void startDiscovery(){tvDiscovery.start();}
+    private void restartDiscovery(){stopDiscovery();found.clear();showRooms();startDiscovery();}
+    private void stopDiscovery(){tvDiscovery.stop();}
 
-    private static String read(HttpURLConnection connection,int max)throws IOException{
-        try(InputStream input=connection.getInputStream();ByteArrayOutputStream output=new ByteArrayOutputStream()){
-            byte[] data=new byte[4096];int n;
-            while((n=input.read(data))!=-1){
-                if(output.size()+n>max)throw new IOException("Respuesta demasiado larga");
-                output.write(data,0,n);
-            }
-            return output.toString(StandardCharsets.UTF_8.name());
-        }
-    }
-    private static HttpURLConnection request(String url,String cookie)throws IOException{
-        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setConnectTimeout(2500);c.setReadTimeout(3500);
-        c.setUseCaches(false);c.setInstanceFollowRedirects(false);
-        if(cookie!=null)c.setRequestProperty("Cookie",cookie);
-        return c;
-    }
-    private static String form(Map<String,String> data)throws IOException{
-        StringBuilder b=new StringBuilder();
-        for(Map.Entry<String,String> field:data.entrySet()){
-            if(b.length()>0)b.append('&');
-            b.append(URLEncoder.encode(field.getKey(),"UTF-8"));
-            b.append('=').append(URLEncoder.encode(field.getValue(),"UTF-8"));
-        }
-        return b.toString();
-    }
-    private static String post(String url,String cookie,Map<String,String> fields)throws IOException{
-        String body=form(fields);
-        HttpURLConnection c=request(url,cookie);c.setRequestMethod("POST");
-        c.setDoOutput(true);c.setRequestProperty("X-Cinema-Control","1");
-        c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
-        byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
-        c.setFixedLengthStreamingMode(bytes.length);
-        try(OutputStream output=c.getOutputStream()){output.write(bytes);}
-        try{
-            if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
-            return read(c,65536);
-        }finally{c.disconnect();}
-    }
-    private static final class JoinResult{
-        final String cookie;final JSONObject state;
-        JoinResult(String c,JSONObject state){cookie=c;this.state=state;}
-    }
     private void connect(){
         final TvRoomLink.Endpoint target;
         final String pin=pinInput.getText().toString().trim();
@@ -473,23 +377,9 @@ public final class TvRoomActivity extends Activity {
         message("Validando PIN de la sala…");
         if(!enqueueNetwork(()->{
             try{
-                String body=form(Collections.singletonMap("code",pin));
-                HttpURLConnection conn=request(target.joinUrl(),null);
-                conn.setRequestMethod("POST");conn.setDoOutput(true);
-                conn.setRequestProperty("X-Cinema-Control","1");
-                conn.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
-                byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
-                conn.setFixedLengthStreamingMode(bytes.length);
-                try(OutputStream output=conn.getOutputStream()){output.write(bytes);}
-                int http=conn.getResponseCode();
-                if(http!=200)throw new IOException(http==403?"PIN incorrecto o demasiados intentos":"HTTP "+http);
-                String set=conn.getHeaderField("Set-Cookie");
-                String safe=set==null?"":set.split(";",2)[0];
-                if(!safe.matches("cz_session=[A-Za-z0-9_-]{16,256}"))
-                    throw new IOException("El servidor no devolvió sesión segura");
-                read(conn,4096);conn.disconnect();
-                HttpURLConnection status=request(target.stateUrl(),safe);
-                JSONObject payload=new JSONObject(read(status,65536));status.disconnect();
+                CinemaTvHttpClient.JoinResult joined=CinemaTvHttpClient.join(target,pin);
+                String safe=joined.cookie;
+                JSONObject payload=joined.state;
                 ui.post(()->{
                     if(requestId!=generation||!active)return;
                     cookie=safe;endpoint=target;polls=0;
@@ -521,21 +411,12 @@ public final class TvRoomActivity extends Activity {
             player!=null&&player.getPlaybackState()==Player.STATE_READY?"ready":"loading";
         if(!enqueueNetwork(()->{
             try{
-                HttpURLConnection connection=request(target.stateUrl(),session);
-                int http=connection.getResponseCode();
-                if(http!=200)throw new IOException(http==401?"Sesión caducada: introduce de nuevo el PIN":"HTTP "+http);
-                JSONObject state=new JSONObject(read(connection,65536));
-                connection.disconnect();
+                JSONObject state=CinemaTvHttpClient.state(target,session);
                 long rtt=SystemClock.elapsedRealtime()-started;
                 final Boolean[] liveFound={null};
                 if(++polls%3==0){
                     try{
-                        HttpURLConnection statusLive=request(target.baseUrl()+"/api/live/"+target.token,session);
-                        if(statusLive.getResponseCode()==200){
-                            JSONObject info=new JSONObject(read(statusLive,4096));
-                            liveFound[0]=info.optBoolean("active",false);
-                        }
-                        statusLive.disconnect();
+                        liveFound[0]=CinemaTvHttpClient.live(target,session);
                     }catch(Exception ignored){
                         // Keep the native Media3 movie running if LIVE diagnostics fail.
                     }
@@ -543,8 +424,8 @@ public final class TvRoomActivity extends Activity {
                     presence.put("id",presenceId);presence.put("name","Android TV");
                     presence.put("status",playbackState);
                     presence.put("caps","engine=media3,device=tv,mp4=probe,webm=probe,mkv=probe,ts=probe,dash=probe,hls=probe");
-                    try{post(target.baseUrl()+"/api/presence/"+target.token,session,presence);}
-                    catch(IOException ignored){}
+                    try{CinemaTvHttpClient.post(target.baseUrl()+"/api/presence/"+target.token,session,presence);}
+                    catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
                 }
                 ui.post(()->{
                     if(myGeneration!=generation||!active)return;
@@ -790,13 +671,13 @@ public final class TvRoomActivity extends Activity {
                 Map<String,String> data=new LinkedHashMap<>();
                 data.put("action",action);data.put("time","0");
                 data.put("commandId",UUID.randomUUID().toString().replace("-",""));
-                post(url,session,data);
+                CinemaTvHttpClient.post(url,session,data);
                 ui.post(()->{if(gen==generation)pollRoom(true);});
             }catch(IOException failure){
                 ui.post(()->{if(gen==generation&&active)message("Control rechazado: "+failure.getMessage());});
             }
         })){
-            if(active)message("El control ya no está activo. Vuelve a conectar la TV.");
+            if(active)message("Control ocupado. Inténtalo en unos segundos.");
         }
     }
     @Override protected void onResume(){

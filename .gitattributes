@@ -1,0 +1,20 @@
+# Canonical source and generated asset bytes on every checkout.
+* text=auto eol=lf
+# Native Windows launchers retain their conventional line endings.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# Binary artifacts must never undergo line-ending conversion.
+*.jar -text
+*.apk -text
+*.keystore -text
+*.jks -text
+*.p12 -text
+*.png -text
+*.jpg -text
+*.jpeg -text
+*.webp -text
+*.ico -text
+*.woff -text
+*.woff2 -text
+*.ttf -text
+*.zip -text

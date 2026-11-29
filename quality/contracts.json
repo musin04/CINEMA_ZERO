@@ -10,7 +10,10 @@
         "CastTicketsTest",
         "CastHttpTest",
         "CastReceiverControlTest",
-        "CastAdaptiveHttpTest"
+        "CastAdaptiveHttpTest",
+        "UpdateTrustPolicyTest",
+        "RoomAccessConcurrentTest",
+        "RoomHttpProtocolTest"
       ],
       "js": [
         "tests/live-receiver-contract.test.cjs",
@@ -40,7 +43,8 @@
         "tests/formal-room-model.test.cjs",
         "tests/room-differential.test.cjs",
         "tests/adversarial-schedule-model.test.cjs",
-        "tests/room-convergence.test.cjs"
+        "tests/room-convergence.test.cjs",
+        "tests/room-queue-controller.test.cjs"
       ]
     },
     {
@@ -51,7 +55,8 @@
         "RoomAdversarialTest",
         "ConnectionRecoveryTest",
         "LiveSignalingHttpTest",
-        "RoomDiagnosticsTest"
+        "RoomDiagnosticsTest",
+        "RemoteIceDeliveryPolicyTest"
       ],
       "js": [
         "tests/live-lifecycle-contract.test.cjs",
@@ -68,13 +73,21 @@
     {
       "id": "resources",
       "java": [
-        "ResourceBudgetTest"
+        "ResourceBudgetTest",
+        "PcmCaptureLoopTest",
+        "MediaCopyPolicyTest",
+        "CancellableIoTest",
+        "LivePcmBudgetTest"
       ],
       "js": [
         "tests/adaptive-resource-policy.test.cjs",
+        "tests/core-mutation.test.cjs",
         "tests/apk-distribution.test.cjs",
         "tests/physical-evidence.test.cjs",
-        "remote/test/live-metrics.test.mjs"
+        "remote/test/live-metrics.test.mjs",
+        "tests/native-resource-lifecycle.test.cjs",
+        "tests/room-diagnostics-controller.test.cjs",
+        "remote/test/broker-load.test.mjs"
       ]
     },
     {
@@ -91,7 +104,8 @@
         "DashHttpTest",
         "EcosystemHandoffTest",
         "CastReceiverEventsTest",
-        "CastManifestUrlsTest"
+        "CastManifestUrlsTest",
+        "MediaShareLinkTest"
       ],
       "js": [
         "tests/playback-controls-contract.test.cjs",
@@ -109,7 +123,8 @@
         "remote/test/chat.test.mjs",
         "remote/test/browser-e2e.test.mjs",
         "remote/test/browser-cleanup.test.mjs",
-        "tests/watch-module-contract.test.cjs"
+        "tests/watch-module-contract.test.cjs",
+        "tests/lan-browser-e2e.test.cjs"
       ]
     }
   ],

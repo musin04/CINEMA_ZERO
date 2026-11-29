@@ -22,6 +22,7 @@ for(const id of ids)elements.set(id,{
   play:async()=>{},pause(){},videoWidth:0,videoHeight:0
 });
 const callbacks={},pendingTimers=new Map(),peers=[];
+let retiredSignal=null;
 let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false,rejectNextJoin=false,pollAttempts=0,pollFailure=0;
 const ok=data=>({ok:true,status:200,json:async()=>data});
 const fail=(status,error)=>({ok:false,status,json:async()=>({error})});
@@ -30,7 +31,7 @@ class Peer{
   addTransceiver(){}
   createDataChannel(){return {binaryType:'arraybuffer'};}
   async createOffer(){return {type:'offer',sdp:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96'};}
-  async setLocalDescription(){}
+  async setLocalDescription(offer){this.localDescription={...offer};}
   async setRemoteDescription(){this.remoteSets++;}
   async addIceCandidate(){this.iceAdded=(this.iceAdded||0)+1;}
   close(){this.connectionState='closed';}
@@ -51,11 +52,11 @@ async function mockFetch(url,options={}){
   if(path.endsWith('/guest/leave')){oldLeavePosts++;return ok({ok:true});}
   if(path.endsWith('/guest/offer'))return ok({ok:true});
   if(path.endsWith('/guest/candidate'))return ok({ok:true});
-  if(path.endsWith('/guest/poll')){
+  if(path.split('?')[0].endsWith('/guest/poll')){
     pollAttempts++;
     if(pollFailure)return fail(pollFailure,'Temporary signaling failure');
     if(holdNextPoll){
-      holdNextPoll=false;
+      holdNextPoll=false;retiredSignal=options.signal;
       return new Promise(resolve=>{heldPoll=resolve});
     }
     return ok({answer:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96',
@@ -68,11 +69,18 @@ const document={
   addEventListener:(key,fn)=>{callbacks[key]=fn},
   fullscreenElement:null,pictureInPictureEnabled:false
 };
+class MockMediaStream{
+  constructor(){this.tracks=[];}
+  getTracks(){return this.tracks.slice();}
+  addTrack(track){this.tracks.push(track);}
+  removeTrack(track){this.tracks=this.tracks.filter(item=>item!==track);}
+}
 const context=vm.createContext({
+  MediaStream:MockMediaStream,
   document,location:{pathname:'/watch/'+room,hash:''},
   window:{screen:{},sessionStorage,addEventListener(){}},
   history:{replaceState(){}},URLSearchParams,RTCPeerConnection:Peer,
-  fetch:mockFetch,AbortSignal,atob,
+  fetch:mockFetch,AbortController,AbortSignal,atob,
   setInterval:()=>99,clearInterval:()=>{},
   setTimeout:(fn)=>{const id=++timerSeq;pendingTimers.set(id,fn);return id},
   clearTimeout:id=>pendingTimers.delete(id),
@@ -101,6 +109,7 @@ const oldPoll=vm.runInContext('poll()',context);
 await flush();
 assert(heldPoll,'the old response was not held');
 vm.runInContext('disconnect(true,false,true)',context);
+assert(retiredSignal.aborted,'obsolete poll HTTP request not aborted');
 await flush();
 await vm.runInContext('connect(true)',context);
 await flush();
@@ -234,4 +243,23 @@ await elements.get('reconnect').listeners.get('click')();
 assert.equal(elements.get('video').muted,true,'manual reconnect unmuted a muted stream');
 assert.equal(elements.get('join').disabled,false,'join action remained locked after success');
 elements.get('disconnect').listeners.get('click')();
+// Track events from distinct streams must not replace the existing video.
+elements.get('pin').value='123456';await vm.runInContext('connect(false)',context);
+const trackPeer=peers.at(-1),oldTrackHandler=trackPeer.ontrack;
+const videoTrack={id:'video-one',kind:'video',readyState:'live'};
+const audioTrack={id:'audio-one',kind:'audio',readyState:'live'};
+oldTrackHandler({track:videoTrack,streams:[{getTracks:()=>[videoTrack]}]});
+const composite=elements.get('video').srcObject;
+oldTrackHandler({track:audioTrack,streams:[{getTracks:()=>[audioTrack]}]});
+oldTrackHandler({track:videoTrack,streams:[]});
+assert.equal(elements.get('video').srcObject,composite);
+assert.deepEqual(composite.getTracks().map(t=>t.id),['video-one','audio-one']);
+videoTrack.readyState='ended';
+oldTrackHandler({track:{id:'video-two',kind:'video',readyState:'live'},streams:[]});
+assert.deepEqual(composite.getTracks().map(t=>t.id),['audio-one','video-two']);
+elements.get('disconnect').listeners.get('click')();
+assert.equal(trackPeer.ontrack,null);
+assert.equal(trackPeer.onconnectionstatechange,null);
+oldTrackHandler({track:videoTrack,streams:[]});
+assert.equal(elements.get('video').srcObject,null,'stale media callback cannot restore closed video');
 console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation, negotiation watchdog, signaling backoff, accessible PIN and mute continuity');

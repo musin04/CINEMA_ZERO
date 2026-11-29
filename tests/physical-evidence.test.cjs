@@ -35,6 +35,9 @@ try{
  reject(f=>f.checks.find(x=>x.id==='remote-turn-real').measurements.selectedRoute='direct');
  reject(f=>f.checks.find(x=>x.id==='usability').measurements.observations[0].assisted=true);
  reject(f=>f.checks.find(x=>x.id==='accessibility-physical').measurements.tvDpad=false);
+ reject(f=>f.checks.find(x=>x.id==='accessibility-physical').measurements.fontScalePercent='200');
+ reject(f=>f.checks.find(x=>x.id==='accessibility-physical').measurements.fontScalePercent=Infinity);
+ reject(f=>f.checks.find(x=>x.id==='accessibility-physical').measurements.fontScalePercent=199);
  reject(f=>f.checks.find(x=>x.id==='imperial-visual-review').measurements.approvedReferenceSha256='');
  reject(f=>f.checks.push(f.checks[0]));reject(f=>f.checks[0].status='not_verified');
  fs.appendFileSync(file,'tampered');assert.equal(validate(fixture,args).valid,false);

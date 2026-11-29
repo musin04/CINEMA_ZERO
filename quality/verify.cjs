@@ -8,9 +8,13 @@ function validateContracts(manifest,ci,manual,exists){
  const required=['security','consistency','recovery','resources','compatibility'];
  if(manifest.schema!==1||!Array.isArray(manifest.groups)||manifest.groups.map(g=>g.id).sort().join(',')!==required.sort().join(','))
   throw Error('Invalid quality contract groups');
+ // Minimum accepted inventory as of 3.2.13. Increasing coverage is welcome;
+ // an intentional test replacement must preserve these category floors.
+ const floors={"security":20,"consistency":12,"recovery":16,"resources":13,"compatibility":30};
  const entries=[];
  for(const group of manifest.groups){
   if(!Array.isArray(group.java)||!Array.isArray(group.js)||!group.java.length||!group.js.length)throw Error('Empty contract group: '+group.id);
+  if(group.java.length+group.js.length<floors[group.id])throw Error('Contract inventory reduced: '+group.id);
   for(const name of group.java){
    if(!/^[A-Za-z][A-Za-z0-9]*Test$/.test(name)||!exists('tests/'+name+'.java'))throw Error('Missing JVM contract '+name);
    entries.push({group:group.id,kind:'java',name});
@@ -40,6 +44,17 @@ function validateContracts(manifest,ci,manual,exists){
  }
  return entries;
 }
+function validateDiscovery(entries,discovered){
+ const registered=new Set(entries.map(e=>e.kind==='java'?'tests/'+e.name+'.java':e.name));
+ for(const name of discovered)if(!registered.has(name))throw Error('Unregistered executable contract: '+name);
+}
+function discoverContracts(){
+ const list=(dir,pattern)=>fs.readdirSync(path.join(root,dir),{withFileTypes:true})
+  .filter(e=>e.isFile()&&pattern.test(e.name)).map(e=>dir+'/'+e.name);
+ return [...list('tests',/^[A-Za-z][A-Za-z0-9]*Test\.java$/),
+  ...list('tests',/^[a-z0-9-]+\.test\.cjs$/),
+  ...list('remote/test',/^[a-z0-9-]+\.test\.mjs$/)];
+}
 function selfTest(manifest,ci,manual,exists){
  const copy=()=>JSON.parse(JSON.stringify(manifest));
  const tests=[];
@@ -60,7 +75,13 @@ function selfTest(manifest,ci,manual,exists){
   let rejected=false;try{validateContracts(...args)}catch(e){rejected=true}
   if(!rejected)throw Error('Quality verifier missed mutation: '+label);
  }
- return tests.length;
+ const registered=validateContracts(manifest,ci,manual,exists);
+ const discovered=registered.map(e=>e.kind==='java'?'tests/'+e.name+'.java':e.name);
+ validateDiscovery(registered,discovered);
+ let rejected=false;
+ try{validateDiscovery(registered,[...discovered,'tests/unregistered-regression.test.cjs']);}catch(e){rejected=true;}
+ if(!rejected)throw Error('Quality verifier missed unregistered contract');
+ return tests.length+1;
 }
 function run(){
  const read=p=>fs.readFileSync(path.join(root,p),'utf8');
@@ -71,6 +92,7 @@ function run(){
  const ci=read('.github/workflows/apk.yml'),manual=read('codemagic.yaml');
  const exists=p=>fs.existsSync(path.join(root,p));
  const entries=validateContracts(manifest,ci,manual,exists);
+ validateDiscovery(entries,discoverContracts());
  const mutations=selfTest(manifest,ci,manual,exists);
  console.log('PASS quality verifier self-test: '+mutations+' mutations rejected');
  if(process.argv.includes('--audit')){console.log('PASS contract inventory: '+entries.length);return;}
@@ -106,4 +128,4 @@ function run(){
  }finally{fs.rmSync(classes,{recursive:true,force:true});}
 }
 if(require.main===module)run();
-module.exports={validateContracts,selfTest};
+module.exports={validateContracts,validateDiscovery,selfTest};

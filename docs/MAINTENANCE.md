@@ -25,3 +25,7 @@ La matriz LAN utiliza el HTML real con PIN, chat y controles de teclado. Los tes
 Se limita el trabajo QR y de detección LAN, se descartan resultados obsoletos y se evita descifrar credenciales de salas inactivas durante cada tick de UI. El receptor remoto exporta solo métricas agregadas y no datos de invitaciones. No se han medido todavía memoria, consumo, tiempo de arranque o tamaño final de esta candidata.
 
 Los resultados de CI, las cuotas del proveedor, la firma propietaria y las pruebas físicas son controles independientes. No cambiar estados de aprobación sin evidencia. Ver [guía física](PHYSICAL_VALIDATION_RUNBOOK.md), [firma](STABLE_UPDATES.md), [privacidad](PRIVACY.md) y [auditoría](AUDIT_REMEDIATION_20261128.md).
+
+## Estándar de excelencia
+
+Aplicar [los criterios de calidad](QUALITY_STANDARD.md) a cada cambio. El verificador rechaza reducciones del inventario mínimo y descubre contratos ejecutables no registrados. Una prueba nueva debe incorporarse al inventario canónico en el mismo cambio. Los datos de CI no sustituyen la aceptación física.

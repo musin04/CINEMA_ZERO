@@ -35,7 +35,7 @@ function validate(report,{commit,apkSha256,root}){
   if(row.id==='android-device-matrix'&&!(Array.isArray(m.formFactors)&&['phone','tablet','tv'].every(f=>m.formFactors.includes(f))&&m.criticalFailures===0))fail(row.id+': device matrix incomplete');
   if(row.id==='remote-turn-real'&&!(m.independentNetworks===true&&m.forcedRelay===true&&m.selectedRoute==='relay'&&m.videoReceived===true&&m.audioReceived===true))fail(row.id+': real TURN not demonstrated');
   if(row.id==='browser-physical'&&!(Array.isArray(m.browsers)&&['Safari','Firefox'].every(b=>m.browsers.includes(b))&&m.actualDevices===true&&m.criticalFailures===0))fail(row.id+': actual browser/device matrix incomplete');
-  if(row.id==='accessibility-physical'&&!(m.talkBack===true&&m.tvDpad===true&&m.fontScalePercent>=200&&m.criticalFailures===0))fail(row.id+': accessibility evidence incomplete');
+  if(row.id==='accessibility-physical'&&!(m.talkBack===true&&m.tvDpad===true&&Number.isFinite(m.fontScalePercent)&&m.fontScalePercent>=200&&m.criticalFailures===0))fail(row.id+': accessibility evidence incomplete');
   if(row.id==='imperial-visual-review'&&!(hex(m.approvedReferenceSha256,64)&&m.humanReviewed===true&&m.criticalDifferences===0))fail(row.id+': approved visual reference not reviewed');
   if(!Array.isArray(row.artifacts)||!row.artifacts.length){fail(row.id+': evidence file missing');continue;}
   for(const a of row.artifacts){

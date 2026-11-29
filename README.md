@@ -9,6 +9,7 @@ Candidata Imperial 3.2.13 (versionCode 47). Comparte un vídeo o una emisión LI
 - [Preparación comercial y evidencias](docs/PRODUCTION_READINESS.md)
 - [Pruebas físicas y recogida de métricas](docs/PHYSICAL_VALIDATION_RUNBOOK.md)
 - [Mantenimiento técnico](docs/MAINTENANCE.md)
+- [Estándar de excelencia y criterios de aceptación](docs/QUALITY_STANDARD.md)
 - [Remediación de auditoría](docs/AUDIT_REMEDIATION_20261128.md)
 - [Actualizaciones y firma](docs/STABLE_UPDATES.md)
 - [Historial íntegro de versiones](docs/RELEASE_HISTORY.md)

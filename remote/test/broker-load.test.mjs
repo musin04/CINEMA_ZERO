@@ -7,6 +7,7 @@ const admin='a'.repeat(64), origin='https://cinema.load.invalid';
 if(process.argv[2]==='--fixture'){
  const {server}=await import('../server.mjs');
  if(!server.listening)await once(server,'listening');
+ assert.equal(server.address().address,'127.0.0.1','Load fixture must never bind public interfaces');
  process.send({port:server.address().port});
  process.on('disconnect',()=>{server.closeAllConnections();server.close();});
 }else{
@@ -14,7 +15,7 @@ if(process.argv[2]==='--fixture'){
  const latencies=[];
  async function start(){
   const env={...process.env,PORT:'0',PUBLIC_ORIGIN:origin,CZ_ENROLLMENT_KEY:admin,
-   STUN_URL:'stun:127.0.0.1:9',TRUST_PROXY_CLIENT_IP:'1',TURN_AUTH_SECRET:'',TURN_URLS:'',CF_TURN_KEY_ID:'',CF_TURN_API_TOKEN:'',CINEMA_ANDROID_UPDATE_JSON:''};
+   CZ_BIND_LOOPBACK:'1',STUN_URL:'stun:127.0.0.1:9',TRUST_PROXY_CLIENT_IP:'1',TURN_AUTH_SECRET:'',TURN_URLS:'',CF_TURN_KEY_ID:'',CF_TURN_API_TOKEN:'',CINEMA_ANDROID_UPDATE_JSON:''};
   child=fork(new URL(import.meta.url),['--fixture'],{env,stdio:['ignore','ignore','inherit','ipc']});
   const proc=child;
   const port=await new Promise((resolve,reject)=>{

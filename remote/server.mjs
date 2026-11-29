@@ -534,5 +534,6 @@ server.once('close',()=>{
 });
 server.requestTimeout=12_000;
 server.headersTimeout=10_000;
-server.listen(PORT,'0.0.0.0',()=>console.log('CINEMA ZERO signaling listening on',PORT));
+// Local capacity fixtures may opt into loopback; deployed brokers retain the default bind.
+server.listen(PORT,process.env.CZ_BIND_LOOPBACK==='1'?'127.0.0.1':'0.0.0.0',()=>console.log('CINEMA ZERO signaling listening on',PORT));
 export { server };

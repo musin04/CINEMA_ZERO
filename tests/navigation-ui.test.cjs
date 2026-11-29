@@ -7,6 +7,7 @@ const home=read('app/src/main/java/es/cinemazero/CinemaHomeView.java');
 const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
 const source=read('app/src/main/java/es/cinemazero/CinemaSourceView.java');
 const invitation=read('app/src/main/java/es/cinemazero/CinemaInvitationView.java');
+const roomCreation=read('app/src/main/java/es/cinemazero/CinemaRoomCreationView.java');
 const remoteLive=read('app/src/main/java/es/cinemazero/CinemaRemoteLiveView.java');
 const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
 const local=read('app/src/main/assets/watch.html');
@@ -43,7 +44,7 @@ check(native.includes('showSourcePicker(0);')&&native.includes('showSourcePicker
  'imported files and shared links should activate the matching content picker');
 for(const [page,implementation,wiring] of [
  ['panel(libraryPage)',source,'sourceView.build(libraryPage)'],
- ['panel(roomPage)',native,'LinearLayout live=panel(roomPage)'],
+ ['panel(roomPage)',roomCreation,'roomCreation.build(roomPage)'],
  ['panel(livePage)',remoteLive,'remoteLiveView.build(livePage)'],
  ['panel(optionsPage)',settings,'settingsView.build(optionsPage)']
 ])check(implementation.includes(page)&&native.includes(wiring),'Android feature panel not routed to correct page '+page);
@@ -51,7 +52,7 @@ check(native.includes('remoteLiveView.attachTeaser(livePage)')&&native.includes(
 check(native.includes('invitationView.render(status,roomActive,preparing,live,pin,currentRoomUrl,ownerRoomUrl)'),'invitation must receive authoritative credentials and state');
 check(source.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
 check(remoteLive.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
-check(native.includes('qrDrawer.setVisibility(View.GONE)')&&native.includes('live.indexOfChild(stop)+1'),'room QR QR should be collapsible and host entrance near start');
+check(roomCreation.includes('qrDrawer.setVisibility(View.GONE)')&&roomCreation.includes('live.indexOfChild(stop)+1'),'room QR QR should be collapsible and host entrance near start');
 check(remoteLive.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');
 check(native.includes('getSharedPreferences("ui",MODE_PRIVATE)'),'Android tab persistence missing');
 const required=['czNav','czTabPlayer','czTabLive','czTabParty','czTabInfo',

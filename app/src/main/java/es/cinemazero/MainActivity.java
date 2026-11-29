@@ -705,151 +705,18 @@ public final class MainActivity extends Activity {
         settingsView.build(optionsPage);
         tvDiscoveryButton=settingsView.discoveryButton();
 
-        LinearLayout live=panel(roomPage);
-        live.setPadding(dp(18),dp(14),dp(18),dp(15));
-        live.setBackground(gradient(new int[]{0xff1B1727,0xff12101D},20,0xff393044));
-        LinearLayout createHeading=new LinearLayout(this);
-        createHeading.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout createArt=iconArt(R.drawable.cz_art_room,0xffD088FA,58);
-        createArt.setBackground(gradient(new int[]{0xff49305E,0xff271A3D},16,0xff9E65C9));
-        LinearLayout.LayoutParams createArtLayout=new LinearLayout.LayoutParams(dp(58),dp(58));
-        createArtLayout.rightMargin=dp(14);createHeading.addView(createArt,createArtLayout);
-        LinearLayout createLabels=new LinearLayout(this);createLabels.setOrientation(LinearLayout.VERTICAL);
-        TextView createEyebrow=kicker("PASO 2 · CREAR SALA");
-        createEyebrow.setTextColor(0xffE4A2FF);createEyebrow.setPadding(0,0,0,dp(4));
-        createLabels.addView(createEyebrow);
-        TextView createTitle=headline("Ponle nombre\na tu sala",22);createTitle.setPadding(0,0,0,0);
-        createLabels.addView(createTitle);
-        createHeading.addView(createLabels,new LinearLayout.LayoutParams(0,-2,1));
-        live.addView(createHeading);
-        gap(live,10);
-        TextView createDescription=text("Comparte tu vídeo en una sala privada.",14,CZ_MUTED);
-        createDescription.setPadding(0,0,0,dp(12));live.addView(createDescription);
-        TextView roomNameLabel=kicker("NOMBRE DE TU SALA");roomNameLabel.setPadding(0,0,0,dp(4));
-        live.addView(roomNameLabel);
-        roomNameInput=new EditText(this);
-        roomNameInput.setId(View.generateViewId());roomNameLabel.setLabelFor(roomNameInput.getId());
-        roomNameInput.setSingleLine(true);
-        roomNameInput.setTextSize(15);
-        roomNameInput.setTextColor(CZ_TEXT);
-        roomNameInput.setHintTextColor(CZ_MUTED);
-        roomNameInput.setHint("Ejemplo: Cine de casa");
-        roomNameInput.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
-        roomNameInput.setText(getSharedPreferences("form",MODE_PRIVATE).getString("roomName","Mi cine"));
-        roomNameInput.setBackground(gradient(new int[]{0xff201835,0xff161129},12,0xff523971));
-        roomNameInput.setPadding(dp(14),dp(13),dp(14),dp(13));
-        LinearLayout.LayoutParams roomNameLayout=new LinearLayout.LayoutParams(-1,-2);
-        roomNameLayout.topMargin=dp(5);
-        roomNameLayout.bottomMargin=dp(12);
-        live.addView(roomNameInput,roomNameLayout);
-        TextView privacyTitle=kicker("PRIVACIDAD");live.addView(privacyTitle);
-        LinearLayout privateCard=new LinearLayout(this);privateCard.setGravity(Gravity.CENTER_VERTICAL);
-        privateCard.setPadding(dp(12),dp(9),dp(12),dp(9));
-        privateCard.setBackground(gradient(new int[]{0xff211836,0xff161129},12,0xff725095));
-        privateCard.addView(iconArt(R.drawable.cz_art_privacy,CZ_ACCENT,42),new LinearLayout.LayoutParams(dp(42),dp(42)));
-        LinearLayout privateCopy=new LinearLayout(this);privateCopy.setOrientation(LinearLayout.VERTICAL);privateCopy.setPadding(dp(10),0,0,0);
-        privateCopy.addView(headline("Privada",15));privateCopy.addView(text("Solo con invitación y PIN",12,CZ_MUTED));
-        privateCard.addView(privateCopy,new LinearLayout.LayoutParams(0,-2,1));live.addView(privateCard);
-        gap(live,5);
-        Button advancedRoom=button("Opciones avanzadas  ›");addButton(live,advancedRoom,false);styleRoomAction(advancedRoom,false,44);
-        advancedRoom.setOnClickListener(v->{showTab(3);showOptionsCategory(3);});
-        Button start=button("▶  Crear sala");
-        addButton(live,start,true);createRoomAction=start;styleRoomAction(start,true,50);
-        start.setOnClickListener(v->startRoom());
-        Button stop=button("■  Cerrar sala definitivamente");
-        addButton(live,stop,false);closeRoomAction=stop;styleRoomAction(stop,false,48);
-        stop.setOnClickListener(v->new CinemaDialog.Builder(this)
-            .destructive().setTitle("¿Cerrar toda la sala?")
-            .setMessage("Esto desconecta a todos los invitados y desactiva LIVE SHARE. Para dejar de compartir solamente tu pantalla usa Detener LIVE en Compartir.")
-            .setNegativeButton("Cancelar",null)
-            .setPositiveButton("Cerrar sala",(dialog,which)->
-                startService(new Intent(this,ShareService.class)
-                    .setAction(ShareService.ACTION_STOP)))
-            .show());
-        gap(live,12);
-        statusText=text("●  Estado: Detenido",13,CZ_SUCCESS);
-        statusText.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        statusText.setPadding(dp(14),dp(10),dp(14),dp(10));
-        statusText.setBackground(rounded(0xff171321,0xff50435F,12));
-        live.addView(statusText);
-        gap(live,8);
-        linkText=text("Cuando inicies la sala, aquí aparecerá tu enlace privado.",13,CZ_TEXT);
-        linkText.setTextIsSelectable(true);
-        linkText.setPadding(dp(14),dp(11),dp(14),dp(11));
-        linkText.setBackground(rounded(CZ_INPUT,CZ_BORDER_SOFT,12));
-        live.addView(linkText);
-        joinCodeText=text("CÓDIGO PRIVADO: —",14,CZ_TEXT);
-        joinCodeText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        joinCodeText.setLetterSpacing(.09f);
-        joinCodeText.setPadding(dp(14),dp(12),dp(14),dp(12));
-        joinCodeText.setBackground(rounded(CZ_RAISED,CZ_BORDER,12));
-        LinearLayout.LayoutParams codeParams=new LinearLayout.LayoutParams(-1,-2);
-        codeParams.topMargin=dp(9);
-        live.addView(joinCodeText,codeParams);
-        TextView qrNotice=text("El QR incluye el código privado. Los invitados no podrán controlar la sala sin autorización.",12,CZ_MUTED);
-        live.addView(qrNotice);
-        qrView=new ImageView(this);
-        qrController=new CinemaQrController(qrView,ui);
-        qrView.setVisibility(View.GONE);
-        qrView.setPadding(dp(14),dp(14),dp(14),dp(14));
-        qrView.setBackground(rounded(Color.WHITE,CZ_QR_BORDER,16));
-        LinearLayout.LayoutParams qrLayout=new LinearLayout.LayoutParams(dp(235),dp(235));
-        qrLayout.gravity=Gravity.CENTER_HORIZONTAL;
-        qrLayout.topMargin=dp(18);
-        qrLayout.bottomMargin=dp(12);
-        live.addView(qrView,qrLayout);
-        copyButton=button("▢  Copiar enlace privado");
-        addButton(live,copyButton,false);
-        copyButton.setEnabled(false);
-        copyButton.setOnClickListener(v->{
-            if(currentRoomUrl!=null){
-                ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE))
-                    .setPrimaryClip(ClipData.newPlainText("Sala CINEMA ZERO",currentRoomUrl));
-                CinemaNotice.makeText(this,"Enlace copiado",Toast.LENGTH_SHORT).show();
-            }
+        CinemaRoomCreationView roomCreation=new CinemaRoomCreationView(this,design,ui,new CinemaRoomCreationView.Actions(){
+            public String currentRoomUrl(){return MainActivity.this.currentRoomUrl;}
+            public void openAdvanced(){showTab(3);showOptionsCategory(3);}
+            public void startRoom(){MainActivity.this.startRoom();}
+            public void openEcosystem(){MainActivity.this.openEcosystem();}
+            public void withReachableRoom(Runnable action){MainActivity.this.withReachableRoom(action);}
         });
-        Button share=button("↗  Compartir invitación");
-        addButton(live,share,false);
-        share.setOnClickListener(v->withReachableRoom(()->{
-            Intent send=new Intent(Intent.ACTION_SEND);
-            send.setType("text/plain");
-            send.putExtra(Intent.EXTRA_TEXT,"Únete a mi sala CINEMA ZERO desde la misma Wi-Fi:\n"+currentRoomUrl);
-            startActivity(Intent.createChooser(send,"Compartir acceso privado"));
-        }));
-        Button open=button("⛶  ENTRAR COMO ANFITRIÓN");
-        addButton(live,open,true);
-        // Managing an Android-owned room is a native task: never bounce the
-        // owner into Chrome, where a lost browser tab looks like a lost room.
-        // Owner controls use authenticated local loopback and require only our
-        // actual running service. A Wi-Fi invitation probe is for GUEST links,
-        // not for the host's native management button.
-        open.setOnClickListener(v->openEcosystem());
-        // Room actions must stay reachable above QR and long invitation links.
-        android.view.ViewGroup.LayoutParams openLayout=open.getLayoutParams();
-        live.removeView(open);
-        live.addView(open,live.indexOfChild(stop)+1,openLayout);
-        // The QR takes up 235dp; show it only when explicitly requested.
-        LinearLayout qrDrawer=new LinearLayout(this);
-        qrDrawer.setOrientation(LinearLayout.VERTICAL);
-        qrDrawer.setVisibility(View.GONE);
-        android.view.ViewGroup.LayoutParams qrLayoutPreserved=qrView.getLayoutParams();
-        live.removeView(qrView);
-        qrDrawer.addView(qrView,qrLayoutPreserved);
-        Button qrDisclosure=button("▧  Mostrar QR de invitación");
-        styleButton(qrDisclosure,false);
-        LinearLayout.LayoutParams qrButtonLayout=new LinearLayout.LayoutParams(-1,dp(53));
-        qrButtonLayout.topMargin=dp(8);
-        int qrIndex=live.indexOfChild(copyButton);
-        live.addView(qrDisclosure,qrIndex,qrButtonLayout);
-        live.addView(qrDrawer,qrIndex+1,new LinearLayout.LayoutParams(-1,-2));
-        qrDisclosure.setOnClickListener(v->{
-            if(currentRoomUrl==null){
-                CinemaNotice.makeText(this,"Inicia tu sala para mostrar el QR",Toast.LENGTH_SHORT).show();return;
-            }
-            boolean expanded=qrDrawer.getVisibility()!=View.VISIBLE;
-            qrDrawer.setVisibility(expanded?View.VISIBLE:View.GONE);
-            qrDisclosure.setText(expanded?"⌃  Ocultar QR":"▧  Mostrar QR de invitación");
-        });
+        roomCreation.build(roomPage);
+        roomNameInput=roomCreation.roomNameInput;statusText=roomCreation.statusText;
+        linkText=roomCreation.linkText;joinCodeText=roomCreation.joinCodeText;
+        createRoomAction=roomCreation.createRoomAction;closeRoomAction=roomCreation.closeRoomAction;
+        copyButton=roomCreation.copyButton;qrView=roomCreation.qrView;qrController=roomCreation.qrController;
         gap(livePage,10);
         LinearLayout cast=panel(livePage);
         sectionLead(cast,R.drawable.cz_art_live,"COMPARTIR PANTALLA",
@@ -959,7 +826,7 @@ public final class MainActivity extends Activity {
         toInvite.setOnClickListener(v->showSessionStep(2));
         inviteRetryAction=toInvite;
 
-        invitationView.build(sessionSteps[2],linkText,joinCodeText,qrNotice,qrDisclosure,qrDrawer,qrView,copyButton,share,open);
+        invitationView.build(sessionSteps[2],linkText,joinCodeText,roomCreation.qrNotice,roomCreation.qrDisclosure,roomCreation.qrDrawer,qrView,copyButton,roomCreation.share,roomCreation.open);
         showSessionStep(Math.max(0,Math.min(2,getSharedPreferences("ui",MODE_PRIVATE)
             .getInt("sessionStep",0))));
 

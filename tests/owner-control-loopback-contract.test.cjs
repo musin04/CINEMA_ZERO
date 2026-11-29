@@ -3,15 +3,16 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=p=>fs.readFileSync(p,'utf8');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const roomCreation=read('app/src/main/java/es/cinemazero/CinemaRoomCreationView.java');
 const owner=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
 const navigation=read('app/src/main/java/es/cinemazero/CinemaEcosystemNavigation.java');
 const transport=read('app/src/main/java/es/cinemazero/CinemaOwnerHttpClient.java');
 const manifest=read('app/src/main/AndroidManifest.xml');
 const route=read('app/src/main/java/es/cinemazero/core/OwnerControlRoute.java');
 
-assert.match(main,/open\.setOnClickListener\(v->openEcosystem\(\)\)/,
+assert.match(roomCreation,/open\.setOnClickListener\(v->actions\.openEcosystem\(\)\)/,
   'Gestionar sala must open the native owner controls without Chrome or LAN probe');
-assert.match(main,/share\.setOnClickListener\(v->withReachableRoom/,
+assert.match(roomCreation,/share\.setOnClickListener\(v->actions\.withReachableRoom/,
   'Guest sharing must still validate the advertised LAN URL');
 assert.match(main,/ecosystemNavigation\.openEcosystem\(\)/);
 const open=navigation.split('void openEcosystem(){')[1].split('void openTabletCompanion(){')[0];

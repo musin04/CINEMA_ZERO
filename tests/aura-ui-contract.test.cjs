@@ -9,6 +9,8 @@ const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
 const qr=read('app/src/main/java/es/cinemazero/CinemaQrController.java');
 const seal=read('app/src/main/java/es/cinemazero/InviteSeal.java');
 const remote=read('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
+const ownerDesign=read('app/src/main/java/es/cinemazero/CinemaOwnerDesign.java');
+const roomCreation=read('app/src/main/java/es/cinemazero/CinemaRoomCreationView.java');
 const native=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const room=read('app/src/main/assets/watch.html');
@@ -47,7 +49,7 @@ assert.match(main,/auraDesignSeen/);
 assert.match(main,/if\(Build\.VERSION\.SDK_INT>=35\)/);
 assert.match(main,/WindowInsets\.Type\.systemBars\(\)/);
 assert.match(invitation,/inviteHeadline=headline\("¡Sala creada!",21\)/);
-assert.match(main,/qrDrawer\.setVisibility\(expanded\?View\.VISIBLE:View\.GONE\)/);
+assert.match(roomCreation,/qrDrawer\.setVisibility\(expanded\?View\.VISIBLE:View\.GONE\)/);
 assert.match(invitation,/setTextIfChanged\(joinCodeText,!roomActive\|\|pin\.isEmpty\(\)\?/);
 assert.match(invitation,/CÓDIGO DE SALA/);
 assert.match(invitation,/setTextIfChanged\(inviteHeadline,roomActive\?/);
@@ -83,8 +85,8 @@ assert.ok(icon.includes('#B95BFA')&&banner.includes('#B95BFA'),'Launcher/TV bran
 console.log('PASS AURA premium UI contracts: hero, cards, QR, true devices, recover, phone/TV/web, low-overhead art');
 
 assert.match(main,/sessionIntro\.setVisibility\(step==2\?View\.GONE:View\.VISIBLE\)/);
-assert.match(main,/headline\("Ponle nombre\\na tu sala",22\)/);
-assert.match(main,/styleRoomAction\(start,true,50\)/);
+assert.match(roomCreation,/headline\("Ponle nombre\\na tu sala",22\)/);
+assert.match(roomCreation,/styleRoomAction\(start,true,50\)/);
 assert.match(invitation,/pinLabels\.addView\(joinCodeText/);
 assert.match(invitation,/ClipData\.newPlainText\("Código de sala",pin\)/);
 assert.match(invitation,/setTextIfChanged\(joinCodeText,!roomActive\|\|pin\.isEmpty\(\)\?"—":pin\)/);
@@ -112,7 +114,8 @@ assert.match(invitation,/inviteShareAction\.setVisibility\(inviteLinkReady\?View
 assert.match(invitation,/invitePlaybackAction\.setVisibility\(inviteOwnerReady\?View\.VISIBLE:View\.GONE\)/);
 assert.match(invitation,/inviteProgressRow\.setVisibility\(preparing\|\|roomActive&&!inviteLinkReady\?View\.VISIBLE:View\.GONE\)/);
 assert.match(design,/DynamicDrawableSpan\.ALIGN_CENTER/);
-assert.match(remote,/new LinearLayout\.LayoutParams\(0,-1,1\)/);
+assert.match(ownerDesign,/new LinearLayout\.LayoutParams\(0,-1,1\)/);
+assert.match(remote,/design\.pair\(parent,a,b\)/);
 assert.match(remote,/R\.drawable\.cz_skip_back/);
 assert.match(remote,/minus\.setOnClickListener\(v->seek\(-15\)\)/);
 assert.match(remote,/plus\.setOnClickListener\(v->seek\(15\)\)/);

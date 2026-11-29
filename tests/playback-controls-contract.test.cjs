@@ -49,6 +49,8 @@ const reachability=file('app/src/main/java/es/cinemazero/CinemaRoomReachability.
 const settings=file('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
 const sourceView=file('app/src/main/java/es/cinemazero/CinemaSourceView.java');
 const remoteLive=file('app/src/main/java/es/cinemazero/CinemaRemoteLiveView.java');
+const ecosystem=file('app/src/main/java/es/cinemazero/CinemaEcosystemNavigation.java');
+const roomCreation=file('app/src/main/java/es/cinemazero/CinemaRoomCreationView.java');
 const native=file('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
 assert.match(main,/\.sourcePicker\(\)\.setTitle\("¿Qué quieres ver juntos\?"\)/);
 assert.match(main,/brand=headline\("CINEMA PRO",18\)/);
@@ -65,9 +67,9 @@ assert.match(main,/toRoom\.setOnClickListener\(v->showSessionStep\(1\)\)/);
 assert.match(sourceView,/getAssets\(\)\.open\("cinema-room-reference\.jpg\.base64"\)/);
 assert.match(sourceView,/uploadSurface\.setStroke\(dp\(1\),0xff9369BD,dp\(5\),dp\(4\)\)/);
 assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
-assert.ok(((main+'\n'+reachability+'\n'+settings+'\n'+invitation+'\n'+remoteLive).match(/CinemaNotice\.makeText\((?:this|MainActivity\.this|activity),/g)||[]).length>=42,'Existing CinemaNotice calls must remain; new diagnostics may add notices');
+assert.ok(((main+'\n'+reachability+'\n'+settings+'\n'+invitation+'\n'+remoteLive+'\n'+ecosystem+'\n'+roomCreation).match(/CinemaNotice\.makeText\((?:this|MainActivity\.this|activity),/g)||[]).length>=42,'Existing CinemaNotice calls must remain; new diagnostics may add notices');
 assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,10);
-for(const [name,source,count] of [['Main',main+'\n'+nav,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
+for(const [name,source,count] of [['Main',main+'\n'+nav+'\n'+ecosystem+'\n'+roomCreation,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
  assert.equal((source.match(/new CinemaDialog\.Builder\((?:this|activity)\)/g)||[]).length,count,name);
  assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name);
 }

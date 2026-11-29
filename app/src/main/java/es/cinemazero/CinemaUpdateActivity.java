@@ -22,15 +22,54 @@ import java.net.URL;
 import javax.net.ssl.HttpsURLConnection;
 import java.security.MessageDigest;
 import java.util.Arrays;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
+import es.cinemazero.core.CancellableIo;
+import es.cinemazero.core.ImportCancellationBudget;
 
 /** Stable channel only. No credentials, silent installation or downgrade. */
 public final class CinemaUpdateActivity extends Activity {
     private static final String FEED="https://cinema-zero-https-production.up.railway.app/api/update/android";
     private static final long MAX_APK=200L*1024*1024;
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    // Network disconnect may itself block; reserve bounded off-UI cleanup
+    // before starting work, across Activity recreation.
+    private static final ImportCancellationBudget workers=new ImportCancellationBudget();
+    private static final class UpdateWork {
+        final CancellableIo io=new CancellableIo();
+        final AtomicReference<HttpsURLConnection> connection=new AtomicReference<>();
+        final ImportCancellationBudget.Lease cleanup;
+        UpdateWork(ImportCancellationBudget.Lease cleanup){this.cleanup=cleanup;}
+        void cancel(){io.cancel(task->cleanup.submit(task));cleanup.close();}
+    }
+    private final AtomicReference<UpdateWork> activeWork=new AtomicReference<>();
     private volatile boolean disposed;
+    private void submitWork(Runnable task){
+        if(disposed||activeWork.get()!=null)return;
+        ImportCancellationBudget.Lease cleanup=workers.tryReserve();
+        if(cleanup==null){result("Actualización ocupada. Inténtalo de nuevo.");return;}
+        UpdateWork work=new UpdateWork(cleanup);
+        if(!activeWork.compareAndSet(null,work)){cleanup.close();return;}
+        if(!workers.tryStartImport(()->{
+            work.io.enter();
+            try{
+                work.io.attach(()->{
+                    HttpsURLConnection conn=work.connection.getAndSet(null);
+                    if(conn!=null)conn.disconnect();
+                });
+                if(!disposed)task.run();
+            }catch(IOException cancelled){/* The Activity has closed. */}
+            finally{
+                try{
+                    HttpsURLConnection conn=work.connection.getAndSet(null);
+                    if(conn!=null)conn.disconnect();
+                }finally{
+                    work.io.exit();cleanup.close();activeWork.compareAndSet(work,null);
+                }
+            }
+        })){
+            activeWork.compareAndSet(work,null);cleanup.close();
+            result("Actualización ocupada. Inténtalo de nuevo.");
+        }
+    }
     private TextView status;
     private Button check,download;
     private JSONObject offer;
@@ -70,17 +109,27 @@ public final class CinemaUpdateActivity extends Activity {
     private void ui(Runnable r){runOnUiThread(()->{if(!disposed&&!isFinishing())r.run();});}
     private void busy(String message){status.setText(message);check.setEnabled(false);download.setEnabled(false);}
     private void result(String message){status.setText(message);check.setEnabled(true);download.setEnabled(offer!=null||verified!=null);}
-    private static HttpsURLConnection open(String url) throws Exception{
+    private HttpsURLConnection open(String url) throws Exception{
         URL parsed=es.cinemazero.core.TransportPolicy.requireHttps(url);
         HttpsURLConnection conn=(HttpsURLConnection)parsed.openConnection();
         conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(8000);conn.setReadTimeout(12000);
         conn.setUseCaches(false);
+        UpdateWork work=activeWork.get();
+        if(work==null||disposed){conn.disconnect();throw new IOException("Descarga cancelada");}
+        if(!work.connection.compareAndSet(null,conn)){conn.disconnect();throw new IOException("Conexión ya activa");}
+        if(disposed||Thread.currentThread().isInterrupted()){
+            disconnect(conn);throw new IOException("Descarga cancelada");
+        }
         return conn;
+    }
+    private void disconnect(HttpsURLConnection conn){
+        UpdateWork work=activeWork.get();
+        if(work!=null&&work.connection.compareAndSet(conn,null))conn.disconnect();
     }
     /** The feed is pinned to its configured endpoint. Only an APK download may
      * follow one HTTPS redirect on the exact same host and port.
      */
-    private static HttpsURLConnection openDownload(String url)throws Exception{
+    private HttpsURLConnection openDownload(String url)throws Exception{
         HttpsURLConnection first=open(url);
         try{
             int status=first.getResponseCode();
@@ -92,10 +141,9 @@ public final class CinemaUpdateActivity extends Activity {
             if(!"https".equals(next.getProtocol())||!source.getHost().equalsIgnoreCase(next.getHost())||
                 sourcePort!=nextPort||next.getUserInfo()!=null||next.getRef()!=null)
                 throw new IOException("Redirección de descarga no autorizada");
-            HttpsURLConnection redirected=open(next.toExternalForm());
-            first.disconnect();
-            return redirected;
-        }catch(Exception e){first.disconnect();throw e;}
+            disconnect(first);
+            return open(next.toExternalForm());
+        }catch(Exception e){disconnect(first);throw e;}
     }
     private void cleanStaleDownloads(){
         File dir=new File(getCacheDir(),"cinema-updates");
@@ -104,7 +152,7 @@ public final class CinemaUpdateActivity extends Activity {
             System.currentTimeMillis()-old.lastModified()>86400000L&&!old.delete())
             android.util.Log.w("CinemaUpdate","Could not remove expired update cache file");
     }
-    private static byte[] readFeed() throws Exception{
+    private byte[] readFeed() throws Exception{
         HttpsURLConnection conn=open(FEED);
         try{
             if(conn.getResponseCode()!=200)throw new IOException("Canal estable todavía no disponible");
@@ -112,13 +160,14 @@ public final class CinemaUpdateActivity extends Activity {
                 byte[] buf=new byte[4096];int n;
                 long deadline=android.os.SystemClock.elapsedRealtime()+20000;
                 while((n=in.read(buf))!=-1){
+                    if(disposed||Thread.currentThread().isInterrupted())throw new IOException("Consulta cancelada");
                     if(android.os.SystemClock.elapsedRealtime()>deadline)throw new IOException("Tiempo agotado");
                     if(out.size()+n>16384)throw new IOException("Manifiesto demasiado grande");
                     out.write(buf,0,n);
                 }
                 return out.toByteArray();
             }
-        }finally{conn.disconnect();}
+        }finally{disconnect(conn);}
     }
     private long installedVersion() throws Exception{
         PackageInfo installed=getPackageManager().getPackageInfo(getPackageName(),0);
@@ -128,7 +177,7 @@ public final class CinemaUpdateActivity extends Activity {
     private void check(){
         if(verified!=null)verified.delete();
         offer=null;verified=null;download.setText("Descargar e instalar");busy("Consultando canal estable…");
-        worker.execute(()->{
+        submitWork(()->{
             try{
                 cleanStaleDownloads();
                 JSONObject data=new JSONObject(new String(readFeed(),java.nio.charset.StandardCharsets.UTF_8));
@@ -150,7 +199,7 @@ public final class CinemaUpdateActivity extends Activity {
         JSONObject selected=offer;
         if(selected==null)return;
         busy("Descargando y verificando APK…");
-        worker.execute(()->{
+        submitWork(()->{
             File target=null;
             try{
                 File dir=new File(getCacheDir(),"cinema-updates");
@@ -174,7 +223,7 @@ public final class CinemaUpdateActivity extends Activity {
                             sha.update(buf,0,n);out.write(buf,0,n);
                         }
                     }
-                }finally{conn.disconnect();}
+                }finally{disconnect(conn);}
                 StringBuilder hex=new StringBuilder();
                 for(byte b:sha.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
                 if(total!=expected||!hex.toString().equals(selected.getString("sha256")))
@@ -234,5 +283,10 @@ public final class CinemaUpdateActivity extends Activity {
             startActivity(intent);
         }catch(Exception e){status.setText("Android no pudo abrir el instalador. No se modificaron tus datos.");}
     }
-    @Override protected void onDestroy(){disposed=true;worker.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){
+        disposed=true;
+        UpdateWork work=activeWork.get();
+        if(work!=null)work.cancel();
+        super.onDestroy();
+    }
 }

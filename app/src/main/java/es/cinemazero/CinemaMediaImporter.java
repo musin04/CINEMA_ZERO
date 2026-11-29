@@ -14,6 +14,7 @@ import java.io.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import es.cinemazero.core.FormatSupport;
 import es.cinemazero.core.MediaCopyPolicy;
+import es.cinemazero.core.MediaStaging;
 
 /** Owns provider metadata, bounded copies, codec inspection and import cancellation.
  * Host callbacks and active operation ownership are confined to the main thread.
@@ -140,7 +141,7 @@ final class CinemaMediaImporter {
             if(closed||operation.cancelled.get())throw new IOException("Importación cancelada");
             if(!operation.demo)ui.post(()->{if(current(operation)&&!operation.cancelled.get())
                 host.status("Importando "+source.title+" · cancelar si necesitas…");});
-            target=File.createTempFile(operation.demo?"cinema-video-demo-":"cinema-video-",source.suffix,cache);
+            target=MediaStaging.create(cache,source.suffix,System.currentTimeMillis());
             try(InputStream input=openSource(operation,uri);
                 OutputStream output=new BufferedOutputStream(new FileOutputStream(target))){
                 operation.io.attach(input);
@@ -157,6 +158,8 @@ final class CinemaMediaImporter {
             }
             final boolean requiresAdaptation=adaptMp4;
             final String mediaProperties=properties;
+            if(closed||operation.cancelled.get())throw new IOException("Importación cancelada");
+            target=MediaStaging.publish(target,operation.demo);
             final File ready=target;
             if(!ui.post(()->{
                 operation.cleanup.close();
@@ -169,7 +172,7 @@ final class CinemaMediaImporter {
                 host.completed(ready,source.title,mediaProperties,requiresAdaptation,operation.demo,operation.autoStart);
             })){operation.cleanup.close();ready.delete();}
         }catch(Exception failure){
-            if(target!=null)target.delete();
+            if(target!=null){MediaStaging.abandon(target);target.delete();}
             if(!ui.post(()->{
                 operation.cleanup.close();
                 if(!current(operation))return;

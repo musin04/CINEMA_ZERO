@@ -50,6 +50,26 @@ public final class MediaCopyPolicyTest {
         Thread.currentThread().interrupt();
         try{rejects(()->MediaCopyPolicy.copy(new ByteArrayInputStream(data),out,4,0,()->false,()->10),"cancelada");}
         finally{Thread.interrupted();}
+        java.io.File dir=java.nio.file.Files.createTempDirectory("cinema-staging-test").toFile();
+        try{
+            long now=System.currentTimeMillis();
+            java.io.File stale=new java.io.File(dir,"cinema-partial-123.mp4"),ready=new java.io.File(dir,"cinema-video-123.mp4");
+            java.nio.file.Files.write(stale.toPath(),data);java.nio.file.Files.write(ready.toPath(),data);
+            check(stale.setLastModified(now-90_000_000L)&&ready.setLastModified(now-90_000_000L),"fixture age");
+            java.io.File active=es.cinemazero.core.MediaStaging.create(dir,".mp4",now);
+            check(!stale.exists()&&ready.exists(),"remove only old unpublished copies");
+            check(active.setLastModified(now-90_000_000L),"active fixture age");
+            es.cinemazero.core.MediaStaging.clean(dir,now);
+            check(active.exists(),"never delete an active copy");
+            java.nio.file.Files.write(active.toPath(),data);
+            java.io.File published=es.cinemazero.core.MediaStaging.publish(active,false);
+            check(!active.exists()&&published.getName().startsWith("cinema-video-")&&published.length()==4,"publish atomically named media");
+            es.cinemazero.core.MediaStaging.clean(dir,now);
+            check(published.exists(),"never delete published media");
+            java.io.File cancelled=es.cinemazero.core.MediaStaging.create(dir,".webm",now);
+            es.cinemazero.core.MediaStaging.abandon(cancelled);
+            check(!cancelled.exists(),"discard cancelled partial");
+        }finally{for(java.io.File file:dir.listFiles())file.delete();dir.delete();}
         System.out.println("PASS MediaCopyPolicyTest: bounded size, storage, cancellation, EOF and fragmented reads");
     }
 }

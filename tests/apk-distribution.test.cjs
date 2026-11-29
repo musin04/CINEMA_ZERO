@@ -73,6 +73,11 @@ console.log('APK distribution contracts PASS (universal, ARM64, ARM32, R8, signi
 
 const updater=read('app/src/main/java/es/cinemazero/CinemaUpdateActivity.java'),manifestXml=read('app/src/main/AndroidManifest.xml');
 for(const contract of ['setInstanceFollowRedirects(false)','MessageDigest.getInstance("SHA-256")','getPackageArchiveInfo','FLAG_DEBUGGABLE','getApkContentsSigners','canRequestPackageInstalls','version(candidate)<=version(current)','expectedName.equals(candidate.versionName)','new ScrollView(this)'])assert(updater.includes(contract),'missing updater safeguard '+contract);
+assert.match(updater,/static final ImportCancellationBudget workers/);
+assert.match(updater,/workers\.tryStartImport\(/);
+assert.match(updater,/work\.io\.attach\(\(\)->\{/);
+assert.match(updater,/connection\.getAndSet\(null\)/);
+assert.match(updater,/if\(work!=null\)work\.cancel\(\)/);
 assert(manifestXml.includes('android:name=".CinemaUpdateActivity" android:exported="false"'));
 assert(manifestXml.includes('android:authorities="${applicationId}.updates" android:exported="false"'));
 assert.match(read('app/src/main/res/xml/cinema_update_paths.xml'),/<cache-path name="verified_updates" path="cinema-updates\/"\s*\/>/);

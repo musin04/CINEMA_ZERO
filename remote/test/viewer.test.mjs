@@ -109,7 +109,7 @@ const ctx=vm.createContext({
   URLSearchParams,
   RTCPeerConnection:FakePeer,
   fetch:fetchMock,
-  AbortSignal,
+  AbortController,AbortSignal,
   atob,
   setInterval:fn=>{interval=fn;return 1},
   clearInterval:()=>{interval=null},

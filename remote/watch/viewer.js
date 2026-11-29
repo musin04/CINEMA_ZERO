@@ -8,6 +8,7 @@ let viewerToken='',peer=null,peerId='',timer=null,audioCtx=null,audioAt=0;
 let remoteReady=false,pending=[],seenAnswer=false,closed=false;
 let remoteIceAck=0;
 let iceQueue=[],iceSending=false,pollBusy=false;
+const signalingRequests=new Set();
 let iceFailures=0,nextIceAt=0;
 let connecting=false,recovering=false,connectionEpoch=0,lastRecoveryAt=0,recoveryTimer=null;
 let peerCreatedAt=0,suppressAutoResume=false,retryNotBefore=0;
@@ -216,27 +217,33 @@ async function togglePip(){
 function decodePcm(bytes) {
   if (video.paused || video.muted || pcmVolume(video.volume)===0 || !audioCtx || audioCtx.state!=='running' || !(bytes instanceof ArrayBuffer) ||
       !bytes.byteLength || bytes.byteLength>4096 || (bytes.byteLength&1))return;
-  const view=new DataView(bytes),count=bytes.byteLength/2,buf=audioCtx.createBuffer(1,count,48000);
+  const now=audioCtx.currentTime,count=bytes.byteLength/2;
+  const next=audioAt<now+0.02?now+0.08:audioAt;
+  if(next+count/48000>now+0.25)return;
+  const view=new DataView(bytes),buf=audioCtx.createBuffer(1,count,48000);
   const out=buf.getChannelData(0);
   const gain=pcmVolume(video.volume);
   for(let i=0;i<count;i++)out[i]=view.getInt16(2*i,true)/32768*gain;
-  const now=audioCtx.currentTime;
-  if(audioAt<now+0.02||audioAt>now+0.3)audioAt=now+0.08;
   const source=audioCtx.createBufferSource();
   source.buffer=buf;source.connect(audioCtx.destination);
-  try{source.start(audioAt);audioAt+=buf.duration;}catch{}
+  source.onended=()=>{try{source.disconnect?.();}catch{}};
+  try{source.start(next);audioAt=next+buf.duration;}catch{try{source.disconnect?.();}catch{}}
 }
 async function api(path,options={}) {
   // Pin the credentials at request creation. Old asynchronous responses must
   // never acquire the token of a newer PeerConnection.
   const auth=options.authToken===undefined?viewerToken:options.authToken;
+  const controller=typeof AbortController==='function'?new AbortController():null;
+  const deadline=controller?setTimeout(()=>controller.abort(),8500):null;
+  if(controller&&path!=='join')signalingRequests.add(controller);
+  try{
   const response=await fetch(base+'/'+path,{
     method:options.method||'GET',
     headers:{...(options.body?{'Content-Type':'application/json'}:{}),
       ...(auth?{'Authorization':'Bearer '+auth}:{})},
     body:options.body?JSON.stringify(options.body):undefined,
     cache:'no-store',credentials:'omit',keepalive:!!options.keepalive,
-    signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(8500):undefined
+    signal:controller?.signal||(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(8500):undefined)
   });
   let data;
   try{data=await response.json();}catch{
@@ -253,6 +260,10 @@ async function api(path,options={}) {
   if((path==='guest/candidate'||path==='guest/offer')&&data.ok!==true)
     throw Error('Confirmación de señalización ausente');
   return data;
+  }finally{
+    if(deadline!==null)clearTimeout(deadline);
+    if(controller)signalingRequests.delete(controller);
+  }
 }
 // Browsers may provide a MID without a numeric m-line index. Recover it from
 // the installed offer rather than defaulting to the wrong media section.
@@ -388,6 +399,7 @@ async function poll(){
   const epoch=connectionEpoch,connection=peer,token=viewerToken;
   const current=()=>epoch===connectionEpoch&&peer===connection&&!closed;
   pollBusy=true;
+  let sending=null;
   try{
     const data=await api('guest/poll'+(remoteIceAck?'?iceAck='+remoteIceAck:''),{authToken:token});
     if(!current())return;
@@ -434,7 +446,7 @@ async function poll(){
         else if(pending.length<128)pending.push(entry);
       }
     }
-    if(current())await flushIce(epoch);
+    if(current())sending=flushIce(epoch);
     // ICE can say connected while no remote video track or decoder ever
     // arrives. Retry after a long grace; static but visible frames stay intact.
     if(current()&&connection.connectionState==='connected'&&
@@ -459,7 +471,10 @@ async function poll(){
       disconnect(false,false,false);
       message('La sala ya no existe. Solicita un enlace nuevo.');
     }
-  }finally{if(epoch===connectionEpoch)pollBusy=false;}
+  }finally{
+    if(epoch===connectionEpoch)pollBusy=false;
+    if(sending)await sending;
+  }
 }
 function setJoinBusy(busy){
   const button=element('join'),input=element('pin');
@@ -615,6 +630,9 @@ async function connect(auto=false){
 }
 function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
+  // Abort obsolete HTTP work, but not the independent keepalive leave request.
+  for(const controller of signalingRequests)controller.abort();
+  signalingRequests.clear();
   metricsBusy=false;
   if(element('exportLiveMetrics'))element('exportLiveMetrics').disabled=false;
   if(forget){relayDiagnostic=false;turnAvailable=false;}

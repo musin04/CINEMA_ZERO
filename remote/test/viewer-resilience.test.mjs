@@ -22,6 +22,7 @@ for(const id of ids)elements.set(id,{
   play:async()=>{},pause(){},videoWidth:0,videoHeight:0
 });
 const callbacks={},pendingTimers=new Map(),peers=[];
+let retiredSignal=null;
 let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false,rejectNextJoin=false,pollAttempts=0,pollFailure=0;
 const ok=data=>({ok:true,status:200,json:async()=>data});
 const fail=(status,error)=>({ok:false,status,json:async()=>({error})});
@@ -55,7 +56,7 @@ async function mockFetch(url,options={}){
     pollAttempts++;
     if(pollFailure)return fail(pollFailure,'Temporary signaling failure');
     if(holdNextPoll){
-      holdNextPoll=false;
+      holdNextPoll=false;retiredSignal=options.signal;
       return new Promise(resolve=>{heldPoll=resolve});
     }
     return ok({answer:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96',
@@ -79,7 +80,7 @@ const context=vm.createContext({
   document,location:{pathname:'/watch/'+room,hash:''},
   window:{screen:{},sessionStorage,addEventListener(){}},
   history:{replaceState(){}},URLSearchParams,RTCPeerConnection:Peer,
-  fetch:mockFetch,AbortSignal,atob,
+  fetch:mockFetch,AbortController,AbortSignal,atob,
   setInterval:()=>99,clearInterval:()=>{},
   setTimeout:(fn)=>{const id=++timerSeq;pendingTimers.set(id,fn);return id},
   clearTimeout:id=>pendingTimers.delete(id),
@@ -108,6 +109,7 @@ const oldPoll=vm.runInContext('poll()',context);
 await flush();
 assert(heldPoll,'the old response was not held');
 vm.runInContext('disconnect(true,false,true)',context);
+assert(retiredSignal.aborted,'obsolete poll HTTP request not aborted');
 await flush();
 await vm.runInContext('connect(true)',context);
 await flush();

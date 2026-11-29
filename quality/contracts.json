@@ -76,7 +76,8 @@
         "ResourceBudgetTest",
         "PcmCaptureLoopTest",
         "MediaCopyPolicyTest",
-        "CancellableIoTest"
+        "CancellableIoTest",
+        "LivePcmBudgetTest"
       ],
       "js": [
         "tests/adaptive-resource-policy.test.cjs",

@@ -3708,17 +3708,18 @@ function playLiveInternalPcm(raw){
  if(liveVideo.paused||liveVideo.muted||liveVideo.volume===0||!ctx||ctx.state!=='running'||!(raw instanceof ArrayBuffer))return;
  const length=raw.byteLength>>>1;
  if(!length||length>4096||raw.byteLength%2)return;
+ const now=ctx.currentTime;
+ const next=liveAudioNextAt<now+0.025?now+0.08:liveAudioNextAt;
+ if(next+length/48000>now+0.25)return;
  const decoded=ctx.createBuffer(1,length,48000);
  const samples=decoded.getChannelData(0),pcm=new DataView(raw);
  const volume=Number.isFinite(liveVideo.volume)?Math.max(0,Math.min(1,liveVideo.volume)):1;
  for(let i=0;i<length;i++)samples[i]=pcm.getInt16(i*2,true)/32768*volume;
- const now=ctx.currentTime;
- if(liveAudioNextAt<now+0.025||liveAudioNextAt>now+0.32)
-  liveAudioNextAt=now+0.08;
  const output=ctx.createBufferSource();
  output.buffer=decoded;output.connect(ctx.destination);
- try{output.start(liveAudioNextAt)}catch(e){return}
- liveAudioNextAt+=decoded.duration;
+ output.onended=()=>{try{output.disconnect?.()}catch{}};
+ try{output.start(next)}catch(e){try{output.disconnect?.()}catch{}return}
+ liveAudioNextAt=next+decoded.duration;
 }
 // Keep the deadline through the response body, including on older WebViews.
 async function roomJson(path,options={},readBody=true){

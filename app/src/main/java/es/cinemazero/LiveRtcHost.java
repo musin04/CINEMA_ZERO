@@ -110,10 +110,26 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             return sender.setParameters(parameters);
         }catch(RuntimeException|LinkageError unavailable){return false;}
     }
+    private final java.util.concurrent.atomic.AtomicReference<int[]> pendingResize=new java.util.concurrent.atomic.AtomicReference<>();
+    private final java.util.concurrent.atomic.AtomicBoolean resizeScheduled=new java.util.concurrent.atomic.AtomicBoolean();
+    private void drainResize(){
+        try{
+            int[] latest=pendingResize.getAndSet(null);
+            if(!closed&&latest!=null)resizeCapture(latest[0],latest[1]);
+        }finally{
+            resizeScheduled.set(false);
+            if(!closed&&pendingResize.get()!=null)scheduleResize();
+        }
+    }
+    private void scheduleResize(){
+        if(closed||!resizeScheduled.compareAndSet(false,true))return;
+        try{resizeWorker.execute(this::drainResize);}
+        catch(java.util.concurrent.RejectedExecutionException stopped){resizeScheduled.set(false);pendingResize.set(null);}
+    }
     private void queueResize(int requestedWidth,int requestedHeight){
         if(closed||requestedWidth<=0||requestedHeight<=0)return;
-        try{resizeWorker.execute(()->resizeCapture(requestedWidth,requestedHeight));}
-        catch(java.util.concurrent.RejectedExecutionException stopped){/* Expected after explicit executor shutdown. */}
+        pendingResize.set(new int[]{requestedWidth,requestedHeight});
+        scheduleResize();
     }
     // Native close and SDP calls can wait for the WebRTC signaling thread.
     // Its callbacks must return before acquiring the host monitor or calling JNI.
@@ -286,7 +302,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         for(Viewer viewer:viewers.values()){
             DataChannel channel=viewer.internalPcm;
             if(channel==null||channel.state()!=DataChannel.State.OPEN||
-               channel.bufferedAmount()>160_000L)continue;
+               !es.cinemazero.core.LivePcmBudget.canEnqueue(channel.bufferedAmount(),block.length))continue;
             try{channel.send(new DataChannel.Buffer(ByteBuffer.wrap(block),true));}
             catch(RuntimeException disconnected){/* Guest can disconnect any time. */}
         }
@@ -499,7 +515,8 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         v.seen=System.currentTimeMillis();
         IceCandidate ice=new IceCandidate(mid,line,candidate);
         if(v.remoteReady)v.peer.addIceCandidate(ice);
-        else if(v.early.size()<64)v.early.add(ice);
+        else if(v.early.size()<128)v.early.add(ice);
+        else{leave(id);throw new IllegalStateException("Cola ICE de negociación saturada; vuelve a conectar");}
     }
     @Override public synchronized void leave(String id){
         Viewer viewer=viewers.remove(id);
@@ -514,6 +531,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
             viewers.clear();
         }
         resizeHandler.removeCallbacks(budgetTick);
+        pendingResize.set(null);
         resizeWorker.shutdownNow();
         if(displayManager!=null){
             safeNativeRelease("display listener",()->displayManager.unregisterDisplayListener(displayListener));

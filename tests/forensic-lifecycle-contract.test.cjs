@@ -113,3 +113,7 @@ assert.match(importer,/openAssetFileDescriptor\(uri,"r",operation\.signal\)/);
 assert.match(importer,/operation\.io\.cancel\(/);
 assert.match(importer,/activity=null;host=null;/);
 assert.match(importer,/operation\.io\.exit\(\)/);
+
+assert.match(webrtc,/pendingResize\.getAndSet\(null\)/);
+assert.match(webrtc,/resizeScheduled\.compareAndSet\(false,true\)/);
+assert.match(webrtc,/pendingResize\.set\(null\);\s*resizeWorker\.shutdownNow/);

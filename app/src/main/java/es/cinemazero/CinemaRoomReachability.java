@@ -46,8 +46,9 @@ final class CinemaRoomReachability {
             boolean reachable=false;
             java.net.HttpURLConnection connection=null;
             try{
-                connection=(java.net.HttpURLConnection)new java.net.URL(
-                    invite.split("#",2)[0]).openConnection();
+                es.cinemazero.core.TvRoomLink.Endpoint destination=es.cinemazero.core.TvRoomLink.parse(invite);
+                if(!destination.token.equals(token))throw new java.io.IOException("Sala sustituida");
+                connection=es.cinemazero.core.TransportPolicy.openLan(destination.roomUrl(),false);
                 connection.setRequestMethod("HEAD");
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(1800);

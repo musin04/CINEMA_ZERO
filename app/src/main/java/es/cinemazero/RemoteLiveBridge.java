@@ -77,7 +77,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
     }
     private JSONObject request(String method,String path,String token,JSONObject body)
             throws IOException {
-        HttpURLConnection conn=(HttpURLConnection)new URL(origin+path).openConnection();
+        HttpURLConnection conn=(HttpURLConnection)es.cinemazero.core.TransportPolicy.requireHttps(origin+path).openConnection();
         if(!(conn instanceof javax.net.ssl.HttpsURLConnection))
             throw new IOException("HTTPS obligatorio");
         conn.setConnectTimeout(4000);conn.setReadTimeout(5500);

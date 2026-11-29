@@ -2,6 +2,7 @@ package es.cinemazero;
 
 import es.cinemazero.core.TvRoomLink;
 import es.cinemazero.core.OwnerControlRoute;
+import es.cinemazero.core.TransportPolicy;
 import org.json.JSONObject;
 import java.io.*;
 import java.net.*;
@@ -29,7 +30,7 @@ final class CinemaOwnerHttpClient {
         // Do NOT modify the guest invitation or authentication headers.
         boolean local=ShareService.isRoomServing(endpoint.token);
         String base=OwnerControlRoute.baseUrl(endpoint.host,endpoint.port,local);
-        HttpURLConnection c=(HttpURLConnection)new URL(base+path+"/"+endpoint.token).openConnection();
+        HttpURLConnection c=TransportPolicy.openLan(base+path+"/"+endpoint.token,true);
         c.setConnectTimeout(2500);c.setReadTimeout(3500);c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         if(!cookie.isEmpty())c.setRequestProperty("Cookie",cookie);

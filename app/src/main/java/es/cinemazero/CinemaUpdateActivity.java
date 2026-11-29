@@ -71,10 +71,7 @@ public final class CinemaUpdateActivity extends Activity {
     private void busy(String message){status.setText(message);check.setEnabled(false);download.setEnabled(false);}
     private void result(String message){status.setText(message);check.setEnabled(true);download.setEnabled(offer!=null||verified!=null);}
     private static HttpsURLConnection open(String url) throws Exception{
-        URL parsed=new URL(url);
-        if(!"https".equals(parsed.getProtocol())||parsed.getUserInfo()!=null||
-            parsed.getRef()!=null||parsed.getHost().isEmpty()||(parsed.getPort()!=-1&&parsed.getPort()!=443))
-            throw new IOException("URL de actualización no válida");
+        URL parsed=es.cinemazero.core.TransportPolicy.requireHttps(url);
         HttpsURLConnection conn=(HttpsURLConnection)parsed.openConnection();
         conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(8000);conn.setReadTimeout(12000);
         conn.setUseCaches(false);
@@ -144,9 +141,7 @@ public final class CinemaUpdateActivity extends Activity {
                 long code=data.getLong("versionCode");
                 String name=data.getString("versionName");
                 if(code<=installedVersion()){ui(()->result("Ya tienes la última versión disponible."));return;}
-                URL url=new URL(data.getString("url"));
-                if(!"https".equals(url.getProtocol())||url.getUserInfo()!=null||url.getRef()!=null||url.getHost().isEmpty()||(url.getPort()!=-1&&url.getPort()!=443))
-                    throw new IOException("Descarga no segura");
+                es.cinemazero.core.TransportPolicy.requireHttps(data.getString("url"));
                 ui(()->{offer=data;result("Nueva versión estable: "+name);});
             }catch(Exception e){ui(()->result("No se pudo consultar el canal estable. Puedes intentarlo de nuevo."));}
         });

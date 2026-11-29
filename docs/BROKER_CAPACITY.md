@@ -1,0 +1,9 @@
+# Broker capacity and network transport (F05/F06)
+
+## Security boundary
+Android cleartext remains enabled for dynamic private LAN IPs, Cast and user-selected HTTP media. Android domain-config cannot express private IPv4 CIDR ranges. The built-in HTTPS broker domain explicitly rejects cleartext. The application separately validates credential-bearing HTTPS requests and LAN room endpoints, disables LAN proxying/redirects and keeps owner credentials on loopback. LAN guest PIN/cookies are still cleartext on the trusted local network; this is not end-to-end LAN encryption. Physical Cast, TV and LAN acceptance remains required.
+
+## Capacity evidence
+Run `node remote/test/broker-load.test.mjs` from the repository root with Node 22+. It starts isolated broker processes, uses synthetic client IPs only through the fixture's trusted-proxy mode, and never contacts the production server or external TURN. It fills ten rooms and forty peer slots, verifies overload responses, runs twenty waves of fifty concurrent polls, reuses guest slots, drains rooms and checks cold restart. The printed JSON includes request latency percentiles, RSS, heap, loop delay and errors. It is a short signaling capacity regression, not a long-duration test or a TURN/media throughput benchmark.
+
+Keep the production defaults (ten rooms, four guests per room, three-hour room TTL) until repeated representative measurements and physical media tests justify a change. Process restart currently invalidates all room credentials; host must create a new room. Do not deploy multiple independent replicas behind a load balancer without session routing/shared atomic state, TTL, rate limiting, ICE ACK consistency and TURN revocation design. Assess durable storage only if measured availability/capacity requirements require it. No infrastructure changes in this patch.

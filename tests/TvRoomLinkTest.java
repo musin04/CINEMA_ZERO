@@ -1,4 +1,5 @@
 import es.cinemazero.core.TvRoomLink;
+import es.cinemazero.core.TransportPolicy;
 
 /** No Android SDK required: TV remote invitation parsing and LAN guardrails. */
 public final class TvRoomLinkTest {
@@ -11,7 +12,31 @@ public final class TvRoomLinkTest {
         try{TvRoomLink.parse(url);}catch(IllegalArgumentException expected){failed=true;}
         check(failed,"unsafe/invalid TV address accepted: "+url);
     }
+    private static void transport(String url,boolean owner,boolean allowed){
+        boolean accepted;
+        try{TransportPolicy.requireLan(url,owner);accepted=true;}
+        catch(java.io.IOException denied){accepted=false;}
+        check(accepted==allowed,"LAN policy mismatch: "+url);
+    }
+    private static void https(String url,boolean allowed){
+        boolean accepted;
+        try{TransportPolicy.requireHttps(url);accepted=true;}
+        catch(java.io.IOException denied){accepted=false;}
+        check(accepted==allowed,"HTTPS policy mismatch: "+url);
+    }
     public static void main(String[] args){
+        for(String host:new String[]{"192.168.1.2","10.0.0.2","172.16.0.2","169.254.1.2"}){
+            transport("http://"+host+":8765/api/state/a",false,true);
+            transport("http://"+host+":8765/api/state/a",true,false);
+        }
+        transport("http://127.0.0.1:8765/api/state/a",true,true);
+        transport("http://127.0.0.1:8765/api/state/a",false,false);
+        for(String bad:new String[]{"http://8.8.8.8:8765/x","http://192.168.01.2:8765/x","http://192.168.1.2:80/x","http://user@192.168.1.2:8765/x","http://192.168.1.2:8765/x#secret","http://evil.local:8765/x","https://192.168.1.2:8765/x","http://[::1]:8765/x","http://2130706433:8765/x","http://192.168.1.2:8765@evil.example/x"})
+            transport(bad,false,false);
+        https("https://cinema.example/api",true);
+        https("https://cinema.example:443/api?x=1",true);
+        for(String bad:new String[]{"http://cinema.example/api","https://cinema.example:80/api","https://user@cinema.example/api","https://cinema.example/api#token","https:opaque","file:///tmp/file"})
+            https(bad,false);
         String token="a".repeat(40);
         TvRoomLink.Endpoint invite=TvRoomLink.parse(
             "http://192.168.43.1:8765/room/"+token+"#pin=123456&owner=must-not-be-used");

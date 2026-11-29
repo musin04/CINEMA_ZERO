@@ -1,6 +1,7 @@
 package es.cinemazero;
 
 import es.cinemazero.core.TvRoomLink;
+import es.cinemazero.core.TransportPolicy;
 import org.json.JSONObject;
 import java.io.*;
 import java.net.*;
@@ -21,7 +22,7 @@ final class CinemaTvHttpClient {
         }
     }
     static HttpURLConnection request(String url,String cookie)throws IOException{
-        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        HttpURLConnection c=TransportPolicy.openLan(url,false);
         c.setConnectTimeout(2500);c.setReadTimeout(3500);
         c.setUseCaches(false);c.setInstanceFollowRedirects(false);
         if(cookie!=null)c.setRequestProperty("Cookie",cookie);

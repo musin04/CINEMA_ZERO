@@ -9,6 +9,6 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/integration.test.mjs test/cloudflare.test.mjs test/viewer.test.mjs test/viewer-resilience.test.mjs test/update-manifest.test.mjs test/chat.test.mjs test/browser-e2e.test.mjs test/live-metrics.test.mjs test/browser-cleanup.test.mjs"
+    "test": "node --test test/integration.test.mjs test/cloudflare.test.mjs test/viewer.test.mjs test/viewer-resilience.test.mjs test/update-manifest.test.mjs test/chat.test.mjs test/browser-e2e.test.mjs test/live-metrics.test.mjs test/browser-cleanup.test.mjs test/broker-load.test.mjs"
   }
 }

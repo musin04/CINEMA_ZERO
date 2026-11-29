@@ -86,7 +86,8 @@
         "tests/physical-evidence.test.cjs",
         "remote/test/live-metrics.test.mjs",
         "tests/native-resource-lifecycle.test.cjs",
-        "tests/room-diagnostics-controller.test.cjs"
+        "tests/room-diagnostics-controller.test.cjs",
+        "remote/test/broker-load.test.mjs"
       ]
     },
     {

@@ -8,6 +8,17 @@ assert.match(manifest,/android:allowBackup="false"/);
 assert.match(manifest,/android:fullBackupContent="false"/);
 assert.match(manifest,/android:dataExtractionRules="@xml\/cinema_data_extraction_rules"/);
 const rules=read('app/src/main/res/xml/cinema_data_extraction_rules.xml');
+assert.match(manifest,/android:networkSecurityConfig="@xml\/cinema_network_security"/);
+const net=read('app/src/main/res/xml/cinema_network_security.xml');
+assert.match(net,/<domain-config cleartextTrafficPermitted="false">[\s\S]*?cinema-zero-https-production\.up\.railway\.app/);
+const java='app/src/main/java/es/cinemazero/';
+for(const name of ['CinemaUpdateActivity','RemoteLiveBridge'])assert(read(java+name+'.java').includes('TransportPolicy.requireHttps('));
+for(const [name,owner] of [['CinemaOwnerHttpClient',true],['CinemaTvHttpClient',false],['CinemaRoomReachability',false]]){
+ const source=read(java+name+'.java');
+ assert(source.includes('TransportPolicy.openLan('));
+ assert(source.includes(','+owner+');'));
+}
+assert(read(java+'core/TransportPolicy.java').includes('openConnection(Proxy.NO_PROXY)'));
 for(const section of ['cloud-backup','device-transfer']){
  const body=rules.match(new RegExp('<'+section+'>([\\s\\S]*?)</'+section+'>'))?.[1];
  assert(body&&body.includes('domain="sharedpref" path="session.xml"')&&body.includes('domain="device_sharedpref" path="session.xml"'));

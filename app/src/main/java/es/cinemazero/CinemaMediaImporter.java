@@ -1,6 +1,10 @@
 package es.cinemazero;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.res.AssetFileDescriptor;
+import android.os.CancellationSignal;
+import es.cinemazero.core.CancellableIo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Handler;
@@ -27,20 +31,45 @@ final class CinemaMediaImporter {
     private static final class Operation {
         final boolean demo,autoStart;
         final AtomicBoolean cancelled=new AtomicBoolean();
+        final CancellationSignal signal=new CancellationSignal();
+        final CancellableIo io=new CancellableIo();
         Operation(boolean demo,boolean autoStart){this.demo=demo;this.autoStart=autoStart;}
     }
-    private final Activity activity;
+    private Activity activity;
+    private final Context context;
     private final Handler ui;
-    private final Host host;
+    private Host host;
+    // Closing a foreign provider or cancelling a Binder call can itself block.
+    // Bound the process-wide cancellation workers and never run them on the UI.
+    private static final java.util.concurrent.ThreadPoolExecutor cancellation=
+        new java.util.concurrent.ThreadPoolExecutor(2,2,30,java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(8),task->{
+                Thread thread=new Thread(task,"CinemaImportCancel");thread.setDaemon(true);return thread;
+            },new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
+    static { cancellation.allowCoreThreadTimeOut(true); }
+    private static void dispatchCancellation(Runnable task){
+        try{cancellation.execute(task);}
+        catch(RejectedExecutionException saturated){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);}
+    }
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Operation active;
     private volatile boolean closed;
     CinemaMediaImporter(Activity activity,Handler ui,Host host){
-        this.activity=activity;this.ui=ui;this.host=host;
+        this.activity=activity;this.context=activity.getApplicationContext();this.ui=ui;this.host=host;
     }
     boolean isBusy(){return active!=null;}
-    void cancel(){if(active!=null)active.cancelled.set(true);}
-    void close(){closed=true;cancel();active=null;worker.shutdownNow();}
+    void cancel(){
+        Operation operation=active;
+        if(operation==null||!operation.cancelled.compareAndSet(false,true))return;
+        operation.io.cancel(CinemaMediaImporter::dispatchCancellation);
+        dispatchCancellation(operation.signal::cancel);
+        if(!closed&&host!=null)host.status("Cancelando importación…");
+    }
+    void close(){
+        closed=true;cancel();active=null;worker.shutdownNow();
+        // A provider that ignores cancellation must not retain a destroyed Activity.
+        activity=null;host=null;
+    }
     private boolean current(Operation operation){
         return !closed&&active==operation&&!activity.isFinishing()&&!activity.isDestroyed();
     }
@@ -69,9 +98,9 @@ final class CinemaMediaImporter {
             this.title=title;this.suffix=suffix;this.expected=expected;this.kind=kind;
         }
     }
-    private Source describe(Uri uri)throws IOException{
+    private Source describe(Operation operation,Uri uri)throws IOException{
         String name="vídeo";long hint=-1;
-        try(Cursor cursor=activity.getContentResolver().query(uri,null,null,null,null)){
+        try(Cursor cursor=context.getContentResolver().query(uri,null,null,null,null,operation.signal)){
             if(cursor!=null&&cursor.moveToFirst()){
                 int n=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
                 int s=cursor.getColumnIndex(OpenableColumns.SIZE);
@@ -79,12 +108,13 @@ final class CinemaMediaImporter {
                 if(s>=0&&!cursor.isNull(s))hint=cursor.getLong(s);
             }
         }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
+        if(operation.cancelled.get())throw new IOException("Importación cancelada");
         if(name==null||"vídeo".equals(name))name=uri.getLastPathSegment();
         if(name==null)name="vídeo";
         name=name.replaceAll("[\\p{Cc}\\p{Cf}]"," ").trim();
         if(name.length()>100)name=name.substring(0,100);
         String mime=null;
-        try{mime=activity.getContentResolver().getType(uri);}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
+        try{mime=context.getContentResolver().getType(uri);}catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
         FormatSupport.Kind kind=FormatSupport.detect(name);
         if(!FormatSupport.canImportLocal(kind))kind=FormatSupport.fromMime(mime);
         if(!FormatSupport.canImportLocal(kind))throw new IOException("Formato local no admitido. Comparte MP4, WebM, MKV o MPEG-TS.");
@@ -92,11 +122,23 @@ final class CinemaMediaImporter {
             kind==FormatSupport.Kind.MPEG_TS?".ts":".mp4";
         return new Source(name,suffix,hint,kind);
     }
+    private InputStream openSource(Operation operation,Uri uri)throws IOException{
+        if(operation.demo)return context.getAssets().open("prueba-cinema-zero.mp4");
+        AssetFileDescriptor descriptor=context.getContentResolver().openAssetFileDescriptor(uri,"r",operation.signal);
+        if(descriptor==null)throw new IOException("No se pudo abrir el archivo compartido");
+        try{return descriptor.createInputStream();}
+        catch(IOException|RuntimeException failure){
+            try{descriptor.close();}catch(IOException ignored){}
+            throw failure;
+        }
+    }
     private void copy(Operation operation,Uri uri){
         File target=null;
+        operation.io.enter();
         try{
-            Source source=operation.demo?new Source("Demostración CINEMA ZERO",".mp4",-1,FormatSupport.Kind.MP4):describe(uri);
-            File cache=activity.getCacheDir();
+            if(operation.cancelled.get())throw new IOException("Importación cancelada");
+            Source source=operation.demo?new Source("Demostración CINEMA ZERO",".mp4",-1,FormatSupport.Kind.MP4):describe(operation,uri);
+            File cache=context.getCacheDir();
             if(source.expected>MAX_IMPORTED_BYTES)throw new IOException("El archivo supera el límite local de 1,5 GB.");
             if(source.expected>0&&source.expected+RESERVE>cache.getUsableSpace())
                 throw new IOException("Espacio insuficiente para importar sin agotar el almacenamiento.");
@@ -104,12 +146,14 @@ final class CinemaMediaImporter {
             if(!operation.demo)ui.post(()->{if(current(operation)&&!operation.cancelled.get())
                 host.status("Importando "+source.title+" · cancelar si necesitas…");});
             target=File.createTempFile(operation.demo?"cinema-video-demo-":"cinema-video-",source.suffix,cache);
-            try(InputStream input=operation.demo?activity.getAssets().open("prueba-cinema-zero.mp4"):
-                    activity.getContentResolver().openInputStream(uri);
+            try(InputStream input=openSource(operation,uri);
                 OutputStream output=new BufferedOutputStream(new FileOutputStream(target))){
-                MediaCopyPolicy.copy(input,output,MAX_IMPORTED_BYTES,RESERVE,
-                    ()->closed||operation.cancelled.get(),cache::getUsableSpace);
+                operation.io.attach(input);
+                try{MediaCopyPolicy.copy(input,output,MAX_IMPORTED_BYTES,RESERVE,
+                    ()->closed||operation.cancelled.get(),cache::getUsableSpace);}
+                finally{operation.io.detach(input);}
             }
+            if(operation.cancelled.get())throw new IOException("Importación cancelada");
             String properties=operation.demo?"":CinemaMediaInspector.inspectLocalMedia(target);
             boolean adaptMp4=false;
             if(!operation.demo&&source.kind==FormatSupport.Kind.MP4){
@@ -135,6 +179,6 @@ final class CinemaMediaImporter {
                 active=null;
                 host.failed((operation.demo?"No se pudo cargar la demostración: ":"Importación detenida: ")+failure.getMessage(),operation.demo);
             });
-        }
+        }finally{operation.io.exit();}
     }
 }

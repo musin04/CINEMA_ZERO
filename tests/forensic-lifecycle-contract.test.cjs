@@ -108,3 +108,8 @@ assert.match(tvDiscovery,/epoch\+\+;/);
 assert.match(tvDiscovery,/lock\.release\(\)/);
 assert.match(tvHttp,/finally\{conn\.disconnect\(\);\}/);
 assert.match(tvHttp,/finally\{connection\.disconnect\(\);\}/);
+
+assert.match(importer,/openAssetFileDescriptor\(uri,"r",operation\.signal\)/);
+assert.match(importer,/operation\.io\.cancel\(/);
+assert.match(importer,/activity=null;host=null;/);
+assert.match(importer,/operation\.io\.exit\(\)/);

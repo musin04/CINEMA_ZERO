@@ -62,10 +62,15 @@ final class CinemaVideoConversion {
         converting=false;epoch++;
         ui.removeCallbacks(conversionProgress);
         Transformer retired=mediaTransformer;mediaTransformer=null;
-        if(retired!=null)retired.cancel();
-        if(conversionOutput!=null){conversionOutput.delete();conversionOutput=null;}
-        host.setBusy(false);
-        host.status("Conversión cancelada: se conserva el vídeo original.");
+        File abandoned=conversionOutput;conversionOutput=null;
+        try{if(retired!=null)retired.cancel();}
+        catch(RuntimeException|LinkageError failure){
+            CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);
+        }finally{
+            if(abandoned!=null)abandoned.delete();
+            host.setBusy(false);
+            host.status("Conversión cancelada: se conserva el vídeo original.");
+        }
     }
     private void fail(long attempt,String reason,boolean startAfter){
         if(!converting||attempt!=epoch)return;

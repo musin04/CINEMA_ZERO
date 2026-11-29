@@ -75,7 +75,8 @@
       "java": [
         "ResourceBudgetTest",
         "PcmCaptureLoopTest",
-        "MediaCopyPolicyTest"
+        "MediaCopyPolicyTest",
+        "CancellableIoTest"
       ],
       "js": [
         "tests/adaptive-resource-policy.test.cjs",

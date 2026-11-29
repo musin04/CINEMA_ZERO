@@ -41,7 +41,7 @@ const cases=[
  ["OwnerControlRoute","if(!TvRoomLink.privateIpv4(advertisedIp))","if(false)"],
  ["RoomHttpProtocol","result.putIfAbsent(key,value)!=null","(result.putIfAbsent(key,value)!=null&&false)"],
  ["RoomHttpProtocol","result.size()>=32","result.size()>32"],
- ["RoomHttpProtocol","if(c == -1) return null;","if(c == -1) return b.toString(\"UTF-8\");"],
+ ["RoomHttpProtocol","if (c == -1) return null;","if (c == -1) return b.toString(\"UTF-8\");"],
  ["RoomHttpProtocol","if(out instanceof ResponseOutput&&((ResponseOutput)out).committed)","if(false)"]
 ];
 function run(cmd,args){
@@ -58,7 +58,7 @@ try{
  let killed=0;
  for(const [name,from,to] of cases){
   const original=fs.readFileSync(core+name+'.java','utf8');
-  assert.equal(original.split(from).length,2,'Mutation anchor must be unique: '+name);
+  assert.equal(original.split(from).length,2,'Mutation anchor must be unique: '+name+' '+from);
   const dir=fs.mkdtempSync(path.join(root,'case-')),src=path.join(dir,name+'.java');
   if(!baselinePassed.has(name)){
    assert.equal(run('java',['-ea','-cp',baselineDir,name+'Test']).status,0,'Unmutated test must pass: '+name);

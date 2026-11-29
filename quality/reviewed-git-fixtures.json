@@ -63,6 +63,13 @@
       "file": "app/src/androidTest/java/es/cinemazero/SessionVaultInstrumentedTest.java",
       "line": 26,
       "reason": "Same synthetic sequential Keystore test token represented by repeated string fragments, reviewed at this immutable location"
+    },
+    {
+      "rule": "generic-api-key",
+      "commit": "d662cfa83df9c96caa2c8f40450fd0b02575f4de",
+      "file": "remote/test/cloudflare.test.mjs",
+      "line": 25,
+      "reason": "Reviewed deterministic synthetic TURN credential in intercepted test-only fetch response, reintroduced in diff when concurrent fixture IDs were fixed; never issued by Cloudflare."
     }
   ]
 }

@@ -22,7 +22,7 @@ globalThis.fetch=async(url,options={})=>{
     if(providerDown)return new Response('down',{status:503});
     return new Response(JSON.stringify({iceServers:[
       {urls:['stun:stun.cloudflare.com:3478','stun:stun.cloudflare.com:53']},
-      {urls:turnUrls,username:'abcdef0123456789'+String(requestNumber).padStart(2,'0'),credential:'fedcba9876543210'}
+      {urls:turnUrls,username:'abcdef0123456789'+String(requestNumber).padStart(2,'0'),credential:'fixture-'.repeat(4)}
     ]}),{status:201,headers:{'Content-Type':'application/json'}});
   }
   return realFetch(url,options);

@@ -1,7 +1,10 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const read=path=>fs.readFileSync(path,'utf8');
+// Git for Windows can check out tracked text as CRLF. Contracts operate on
+// canonical line endings so mutations and multiline guards run on every OS.
+const normalizeText=text=>text.replace(/\r\n/g,'\n');
+const read=path=>normalizeText(fs.readFileSync(path,'utf8'));
 
 const gradle=read('app/build.gradle');
 const ci=read('.github/workflows/apk.yml');
@@ -91,6 +94,7 @@ assert.doesNotMatch(direct,/contents: write|gh release create|upload-artifact|pu
 // Every upload must have an explicit allowlist; diagnostic reports never
 // grant permission to upload an installable APK, key, or arbitrary directory.
 function verifyCiUploads(workflow){
+ workflow=normalizeText(workflow);
  const uploads=workflow.split(/^      - (?=name:|uses:)/m).filter(step=>step.includes('uses: actions/upload-artifact@'));
  assert.equal(uploads.length,2,'only verification and Lint reports may be uploaded');
  const expected={
@@ -114,14 +118,24 @@ function verifyCiUploads(workflow){
  }
  assert.equal(seen.size,2);
 }
-verifyCiUploads(ci);
-for(const unsafe of [
- ci.replace('          path: app/build/reports/lint-results-*','          path: app/build/outputs/'),
- ci.replace('            dist-ci/BUILD-INFO.txt','            app-release.apk'),
- ci.replace('CINEMA-PRO-LINT-FAILURES','CINEMA-PRO-QUALITY-EVIDENCE'),
- ci.replace("if: failure() && steps.android_lint.outcome == 'failure'\n        uses:",'if: always()\n        uses:'),
- ci.replace('            dist-ci/BUILD-INFO.txt','            dist-ci/BUILD-INFO.txt\n            app/build/outputs/')
-])assert.throws(()=>verifyCiUploads(unsafe),'unsafe artifact configuration accepted');
+const uploadMutations=[
+ ['broad lint path','          path: app/build/reports/lint-results-*','          path: app/build/outputs/'],
+ ['installable APK','            dist-ci/BUILD-INFO.txt','            app-release.apk'],
+ ['duplicate artifact name','CINEMA-PRO-LINT-FAILURES','CINEMA-PRO-QUALITY-EVIDENCE'],
+ ['unconditional lint upload',"if: failure() && steps.android_lint.outcome == 'failure'\n        uses:",'if: always()\n        uses:'],
+ ['extra build outputs','            dist-ci/BUILD-INFO.txt','            dist-ci/BUILD-INFO.txt\n            app/build/outputs/']
+];
+for(const lineEnding of ['\n','\r\n']){
+ const encode=text=>normalizeText(text).replace(/\n/g,lineEnding);
+ const original=encode(ci);
+ verifyCiUploads(original);
+ for(const [name,needle,replacement] of uploadMutations){
+  const unsafe=original.replace(encode(needle),encode(replacement));
+  assert.notEqual(unsafe,original,'mutation did not alter workflow: '+name);
+  assert.throws(()=>verifyCiUploads(unsafe),'unsafe artifact configuration accepted: '+name);
+ }
+}
+console.log('PASS public CI upload allowlist and 5 unsafe mutations on LF and CRLF');
 for(const workflow of [ci,publisher,sign,direct])for(const line of workflow.split('\n').filter(l=>l.trim().startsWith('uses:')||l.trim().startsWith('- uses:')))if(!line.includes('uses: ./'))assert(/@[a-f0-9]{40}(?:\s|$)/.test(line),'unpinned action '+line);
 for(const workflow of [ci,sign]){
  assert(workflow.includes('node quality/verify-gradle-wrapper.cjs'));
@@ -148,7 +162,21 @@ assert.match(beta,/persist-credentials: false/);
 const betaBuild=beta.slice(beta.indexOf('  build:\n'),beta.indexOf('  publish:\n'));
 const betaPublish=beta.slice(beta.indexOf('  publish:\n'));
 assert.match(betaBuild,/contents: read/);
-assert.doesNotMatch(betaBuild,/contents: write|secrets\.|gh release create/);
+// Inspect GitHub expressions rather than filenames such as scan-git-secrets.sh.
+function verifyBetaBuildPermissions(job){
+ assert.doesNotMatch(job,/contents:\s*write|gh release create|\$\{\{[^}\r\n]*\bsecrets\b/i);
+}
+verifyBetaBuildPermissions(betaBuild);
+for(const [needle,replacement] of [
+ ['contents: read','contents: write'],
+ ['GH_TOKEN: $'+'{{ github.token }}','GH_TOKEN: $'+'{{ secrets.BETA_PASSWORD }}'],
+ ['GH_TOKEN: $'+'{{ github.token }}',"GH_TOKEN: $"+ "{{ secrets['BETA_PASSWORD'] }}"],
+ ['bash quality/scan-git-secrets.sh','gh release create unsafe']
+]){
+ const unsafe=betaBuild.replace(needle,replacement);
+ assert.notEqual(unsafe,betaBuild,'private beta mutation must change the build job');
+ assert.throws(()=>verifyBetaBuildPermissions(unsafe),'unsafe private beta build accepted');
+}
 assert.match(betaPublish,/contents: write/);
 assert.doesNotMatch(betaPublish,/actions\/checkout|gradlew|npm install|NEXUS_/);
 assert.match(betaPublish,/BETA_KEYSTORE_B64/);

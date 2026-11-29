@@ -12,6 +12,14 @@ public final class MediaCopyPolicyTest {
     interface RunnableWithIO{void run()throws IOException;}
     public static void main(String[] args)throws Exception{
         byte[] data={1,2,3,4};
+        for(long[] limits:new long[][]{{0,0},{-1,0},{4,-1}}){
+            try{MediaCopyPolicy.copy(new ByteArrayInputStream(data),new ByteArrayOutputStream(),limits[0],limits[1],()->false,()->10);throw new AssertionError("invalid limits accepted");}
+            catch(IllegalArgumentException expected){}
+        }
+        InputStream zeroAtEof=new ByteArrayInputStream(new byte[0]){
+            @Override public synchronized int read(byte[] b,int off,int len){return 0;}
+        };
+        rejects(()->MediaCopyPolicy.copy(zeroAtEof,new ByteArrayOutputStream(),4,0,()->false,()->10),"vacío");
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         check(MediaCopyPolicy.copy(new ByteArrayInputStream(data),out,4,10,()->false,()->10)==4,"exact boundary");
         check(Arrays.equals(data,out.toByteArray()),"bytes preserved");

@@ -53,6 +53,13 @@ jacocoTestCoverageVerification {
             limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 0.85 }
             limit { counter = 'BRANCH'; value = 'COVEREDRATIO'; minimum = 0.80 }
         }
+        // Critical transport, credential routing and bounded file copy policies.
+        rule {
+            element = 'CLASS'
+            includes = ['es.cinemazero.core.RemoteIceDeliveryPolicy','es.cinemazero.core.OwnerControlRoute','es.cinemazero.core.MediaCopyPolicy']
+            limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 0.90 }
+            limit { counter = 'BRANCH'; value = 'COVEREDRATIO'; minimum = 0.85 }
+        }
         // New security policy has dedicated positive/negative branch tests.
         rule {
             element = 'CLASS'

@@ -100,3 +100,11 @@ assert.match(bridge,/RemoteIceDeliveryPolicy\.canDrainNative\(backlog\.length\(\
 assert.match(bridge,/RemoteIceDeliveryPolicy\.canAppend\(backlog\.length\(\),candidates\.length\(\)\)/);
 assert.match(bridge,/Boolean\.TRUE\.equals\(response\.opt\("ok"\)\)/);
 assert.match(bridge,/reportPeerFailure\(peer,/);
+
+const tvDiscovery=read('app/src/main/java/es/cinemazero/CinemaTvDiscovery.java');
+const tvHttp=read('app/src/main/java/es/cinemazero/CinemaTvHttpClient.java');
+assert.match(tvDiscovery,/scan==epoch&&discovery!=null/);
+assert.match(tvDiscovery,/epoch\+\+;/);
+assert.match(tvDiscovery,/lock\.release\(\)/);
+assert.match(tvHttp,/finally\{conn\.disconnect\(\)\}/);
+assert.match(tvHttp,/finally\{connection\.disconnect\(\)\}/);

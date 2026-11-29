@@ -27,7 +27,22 @@ const cases=[
  ["CastTickets","sourceId!=itemId||epoch!=sourceEpoch||","false||"],
  ["TvRoomLink","if(pinSeen)throw","if(false)throw"],
  ["UpdateTrustPolicy","if(!rotationAllowed||","if(false||"],
- ["UpdateTrustPolicy","if(!before.get(i).equals(after.get(i)))return false;","if(false)return false;"]
+ ["UpdateTrustPolicy","if(!before.get(i).equals(after.get(i)))return false;","if(false)return false;"],
+ ["RemoteIceDeliveryPolicy","return canAppend(queued,NATIVE_BATCH);","return canAppend(queued,NATIVE_BATCH-1);"],
+ ["RemoteIceDeliveryPolicy","incoming<=BUFFER_LIMIT-queued","incoming<BUFFER_LIMIT-queued"],
+ ["RemoteIceDeliveryPolicy","Math.min(HTTP_BATCH,queued)","Math.min(HTTP_BATCH+1,queued)"],
+ ["RemoteIceDeliveryPolicy","status==400||status==409||status==413","status==400||status==409||status==429"],
+ ["MediaCopyPolicy","if(n>maximum-total)","if(n>=maximum-total)"],
+ ["MediaCopyPolicy","if(freeBytes.getAsLong()<reserve)","if(freeBytes.getAsLong()<=reserve)"],
+ ["MediaCopyPolicy","if(total==0)","if(total<0)"],
+ ["MediaCopyPolicy","cancelled.getAsBoolean()||Thread.currentThread().isInterrupted()","cancelled.getAsBoolean()&&Thread.currentThread().isInterrupted()"],
+ ["OwnerControlRoute","if(!ownedServerIsRunning)","if(false)"],
+ ["OwnerControlRoute","if(port!=8765)","if(false)"],
+ ["OwnerControlRoute","if(!TvRoomLink.privateIpv4(advertisedIp))","if(false)"],
+ ["RoomHttpProtocol","result.putIfAbsent(key,value)!=null","false"],
+ ["RoomHttpProtocol","result.size()>=32","result.size()>32"],
+ ["RoomHttpProtocol","if(c == -1) return null;","if(c == -1) return b.toString(\"UTF-8\");"],
+ ["RoomHttpProtocol","if(out instanceof ResponseOutput&&((ResponseOutput)out).committed)","if(false)"]
 ];
 function run(cmd,args){
  const r=spawnSync(cmd,args,{encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024});

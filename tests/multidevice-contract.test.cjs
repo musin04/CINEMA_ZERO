@@ -6,6 +6,8 @@ const manifest=read('app/src/main/AndroidManifest.xml');
 const html=read('app/src/main/assets/watch.html');
 const host=read('app/src/main/java/es/cinemazero/ShareService.java');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
+const tvDiscovery=read('app/src/main/java/es/cinemazero/CinemaTvDiscovery.java');
+const tvHttp=read('app/src/main/java/es/cinemazero/CinemaTvHttpClient.java');
 const advertiser=read('app/src/main/java/es/cinemazero/RoomAdvertiser.java');
 const banner=read('app/src/main/res/drawable/cinema_tv_banner.xml');
 let count=0;
@@ -20,9 +22,9 @@ check(/android:width="320dp"/.test(banner)&&/android:height="180dp"/.test(banner
  'TV launcher uses correct 320x180 vector aspect ratio');
 check(/android.permission.CHANGE_WIFI_MULTICAST_STATE/.test(manifest),
  'mDNS discovery permission');
-check(/new NsdManager.DiscoveryListener/.test(tv),'TV discovers Wi-Fi sessions');
+check(/new NsdManager.DiscoveryListener/.test(tvDiscovery)&&tv.includes('tvDiscovery.start()'),'TV discovers Wi-Fi sessions');
 check(/TvRoomLink\.parse\(raw\)/.test(tv),'TV validates all typed invitations');
-check(/X-Cinema-Control/.test(tv)&&/Cookie/.test(tv),'native room authentication and CSRF header');
+check(/X-Cinema-Control/.test(tvHttp)&&/Cookie/.test(tvHttp)&&tv.includes('CinemaTvHttpClient.join(target,pin)'),'native room authentication and CSRF header');
 check(/DefaultHttpDataSource.Factory/.test(tv)&&/setDefaultRequestProperties/.test(tv),
  'Media3 carries session cookie for HLS segments');
 check(/onKeyDown\(/.test(tv)&&/KEYCODE_MEDIA_PLAY_PAUSE/.test(tv),'TV remote media keys');

@@ -11,8 +11,17 @@ import java.util.Map;
 /** Authenticated owner-only HTTP transport. No Android views or Cast state. */
 final class CinemaOwnerHttpClient {
     private volatile String cookie="";
+    private long sessionEpoch;
     boolean hasSession(){return !cookie.isEmpty();}
-    void clearSession(){cookie="";}
+    synchronized void clearSession(){cookie="";sessionEpoch++;}
+    private synchronized long epoch(){return sessionEpoch;}
+    private synchronized void installSession(String session,long epoch)throws IOException{
+        if(epoch!=sessionEpoch)throw new IOException("Sesión sustituida durante la autenticación");
+        cookie=session;
+    }
+    private synchronized void expireSession(long epoch){
+        if(epoch==sessionEpoch)clearSession();
+    }
     private HttpURLConnection connection(TvRoomLink.Endpoint endpoint,String ownerSecret,String path,boolean post)throws IOException{
         // This Android device is the room owner: use loopback while our own
         // server is alive. The Wi-Fi/hotspot IP may change between screens
@@ -64,6 +73,7 @@ final class CinemaOwnerHttpClient {
         }
     }
     void join(TvRoomLink.Endpoint endpoint,String ownerSecret)throws Exception{
+        long epoch=epoch();
         HttpURLConnection c=connection(endpoint,ownerSecret,"/api/join",true);
         byte[] bytes=form(java.util.Collections.singletonMap("code",endpoint.pin))
             .getBytes(StandardCharsets.UTF_8);
@@ -78,16 +88,17 @@ final class CinemaOwnerHttpClient {
             JSONObject response=new JSONObject(read(c,2048));
             if(!response.optBoolean("owner",false))
                 throw new IOException("La sesión no tiene permisos de anfitrión");
-            cookie=session;
+            installSession(session,epoch);
         }finally{c.disconnect();}
     }
     JSONObject state(TvRoomLink.Endpoint endpoint,String ownerSecret)throws Exception{
+        long epoch=epoch();
         HttpURLConnection c=connection(endpoint,ownerSecret,"/api/state",false);
         try{
             int code=c.getResponseCode();
             if(code==401){
                 // Rejoin on the next poll instead of recursively retrying forever.
-                cookie="";
+                expireSession(epoch);
                 throw new IOException("Sesión caducada: reconectando de forma segura");
             }
             if(code!=200)throw new IOException("Estado HTTP "+code);

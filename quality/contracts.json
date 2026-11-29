@@ -12,7 +12,8 @@
         "CastReceiverControlTest",
         "CastAdaptiveHttpTest",
         "UpdateTrustPolicyTest",
-        "RoomAccessConcurrentTest"
+        "RoomAccessConcurrentTest",
+        "RoomHttpProtocolTest"
       ],
       "js": [
         "tests/live-receiver-contract.test.cjs",

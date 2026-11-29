@@ -218,8 +218,12 @@ public final class ShareService extends Service {
                 SharedRoom newRoom=prepared.room;
                 RoomHttpServer server=prepared.server;
                 try{server.start();}catch(IOException|RuntimeException failure){server.close();throw failure;}
-                if (epoch != generation.get()) { server.close(); return; }
-                synchronized (this) { roomServer=server;activeRoom=newRoom; }
+                boolean accepted;
+                synchronized(this){
+                    accepted=epoch==generation.get();
+                    if(accepted){roomServer=server;activeRoom=newRoom;}
+                }
+                if(!accepted){server.close();return;}
                 // Store only app-private recovery data. Cookies are deliberately not persisted.
                 // Rejoining clients reauthenticate with their existing private invitation PIN.
                 String replacedToken=previous.getString("resumeToken","");

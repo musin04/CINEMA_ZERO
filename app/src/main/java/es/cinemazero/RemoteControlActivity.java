@@ -105,62 +105,15 @@ public final class RemoteControlActivity extends FragmentActivity {
     private final Runnable updater=new Runnable(){
         @Override public void run(){if(active&&uiReady){refresh();ui.postDelayed(this,1100);}}
     };
-    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
-    private GradientDrawable bg(int color,int stroke,int radius){
-        GradientDrawable draw=new GradientDrawable();
-        draw.setColor(color);draw.setCornerRadius(dp(radius));
-        if(stroke!=0)draw.setStroke(dp(1),stroke);
-        return draw;
-    }
-    private GradientDrawable linear(int top,int bottom,int stroke,int radius){
-        GradientDrawable draw=new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,new int[]{top,bottom});
-        draw.setCornerRadius(dp(radius));
-        if(stroke!=0)draw.setStroke(dp(1),stroke);
-        return draw;
-    }
-    private TextView text(String value,int size,int color,boolean bold){
-        TextView v=new TextView(this);v.setText(value);v.setTextSize(size);v.setTextColor(color);
-        if(bold)v.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        v.setPadding(0,dp(5),0,dp(5));return v;
-    }
-    private Button button(String value,boolean prominent){
-        Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);
-        b.setTextColor(TEXT);
-        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));b.setMinWidth(0);b.setMinimumWidth(0);
-        b.setPadding(dp(10),dp(8),dp(10),dp(8));b.setGravity(Gravity.CENTER);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55CF81FF),
-            prominent?linear(0xffC56EFF,0xff8024D5,0xffBD6AFE,23):
-                linear(RAISED,0xff171024,BORDER,17),null));
-        b.setStateListAnimator(null);
-        return b;
-    }
-    private LinearLayout group(LinearLayout parent){
-        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(13),dp(13),dp(13),dp(14));
-        card.setBackground(linear(0xff271A38,0xff15111E,0xff614481,22));
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
-        params.bottomMargin=dp(13);parent.addView(card,params);return card;
-    }
-    private void add(LinearLayout parent,View child,int margin){
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
-        p.bottomMargin=dp(margin);parent.addView(child,p);
-    }
-    private void pair(LinearLayout parent,Button a,Button b){
-        LinearLayout row=new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        // Match the tallest wrapped label, never clip text to a fixed height.
-        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-1,1);
-        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-1,1);
-        a.setMinHeight(dp(48));a.setMinimumHeight(dp(48));
-        b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
-        a.setTextSize(13);b.setTextSize(13);
-        row.setBaselineAligned(false);
-        left.rightMargin=dp(5);right.leftMargin=dp(5);
-        row.addView(a,left);row.addView(b,right);
-        add(parent,row,10);
-    }
+    private final CinemaOwnerDesign design=new CinemaOwnerDesign(this);
+    private int dp(int value){return design.dp(value);}
+    private GradientDrawable bg(int color,int stroke,int radius){return design.bg(color,stroke,radius);}
+    private GradientDrawable linear(int top,int bottom,int stroke,int radius){return design.linear(top,bottom,stroke,radius);}
+    private TextView text(String value,int size,int color,boolean bold){return design.text(value,size,color,bold);}
+    private Button button(String value,boolean prominent){return design.button(value,prominent);}
+    private LinearLayout group(LinearLayout parent){return design.group(parent);}
+    private void add(LinearLayout parent,View child,int margin){design.add(parent,child,margin);}
+    private void pair(LinearLayout parent,Button a,Button b){design.pair(parent,a,b);}
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         try{

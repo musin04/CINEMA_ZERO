@@ -99,7 +99,7 @@ final class RoomHttpProtocol {
         private boolean http=true;
         RequestInput(Socket socket)throws IOException{super(socket.getInputStream());this.socket=socket;}
         void finishHttp(){http=false;}
-        static void beforeRead()throws IOException{
+        private void beforeRead()throws IOException{
             if(!http)return;
             long remaining=15_000_000_000L-(System.nanoTime()-started);
             if(remaining<=0)throw new SocketTimeoutException("Tiempo de petición agotado");

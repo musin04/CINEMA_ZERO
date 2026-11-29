@@ -79,7 +79,7 @@ final class CinemaRoomPreparation {
                         android.util.Log.w("CinemaLive","HLS.js bundle unavailable; continuing with other formats");
                     }
                 }
-                RoomHttpServer server = new RoomHttpServer(newRoom, port, template, hlsPlayer);
+                RoomHttpServer server = new RoomHttpServer(newRoom, port, template, hlsPlayer,CinemaRelayTransport::open);
                 preparedServer=server;
                 // DASH.js is served entirely over the private host LAN; no CDN required.
                 try(InputStream js=context.getAssets().open("dash.min.js");

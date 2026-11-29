@@ -30,6 +30,15 @@ public final class TransportPolicy {
             throw new IOException("Destino LAN no autorizado");
         return uri.toURL();
     }
+    /** Only private/link-local peers or loopback may access the plaintext LAN listener.
+     * This is a network boundary, not encryption or a substitute for room authentication. */
+    public static boolean allowLanPeer(java.net.InetAddress address){
+        if(address==null||address.isAnyLocalAddress()||address.isMulticastAddress())return false;
+        if(address.isLoopbackAddress()||address.isLinkLocalAddress())return true;
+        byte[] bytes=address.getAddress();
+        return bytes.length==4&&address.isSiteLocalAddress()||
+            bytes.length==16&&(bytes[0]&254)==252;
+    }
     public static HttpURLConnection openLan(String value,boolean owner)throws IOException{
         // A system HTTP proxy must never receive local room cookies, PINs or owner secrets.
         HttpURLConnection conn=(HttpURLConnection)requireLan(value,owner).openConnection(Proxy.NO_PROXY);

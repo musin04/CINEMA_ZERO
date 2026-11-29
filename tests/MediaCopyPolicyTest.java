@@ -66,9 +66,9 @@ public final class MediaCopyPolicyTest {
             check(!active.exists()&&published.getName().startsWith("cinema-video-")&&published.length()==4,"publish atomically named media");
             es.cinemazero.core.MediaStaging.clean(dir,now);
             check(published.exists(),"never delete published media");
-            java.io.File cancelled=es.cinemazero.core.MediaStaging.create(dir,".webm",now);
-            es.cinemazero.core.MediaStaging.abandon(cancelled);
-            check(!cancelled.exists(),"discard cancelled partial");
+            java.io.File cancelledFile=es.cinemazero.core.MediaStaging.create(dir,".webm",now);
+            es.cinemazero.core.MediaStaging.abandon(cancelledFile);
+            check(!cancelledFile.exists(),"discard cancelled partial");
         }finally{for(java.io.File file:dir.listFiles())file.delete();dir.delete();}
         System.out.println("PASS MediaCopyPolicyTest: bounded size, storage, cancellation, EOF and fragmented reads");
     }

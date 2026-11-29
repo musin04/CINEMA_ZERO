@@ -27,6 +27,10 @@ public final class RoomHttpProtocolChecks {
         check(raw.endsWith("\r\n\r\n")&&raw.contains("Content-Length: 1")&&raw.contains("X-Frame-Options: DENY"),"HEAD framing/security");
         try{RoomHttpProtocol.respondText(response,500,"Error","duplicate");throw new AssertionError("second response accepted");}catch(IOException expected){}
         check(bytes.toString("UTF-8").equals(raw),"response overwritten");
+        for(String ip:new String[]{"127.0.0.1","192.168.1.1","10.0.0.1","172.16.0.1","169.254.1.1","::1","fd00::1","fe80::1"})
+            check(TransportPolicy.allowLanPeer(java.net.InetAddress.getByName(ip)),"LAN peer rejected: "+ip);
+        for(String ip:new String[]{"0.0.0.0","8.8.8.8","100.64.0.1","224.0.0.1","2606:4700::1111"})
+            check(!TransportPolicy.allowLanPeer(java.net.InetAddress.getByName(ip)),"non-LAN peer admitted: "+ip);
         System.out.println("PASS RoomHttpProtocolTest: bounded forms, origins, media epochs, truncated input and single committed response");
     }
 }

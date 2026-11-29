@@ -45,7 +45,8 @@ public final class TvRoomActivity extends Activity {
     /** Navigation or Android activity teardown may race an HTTP submission. */
     private boolean enqueueNetwork(Runnable command){
         if(!active||isFinishing()||isDestroyed())return false;
-        try{network.execute(command);return true;}
+        final int acceptedGeneration=generation;
+        try{network.execute(()->{if(acceptedGeneration==generation)command.run();});return true;}
         catch(RejectedExecutionException closed){
             android.util.Log.d("CinemaTV","Ignored stale network operation after exit");
             return false;
@@ -68,7 +69,8 @@ public final class TvRoomActivity extends Activity {
     private TvRoomLink.Endpoint endpoint;
     private String cookie;
     private long activeSource=-1;
-    private int generation=0,polls=0;
+    private volatile int generation=0;
+    private int polls=0;
     private boolean active,wide,fullscreen,guestControls;
     private boolean roomPlaying;
     private TextView playHelp;

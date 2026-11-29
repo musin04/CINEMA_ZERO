@@ -31,3 +31,12 @@ assert(viewer.includes('@media(max-width:320px)'));
 const script=JSON.parse(read('remote/package.json')).scripts.test;
 for(const name of ['integration','cloudflare','viewer','viewer-resilience'])assert(script.includes('test/'+name+'.test.mjs'));
 console.log('PASS production hardening contracts: backup exclusions, peer budget, viewport and test entrypoint');
+
+// The production LAN server must never fall back to a check-then-resolve JDK transport.
+const relay=read(java+'CinemaRelayTransport.java');
+assert.match(relay,/\.dns\(CinemaRelayTransport::checkedDns\)/);
+assert.match(relay,/checkedPublicAddresses\(Dns\.SYSTEM\.lookup\(host\)\)/);
+assert.match(relay,/\.proxy\(Proxy\.NO_PROXY\)/);
+assert.match(relay,/\.followRedirects\(false\)\.followSslRedirects\(false\)/);
+assert.match(read(java+'CinemaRoomPreparation.java'),/CinemaRelayTransport::open/);
+assert.match(read(java+'core/RoomHttpServer.java'),/TransportPolicy\.allowLanPeer\(socket\.getInetAddress\(\)\)/);

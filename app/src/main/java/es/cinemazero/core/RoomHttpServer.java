@@ -94,17 +94,15 @@ public final class RoomHttpServer implements AutoCloseable {
     private boolean isYoutube(){return "youtube".equals(room.currentSource().format);}
 
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate) {
-        this.room = Objects.requireNonNull(room);
-        this.media = new RoomHttpMedia(room.token,relaySigningSecret);
-        this.controls = new RoomHttpControls(room,castTickets);
-        this.requestedPort = port;
-        this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
-        this.hlsPlayer = new byte[0];
-        this.sockets = new RoomSocketBridge(room);
+        this(room,port,htmlTemplate,new byte[0],HlsRelay::jdkResponse);
     }
     public RoomHttpServer(SharedRoom room, int port, String htmlTemplate, byte[] hlsPlayer) {
+        this(room,port,htmlTemplate,hlsPlayer,HlsRelay::jdkResponse);
+    }
+    public RoomHttpServer(SharedRoom room,int port,String htmlTemplate,byte[] hlsPlayer,
+                          HlsRelay.RelayTransport transport) {
         this.room = Objects.requireNonNull(room);
-        this.media = new RoomHttpMedia(room.token,relaySigningSecret);
+        this.media = new RoomHttpMedia(room.token,relaySigningSecret,transport);
         this.controls = new RoomHttpControls(room,castTickets);
         this.requestedPort = port;
         this.htmlTemplate = Objects.requireNonNull(htmlTemplate);
@@ -124,6 +122,9 @@ public final class RoomHttpServer implements AutoCloseable {
             while (running) {
                 try {
                     Socket socket = listening.accept();
+                    // The listener must follow hotspot/Wi-Fi changes, but a public
+                    // remote address is never admitted to the plaintext LAN service.
+                    if(!TransportPolicy.allowLanPeer(socket.getInetAddress())){closeQuietly(socket);continue;}
                     acceptedSockets.add(socket);
                     // close() may have run between accept and registration.
                     if(!running){acceptedSockets.remove(socket);closeQuietly(socket);break;}

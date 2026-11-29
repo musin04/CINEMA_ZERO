@@ -43,11 +43,12 @@ public final class CinemaUpdateActivity extends Activity {
     private final AtomicReference<UpdateWork> activeWork=new AtomicReference<>();
     private volatile boolean disposed;
     private void submitWork(Runnable task){
-        if(disposed||activeWork.get()!=null)return;
+        if(disposed)return;
+        if(activeWork.get()!=null){result("Actualización ocupada. Inténtalo de nuevo.");return;}
         ImportCancellationBudget.Lease cleanup=workers.tryReserve();
         if(cleanup==null){result("Actualización ocupada. Inténtalo de nuevo.");return;}
         UpdateWork work=new UpdateWork(cleanup);
-        if(!activeWork.compareAndSet(null,work)){cleanup.close();return;}
+        if(!activeWork.compareAndSet(null,work)){cleanup.close();result("Actualización ocupada. Inténtalo de nuevo.");return;}
         if(!workers.tryStartImport(()->{
             work.io.enter();
             try{

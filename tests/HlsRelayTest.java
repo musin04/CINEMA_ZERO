@@ -74,6 +74,35 @@ public final class HlsRelayTest {
                 ok(code!=200&&failure.getCause() instanceof IOException&&disconnected[0],"failed response or redirect disconnected");
             }
         }
+        // The production transport receives the exact, immutable DNS snapshot.
+        java.net.InetAddress publicIp=java.net.InetAddress.getByAddress(new byte[]{8,8,8,8});
+        java.net.InetAddress privateIp=java.net.InetAddress.getByAddress(new byte[]{10,0,0,1});
+        java.util.List<java.net.InetAddress> addresses=new java.util.ArrayList<>();addresses.add(publicIp);
+        java.util.List<java.net.InetAddress> approved=HlsRelay.checkedPublicAddresses(addresses);
+        addresses.add(privateIp);
+        ok(approved.size()==1&&approved.get(0)==publicIp,"approved address list is the exact snapshot");
+        rejects(()->HlsRelay.checkedPublicAddresses(addresses),"mixed public and private DNS rejected");
+        rejects(()->HlsRelay.checkedPublicAddresses(java.util.Collections.emptyList()),"empty DNS rejected");
+        rejects(()->HlsRelay.checkedPublicAddresses(java.util.Collections.singletonList(java.net.InetAddress.getByName("fd00::1"))),"private IPv6 rejected");
+        rejects(()->HlsRelay.checkedPublicAddresses(java.util.Collections.singletonList(java.net.InetAddress.getByName("64:ff9b::a00:1"))),"translation prefix rejected");
+        ok(HlsRelay.checkedPublicAddresses(java.util.Collections.singletonList(java.net.InetAddress.getByName("2606:4700::1111"))).size()==1,"public IPv6 accepted");
+        java.util.List<URI> hops=new java.util.ArrayList<>();
+        java.util.concurrent.atomic.AtomicInteger closedHops=new java.util.concurrent.atomic.AtomicInteger();
+        HlsRelay.RelayTransport fakeHop=(uri,method,range)->{
+            hops.add(uri);boolean redirect=hops.size()==1;
+            return new HlsRelay.RelayResponse(){
+                public int getResponseCode(){return redirect?302:206;}
+                public URI uri(){return uri;}
+                public String getHeaderField(String name){return redirect&&name.equals("Location")?"next.ts?x=%2F":null;}
+                public java.io.InputStream getInputStream(){return new java.io.ByteArrayInputStream(new byte[]{1});}
+                public void close(){closedHops.incrementAndGet();}
+            };
+        };
+        try(HlsRelay.RelayResponse response=HlsRelay.fetch(URI.create(base),"GET","bytes=0-1",fakeHop)){
+            ok(response.getResponseCode()==206&&hops.size()==2&&closedHops.get()==1,"checked redirect and response ownership");
+            ok(hops.get(1).toString().endsWith("next.ts?x=%2F"),"signed redirect bytes preserved");
+        }
+        ok(closedHops.get()==2,"final response closed");
         System.out.println("PASS HlsRelayTest: "+assertions+" assertions");
     }
 }

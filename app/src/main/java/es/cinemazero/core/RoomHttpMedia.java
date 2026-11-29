@@ -9,7 +9,10 @@ import static es.cinemazero.core.RoomHttpProtocol.*;
 /** Media transport only: no room authorization, route dispatch or socket lifecycle. */
 final class RoomHttpMedia {
     private final String token,relaySigningSecret;
-    RoomHttpMedia(String token,String relaySigningSecret){this.token=token;this.relaySigningSecret=relaySigningSecret;}
+    private final HlsRelay.RelayTransport transport;
+    RoomHttpMedia(String token,String relaySigningSecret,HlsRelay.RelayTransport transport){
+        this.token=token;this.relaySigningSecret=relaySigningSecret;this.transport=Objects.requireNonNull(transport);
+    }
     private static Map<String,String> castCors(){
         Map<String,String> extra=new LinkedHashMap<>();
         extra.put("Access-Control-Allow-Origin","*");
@@ -22,9 +25,9 @@ final class RoomHttpMedia {
     }
     void relayDashManifest(OutputStream out,URI source,boolean headOnly,long epoch,
                                    String castItemBase)throws IOException{
-        HttpURLConnection remote=null;
+        HlsRelay.RelayResponse remote=null;
         try{
-            remote=HlsRelay.open(source,"GET",null);
+            remote=transport.open(source,"GET",null);
             if(remote.getResponseCode()!=200){
                 respondText(out,502,"Bad Gateway","Manifiesto DASH no disponible");return;
             }
@@ -32,7 +35,7 @@ final class RoomHttpMedia {
             try(InputStream body=remote.getInputStream()){
                 original=HlsRelay.readPlaylist(body); // 2 MiB strict limit
             }
-            URI effective=HlsRelay.validateUri(remote.getURL().toString());
+            URI effective=HlsRelay.validateUri(remote.uri().toString());
             String rewritten;
             try{
                 rewritten=new DashRelay(token,relaySigningSecret,epoch).rewrite(
@@ -46,7 +49,7 @@ final class RoomHttpMedia {
             head(out,200,"OK","application/dash+xml; charset=utf-8",payload.length,
                 castItemBase==null?Collections.emptyMap():castCors());
             if(!headOnly)out.write(payload);
-        }finally{if(remote!=null)remote.disconnect();}
+        }finally{if(remote!=null)remote.close();}
     }
 
     // Bind browser URLs to the current source epoch, separately from Cast tickets.
@@ -55,9 +58,9 @@ final class RoomHttpMedia {
     }
     void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
                           boolean playlist,String castItemBase,long sourceEpoch)throws IOException{
-        HttpURLConnection remote = null;
+        HlsRelay.RelayResponse remote = null;
         try {
-            remote = HlsRelay.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
+            remote = transport.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
             int code = remote.getResponseCode();
             if (code != 200 && code != 206) {
                 respondText(out, 502, "Bad Gateway", "Fuente HLS no disponible (HTTP " + code + ")");
@@ -80,7 +83,7 @@ final class RoomHttpMedia {
                 }
                 String rewritten;
                 try {
-                    URI effective = HlsRelay.validateUri(remote.getURL().toString());
+                    URI effective = HlsRelay.validateUri(remote.uri().toString());
                     // Preserve the source epoch captured before remote I/O, even
                     // if the queue changes while the manifest is downloading.
                     HlsRelay signer=castItemBase==null?webHlsSigner(sourceEpoch):
@@ -120,7 +123,7 @@ final class RoomHttpMedia {
             if (remote == null) respondText(out, 502, "Bad Gateway", "No se pudo conectar con fuente HTTPS");
             else throw error;
         } finally {
-            if (remote != null) remote.disconnect();
+            if (remote != null) remote.close();
         }
     }
 
@@ -204,13 +207,13 @@ final class RoomHttpMedia {
         streamRemote(out,sourceUrl,range,headOnly,false);
     }
     void streamRemote(OutputStream out,String sourceUrl,String range,boolean headOnly,boolean forCast) throws IOException {
-        HttpURLConnection remote = null;
+        HlsRelay.RelayResponse remote = null;
         try {
             URL url = new URL(sourceUrl);
             if (!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo() != null) {
                 respondText(out, 400, "Bad Request", "El origen debe ser HTTPS"); return;
             }
-            remote = HlsRelay.open(HlsRelay.validateUri(url.toString()), headOnly ? "HEAD" : "GET", range);
+            remote = transport.open(HlsRelay.validateUri(url.toString()), headOnly ? "HEAD" : "GET", range);
             int status = remote.getResponseCode();
             if (status != 200 && status != 206) {
                 respondText(out, 502, "Bad Gateway", "El origen no ofrece un MP4 directo reproducible (HTTP " + status + ")");
@@ -251,7 +254,7 @@ final class RoomHttpMedia {
                 }
             }
         } finally {
-            if (remote != null) remote.disconnect();
+            if (remote != null) remote.close();
         }
     }
 

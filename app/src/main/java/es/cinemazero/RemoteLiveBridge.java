@@ -150,6 +150,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
     }
     private void createRoom(){
         if(closed)return;
+        long startedAt=android.os.SystemClock.elapsedRealtime();
             try{
                 JSONObject response=request("POST","/api/rooms",enrollmentKey,new JSONObject());
                 String room=response.optString("room","");
@@ -165,7 +166,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
                     .optJSONArray("iceServers"));
                 synchronized(this){
                 if(closed)return;
-                roomDeadline=android.os.SystemClock.elapsedRealtime()+ROOM_LIFETIME_MS;
+                roomDeadline=startedAt+ROOM_LIFETIME_MS;
                 pollFailures=0;creationFailures=0;retryAt=0;
                 boolean replaced=recovering;recovering=false;
                 String transport=response.optBoolean("turnConfigured",false)?
@@ -214,18 +215,22 @@ public final class RemoteLiveBridge implements AutoCloseable {
     private void tick(){
         if(closed||android.os.SystemClock.elapsedRealtime()<retryAt)return;
         if(roomId.isEmpty()){
-            if(recovering)createRoom();
+            if(recovering){
+                if(android.os.SystemClock.elapsedRealtime()<roomDeadline)createRoom();
+                else{recovering=false;state("La sala remota terminó. Activa de nuevo el acceso remoto.");}
+            }
             return;
         }
         try{
             JSONObject events=request("GET","/api/rooms/"+roomId+
                 "/host/events?since="+lastSequence,ownerToken,null);
             if(closed)return;
+            boolean recoveredPoll=pollFailures>0;
             pollFailures=0;retryAt=0;
             JSONArray chat=events.optJSONArray("chat");if(chat!=null)chatSnapshot=chat.toString();
             long pinLimitedUntil=events.optLong("pinAccessLimitedUntil",0L);
             boolean limited=pinLimitedUntil>0;
-            if(limited!=pinAccessLimited){
+            if(limited!=pinAccessLimited||recoveredPoll){
                 pinAccessLimited=limited;
                 state(limited?"Demasiados PIN incorrectos · nuevas invitaciones temporalmente bloqueadas; espectadores actuales siguen conectados":
                     "Sala remota lista · acceso por PIN restablecido");

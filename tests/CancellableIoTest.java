@@ -1,4 +1,5 @@
 import es.cinemazero.core.CancellableIo;
+import es.cinemazero.core.ImportCancellationBudget;
 import java.io.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
@@ -30,6 +31,45 @@ public final class CancellableIoTest {
         try{io.attach(()->{});throw new AssertionError("late input accepted");}catch(IOException expected){}
         CancellableIo finished=new CancellableIo();finished.enter();finished.exit();finished.cancel(tasks::add);
         check(!Thread.currentThread().isInterrupted(),"retired worker interrupted");
-        System.out.println("PASS CancellableIoTest: asynchronous close, idempotency, late attachment and retired worker fence");
+        saturation();
+        System.out.println("PASS CancellableIoTest: asynchronous close, idempotency, late attachment, retired worker fence, bounded saturation and recovery");
+    }
+    private static void saturation()throws Exception{
+        try(ImportCancellationBudget budget=new ImportCancellationBudget()){
+            CountDownLatch blocked=new CountDownLatch(2),release=new CountDownLatch(1),finished=new CountDownLatch(10);
+            AtomicBoolean callerRan=new AtomicBoolean();
+            Thread caller=Thread.currentThread();
+            Runnable stubborn=()->{
+                if(Thread.currentThread()==caller)callerRan.set(true);
+                blocked.countDown();
+                try{
+                    while(true){try{release.await();break;}catch(InterruptedException ignored){}}
+                }finally{finished.countDown();}
+            };
+            try{
+                for(int i=0;i<5;i++){
+                    ImportCancellationBudget.Lease lease=budget.tryReserve();
+                    check(lease!=null,"admission lost available cleanup capacity");
+                    check(lease.submit(stubborn),"reserved input close rejected");
+                    check(lease.submit(stubborn),"reserved signal cancel rejected");
+                    check(!lease.submit(stubborn),"reservation exceeded two calls");
+                    lease.close();lease.close();
+                }
+                check(blocked.await(2,TimeUnit.SECONDS),"cleanup workers not active");
+                check(budget.tryReserve()==null,"saturation must reject new import before it starts");
+                check(!callerRan.get(),"foreign cleanup ran on caller");
+            }finally{release.countDown();}
+            check(finished.await(5,TimeUnit.SECONDS),"queued cancellations failed to drain");
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+            ImportCancellationBudget.Lease recovered=null;
+            while((recovered=budget.tryReserve())==null&&System.nanoTime()<deadline)Thread.sleep(5);
+            check(recovered!=null,"capacity never recovered");
+            recovered.close();
+            for(int i=0;i<100;i++){
+                ImportCancellationBudget.Lease lease=budget.tryReserve();
+                check(lease!=null,"normal completion leaked reservation");
+                lease.close();lease.close();
+            }
+        }
     }
 }

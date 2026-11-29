@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.os.CancellationSignal;
 import es.cinemazero.core.CancellableIo;
+import es.cinemazero.core.ImportCancellationBudget;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Handler;
@@ -33,7 +34,11 @@ final class CinemaMediaImporter {
         final AtomicBoolean cancelled=new AtomicBoolean();
         final CancellationSignal signal=new CancellationSignal();
         final CancellableIo io=new CancellableIo();
-        Operation(boolean demo,boolean autoStart){this.demo=demo;this.autoStart=autoStart;}
+        final ImportCancellationBudget.Lease cleanup;
+        Operation(boolean demo,boolean autoStart,ImportCancellationBudget.Lease cleanup){this.demo=demo;this.autoStart=autoStart;this.cleanup=cleanup;}
+        void dispatch(Runnable task){
+            if(!cleanup.submit(task))CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);
+        }
     }
     private Activity activity;
     private final Context context;
@@ -41,16 +46,7 @@ final class CinemaMediaImporter {
     private Host host;
     // Closing a foreign provider or cancelling a Binder call can itself block.
     // Bound the process-wide cancellation workers and never run them on the UI.
-    private static final java.util.concurrent.ThreadPoolExecutor cancellation=
-        new java.util.concurrent.ThreadPoolExecutor(2,2,30,java.util.concurrent.TimeUnit.SECONDS,
-            new java.util.concurrent.ArrayBlockingQueue<>(8),task->{
-                Thread thread=new Thread(task,"CinemaImportCancel");thread.setDaemon(true);return thread;
-            },new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
-    static { cancellation.allowCoreThreadTimeOut(true); }
-    private static void dispatchCancellation(Runnable task){
-        try{cancellation.execute(task);}
-        catch(RejectedExecutionException saturated){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);}
-    }
+    private static final ImportCancellationBudget cancellation=new ImportCancellationBudget();
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Operation active;
     private volatile boolean closed;
@@ -61,8 +57,9 @@ final class CinemaMediaImporter {
     void cancel(){
         Operation operation=active;
         if(operation==null||!operation.cancelled.compareAndSet(false,true))return;
-        operation.io.cancel(CinemaMediaImporter::dispatchCancellation);
-        dispatchCancellation(operation.signal::cancel);
+        operation.io.cancel(operation::dispatch);
+        operation.dispatch(operation.signal::cancel);
+        operation.cleanup.close();
         if(!closed&&host!=null)host.status("Cancelando importación…");
     }
     void close(){
@@ -82,12 +79,14 @@ final class CinemaMediaImporter {
     void loadDemo(boolean autoStart){start(null,true,autoStart);}
     private void start(Uri uri,boolean demo,boolean autoStart){
         if(closed||active!=null||activity.isFinishing()||activity.isDestroyed())return;
-        final Operation operation=new Operation(demo,autoStart);
+        final ImportCancellationBudget.Lease cleanup=cancellation.tryReserve();
+        if(cleanup==null){host.failed("Importación temporalmente no disponible: hay proveedores de archivos pendientes de cerrar. Inténtalo de nuevo cuando respondan.",demo);return;}
+        final Operation operation=new Operation(demo,autoStart,cleanup);
         active=operation;host.started(demo,autoStart);
         host.status(demo?"Preparando vídeo de prueba...":"Importando vídeo · cancelar si necesitas…");
         try{worker.execute(()->copy(operation,uri));}
         catch(RejectedExecutionException stopped){
-            active=null;host.failed("Importación detenida: pantalla cerrada",demo);
+            cleanup.close();active=null;host.failed("Importación detenida: pantalla cerrada",demo);
         }
     }
     private static final class Source {
@@ -164,6 +163,7 @@ final class CinemaMediaImporter {
             final String mediaProperties=properties;
             final File ready=target;
             if(!ui.post(()->{
+                operation.cleanup.close();
                 if(!current(operation)||operation.cancelled.get()){
                     ready.delete();
                     if(current(operation)){active=null;host.failed("Importación detenida: Importación cancelada",operation.demo);}
@@ -171,14 +171,15 @@ final class CinemaMediaImporter {
                 }
                 active=null;
                 host.completed(ready,source.title,mediaProperties,requiresAdaptation,operation.demo,operation.autoStart);
-            }))ready.delete();
+            })){operation.cleanup.close();ready.delete();}
         }catch(Exception failure){
             if(target!=null)target.delete();
-            ui.post(()->{
+            if(!ui.post(()->{
+                operation.cleanup.close();
                 if(!current(operation))return;
                 active=null;
                 host.failed((operation.demo?"No se pudo cargar la demostración: ":"Importación detenida: ")+failure.getMessage(),operation.demo);
-            });
+            }))operation.cleanup.close();
         }finally{operation.io.exit();}
     }
 }

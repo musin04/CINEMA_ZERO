@@ -60,6 +60,31 @@ async function ev(expression){
  return reply.result.value;
 }
 async function hostEv(expression){return hostPage?hostPage.evaluate(expression):ev(expression);}
+// Bounded diagnostics: never emit SDP, IP addresses, candidate strings or credentials.
+async function rtcSnapshot(evaluate,role){
+ const expression='('+async function(role){
+  const pc=role==='host'?window.__hostPeer:window.__guestPeer;
+  if(!pc)return null;
+  const describe=d=>d?{type:d.type,media:d.sdp.split(/\r?\n/).filter(l=>/^m=|^a=(sendonly|recvonly|inactive|sendrecv)$/.test(l)).map(l=>l.startsWith('m=')?l.split(' ').slice(0,1)[0]+(l.split(' ')[1]==='0'?':rejected':':active'):l.slice(2)),codecs:d.sdp.split(/\r?\n/).filter(l=>/^a=rtpmap:/.test(l)).map(l=>l.split(' ')[1])}:null;
+  const counters=[];
+  const report=await pc.getStats();
+  report.forEach(r=>{
+   if(!['inbound-rtp','outbound-rtp','candidate-pair','transport'].includes(r.type))return;
+   const item={type:r.type,kind:r.kind||r.mediaType||null,state:r.state||null,nominated:r.nominated===true};
+   for(const k of ['framesEncoded','framesSent','framesReceived','framesDecoded','packetsSent','packetsReceived','bytesSent','bytesReceived','currentRoundTripTime'])if(Number.isFinite(r[k]))item[k]=r[k];
+   if(r.codecId)item.codec=report.get(r.codecId)?.mimeType||null;
+   if(r.type==='candidate-pair'){item.localType=report.get(r.localCandidateId)?.candidateType||null;item.remoteType=report.get(r.remoteCandidateId)?.candidateType||null;}
+   counters.push(item);
+  });
+  const video=document.getElementById('video');
+  return {connection:pc.connectionState,ice:pc.iceConnectionState,gathering:pc.iceGatheringState,signaling:pc.signalingState,local:describe(pc.localDescription),remote:describe(pc.remoteDescription),painted:role==='host'?window.__paintedFrames:null,tracks:pc.getTransceivers().map(t=>({mid:t.mid,direction:t.direction,currentDirection:t.currentDirection,sender:t.sender.track?.readyState||null,receiver:t.receiver.track?.readyState||null})),video:video?{width:video.videoWidth,height:video.videoHeight,ready:video.readyState,paused:video.paused,time:video.currentTime}:null,counters};
+ }.toString()+')('+JSON.stringify(role)+')';
+ try{return await evaluate(expression)}catch{return {unavailable:true}}
+}
+async function reportRtc(label){
+ console.error('RTC snapshot '+label+' (no credentials): '+JSON.stringify({host:await rtcSnapshot(hostEv,'host'),guest:await rtcSnapshot(ev,'guest'),droppedIce:!!droppedIce,replayedIce,confirmedIce}));
+}
+
 try{
  const created=await request('POST','/api/rooms',process.env.CZ_ENROLLMENT_KEY,{});room=created.room;ownerToken=created.ownerToken;
  const prefix='/api/rooms/'+room;
@@ -150,7 +175,9 @@ try{
     ctx.fillRect(0,0,320,180);
     const stream=window.__hostStream=canvas.captureStream(15);
     const track=stream.getVideoTracks()[0];
+    window.__paintedFrames=0;
     window.__paint=setInterval(()=>{
+     window.__paintedFrames++;
      ctx.fillStyle=n++%2?'#7755cc':'#272345';ctx.fillRect(0,0,320,180);
      if(typeof track.requestFrame==='function')track.requestFrame();
     },66);
@@ -162,12 +189,15 @@ try{
     return host.localDescription.sdp;
   }.toString()+')('+JSON.stringify(offer.sdp)+','+JSON.stringify(hostConfig)+')');
   await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,answer});
-  let cursor=offer.seq;
+  let cursor=offer.seq,nextDiagnostic=Date.now()+5000;
+  await ev('window.__negotiatingGuest=window.__guestPeer');
   await until(async()=>{
    const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);
    for(const event of d.events){cursor=Math.max(cursor,event.seq);if(event.type==='ice'&&event.id===offer.id)await hostEv('window.__hostPeer.addIceCandidate('+JSON.stringify({candidate:event.candidate,sdpMid:event.mid||null,sdpMLineIndex:event.line})+')');}
    const ice=await hostEv('window.__hostIce.splice(0,32)');
    if(ice.length)await request('POST',prefix+'/host/peer',ownerToken,{id:offer.id,candidates:ice.map(c=>({line:c.sdpMLineIndex,mid:c.sdpMid||'',data:Buffer.from(c.candidate).toString('base64')}))});
+   if(Date.now()>=nextDiagnostic){nextDiagnostic=Date.now()+5000;await reportRtc('negotiating');}
+   if(!await ev('window.__guestPeer===window.__negotiatingGuest')){await reportRtc('unexpected peer replacement');throw Error('Guest replaced peer before fixture finished negotiating the original offer');}
    return ev('(window.__guestPeer.connectionState==="connected" || ["connected","completed"].includes(window.__guestPeer.iceConnectionState)) && document.getElementById("video").videoWidth>0');
   },'native WebRTC video',45000);
   return cursor;
@@ -234,6 +264,7 @@ try{
  await ev('document.getElementById("disconnect").click()');
  await until(async()=>!(await request('GET',prefix+'/host/events?since='+cursor,ownerToken)).peers.includes(offer.id),'guest revocation');
 }catch(error){
+ if(page||ws?.readyState===WebSocket.OPEN)await reportRtc('failure');
  if(page){try{const diagnostic=await ev('(()=>({gate:document.getElementById("gateStatus")?.textContent,status:document.getElementById("status")?.textContent,guestConnection:window.__guestPeer?.connectionState,guestIce:window.__guestPeer?.iceConnectionState,hostConnection:window.__hostPeer?.connectionState,hostIce:window.__hostPeer?.iceConnectionState,videoWidth:document.getElementById("video")?.videoWidth,readyState:document.getElementById("video")?.readyState}))()');console.error('Browser state (no credentials): '+JSON.stringify({...diagnostic,droppedIce:!!droppedIce,replayedIce,confirmedIce}));if(hostPage){try{console.error('Isolated host transport (no credentials): '+JSON.stringify(await hostEv('({connection:window.__hostPeer?.connectionState,ice:window.__hostPeer?.iceConnectionState,local:!!window.__hostPeer?.localDescription,remote:!!window.__hostPeer?.remoteDescription,pending:window.__hostIce?.length||0})')));}catch{}}
  const media=await ev('('+async function(){
   const output={};

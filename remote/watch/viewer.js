@@ -128,7 +128,9 @@ function remoteChatOpen(open){
   const panel=element('remoteChat'),toggle=element('remoteFullChat');
   if(!panel||!toggle)return;
   if(open&&!viewerToken)return;
+  const restore=!open&&panel.contains?.(document.activeElement);
   panel.hidden=!open;stage.classList.toggle('chat-open',open);
+  if(restore)toggle.focus?.({preventScroll:true});
   toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Cerrar conversación':'Abrir conversación');
   if(open){toggle.setAttribute('data-unread','false');const feed=element('remoteChatFeed');if(feed)feed.scrollTop=feed.scrollHeight;}
   updateVideoLayout();
@@ -696,6 +698,11 @@ element('fullscreen').addEventListener('click',async()=>{
 element('exitScreen').addEventListener('click',exitFullscreen);
 element('remoteFullChat')?.addEventListener('click',()=>remoteChatOpen(element('remoteChat').hidden));
 element('remoteChatClose')?.addEventListener('click',()=>{remoteChatOpen(false);element('remoteFullChat')?.focus?.();});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!event.isComposing&&element('remoteChat')&&!element('remoteChat').hidden){
+    event.preventDefault();remoteChatOpen(false);element('remoteFullChat')?.focus?.();
+  }
+});
 element('remoteChatForm')?.addEventListener('submit',sendRemoteChat);
 element('remotePicture')?.addEventListener('dblclick',e=>{if(!e.target?.closest?.('button,input,video')&&!element('remoteChat').hidden)remoteChatOpen(false);});
 element('landscape').addEventListener('click',requestLandscape);

@@ -213,6 +213,7 @@ async function poll(force=false){
   if(epoch!==pageEpoch||!pageActive)return;
   if(response.status===401){
    roomAuthorized=false;isHost=false;compassConfirmedAt=null;
+   setAccessGate(true);
    await enterPrivateRoom(joinPin);
    return;
   }

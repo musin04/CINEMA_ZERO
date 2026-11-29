@@ -36,6 +36,9 @@ async function run(){
  }
  try{
   const url=await until(()=>{if(java.exitCode!==null)throw Error('LAN fixture exited');return output.match(/^READY (http:[^\r\n]+)$/m)?.[1];},'real room HTTP server');
+  const inviteUrl=new URL(url),pin=new URLSearchParams(inviteUrl.hash.slice(1)).get('pin');
+  assert(/^\d{6}$/.test(pin||''),'fixture invitation must include PIN');
+  inviteUrl.hash='';const gateUrl=inviteUrl.href;
   if(!playwright){
   browser=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+temp,'about:blank'],{stdio:'ignore'});
   const port=await until(()=>{if(browser.exitCode!==null)throw Error('Chromium exited');try{return fs.readFileSync(path.join(temp,'DevToolsActivePort'),'utf8').split('\n')[0]}catch{return null}},'Chromium DevTools');
@@ -45,15 +48,21 @@ async function run(){
   ws.addEventListener('message',e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(m.error.message));else p.resolve(m.result);});
   await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false});
-  await cdp('Page.navigate',{url});
+  await cdp('Page.navigate',{url:gateUrl});
   }else{
    pwBrowser=await playwright[engine].launch({headless:true});
    page=await pwBrowser.newPage({viewport:{width:844,height:390}});
-   await page.goto(url);
+   await page.goto(gateUrl);
   }
   await until(()=>ev('document.readyState==="complete" && !!document.getElementById("enterRoom")'),'LAN viewer loaded');
-  await ev('if(!document.getElementById("accessGate").hidden && !document.getElementById("enterRoom").disabled)document.getElementById("enterRoom").click()');
+  assert(await ev('!document.getElementById("accessGate").hidden && document.getElementById("authorizedRoom").inert'),'private gate must isolate the background from keyboard and accessibility navigation');
+  await ev('document.getElementById("pinInput").focus();document.getElementById("pinInput").dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}))');
+  assert.equal(await ev('document.activeElement.id'),'enterRoom','PIN gate forward Tab');
+  await ev('document.getElementById("enterRoom").dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}))');
+  assert.equal(await ev('document.activeElement.id'),'pinInput','PIN gate wraps without escaping');
+  await ev('document.getElementById("pinInput").value='+JSON.stringify(pin)+';document.getElementById("enterRoom").click()');
   await until(()=>ev('document.getElementById("accessGate").hidden && typeof roomAuthorized!=="undefined" && roomAuthorized'),'actual PIN authorization');
+  assert(await ev('!document.getElementById("authorizedRoom").inert'),'authorized room must restore keyboard access');
   const unlabeled=await ev('('+function(){
     return Array.from(document.querySelectorAll('input:not([type=hidden]),select,textarea')).filter(node=>{
       return !node.getAttribute('aria-label')&&!node.getAttribute('aria-labelledby')&&!Array.from(node.labels||[]).some(label=>label.textContent.trim());

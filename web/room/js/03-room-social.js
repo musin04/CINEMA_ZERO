@@ -356,6 +356,30 @@ function accessMessage(status){
  if(status===429)return 'Demasiados intentos. Espera un momento antes de volver a entrar.';
  return 'No se pudo contactar con el anfitrión. Comprueba tu conexión e inténtalo de nuevo.';
 }
+function setAccessGate(open,focus=false){
+ const gate=el('accessGate'),app=el('authorizedRoom');
+ if(open){
+  gate.hidden=false;
+  app.inert=true;
+  if(focus)el('pinInput').focus?.({preventScroll:true});
+ }else{
+  app.inert=false;
+  gate.hidden=true;
+  if(focus){
+   const selected=el('czNav').querySelector('[aria-selected="true"]');
+   selected?.focus?.({preventScroll:true});
+  }
+ }
+}
+// Older TV WebViews without inert still cannot Tab out of the PIN dialog.
+el('accessGate').addEventListener('keydown',event=>{
+ if(event.key!=='Tab'||el('accessGate').hidden)return;
+ const available=[el('pinInput'),el('enterRoom')].filter(node=>!node.disabled);
+ if(!available.length){event.preventDefault();return;}
+ const index=available.indexOf(document.activeElement);
+ event.preventDefault();
+ available[(index<0?(event.shiftKey?available.length-1:0):(index+(event.shiftKey?-1:1)+available.length)%available.length)].focus?.();
+});
 function setAccessBusy(busy){
  const button=el('enterRoom'),input=el('pinInput');
  button.disabled=busy;input.disabled=busy;
@@ -366,7 +390,7 @@ async function enterPrivateRoom(code){
  if(!pageActive||joinAttemptInProgress)return;
  const epoch=pageEpoch;
  if(!/^[0-9]{6}$/.test(code||'')){
-  el('accessGate').hidden=false;
+  setAccessGate(true);
   el('pinMessage').textContent='Introduce los 6 números que facilita el anfitrión.';
   el('pinInput').setAttribute('aria-invalid','true');el('pinInput').focus?.();
   return;
@@ -386,7 +410,7 @@ async function enterPrivateRoom(code){
   if(data.joined!==true)throw Error('El acceso no se ha autorizado');
   roomAuthorized=true;isHost=data.owner===true;
   joinPin=code;remember('cz_pin_'+token,code);
-  el('accessGate').hidden=true;
+  setAccessGate(false,true);
   if(!playerInitialized&&currentScreen!=='companion'){playerInitialized=true;initialize();}
   openRealtime();
   poll(true);
@@ -395,10 +419,10 @@ async function enterPrivateRoom(code){
  }catch(error){
   if(epoch!==pageEpoch)return;
   roomAuthorized=false;isHost=false;compassConfirmedAt=null;
-  el('accessGate').hidden=false;
+  setAccessGate(true);
   el('pinMessage').textContent=accessMessage(error.status);
   if(error.status===400||error.status===403)el('pinInput').setAttribute('aria-invalid','true');
- }finally{if(epoch===pageEpoch){joinAttemptInProgress=false;setAccessBusy(false)}}
+ }finally{if(epoch===pageEpoch){joinAttemptInProgress=false;setAccessBusy(false);if(!roomAuthorized)setAccessGate(true,true)}}
 }
 el('enterRoom').onclick=()=>enterPrivateRoom(String(el('pinInput').value||'').trim());
 el('pinInput').onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();el('enterRoom').onclick()}};

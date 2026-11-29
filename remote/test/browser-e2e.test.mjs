@@ -203,8 +203,9 @@ try{
  await request('POST',prefix+'/host/chat',ownerToken,{text:hostile});
  await until(()=>ev('document.getElementById("remoteChatFeed").textContent.includes('+JSON.stringify(hostile)+')'),'owner chat rendered');
  assert(await ev('!document.getElementById("remoteChatFeed").querySelector("img")'));
- await ev('document.getElementById("remoteChatClose").click()');
+ await ev('document.getElementById("remoteChatText").focus();document.getElementById("remoteChatText").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
  assert(await ev('document.getElementById("remoteChat").hidden && document.getElementById("video").srcObject===window.__originalStream && window.__guestPeer===window.__originalPeer'));
+ assert.equal(await ev('document.activeElement.id'),'remoteFullChat','chat close must restore keyboard focus');
  if(page){await page.setViewportSize({width:844,height:390});await page.locator('#fullscreen').click();}
  else{await cdp('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false});await ev('document.getElementById("fullscreen").click()');}
  await until(()=>ev('!!document.fullscreenElement || document.getElementById("stage").classList.contains("theater")'),'fullscreen');

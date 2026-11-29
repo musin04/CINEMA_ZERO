@@ -495,4 +495,4 @@ setInterval(()=>{
 },500);
 activationPanel();
 if(joinPin){el('pinInput').value=joinPin;enterPrivateRoom(joinPin)}
-else{el('accessGate').hidden=false;el('pinMessage').textContent='Escribe el código de 6 números que aparece en el móvil del anfitrión.'}
+else{setAccessGate(true,true);el('pinMessage').textContent='Escribe el código de 6 números que aparece en el móvil del anfitrión.'}

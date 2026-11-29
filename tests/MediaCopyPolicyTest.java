@@ -11,6 +11,10 @@ public final class MediaCopyPolicyTest {
     }
     interface RunnableWithIO{void run()throws IOException;}
     public static void main(String[] args)throws Exception{
+        try{verifyCopy();}
+        catch(IOException unexpected){throw new AssertionError("A valid copy must complete without IOException",unexpected);}
+    }
+    private static void verifyCopy()throws Exception{
         byte[] data={1,2,3,4};
         for(long[] limits:new long[][]{{0,0},{-1,0},{4,-1}}){
             try{MediaCopyPolicy.copy(new ByteArrayInputStream(data),new ByteArrayOutputStream(),limits[0],limits[1],()->false,()->10);throw new AssertionError("invalid limits accepted");}

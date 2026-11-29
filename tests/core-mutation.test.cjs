@@ -69,7 +69,7 @@ try{
   assert.equal(c.status,0,'Mutation must compile: '+c.stderr);
   const result=run('java',['-ea','-cp',dir+path.delimiter+baselineDir,name+'Test']);
   assert.notEqual(result.status,0,'Surviving mutation: '+name+' '+from);
-  assert.match(result.stderr,/AssertionError/,'Only an assertion failure kills a mutation');
+  assert.match(result.stderr,/AssertionError/,'Only an assertion failure kills a mutation: '+name+' '+from);
   killed++;
  }
  console.log('PASS '+killed+'/'+cases.length+' targeted compiled behavioral mutants killed (not a whole-project mutation score)');

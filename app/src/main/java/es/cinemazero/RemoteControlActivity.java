@@ -62,7 +62,9 @@ public final class RemoteControlActivity extends FragmentActivity {
     private static final int TEXT=0xffFAF6FF,MUTED=0xffC6BBD6,ACCENT=0xffB174FF;
     private static final int BORDER=0xff42305F,GREEN=0xff59E09F,GOLD=0xffFFCC82;
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ThreadPoolExecutor network=new java.util.concurrent.ThreadPoolExecutor(
+        1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,
+        new java.util.concurrent.ArrayBlockingQueue<>(8),new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
     private final AtomicBoolean polling=new AtomicBoolean(false);
     private final String presenceId="remote"+UUID.randomUUID().toString().replace("-","").substring(0,20);
     private volatile TvRoomLink.Endpoint endpoint;
@@ -425,7 +427,8 @@ public final class RemoteControlActivity extends FragmentActivity {
         if(!active||!uiReady||isFinishing()||isDestroyed())return false;
         try{network.execute(work);return true;}
         catch(java.util.concurrent.RejectedExecutionException closed){
-            android.util.Log.d("CinemaOwner","Ignored network command after remote shutdown");
+            android.util.Log.d("CinemaOwner","Network command rejected: busy or closed");
+            if(active&&uiReady&&feedback!=null)feedback.setText("Mando ocupado. Inténtalo en unos segundos.");
             return false;
         }
     }
@@ -901,7 +904,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         });}catch(java.util.concurrent.RejectedExecutionException stopped){
             guestPermissionInFlight=false;
             if(guestPermissionButton!=null)guestPermissionButton.setEnabled(true);
-            if(active&&uiReady)feedback.setText("El mando ya no está activo. Ábrelo de nuevo.");
+            if(active&&uiReady)feedback.setText("Mando ocupado. Inténtalo en unos segundos.");
         }
     }
     private void seek(int delta){

@@ -33,7 +33,7 @@ const random = n => crypto.randomBytes(n).toString('hex');
 const now = () => Date.now();
 // Aggregate operational metrics, no IP addresses, room IDs, tokens, PINs,
 // URLs, SDP, messages or individual request logs.
-const metrics={requests:0,completed:0,clientErrors:0,serverErrors:0,throttled:0,pinFailures:0,roomLocks:0,latencyMsTotal:0};
+const metrics={requests:0,completed:0,clientErrors:0,serverErrors:0,throttled:0,pinFailures:0,roomLocks:0,turnRevokeFailures:0,turnRevokeExhausted:0,latencyMsTotal:0};
 const loopDelay=monitorEventLoopDelay({resolution:20});
 loopDelay.enable();
 const increment=(name,by=1)=>{metrics[name]=Math.min(Number.MAX_SAFE_INTEGER,metrics[name]+by);};
@@ -232,16 +232,33 @@ function trackTurn(r,servers){
   if(turn){r.turnUsers.add(turn.username);return turn.username;}
   return '';
 }
+// Bound retries and retain no identifiers in operational metrics. Expiry is
+// the fallback when the external TURN provider cannot confirm revocation.
+const revocations=new Set();
+const MAX_REVOCATIONS=128;
 function revokeTurn(username){
-  if(!CF_TURN||!username)return;
-  // Best effort: do not delay room teardown if Cloudflare is unavailable.
-  fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+
-    encodeURIComponent(CF_TURN_KEY_ID)+'/credentials/'+
-    encodeURIComponent(username)+'/revoke',{
-      method:'POST',redirect:'error',
-      headers:{Authorization:'Bearer '+CF_TURN_API_TOKEN},
-      signal:AbortSignal.timeout(5000)
-    }).catch(()=>{});
+  if(!CF_TURN||!username||revocations.has(username))return;
+  if(revocations.size>=MAX_REVOCATIONS){increment('turnRevokeExhausted');return;}
+  revocations.add(username);
+  async function attempt(number){
+    try{
+      const response=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+
+        encodeURIComponent(CF_TURN_KEY_ID)+'/credentials/'+encodeURIComponent(username)+'/revoke',{
+          method:'POST',redirect:'error',
+          headers:{Authorization:'Bearer '+CF_TURN_API_TOKEN},
+          signal:AbortSignal.timeout(5000)
+        });
+      if(response.ok||response.status===404){revocations.delete(username);return;}
+      if(response.body)await response.body.cancel().catch(()=>{});
+      throw Error('TURN revocation not confirmed');
+    }catch{
+      increment('turnRevokeFailures');
+      if(number>=3){revocations.delete(username);increment('turnRevokeExhausted');return;}
+      const timer=setTimeout(()=>attempt(number+1),number*1000);
+      timer.unref();
+    }
+  }
+  void attempt(1);
 }
 function releasePeer(r,p){
   r.peers.delete(p.id);

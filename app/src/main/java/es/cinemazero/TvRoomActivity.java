@@ -40,7 +40,8 @@ import java.util.concurrent.*;
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class TvRoomActivity extends Activity {
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private final ThreadPoolExecutor network=new ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,
+        new ArrayBlockingQueue<>(8),new ThreadPoolExecutor.AbortPolicy());
     /** Navigation or Android activity teardown may race an HTTP submission. */
     private boolean enqueueNetwork(Runnable command){
         if(!active||isFinishing()||isDestroyed())return false;
@@ -674,7 +675,7 @@ public final class TvRoomActivity extends Activity {
                 ui.post(()->{if(gen==generation&&active)message("Control rechazado: "+failure.getMessage());});
             }
         })){
-            if(active)message("El control ya no está activo. Vuelve a conectar la TV.");
+            if(active)message("Control ocupado. Inténtalo en unos segundos.");
         }
     }
     @Override protected void onResume(){

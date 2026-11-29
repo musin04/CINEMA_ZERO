@@ -83,7 +83,7 @@ final class CinemaDialog {
             b.setTextColor(TEXT);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
             b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setGravity(Gravity.CENTER);
             b.setBackground(primary?new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF),glass(destructive?new int[]{0xffD44460,0xff9B213C}:new int[]{0xffB755FA,0xff7825D4},destructive?0xffF07891:0xffC483FF,11),shape(Color.WHITE,0,11)):interactive(CARD,BORDER,11));
-            b.setFocusable(true);return b;
+            b.setFocusable(true);CinemaMotion.pressFeedback(b);return b;
         }
         private void action(LinearLayout box,Dialog dialog,CharSequence label,boolean primary,int which,DialogInterface.OnClickListener listener){
             if(label==null)return;
@@ -202,7 +202,7 @@ final class CinemaDialog {
                 w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
                 w.setDimAmount(.68f);w.setGravity(bottom?Gravity.BOTTOM:Gravity.CENTER);
                 w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-                w.setWindowAnimations(bottom?R.style.CinemaObsidianSheetAnimation:R.style.CinemaObsidianDialogAnimation);
+                w.setWindowAnimations(CinemaMotion.enabled()?(bottom?R.style.CinemaObsidianSheetAnimation:R.style.CinemaObsidianDialogAnimation):0);
             }
             dialog.show();
             if(w!=null){

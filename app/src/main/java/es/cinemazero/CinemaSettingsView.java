@@ -48,10 +48,10 @@ final class CinemaSettingsView {
         if(optionsPanels==null||optionsHub==null||optionsDetailHost==null)return;
         if(category < -1 || category >= optionsPanels.length)return;
         currentCategory=category;
-        optionsHub.setVisibility(category<0?View.VISIBLE:View.GONE);
+        CinemaMotion.visible(optionsHub,category<0);
         optionsDetailHost.setVisibility(category>=0?View.VISIBLE:View.GONE);
         for(int i=0;i<optionsPanels.length;i++)
-            optionsPanels[i].setVisibility(i==category?View.VISIBLE:View.GONE);
+            CinemaMotion.visible(optionsPanels[i],i==category);
         actions.scrollToTop();
     }
     void build(LinearLayout optionsPage){

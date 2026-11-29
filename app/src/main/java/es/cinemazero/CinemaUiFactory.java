@@ -94,6 +94,7 @@ final class CinemaUiFactory {
             background,null));
         b.setElevation(0);
         b.setStateListAnimator(null);
+        CinemaMotion.pressFeedback(b);
     }
     void addButton(LinearLayout card,Button b,boolean accent) {
         styleButton(b,accent);
@@ -183,6 +184,7 @@ final class CinemaUiFactory {
         sub.setLineSpacing(0,1.03f);
         tile.addView(sub);
         tile.setClickable(true);tile.setFocusable(true);
+        CinemaMotion.pressFeedback(tile);
         tile.setContentDescription(title+". "+description);
         tile.setOnClickListener(v->action.run());
         return tile;

@@ -340,7 +340,7 @@ public final class MainActivity extends Activity {
         if(navigationPages==null||selected<0||selected>=navigationPages.length)return;
         if(selected!=currentTab)roomReachability.invalidate();
         for(int i=0;i<navigationPages.length;i++){
-            navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE);
+            CinemaMotion.visible(navigationPages[i],i==selected);
             if(navigationTabs!=null){
                 TextView tab=navigationTabs[i];
                 boolean active=i==selected;
@@ -367,7 +367,7 @@ public final class MainActivity extends Activity {
         if(sessionIntro!=null)sessionIntro.setVisibility(step==2?View.GONE:View.VISIBLE);
         for(int i=0;i<sessionSteps.length;i++){
             boolean active=i==step;
-            sessionSteps[i].setVisibility(active?View.VISIBLE:View.GONE);
+            CinemaMotion.visible(sessionSteps[i],active);
             sessionTabs[i].setSelected(active);
             sessionTabs[i].setTextColor(active?CZ_PRIMARY_INK:CZ_MUTED);
             sessionTabs[i].setBackground(active?gradient(new int[]{0xffD18AFC,0xffA74AF1},12,0xffCF96FF):rounded(0xff191528,0,12));
@@ -802,6 +802,7 @@ public final class MainActivity extends Activity {
                 LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(9),dp(2));cp.gravity=Gravity.CENTER_VERTICAL;stepsBar.addView(connector,cp);}
             stepsBar.addView(tab,p);
             sessionTabs[i]=tab;
+            CinemaMotion.pressFeedback(tab);
             tab.setOnClickListener(v->showSessionStep(step));
             sessionSteps[i]=new LinearLayout(this);
             sessionSteps[i].setOrientation(LinearLayout.VERTICAL);
@@ -863,6 +864,7 @@ public final class MainActivity extends Activity {
             nav.setMinHeight(dp(56));
             nav.setContentDescription("Ir a "+tabs[i]);
             nav.setClickable(true);nav.setFocusable(true);
+            CinemaMotion.pressFeedback(nav);
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
             params.setMargins(dp(2),0,dp(2),0);
             bottom.addView(nav,params);

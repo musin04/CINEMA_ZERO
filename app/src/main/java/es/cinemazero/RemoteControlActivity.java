@@ -268,7 +268,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         Button ownerMore=button("Opciones de reproducción  ⌄",false);add(room,ownerMore,4);
         room.addView(ownerOptions,new LinearLayout.LayoutParams(-1,-2));
         ownerMore.setOnClickListener(v->{boolean expand=ownerOptions.getVisibility()!=View.VISIBLE;
-            ownerOptions.setVisibility(expand?View.VISIBLE:View.GONE);
+            CinemaMotion.visible(ownerOptions,expand);
             ownerMore.setText(expand?"Opciones de reproducción  ⌃":"Opciones de reproducción  ⌄");});
         guestPermissionInfo=text("Solo el anfitrión controla la reproducción.",12,MUTED,false);
         add(ownerOptions,guestPermissionInfo,6);

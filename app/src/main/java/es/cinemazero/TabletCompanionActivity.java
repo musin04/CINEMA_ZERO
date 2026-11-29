@@ -60,6 +60,7 @@ public final class TabletCompanionActivity extends Activity {
         GradientDrawable surface=primary?new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff9845E8,0xff5420BC}):background(0xff211836,BORDER,12);
         surface.setCornerRadius(dp(12));surface.setStroke(dp(1),primary?ACCENT:BORDER);
         b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x44FFFFFF),surface,null));
+        CinemaMotion.pressFeedback(b);
         return b;
     }
     private void add(LinearLayout parent,View v,int bottom){
@@ -185,7 +186,7 @@ public final class TabletCompanionActivity extends Activity {
     private void disconnect(){
         connected=false;endpoint=null;
         companion.stopLoading();companion.loadUrl("about:blank");
-        companion.setVisibility(View.GONE);loginScroll.setVisibility(View.VISIBLE);
+        companion.setVisibility(View.GONE);CinemaMotion.visible(loginScroll,true);
         hint.setText("Desconectado. Pega un enlace nuevo para unirte otra vez.");
     }
     @Override public void onBackPressed(){

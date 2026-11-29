@@ -100,7 +100,7 @@ public final class TvRoomActivity extends Activity {
         states.addState(new int[]{},bg(0xff28193C,0xff493262,12));
         v.setBackground(states);
         v.setOnFocusChangeListener((view,focused)->{
-            view.animate().scaleX(focused?1.025f:1f).scaleY(focused?1.025f:1f).setDuration(95).start();
+            CinemaMotion.tvFocus(view,focused);
             if(focused)view.post(()->{
                 android.graphics.Rect rect=new android.graphics.Rect();
                 view.getDrawingRect(rect);view.requestRectangleOnScreen(rect);

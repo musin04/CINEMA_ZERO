@@ -133,6 +133,7 @@ public final class NativePlayerActivity extends Activity {
         b.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x55C896FF),surface,null));
         b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setStateListAnimator(null);
+        CinemaMotion.pressFeedback(b);
         return b;
     }
     private void updateSkipGlyphs(){
@@ -653,8 +654,8 @@ public final class NativePlayerActivity extends Activity {
         if(locked&&visible)return;
         if(controlsVisible!=visible){
             controlsVisible=visible;
-            controls.setVisibility(visible?View.VISIBLE:View.GONE);
-            header.setVisibility(visible?View.VISIBLE:View.GONE);
+            CinemaMotion.visible(controls,visible);
+            CinemaMotion.visible(header,visible);
             updateSubtitlePlacement();
             ui.removeCallbacks(refresh);
             if(visible&&resumed)refresh.run();

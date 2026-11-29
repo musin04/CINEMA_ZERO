@@ -45,7 +45,7 @@ final class CinemaNavigationMenu {
         popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);popup.setElevation(dp(14));
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
-        popup.setAnimationStyle(R.style.CinemaObsidianDialogAnimation);
+        popup.setAnimationStyle(CinemaMotion.enabled()?R.style.CinemaObsidianDialogAnimation:0);
         navigationMenu=popup;
         anchor.setSelected(true);
         anchor.setBackground(gradient(new int[]{0xff57347A,0xff2C1A43},28,0));
@@ -73,7 +73,7 @@ final class CinemaNavigationMenu {
         shortcuts.setOrientation(LinearLayout.VERTICAL);shortcuts.setVisibility(View.GONE);
         addNavigationMenuRow(menu,popup,R.drawable.cz_art_activity,"Accesos rápidos",()->{
             boolean expanded=shortcuts.getVisibility()!=View.VISIBLE;
-            shortcuts.setVisibility(expanded?View.VISIBLE:View.GONE);
+            CinemaMotion.visible(shortcuts,expanded);
             sizeNavigationPopup(anchor,menu,popup,width);
             popup.update(width,popup.getHeight());
         },false);
@@ -120,6 +120,7 @@ final class CinemaNavigationMenu {
         TextView label=text(title,14,CZ_TEXT);label.setPadding(dp(12),0,0,0);
         row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         row.setContentDescription(title);row.setFocusable(true);row.setClickable(true);
+        CinemaMotion.pressFeedback(row);
         row.setOnClickListener(v->{if(dismiss)popup.dismiss();action.run();});
         parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }

@@ -41,6 +41,7 @@ final class CinemaOwnerDesign {
             prominent?linear(0xffC56EFF,0xff8024D5,0xffBD6AFE,23):
                 linear(RAISED,0xff171024,BORDER,17),null));
         b.setStateListAnimator(null);
+        CinemaMotion.pressFeedback(b);
         return b;
     }
     LinearLayout group(LinearLayout parent){

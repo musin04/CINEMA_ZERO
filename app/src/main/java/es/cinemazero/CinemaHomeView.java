@@ -77,6 +77,7 @@ final class CinemaHomeView {
             navItem.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x44C896FF),
                 i==0?gradient(new int[]{0xff65338E,0xff27183F},13,0xff9564C5):rounded(0xff171321,0xff31273C,13),null));
+            CinemaMotion.pressFeedback(navItem);
             navItem.setOnClickListener(v->route.run());
             LinearLayout.LayoutParams navLayout=new LinearLayout.LayoutParams(0,-2,1);
             if(i>0)navLayout.leftMargin=dp(5);quickNav.addView(navItem,navLayout);

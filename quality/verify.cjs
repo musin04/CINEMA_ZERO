@@ -35,8 +35,12 @@ function validateContracts(manifest,ci,manual,exists){
  const physical=['android-device-matrix','two-hour-playback','network-reconnection','energy-cpu-memory-baseline','usability','signed-upgrade','chromecast-real','eight-hour-playback','twenty-four-hour-playback','remote-turn-real','browser-physical','accessibility-physical','imperial-visual-review'];
  if(!Array.isArray(manifest.physicalEvidence)||[...manifest.physicalEvidence].sort().join(',')!==physical.sort().join(','))
   throw Error('Physical evidence inventory invalid');
- // One runner, one manifest. Workflows must not maintain shadow inventories.
- for(const [label,source] of [['GitHub',ci],['Codemagic',manual]]){
+ // One manifest, one execution per supported CI platform. Do not maintain shadow inventories.
+ const windows=ci.slice(ci.indexOf('\n  windows-contracts:'));
+ const linux=ci.slice(0,ci.indexOf('\n  windows-contracts:'));
+ if(!/\bruns-on: windows-latest\b/.test(windows)||!/\bnode-version: '26\.13\.0'/.test(windows))throw Error('Windows contract platform missing');
+ if(!/\bruns-on: ubuntu-latest\b/.test(linux))throw Error('Linux contract platform missing');
+ for(const [label,source] of [['GitHub Linux',linux],['GitHub Windows',windows],['Codemagic',manual]]){
   if((source.match(/node quality\/verify\.cjs --candidate\b/g)||[]).length!==1)
    throw Error(label+' must invoke the shared candidate gate exactly once');
   if(/\bjava -ea -cp \.test-classes\b|\bnode (?:tests\/|remote\/test\/)/.test(source))
@@ -60,6 +64,8 @@ function selfTest(manifest,ci,manual,exists){
  const tests=[];
  const gate='node quality/verify.cjs --candidate';
  tests.push(['removed CI gate',copy(),ci.replace(gate,''),manual,exists]);
+ tests.push(['removed Windows gate',copy(),ci.slice(0,ci.lastIndexOf(gate))+ci.slice(ci.lastIndexOf(gate)+gate.length),manual,exists]);
+ tests.push(['removed Windows platform',copy(),ci.replace('runs-on: windows-latest','runs-on: ubuntu-latest'),manual,exists]);
  tests.push(['removed source',copy(),ci,manual,p=>p!=='tests/RoomQueueTest.java'&&exists(p)]);
  const duplicate=copy();duplicate.groups[0].java.push(duplicate.groups[0].java[0]);
  tests.push(['duplicate contract',duplicate,ci,manual,exists]);

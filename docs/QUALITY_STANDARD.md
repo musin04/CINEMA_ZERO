@@ -35,3 +35,7 @@ Objetivo de ingeniería, no certificación ni clasificación comercial frente a 
 4. Revisar el resultado con una persona independiente y autorizar explícitamente la distribución. Las puertas anteriores no certifican por sí solas un producto TOP GLOBAL.
 
 La complejidad debe resolverla CINEMA PRO, nunca el usuario. El 10/10 no se declara: se demuestra.
+
+## Compatibilidad del entorno de desarrollo
+
+La puerta de calidad ejecuta el mismo inventario en Linux (Node 22) y Windows (Node 26.13.0, Git autocrlf=true y Chromium real). Ambos jobs deben finalizar correctamente; no se omiten contratos para producir un APK. `.gitattributes` fija LF en fuentes y HTML generado, conserva CRLF en lanzadores Windows y excluye binarios. Los contratos de distribución y generación de módulos comprueban explícitamente entradas LF/CRLF, mutaciones efectivas y rechazo de marcadores inválidos. Esto no sustituye la compilación Android local ni la validación física.

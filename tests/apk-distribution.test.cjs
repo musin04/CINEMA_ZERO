@@ -8,6 +8,17 @@ const read=path=>normalizeText(fs.readFileSync(path,'utf8'));
 
 const gradle=read('app/build.gradle');
 const ci=read('.github/workflows/apk.yml');
+const attributes=read('.gitattributes');
+assert.match(attributes,/^\* text=auto eol=lf$/m);
+assert.match(attributes,/^\*\.bat text eol=crlf$/m);
+assert.match(attributes,/^\*\.jar -text$/m);
+assert.match(ci,/\n  windows-contracts:\n/);
+const windowsJob=ci.slice(ci.indexOf('\n  windows-contracts:'));
+assert.match(windowsJob,/runs-on: windows-latest/);
+assert.match(windowsJob,/node-version: '26\.13\.0'/);
+assert.match(windowsJob,/git config --global core\.autocrlf true/);
+assert.match(windowsJob,/CHROME_BIN/);
+assert.match(windowsJob,/run: node quality\/verify\.cjs --candidate/);
 const publisher=read('.github/workflows/release-apk.yml');
 const sign=read('.github/workflows/sign-release.yml');
 const {readVersion}=require('../quality/version.cjs');
@@ -95,7 +106,8 @@ assert.doesNotMatch(direct,/contents: write|gh release create|upload-artifact|pu
 // grant permission to upload an installable APK, key, or arbitrary directory.
 function verifyCiUploads(workflow){
  workflow=normalizeText(workflow);
- const uploads=workflow.split(/^      - (?=name:|uses:)/m).filter(step=>step.includes('uses: actions/upload-artifact@'));
+ // Delimit both steps and jobs; a subsequent Windows job is not part of an upload.
+ const uploads=workflow.split(/^(?:      - (?=name:|uses:)|  [a-zA-Z0-9_-]+:\s*$)/m).filter(step=>step.includes('uses: actions/upload-artifact@'));
  assert.equal(uploads.length,2,'only verification and Lint reports may be uploaded');
  const expected={
   'CINEMA-PRO-LINT-FAILURES':['app/build/reports/lint-results-*'],

@@ -273,7 +273,7 @@ function cinemaHideControls(){
  el('railCaption').textContent=controlsLocked?'Bloqueado · tocar para abrir':'Toca para controles';
 }
 function cinemaCanAutoHide(){
- return focusActive&&!controlsPinned&&!controlsLocked&&!dragging&&!el('cinemaSettingsSheet').open&&!document.body.classList.contains('cinema-social-open');
+ return focusActive&&!controlsPinned&&!controlsLocked&&!seekController?.isDragging()&&!el('cinemaSettingsSheet').open&&!document.body.classList.contains('cinema-social-open');
 }
 function cinemaScheduleHide(){
  cinemaClearTimer();
@@ -453,7 +453,7 @@ window.addEventListener('pagehide',()=>{
  socialSending=false;
  joinAttemptInProgress=false;setAccessBusy(false);
  invitationBusy=false;cinemaDisplayBusy=false;cinemaDeviceFingerprint='';inviteFeedback('');
- seekGesture=null;dragging=false;cinemaClearTimer();
+ seekController?.reset();cinemaClearTimer();
  for(const request of pageRequests)request.abort();
  pageRequests.clear();
  polling=false;liveStatusBusy=false;presenceBusy=false;presencePending=false;presenceFlight=null;++playAttempt;

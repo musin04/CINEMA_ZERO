@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');
-const policyModules=['policy.cjs','adaptive-policy.cjs','compass-policy.cjs','presentation-policy.cjs','queue-controller.cjs','diagnostics-controller.cjs'];
+const policyModules=['policy.cjs','adaptive-policy.cjs','compass-policy.cjs','presentation-policy.cjs','queue-controller.cjs','diagnostics-controller.cjs','seek-controller.cjs'];
 const policyEntries=policyModules.flatMap(file=>Object.entries(require('../web/room/'+file)).map(([name,fn])=>({name,fn,file})));
 const file='app/src/main/assets/watch.html';
 function render(markup){

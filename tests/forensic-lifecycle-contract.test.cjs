@@ -106,5 +106,5 @@ const tvHttp=read('app/src/main/java/es/cinemazero/CinemaTvHttpClient.java');
 assert.match(tvDiscovery,/scan==epoch&&discovery!=null/);
 assert.match(tvDiscovery,/epoch\+\+;/);
 assert.match(tvDiscovery,/lock\.release\(\)/);
-assert.match(tvHttp,/finally\{conn\.disconnect\(\)\}/);
-assert.match(tvHttp,/finally\{connection\.disconnect\(\)\}/);
+assert.match(tvHttp,/finally\{conn\.disconnect\(\);\}/);
+assert.match(tvHttp,/finally\{connection\.disconnect\(\);\}/);

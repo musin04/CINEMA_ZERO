@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const policy={...require('../web/room/policy.cjs'),...require('../web/room/adaptive-policy.cjs'),...require('../web/room/compass-policy.cjs'),...require('../web/room/presentation-policy.cjs'),...require('../web/room/queue-controller.cjs'),...require('../web/room/diagnostics-controller.cjs')},{render,assemble,cssOrder,jsOrder}=require('../quality/watch-modules.cjs');
+const policy={...require('../web/room/policy.cjs'),...require('../web/room/adaptive-policy.cjs'),...require('../web/room/compass-policy.cjs'),...require('../web/room/presentation-policy.cjs'),...require('../web/room/queue-controller.cjs'),...require('../web/room/diagnostics-controller.cjs'),...require('../web/room/seek-controller.cjs')},{render,assemble,cssOrder,jsOrder}=require('../quality/watch-modules.cjs');
 const html=fs.readFileSync('app/src/main/assets/watch.html','utf8');
 assert.equal(assemble(),html,'generated delivery must exactly match all editable source fragments');
 assert.equal(new Set(cssOrder).size,cssOrder.length);

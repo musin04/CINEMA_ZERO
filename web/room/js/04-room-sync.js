@@ -131,7 +131,7 @@ async function apply(shared,force=false){
   try{youtubeBuffering=yt.getPlayerState()===3}catch(e){}
  }
  if(joined&&localVerified&&!localBlocked&&!youtubeBuffering&&
-    !dragging&&Date.now()-localSeekingAt>800&&!liveNow()){
+    !seekController?.isDragging()&&Date.now()-localSeekingAt>800&&!liveNow()){
   const target=shared.position+(shared.playing?
    Math.min(.24,Math.max(0,measuredHalfRttMs/1000)):0);
   const drift=target-timeNow(),delta=Math.abs(drift);

@@ -127,8 +127,8 @@ function setTextIfChanged(node,text){
 const stage=el('stage'),screen=el('screen'),video=el('movie'),seek=el('seek');
 const overlay=el('overlay'),quality=el('quality'),ytHolder=el('youtubeHolder');
 const connection=el('connection'),status=el('status'),statusText=el('statusText');
-let joined=false,dragging=false,lastRevision=-1,polling=false,lastState=null,hls=null,dash=null,yt=null;
-let seekGesture=null;
+let joined=false,lastRevision=-1,polling=false,lastState=null,hls=null,dash=null,yt=null;
+let seekController=null;
 let acceptedStateGeneration=0,acceptedStateSequence=0;
 function acceptRoomOrder(shared){
  const g=shared.stateGeneration,q=shared.stateSequence;

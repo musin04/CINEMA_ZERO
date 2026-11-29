@@ -155,7 +155,7 @@ function refreshCompass(){
  if(!el('compassState')||document.hidden||!pageActive)return;
  const now=performance.now();if(now-compassSampleAt<1000)return;
  compassSampleAt=now;
- const active=currentScreen==='player'&&roomAuthorized&&joined&&mediaReady&&!!lastState?.playing&&!lastState.ended&&!mediaError&&!localBlocked&&!localEnded&&!isYouTube&&!video.paused&&!video.seeking&&!dragging&&!liveNow();
+ const active=currentScreen==='player'&&roomAuthorized&&joined&&mediaReady&&!!lastState?.playing&&!lastState.ended&&!mediaError&&!localBlocked&&!localEnded&&!isYouTube&&!video.paused&&!video.seeking&&!seekController?.isDragging()&&!liveNow();
  compassObservation=compassStall(compassObservation,{active,now,position:video.currentTime,source:String(activeSourceEpoch)+'/'+String(activeSourceId)});
  const fresh=compassFresh(compassConfirmedAt,now);
  const key=compassObservation.source;

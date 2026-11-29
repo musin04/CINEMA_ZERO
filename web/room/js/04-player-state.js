@@ -210,8 +210,8 @@ function updateProgress(){
  updateCinemaTransport();
  const d=durationNow(),finite=Number.isFinite(d);
  cinemaPaintAmbient();
- if(dragging&&seekGesture&&!seekGestureCurrent(seekGesture,seekContext()))dragging=false;
- const position=dragging?Number(seek.value):localEnded&&finite?d:timeNow();
+ seekController?.invalidateStale();
+ const position=seekController?.isDragging()?Number(seek.value):localEnded&&finite?d:timeNow();
  paintCinemaProgress(position,d);
  const inlineVolume=el('imperialInlineVolume');
  if(inlineVolume){inlineVolume.disabled=isYouTube?!(yt&&typeof yt.setVolume==='function'):!mediaReady;if(document.activeElement!==inlineVolume){const v=isYouTube?(yt&&typeof yt.getVolume==='function'?yt.getVolume():100):Math.round((Number.isFinite(video.volume)?video.volume:1)*100);if(inlineVolume.value!==String(v))inlineVolume.value=String(v);}}
@@ -223,14 +223,14 @@ function updateProgress(){
  const resolution=el('cinemaResolution');resolution.hidden=isYouTube||!video.videoHeight;
  if(!resolution.hidden)setTextIfChanged(resolution,String(video.videoHeight)+'p');
  const canSeek=finite&&d>0&&mediaReady;
- el('cinemaTimePreview').hidden=!dragging||!canSeek;
- if(dragging&&canSeek){const hint=el('cinemaTimePreview');setTextIfChanged(hint,stamp(position));hint.style.setProperty('--preview-position',(Math.max(0,Math.min(1,position/d))*100)+'%');}
+ el('cinemaTimePreview').hidden=!seekController?.isDragging()||!canSeek;
+ if(seekController?.isDragging()&&canSeek){const hint=el('cinemaTimePreview');setTextIfChanged(hint,stamp(position));hint.style.setProperty('--preview-position',(Math.max(0,Math.min(1,position/d))*100)+'%');}
  const disabled=!canSeek||!roomControlsAllowed();
  if(seek.disabled!==disabled)seek.disabled=disabled;
  if(canSeek){
   const max=String(d);
   if(seek.max!==max)seek.max=max;
-  if(!dragging){
+  if(!seekController?.isDragging()){
    const value=String(Math.min(d,Math.max(0,Math.round(position*10)/10)));
    if(seek.value!==value)seek.value=value;
   }

@@ -131,3 +131,36 @@ for(const workflow of [ci,sign]){
 assert.match(sign,/environment: production-signing/);
 assert.match(signedVerifier,/Refusing a debuggable production APK/);
 assert(sign.indexOf(':app:lintDebug')<sign.indexOf('Validate legitimate signing secrets'),'lint must run before signing secrets');
+
+ // Private beta is a template, never a public workflow or a production signer.
+const beta=read('distribution/private-beta/workflow.yml');
+const setup=read('scripts/setup-private-beta.ps1');
+assert(!fs.existsSync('.github/workflows/private-beta.yml'));
+assert.match(beta,/github\.repository == 'musin04\/CINEMA-PRO-BETA' && github\.event\.repository\.private == true/);
+assert.equal((beta.match(/gh api "repos\/\$GITHUB_REPOSITORY" --jq \.private/g)||[]).length,5);
+assert.match(beta,/head_sha==\$sha and \.head_branch==\$branch and \.event=="pull_request"/);
+assert.match(beta,/\.status=="completed" and \.conclusion=="success"/);
+assert.match(beta,/CINEMA PRO \| Android instrumentation/);
+assert.match(beta,/CINEMA PRO \| LAN browser matrix/);
+assert.match(beta,/CINEMA PRO \| Extended browser and dependency acceptance/);
+assert.match(beta,/CINEMA ZERO \| Android CI/);
+assert.match(beta,/persist-credentials: false/);
+const betaBuild=beta.slice(beta.indexOf('  build:\n'),beta.indexOf('  publish:\n'));
+const betaPublish=beta.slice(beta.indexOf('  publish:\n'));
+assert.match(betaBuild,/contents: read/);
+assert.doesNotMatch(betaBuild,/contents: write|secrets\.|gh release create/);
+assert.match(betaPublish,/contents: write/);
+assert.doesNotMatch(betaPublish,/actions\/checkout|gradlew|npm install|NEXUS_/);
+assert.match(betaPublish,/BETA_KEYSTORE_B64/);
+assert.match(betaPublish,/EXPECTED_BETA_SIGNER/);
+assert.match(betaPublish,/test "\$signer" = "\$EXPECTED_BETA_SIGNER"/);
+assert.match(betaPublish,/sha256sum CINEMA-PRO-BETA-ARM64\.apk/);
+assert.match(betaPublish,/gh release create "\$TAG" --repo "\$GITHUB_REPOSITORY"/);
+assert.doesNotMatch(beta,/NEXUS_KEYSTORE|pull_request_target|--clobber/);
+for(const line of beta.split('\n').filter(l=>l.trim().startsWith('uses:')||l.trim().startsWith('- uses:')))assert(/@[a-f0-9]{40}(?:\s|$)/.test(line),'unpinned private beta action '+line);
+assert.match(setup,/'--private','--add-readme'/);
+assert.match(setup,/Refusing to set up beta distribution in a non-private repository/);
+assert.match(setup,/Existing beta signer mismatch/);
+assert.match(setup,/RedirectStandardInput=\$true/);
+assert.match(setup,/StandardInput\.Write\(\$Value\)/);
+console.log('PASS private beta template guards; public CI and official signing remain separate');

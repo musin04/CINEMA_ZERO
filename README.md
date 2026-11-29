@@ -35,3 +35,7 @@ La sala LAN usa HTTP local: utiliza una red de confianza. El acceso remoto neces
 ## Estado de publicación
 
 No fusionar, habilitar el canal estable ni desplegar el broker hasta validar la candidata, la firma y las evidencias físicas. Las credenciales y certificados privados nunca se incluyen en el repositorio.
+
+### Canal beta privado (ARM64)
+
+[Configuración única por el propietario y descarga directa](docs/PRIVATE_BETA.md). La plantilla no publica APK en este repositorio público ni usa las claves oficiales.

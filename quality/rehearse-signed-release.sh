@@ -59,7 +59,15 @@ if [ "$#" -eq 2 ]; then
    --v1-signing-enabled true --v2-signing-enabled true --out "$work/previous.apk" "$previous"
  bash quality/verify-signed-apk.sh "$work/previous.apk" "$expected" "$((code-1))" '0.0.0' >/dev/null
  # Debug instrumentation ran first. All package/data operations are on the CI AVD only.
- "$adb" uninstall es.cinemazero
+ package_installed(){
+   "$adb" shell pm path es.cinemazero | tr -d '\r' | grep -q '^package:'
+ }
+ # AGP may already have removed the instrumented package. Only uninstall if
+ # present; if uninstall fails and the package still exists, fail closed.
+ if package_installed; then
+   "$adb" uninstall es.cinemazero || { if package_installed; then exit 1; fi; }
+ fi
+ if package_installed; then echo 'Debug package still present' >&2; exit 1; fi
  "$adb" install "$work/previous.apk"
  installed_code(){
    "$adb" shell dumpsys package es.cinemazero | tr -d '\r' | sed -nE 's/^[[:space:]]*versionCode=([0-9]+).*/\1/p' | head -n 1

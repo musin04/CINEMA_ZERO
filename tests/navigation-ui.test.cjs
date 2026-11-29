@@ -8,6 +8,7 @@ const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
 const source=read('app/src/main/java/es/cinemazero/CinemaSourceView.java');
 const invitation=read('app/src/main/java/es/cinemazero/CinemaInvitationView.java');
 const roomCreation=read('app/src/main/java/es/cinemazero/CinemaRoomCreationView.java');
+const ecosystem=read('app/src/main/java/es/cinemazero/CinemaEcosystemNavigation.java');
 const remoteLive=read('app/src/main/java/es/cinemazero/CinemaRemoteLiveView.java');
 const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
 const local=read('app/src/main/assets/watch.html');
@@ -169,7 +170,7 @@ check(local.includes("body:new URLSearchParams({action:'send',id:presenceId,kind
 check(local.includes('body.textContent=String(item.text')&&
  !local.includes('body.innerHTML=String(item.text'),
  'untrusted chat must render as text, not HTML');
-check(native.includes('ownerRoomUrl+"&view=party"')&&
+check(ecosystem.includes('actions.ownerRoomUrl()+"&view=party"')&&native.includes('ecosystemNavigation.openSalaViva()')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
 check(native.includes('wordmark.setSpan(')&&

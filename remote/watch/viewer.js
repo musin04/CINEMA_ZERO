@@ -238,12 +238,20 @@ async function api(path,options={}) {
     cache:'no-store',credentials:'omit',keepalive:!!options.keepalive,
     signal:typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(8500):undefined
   });
-  const data=await response.json().catch(()=>({}));
+  let data;
+  try{data=await response.json();}catch{
+    const problem=Error('Respuesta de señalización incompleta');
+    if(!response.ok)problem.status=response.status;
+    throw problem;
+  }
   if(!response.ok){
-    const problem=Error(data.error||'Error HTTP '+response.status);
+    const problem=Error(data?.error||'Error HTTP '+response.status);
     problem.status=response.status;
     throw problem;
   }
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Respuesta de señalización inválida');
+  if((path==='guest/candidate'||path==='guest/offer')&&data.ok!==true)
+    throw Error('Confirmación de señalización ausente');
   return data;
 }
 // Browsers may provide a MID without a numeric m-line index. Recover it from

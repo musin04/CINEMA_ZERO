@@ -13,7 +13,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 const chrome=[process.env.CHROME_BIN,'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
  '/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].filter(Boolean).find(p=>fs.existsSync(p));
 const engine=process.env.CINEMA_BROWSER_ENGINE||'chromium-cdp';
-assert(['chromium-cdp','firefox','webkit'].includes(engine),'Unknown browser engine');
+assert(['chromium-cdp','chromium','firefox','webkit'].includes(engine),'Unknown browser engine');
 if(engine==='chromium-cdp')assert(chrome,'Chromium required for remote browser integration');
 const playwright=engine==='chromium-cdp'?null:createRequire(import.meta.url)(process.env.CINEMA_PLAYWRIGHT_MODULE||'playwright');
 process.env.PORT='0';
@@ -24,7 +24,7 @@ delete process.env.TURN_AUTH_SECRET;delete process.env.TURN_URLS;
 delete process.env.CF_TURN_KEY_ID;delete process.env.CF_TURN_API_TOKEN;
 const relayTest=!!process.env.CINEMA_TEST_TURN_HOST;
 if(relayTest){
- assert(engine==='chromium-cdp','Relay acceptance is run with native Chromium');
+ assert(engine==='chromium-cdp'||engine==='chromium','Relay acceptance is run with native Chromium');
  const host=process.env.CINEMA_TEST_TURN_HOST;
  assert(Object.values(os.networkInterfaces()).flat().some(n=>n?.family==='IPv4'&&n.address===host&&!n.internal),'TURN host must be a local non-loopback runner interface');
  assert(/^[a-f0-9]{64}$/.test(process.env.CINEMA_TEST_TURN_SECRET||''),'Missing isolated ephemeral TURN secret');
@@ -111,14 +111,14 @@ try{
  ws.addEventListener('message',e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(m.error.message));else p.resolve(m.result);});
  await cdp('Page.enable');
  }else{
-  pwBrowser=await playwright[engine].launch({headless:true});
+  pwBrowser=await playwright[engine].launch({headless:true,...(engine==='chromium'?{channel:'chromium'}:{})});
   page=await pwBrowser.newPage({viewport:{width:1280,height:800}});
   page.on('crash',()=>console.error('Native guest page crashed: '+engine));
   if(engine==='webkit'){
    // The production host is Android libwebrtc, not a second WebKit peer.
    // Isolate synthetic capture/encoding from the actual WebKit receiver.
    // Still require native decoded frames, no mocks, direct ICE and broker HTTP.
-   hostBrowser=await playwright.chromium.launch({headless:true});
+   hostBrowser=await playwright.chromium.launch({headless:true,channel:'chromium'});
    hostPage=await hostBrowser.newPage({viewport:{width:640,height:360}});
    hostPage.on('crash',()=>console.error('Native synthetic host page crashed'));
    await hostPage.goto('http://127.0.0.1:'+proxy.address().port+'/__cinema_fixture_host');
@@ -233,7 +233,8 @@ try{
  await ev('document.getElementById("disconnect").click()');
  await until(async()=>!(await request('GET',prefix+'/host/events?since='+cursor,ownerToken)).peers.includes(offer.id),'guest revocation');
 }catch(error){
- if(page){try{const diagnostic=await ev('(()=>({gate:document.getElementById("gateStatus")?.textContent,status:document.getElementById("status")?.textContent,guestConnection:window.__guestPeer?.connectionState,guestIce:window.__guestPeer?.iceConnectionState,hostConnection:window.__hostPeer?.connectionState,hostIce:window.__hostPeer?.iceConnectionState,videoWidth:document.getElementById("video")?.videoWidth,readyState:document.getElementById("video")?.readyState}))()');console.error('Browser state (no credentials): '+JSON.stringify(diagnostic));const media=await ev('('+async function(){
+ if(page){try{const diagnostic=await ev('(()=>({gate:document.getElementById("gateStatus")?.textContent,status:document.getElementById("status")?.textContent,guestConnection:window.__guestPeer?.connectionState,guestIce:window.__guestPeer?.iceConnectionState,hostConnection:window.__hostPeer?.connectionState,hostIce:window.__hostPeer?.iceConnectionState,videoWidth:document.getElementById("video")?.videoWidth,readyState:document.getElementById("video")?.readyState}))()');console.error('Browser state (no credentials): '+JSON.stringify({...diagnostic,droppedIce:!!droppedIce,replayedIce,confirmedIce}));if(hostPage){try{console.error('Isolated host transport (no credentials): '+JSON.stringify(await hostEv('({connection:window.__hostPeer?.connectionState,ice:window.__hostPeer?.iceConnectionState,local:!!window.__hostPeer?.localDescription,remote:!!window.__hostPeer?.remoteDescription,pending:window.__hostIce?.length||0})')));}catch{}}
+ const media=await ev('('+async function(){
   const output={};
   for(const [name,connection] of [['host',window.__hostPeer],['guest',window.__guestPeer]]){
    if(!connection)continue;

@@ -144,6 +144,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends coturn
+      - name: Install pinned Chromium for isolated TURN acceptance
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinema-playwright" --no-audit --no-fund --no-save --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/cinema-playwright/node_modules/.bin/playwright" install --with-deps chromium
       - name: Native WebRTC forced through real TURN on the runner
         shell: bash
         run: |
@@ -163,4 +168,6 @@ jobs:
             if ss -lun | grep -q ':34780 '; then break; fi
             sleep 1
           done
+          export CINEMA_BROWSER_ENGINE=chromium
+          export CINEMA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/cinema-playwright/node_modules/playwright"
           node remote/test/browser-e2e.test.mjs

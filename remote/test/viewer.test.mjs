@@ -27,7 +27,7 @@ for(const id of ['pin','join','disconnect','reconnect','activate','status','vide
 elements.get('pin').value='123456';
 const callbacks={};
 let candidatePosts=0,successfulCandidates=0,leavePosts=0,joinPosts=0,interval=null;
-let rejectCandidate=0;
+let rejectCandidate=0,invalidAckOnce=false;
 let remoteBatch=[],remoteAnswer='',remotePolls=[];
 let instance;
 const tabMemory=new Map();
@@ -77,6 +77,7 @@ async function fetchMock(url,opts={}){
       return {ok:false,status:503,json:async()=>({error:'Temporary offline'})};
     }
     if(rejectCandidate){const status=rejectCandidate;rejectCandidate=0;return {ok:false,status,json:async()=>({error:'Rejected candidate'})};}
+    if(invalidAckOnce){invalidAckOnce=false;return ok({});}
     successfulCandidates++;return ok({ok:true});
   }
   if(endpoint.split('?')[0].endsWith('/guest/poll')){
@@ -163,6 +164,13 @@ remoteBatch=[{...remoteBatch[0],seq:2}];await interval();
 assert.equal(instance.receivedIce.length,2);
 assert.equal(vm.runInContext('remoteIceAck',ctx),2);
 remoteBatch=[];
+invalidAckOnce=true;
+const beforeInvalidAck=successfulCandidates;
+await vm.runInContext("sendIce({candidate:'candidate:missingack',sdpMid:'0',sdpMLineIndex:0})",ctx);
+assert.equal(successfulCandidates,beforeInvalidAck,'incomplete acknowledgement must not count as delivered');
+assert.equal(vm.runInContext('iceQueue.length',ctx),1);
+vm.runInContext('nextIceAt=0',ctx);await interval();
+assert.equal(successfulCandidates,beforeInvalidAck+1,'candidate not recovered after incomplete HTTP success');
 instance.connectionState='connected';
 instance.onconnectionstatechange();
 await new Promise(resolve=>setImmediate(resolve));

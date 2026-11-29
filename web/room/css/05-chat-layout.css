@@ -174,8 +174,7 @@ body.theater-open.cinema-social-open.cinema-chat-keyboard #stage .cinema-center{
   animation:imperial-motion-enter 145ms ease-out both;
  }
  body:not(.tv-mode) #accessGate:not([hidden]) .gate-panel,
- body:not(.tv-mode) #infoDashboard:not([hidden]):not(.cz-not-current),
- body:not(.tv-mode) #companionIntro:not([hidden]):not(.cz-not-current),
+ body:not(.tv-mode) :is(#infoDashboard,#companionIntro,#queueSection,#roomPeople,#cinemaMoments,#statsSection,#liveSection):not([hidden]):not(.cz-not-current),
  body:not(.tv-mode) #stage.controls-visible #cinemaDock{
   animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
  }

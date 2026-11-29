@@ -150,7 +150,7 @@ check(/actions\.currentRoomUrl\(\)\+"&view=companion"/.test(navigation)&&
 // The same APK also contains a safe tablet companion, not just a browser URL.
 const tabletApp=read('app/src/main/java/es/cinemazero/TabletCompanionActivity.java');
 check(tabletApp.includes('header.addView(exit,new LinearLayout.LayoutParams(-2,-2))')&&tabletApp.includes('exit.setMinimumWidth(dp(48))')&&tabletApp.includes('b.setMinimumHeight(dp(52))'),'companion back control adapts to text with minimum touch size');
-check(tabletApp.includes('loginScroll.setVisibility(View.GONE);companion.setVisibility(View.VISIBLE)')&&tabletApp.includes('companion.setVisibility(View.GONE);loginScroll.setVisibility(View.VISIBLE)'),'companion form and WebView alternate without occupying the same space');
+check(tabletApp.includes('loginScroll.setVisibility(View.GONE);companion.setVisibility(View.VISIBLE)')&&tabletApp.includes('companion.setVisibility(View.GONE);CinemaMotion.visible(loginScroll,true)'),'companion form and WebView alternate without occupying the same space');
 check(tabletApp.includes('loginScroll=new ScrollView(this)')&&tabletApp.includes('root.addView(loginScroll,new LinearLayout.LayoutParams(-1,0,1))')&&tabletApp.includes('loginScroll.setVisibility(View.GONE);companion.setVisibility(View.VISIBLE)'),'tablet login must scroll on short displays and release its space when connected');
 check(tabletApp.includes('brand.setImageResource(R.drawable.cz_pro_mark)'),'tablet must share the native Imperial brand');
 check(/android:name="\.TabletCompanionActivity"/.test(manifest)&&

@@ -17,7 +17,7 @@ let count=0;function check(ok,reason){assert(ok,reason);count++;}
 check(native.includes('navigationMenuController.openNavigationMenu(anchor)')&&native.includes('navigationMenuController.close()'),'popup lifecycle must be delegated');
 check(popup.includes('popup.showAsDropDown(anchor,dp(-5),dp(3),Gravity.END)')&&popup.includes('anchor.setSelected(false);anchor.setBackground(null)'),'popup appearance and dismissal must remain intact');
 for(const name of ['navigationPages','navigationTabs','navigationScroll','showTab(int selected)',
- 'navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE)',
+ 'CinemaMotion.visible(navigationPages[i],i==selected)',
  'shell.addView(header,0','shell.addView(bottom','showTab(Math.max',
  'openNavigationMenu','setTextIfChanged(homeStatus,']){
  check(native.includes(name),'Android missing persistent navigation: '+name);
@@ -193,8 +193,8 @@ for(const title of ['Ver juntos','Sala Viva','LIVE Share','Ecosistema','Wi-Fi y 
  check(native.includes('"'+title+'"')||home.includes('"'+title+'"')||settings.includes('"'+title+'"')||roomCreation.includes('"'+title+'"'),'missing illustrated native destination '+title);
 }
 check(native.includes('showOptionsCategory(int category)')&&
- settings.includes('optionsHub.setVisibility(category<0?View.VISIBLE:View.GONE)')&&
- settings.includes('optionsPanels[i].setVisibility(i==category?View.VISIBLE:View.GONE)'),
+ settings.includes('CinemaMotion.visible(optionsHub,category<0)')&&
+ settings.includes('CinemaMotion.visible(optionsPanels[i],i==category)'),
  'options must open a single functional category instead of stacking settings');
 check(native.includes('showOptionsCategory(-1);return;'),
  'Android Back must return from an options detail to the illustrated gallery');

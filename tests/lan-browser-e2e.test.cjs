@@ -71,6 +71,10 @@ async function run(){
   assert.equal(await ev('getComputedStyle(document.querySelector("#accessGate .gate-panel")).animationName'),'none','reduced LAN gate');
   assert.equal(await ev('getComputedStyle(document.getElementById("enterRoom")).transitionDuration'),'0s','reduced LAN press');
   await emulateMotion('no-preference');
+  await ev('document.body.classList.add("tv-mode")');
+  try{
+   assert.notEqual(await ev('getComputedStyle(document.querySelector("#accessGate .gate-panel")).animationName'),'imperial-motion-enter','TV mode must not use new decorative motion');
+  }finally{await ev('document.body.classList.remove("tv-mode")')}
   await ev('document.getElementById("pinInput").focus();document.getElementById("pinInput").dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}))');
   assert.equal(await ev('document.activeElement.id'),'enterRoom','PIN gate forward Tab');
   await ev('document.getElementById("enterRoom").dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}))');

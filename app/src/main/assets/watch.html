@@ -1745,7 +1745,7 @@ body.theater-open #stage.controls-visible:has(#activateCard[hidden]):has(#overla
 
 /* Consistent keyboard and accessibility feedback without changing approved geometry. */
 :where(button,select,input,summary,a):focus-visible{outline:2px solid #e2b7ff;outline-offset:3px}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 @media(forced-colors:active){button:focus-visible,a:focus-visible{outline:2px solid Highlight}.status-indicator{forced-color-adjust:none}}
 .cinema-moments{margin-top:12px;border:1px solid #55436b;border-radius:13px;padding:10px;min-width:0}
 .cinema-moments summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:#e5c4ff}
@@ -2199,8 +2199,7 @@ body.theater-open.cinema-social-open.cinema-chat-keyboard #stage .cinema-center{
   animation:imperial-motion-enter 145ms ease-out both;
  }
  body:not(.tv-mode) #accessGate:not([hidden]) .gate-panel,
- body:not(.tv-mode) #infoDashboard:not([hidden]):not(.cz-not-current),
- body:not(.tv-mode) #companionIntro:not([hidden]):not(.cz-not-current),
+ body:not(.tv-mode) :is(#infoDashboard,#companionIntro,#queueSection,#roomPeople,#cinemaMoments,#statsSection,#liveSection):not([hidden]):not(.cz-not-current),
  body:not(.tv-mode) #stage.controls-visible #cinemaDock{
   animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
  }

@@ -119,5 +119,5 @@ assert.match(remote,/design\.pair\(parent,a,b\)/);
 assert.match(remote,/R\.drawable\.cz_skip_back/);
 assert.match(remote,/minus\.setOnClickListener\(v->seek\(-15\)\)/);
 assert.match(remote,/plus\.setOnClickListener\(v->seek\(15\)\)/);
-assert.match(remote,/ownerOptions\.setVisibility\(expand\?View\.VISIBLE:View\.GONE\)/);
+assert.match(remote,/CinemaMotion\.visible\(ownerOptions,expand\)/);
 console.log('PASS compact native empty states, owner wrapping and genuine skip actions');

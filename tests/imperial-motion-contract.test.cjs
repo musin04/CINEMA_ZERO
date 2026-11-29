@@ -19,6 +19,7 @@ function verifyMotion(source){
 verifyMotion(lanMotion);verifyMotion(remoteMotion);
 assert(html.includes(lanMotion),'Shipped HTML must include the same motion rules');
 assert(lanMotion.includes('body:not(.tv-mode)'));
+assert(html.includes('scroll-behavior:auto!important;animation:none!important;transition:none!important'),'reduced-motion CSS must disable transition and animation rather than shorten duration');
 for(const [needle,replacement] of [
  ['prefers-reduced-motion: no-preference','prefers-reduced-motion: reduce'],
  ['540ms ease-in-out 2','540ms ease-in-out infinite'],

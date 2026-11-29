@@ -253,6 +253,11 @@ try{
  interruptPoll=false;
  await ev('document.getElementById("remoteFullChat").click()');
  assert(await ev('!document.getElementById("remoteChat").hidden && document.getElementById("remoteFullChat").getAttribute("aria-expanded")==="true"'));
+ assert.equal(await ev('getComputedStyle(document.getElementById("remoteChat")).animationName'),'imperial-motion-enter','remote chat entry');
+ await emulateMotion('reduce');
+ assert.equal(await ev('getComputedStyle(document.getElementById("remoteChat")).animationName'),'none','reduced remote chat');
+ assert(await ev('!document.getElementById("remoteChat").hidden && document.getElementById("video").srcObject===window.__originalStream && window.__guestPeer===window.__originalPeer'),'motion preference must preserve the open chat and active RTC session');
+ await emulateMotion('no-preference');
  await ev('document.getElementById("remoteChatText").value="Browser integration";document.getElementById("remoteChatForm").requestSubmit()');
  await until(async()=>{const d=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);return d.chat.some(m=>m.text==='Browser integration')},'browser chat delivered to owner');
  const hostile='<img src=x onerror=alert(1)>';

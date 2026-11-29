@@ -100,6 +100,7 @@ const navigation=read('app/src/main/java/es/cinemazero/CinemaEcosystemNavigation
 const transport=read('app/src/main/java/es/cinemazero/CinemaOwnerHttpClient.java');
 const media=read('app/src/main/java/es/cinemazero/core/RoomHttpMedia.java');
 const server=read('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');
+const controls=read('app/src/main/java/es/cinemazero/core/RoomHttpControls.java');
 const room=read('app/src/main/java/es/cinemazero/core/SharedRoom.java');
 const sockets=read('app/src/main/java/es/cinemazero/core/RoomSocketBridge.java');
 check(/android:name="\.RemoteControlActivity"/.test(manifest)&&
@@ -120,7 +121,7 @@ check(/private void handoff\(String id\)/.test(handset)&&
  /post\("\/api\/display",data\)/.test(handset),
  'phone can actually designate a connected TV for continuity');
 check(/path\.equals\("\/api\/display\/"/.test(server)&&
- /room\.selectPrimaryDisplay\(/.test(server),
+ /room\.selectPrimaryDisplay\(/.test(controls)&&/controls\.display\(input,headers,output\)/.test(server),
  'server includes owner-protected primary display endpoint');
 check(/device=tv/.test(tv)&&
  /primaryDisplayId/.test(tv)&&/Math\.abs\(drift\)>1250/.test(tv),

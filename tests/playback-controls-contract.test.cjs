@@ -7,6 +7,7 @@ const remote=file('app/src/main/java/es/cinemazero/RemoteControlActivity.java');
 const main=file('app/src/main/java/es/cinemazero/MainActivity.java');
 const invitation=file('app/src/main/java/es/cinemazero/CinemaInvitationView.java');
 const server=file('app/src/main/java/es/cinemazero/core/RoomHttpServer.java');
+const controls=file('app/src/main/java/es/cinemazero/core/RoomHttpControls.java');
 const room=file('app/src/main/java/es/cinemazero/core/SharedRoom.java');
 const policy=file('app/src/main/java/es/cinemazero/core/PlaybackControlPolicy.java');
 const web=file('app/src/main/assets/watch.html');
@@ -33,7 +34,9 @@ assert.match(invitation,/openOwnerPlayback=button\("▶  Abrir mando de reproduc
 assert.match(invitation,/openOwnerPlayback\.setOnClickListener/);
 assert.match(main,/openEcosystem\(\)/);
 assert.match(server,/room\.access\.isOwner\(headers\.get\("x-cinema-owner"\)\)/);
-assert.match(server,/room\.setGuestControls\(/);
+assert.match(controls,/room\.setGuestControls\(/);
+assert.match(controls,/room\.access\.isOwner\(headers\.get\("x-cinema-owner"\)\)/);
+assert.match(server,/controls\.permissions\(input,headers,output\)/);
 assert.match(room,/private boolean guestControlsAllowed=false/);
 assert.match(web,/el\('play'\)\.disabled=!roomAuthorized/);
 assert.match(web,/el\('play'\)\.textContent='▶ Cómo reproducir'/);

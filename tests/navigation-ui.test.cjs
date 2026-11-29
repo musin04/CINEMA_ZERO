@@ -189,7 +189,7 @@ check(native.includes('private LinearLayout actionTile(')&&
  native.includes('private void tilePair('),
  'native feature cards need real vector illustrations and responsive layout');
 for(const title of ['Ver juntos','Sala Viva','LIVE Share','Ecosistema','Wi-Fi y red','Android TV','Diagnóstico','Privacidad']){
- check(native.includes('"'+title+'"')||home.includes('"'+title+'"')||settings.includes('"'+title+'"'),'missing illustrated native destination '+title);
+ check(native.includes('"'+title+'"')||home.includes('"'+title+'"')||settings.includes('"'+title+'"')||roomCreation.includes('"'+title+'"'),'missing illustrated native destination '+title);
 }
 check(native.includes('showOptionsCategory(int category)')&&
  settings.includes('optionsHub.setVisibility(category<0?View.VISIBLE:View.GONE)')&&

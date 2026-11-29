@@ -44,7 +44,10 @@ public final class MainActivity extends Activity {
     private boolean selectedLiveMic=false;
     private boolean selectedLiveInternal=false;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final CinemaMediaImporter mediaImporter=new CinemaMediaImporter(this,ui,new CinemaMediaImporter.Host(){
+    private CinemaMediaImporter mediaImporter;
+    // Android attaches the base Context after constructing an Activity.
+    private CinemaMediaImporter createMediaImporter(){
+        return new CinemaMediaImporter(this,ui,new CinemaMediaImporter.Host(){
         public void started(boolean demo,boolean autoStart){
             oneTapAutoDiscovery=autoStart;
             if(browseButton!=null)browseButton.setEnabled(false);
@@ -70,7 +73,8 @@ public final class MainActivity extends Activity {
             if(browseButton!=null)browseButton.setEnabled(true);
             setImportCancelVisible(false);
         }
-    });
+        });
+    }
     private CinemaQrController qrController;
     private final CinemaRoomReachability roomReachability=new CinemaRoomReachability(this,ui,
         ()->this.currentTab,()->this.currentSessionStep,()->this.currentRoomUrl,
@@ -159,6 +163,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        mediaImporter=createMediaImporter();
         SessionVault.migrate(this);
         CrashDiagnostics.install(getApplicationContext());
         selectedLiveQuality=Math.max(0,Math.min(2,
@@ -1338,7 +1343,8 @@ public final class MainActivity extends Activity {
         ui.removeCallbacks(ticker);
         if(qrController!=null)qrController.close();
         lanScanner.close();
-        mediaImporter.close();roomReachability.close();
+        if(mediaImporter!=null)mediaImporter.close();
+        roomReachability.close();
         super.onDestroy();
     }
 }

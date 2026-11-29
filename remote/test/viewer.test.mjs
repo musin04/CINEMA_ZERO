@@ -110,6 +110,9 @@ const ctx=vm.createContext({
   RTCPeerConnection:FakePeer,
   fetch:fetchMock,
   AbortController,AbortSignal,
+  // The actual viewer owns a deadline for each request. Use Node's real
+  // timers so abort/cleanup paths behave like the browser, not a missing API.
+  setTimeout,clearTimeout,
   atob,
   setInterval:fn=>{interval=fn;return 1},
   clearInterval:()=>{interval=null},
@@ -132,6 +135,7 @@ assert.equal(tabMemory.get(tabKey),'123456',
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(candidatePosts,1,'temporary failure must back off rather than hammer the broker');
 assert(interval,'guest poll timer missing');
+assert.equal(vm.runInContext('signalingRequests.size',ctx),0,'completed requests must release their AbortControllers');
 await interval();
 assert.equal(candidatePosts,1,'poll bypassed ICE backoff');
 vm.runInContext('nextIceAt=Date.now()-1',ctx);
@@ -231,4 +235,5 @@ assert.equal(elements.get('gate').hidden,false,
   'the PIN form should be immediately visible after disconnect');
 assert(elements.get('reconnect').listeners.has('click'),'reconnect button not bound');
 assert.equal(elements.get('join').disabled,false,'join control stays disabled');
+assert.equal(vm.runInContext('signalingRequests.size',ctx),0,'disconnect must retire outstanding signaling requests');
 console.log('PASS browser remote ICE retries, selected TURN route and cleanup');

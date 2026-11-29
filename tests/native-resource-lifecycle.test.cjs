@@ -20,4 +20,10 @@ assert.match(reach,/new java\.util\.concurrent\.ArrayBlockingQueue<>\(1\)/);
 assert.match(main,/lanScanner\.close\(\)/);
 assert.match(main,/qrController\.close\(\)/);
 assert(!main.includes('cachedLanIp=NetAddresses.localAddress()'),'Do not enumerate networks on the UI thread');
+// Do not instantiate a Context-dependent importer as an Activity field initializer.
+assert.match(main,/private CinemaMediaImporter mediaImporter;/);
+assert.doesNotMatch(main,/CinemaMediaImporter\s+mediaImporter\s*=\s*new\s+CinemaMediaImporter/);
+assert.match(main,/super\.onCreate\(savedInstanceState\);\s*mediaImporter=createMediaImporter\(\);[\s\S]*?createUi\(\);/);
+assert.match(main,/private CinemaMediaImporter createMediaImporter\(\)\s*\{\s*return new CinemaMediaImporter\(this,ui,/);
+assert.match(main,/if\(mediaImporter!=null\)mediaImporter\.close\(\);/);
 console.log('PASS native resource lifecycle source guards (instrumented tests are separate)');

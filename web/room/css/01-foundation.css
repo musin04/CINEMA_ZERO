@@ -170,8 +170,7 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
  display:none!important;flex:0 0 auto!important;
  width:100%!important;max-width:none!important;max-height:min(45dvh,240px)!important;
  overflow-y:auto!important;overscroll-behavior:contain!important;
- border:0!important;border-top:1px solid #3c4865!important;
- background:linear-gradient(180deg,#182033,#0b1020)!important;
+ border:0!important;border-top:1px solid #3c4865!important;;
  margin:0!important;padding:10px 14px 8px!important;
  border-radius:0!important;box-shadow:0 -10px 35px #0008!important
 }
@@ -195,11 +194,9 @@ body.theater-open .stage #full,.stage:fullscreen #full{display:none!important}
 body.theater-open .stage .theater-extra,.stage:fullscreen .theater-extra{display:inline-flex!important;align-items:center;justify-content:center}
 body.theater-open .stage .status,.stage:fullscreen .status{display:none!important}
 body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
- flex:0 0 34px!important;width:100%!important;
- min-height:34px!important;
- gap:9px!important;padding:0 14px!important;
- border-top:1px solid #262b35!important;border-radius:0!important;
- background:#05070b!important;color:#8792ab!important;
+ flex:0 0 34px!important;;;
+ gap:9px!important;;
+ border-top:1px solid #262b35!important;;;;
  font-size:11px!important;letter-spacing:.08em!important;
  font-weight:750!important;line-height:1!important;touch-action:manipulation
 }
@@ -209,8 +206,7 @@ body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
 }
 .immersive-rail:hover{background:#141b2c!important;color:#eef2ff!important}
 body.theater-open .stage .immersive-rail[aria-expanded=true],
-.stage:fullscreen .immersive-rail[aria-expanded=true]{
- background:#151d31!important;border-color:#495574!important;color:#e1e7ff!important
+.stage:fullscreen .immersive-rail[aria-expanded=true]{;border-color:#495574!important;color:#e1e7ff!important
 }
 body.theater-open .stage .close-theater,.stage:fullscreen .close-theater{display:none!important}
 body.theater-open .stage .btn:focus-visible,.stage:fullscreen .btn:focus-visible,
@@ -248,15 +244,13 @@ body.theater-open .stage .immersive-rail:focus-visible,.stage:fullscreen .immers
   flex:0 0 125px!important;width:125px!important;min-height:32px!important
  }
  body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
-  flex-basis:24px!important;min-height:24px!important
- }
+  flex-basis:24px!important;}
 }
 
 body.theater-open .stage.video-cover video,.stage:fullscreen.video-cover video{object-fit:cover!important}
 body.theater-open .stage .theater-extra[hidden],.stage:fullscreen .theater-extra[hidden]{display:none!important}
 body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
- flex-basis:calc(34px + env(safe-area-inset-bottom))!important;
- min-height:calc(34px + env(safe-area-inset-bottom))!important;
+ flex-basis:calc(34px + env(safe-area-inset-bottom))!important;;
  padding-bottom:env(safe-area-inset-bottom)!important
 }
 body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
@@ -265,9 +259,7 @@ body.theater-open .stage .toolbar,.stage:fullscreen .toolbar{
 }
 @media(orientation:landscape) and (max-height:550px){
  body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
-  flex-basis:calc(24px + env(safe-area-inset-bottom))!important;
-  min-height:calc(24px + env(safe-area-inset-bottom))!important
- }
+  flex-basis:calc(24px + env(safe-area-inset-bottom))!important;}
 }
 
 /* 0.7 reliability: user activation is below the video, never over YouTube. */
@@ -287,8 +279,7 @@ body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail{
  flex:0 0 28px!important;width:38px!important;min-width:38px!important;
  height:28px!important;min-height:28px!important;max-height:28px!important;
  margin:0!important;padding:0!important;
- border:0!important;border-radius:0 0 0 10px!important;
- background:#141927!important;color:#a3a9c0!important;
+ border:0!important;border-radius:0 0 0 10px!important;;;
  opacity:.55!important;justify-content:center!important;align-items:center!important;
  box-shadow:none!important;position:relative!important;z-index:1!important
 }

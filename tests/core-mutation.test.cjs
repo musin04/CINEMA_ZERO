@@ -39,7 +39,7 @@ const cases=[
  ["OwnerControlRoute","if(!ownedServerIsRunning)","if(false)"],
  ["OwnerControlRoute","if(port!=8765)","if(false)"],
  ["OwnerControlRoute","if(!TvRoomLink.privateIpv4(advertisedIp))","if(false)"],
- ["RoomHttpProtocol","result.putIfAbsent(key,value)!=null","false"],
+ ["RoomHttpProtocol","result.putIfAbsent(key,value)!=null","(result.putIfAbsent(key,value)!=null&&false)"],
  ["RoomHttpProtocol","result.size()>=32","result.size()>32"],
  ["RoomHttpProtocol","if(c == -1) return null;","if(c == -1) return b.toString(\"UTF-8\");"],
  ["RoomHttpProtocol","if(out instanceof ResponseOutput&&((ResponseOutput)out).committed)","if(false)"]

@@ -258,6 +258,30 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
   .stage.chat-open{grid-template-columns:minmax(0,1fr) minmax(205px,34%);grid-template-rows:minmax(0,1fr)}
  }
  @media(max-height:360px) and (orientation:landscape){.remote-chat{padding:6px;gap:4px}.remote-chat header button{min-height:44px}}
+
+/* Remote receiver: same motion tokens; keep the video rectangle stationary. */
+@media (prefers-reduced-motion: no-preference){
+ :root{
+  --imperial-motion-press:85ms;
+  --imperial-motion-release:145ms;
+  --imperial-motion-enter:190ms;
+  --imperial-motion-ease:cubic-bezier(.2,.75,.25,1);
+ }
+ button:not(:disabled),.options-menu summary{
+  transition:scale var(--imperial-motion-release) var(--imperial-motion-ease),opacity var(--imperial-motion-release) ease,border-color var(--imperial-motion-release) ease;
+ }
+ button:not(:disabled):active,.options-menu summary:active{
+  scale:.985;transition-duration:var(--imperial-motion-press);
+ }
+ #gate:not([hidden]),#actions:not([hidden]),#remoteChat:not([hidden]),.options-menu[open] .options-grid{
+  animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
+ }
+ #gate[aria-busy="true"] .gate-status{
+  animation:imperial-motion-signal 540ms ease-in-out 2;
+ }
+ @keyframes imperial-motion-enter{from{opacity:.84}to{opacity:1}}
+ @keyframes imperial-motion-signal{0%,100%{opacity:1}50%{opacity:.65}}
+}
 </style>
 </head>
 <body>

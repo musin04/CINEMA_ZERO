@@ -124,7 +124,8 @@
         "remote/test/browser-e2e.test.mjs",
         "remote/test/browser-cleanup.test.mjs",
         "tests/watch-module-contract.test.cjs",
-        "tests/lan-browser-e2e.test.cjs"
+        "tests/lan-browser-e2e.test.cjs",
+        "tests/imperial-motion-contract.test.cjs"
       ]
     }
   ],

@@ -149,3 +149,45 @@ body.theater-open.cinema-social-open.cinema-chat-keyboard #stage #cinemaDock{vis
 body.theater-open.cinema-social-open.cinema-chat-keyboard #stage #controlReveal{visibility:hidden!important}
 body.theater-open.cinema-social-open.cinema-chat-keyboard #stage .cinema-center{visibility:hidden!important}
 
+
+/* Imperial Motion: finite, compositor-friendly feedback; never animate video,
+   layout, scrolling, focus rings, chat dimensions or the progress timeline.
+   TV browser mode retains its low-overhead static presentation. */
+@media (prefers-reduced-motion: no-preference){
+ body:not(.tv-mode){
+  --imperial-motion-press:85ms;
+  --imperial-motion-release:145ms;
+  --imperial-motion-enter:190ms;
+  --imperial-motion-ease:cubic-bezier(.2,.75,.25,1);
+ }
+ body:not(.tv-mode) :is(.cz-tab,.btn,.btn-small,.cinema-tool,.cinema-center button,.imperial-rail-btn,.imperial-ecosystem-card,.option-card,.social-react):not(:disabled){
+  transition:scale var(--imperial-motion-release) var(--imperial-motion-ease),opacity var(--imperial-motion-release) ease,border-color var(--imperial-motion-release) ease;
+ }
+ body:not(.tv-mode) :is(.cz-tab,.btn,.btn-small,.cinema-tool,.cinema-center button,.imperial-rail-btn,.imperial-ecosystem-card,.option-card,.social-react):not(:disabled):active{
+  scale:.985;
+  transition-duration:var(--imperial-motion-press);
+ }
+ body:not(.tv-mode) :is(#cinemaSettingsSheet,#cinemaSocialSheet,#referenceConfirm)[open]{
+  animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
+ }
+ body:not(.tv-mode) :is(#cinemaSettingsSheet,#referenceConfirm)[open]::backdrop{
+  animation:imperial-motion-enter 145ms ease-out both;
+ }
+ body:not(.tv-mode) #accessGate:not([hidden]) .gate-panel,
+ body:not(.tv-mode) #infoDashboard:not([hidden]):not(.cz-not-current),
+ body:not(.tv-mode) #companionIntro:not([hidden]):not(.cz-not-current),
+ body:not(.tv-mode) #stage.controls-visible #cinemaDock{
+  animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
+ }
+ body:not(.tv-mode) #overlay:not([hidden]) .overlay-icon{
+  animation:imperial-motion-signal 540ms ease-in-out 2;
+ }
+ @keyframes imperial-motion-enter{
+  from{opacity:.84}
+  to{opacity:1}
+ }
+ @keyframes imperial-motion-signal{
+  0%,100%{opacity:1}
+  50%{opacity:.65}
+ }
+}

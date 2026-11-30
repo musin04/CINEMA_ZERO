@@ -1,49 +1,10 @@
 // Pure local controller. Unknown telemetry is not evidence of overload.
 // Two stressed samples lower the cap; six healthy samples restore one level.
 // @room-policy adaptiveMediaStep (generated; edit web/room/adaptive-policy.cjs)
-function adaptiveMediaStep(previous,sample){
- const n={...previous};
- const buffer=Number.isFinite(sample.buffer)&&sample.buffer>=0?sample.buffer:null;
- const drops=Number.isFinite(sample.drops)&&sample.drops>=0&&sample.drops<=1?sample.drops:null;
- const elapsed=Number.isFinite(sample.elapsed)&&sample.elapsed>=1&&sample.elapsed<=5?sample.elapsed:null;
- const slope=buffer!==null&&Number.isFinite(previous.buffer)&&elapsed!==null?
-  (buffer-previous.buffer)/elapsed:null;
- n.buffer=buffer;
- const projected=slope!==null&&slope<0?buffer+slope*4:buffer;
- const risk=(buffer!==null&&buffer<2)||(projected!==null&&projected<2&&slope!==null&&slope<-.25)||
-  (drops!==null&&drops>.10);
- const healthy=buffer!==null&&buffer>=8&&!(slope!==null&&slope<-.25)&&(drops===null||drops<.025);
- n.bad=risk?Math.min(2,n.bad+1):0;
- n.good=healthy?Math.min(6,n.good+1):0;
- if(n.bad>=2){
-  n.pressure=true;n.good=0;n.bad=0;
-  if(Number.isInteger(sample.level)&&sample.level>=0&&sample.level<sample.levels&&sample.levels>1){
-   const base=n.cap<0?sample.level:Math.min(n.cap,sample.level);
-   n.cap=Math.max(0,base-1);
-  }
- }else if(n.good>=6){
-  n.pressure=false;n.bad=0;n.good=0;
-  if(n.cap>=0)n.cap=n.cap+1>=sample.levels-1?-1:n.cap+1;
- }
- return n;
-}
 // @room-policy adaptivePollDelay (generated; edit web/room/adaptive-policy.cjs)
-function adaptivePollDelay(failures){
- return Math.min(4800,1200*2**Math.min(2,Math.max(0,failures)));
-}
 let mediaPolicy={buffer:null,bad:0,good:0,cap:-1,pressure:false};
 let policyFrame=null,policyAt=0,httpFailures=0;
 // @room-policy adaptiveLatencyStep (generated; edit web/room/adaptive-policy.cjs)
-function adaptiveLatencyStep(previous,rtt){
- if(!Number.isFinite(rtt)||rtt<0||rtt>30000)return previous;
- const mean=previous.mean===null?rtt:previous.mean*.8+rtt*.2;
- const jitter=previous.mean===null?0:previous.jitter*.75+Math.abs(rtt-previous.mean)*.25;
- const stressed=mean+jitter*2>650;
- const calm=mean+jitter*2<250;
- const bad=stressed?Math.min(3,previous.bad+1):0;
- const good=calm?Math.min(5,previous.good+1):0;
- return {mean,jitter,bad,good,pressure:bad>=3||(previous.pressure&&good<5)};
-}
 let latencyPolicy={mean:null,jitter:0,bad:0,good:0,pressure:false};
 function resetMediaPolicy(){
  mediaPolicy={buffer:null,bad:0,good:0,cap:-1,pressure:false};
@@ -113,44 +74,15 @@ function roomControlsAllowed(){
 /** The server broadcasts social updates inside the authenticated room snapshot. */
 // Pure health classifier. Unknown measurements are never treated as proof of health.
 // @room-policy compassStatus (generated; edit web/room/compass-policy.cjs)
-function compassStatus(s){
- if(!s.authorized)return {state:'access',title:'Acceso pendiente',advice:'Entra con el PIN privado de la sala.'};
- if(!s.fresh)return {state:'connection',title:'Recuperando conexión',advice:'Comprueba que ambos dispositivos pueden comunicarse por la misma red. No hace falta cerrar la sala.'};
- if(s.error)return {state:'source',title:'Fuente no disponible',advice:'Comprueba el archivo o enlace y la compatibilidad del dispositivo.'};
- if(s.companion)return {state:'companion',title:'Segunda pantalla',advice:'Chat y cola disponibles sin reproducir otra copia del vídeo.'};
- if(s.blocked)return {state:'activate',title:'Activación necesaria',advice:'Toca Activar para permitir la reproducción en este dispositivo.'};
- if(!s.ready)return {state:'loading',title:'Preparando vídeo',advice:'Esperando al reproductor. Si no avanza, comprueba la fuente.'};
- if(s.stalled)return {state:'stall',title:'Imagen sin avance',advice:'Se está comprobando la sincronización local. No se pausa ni cambia el vídeo del grupo.'};
- if(s.pressure)return {state:'adaptive',title:'Calidad adaptativa',advice:'Se ha detectado presión de red o del decodificador. Cinema Pro ajusta la calidad cuando la fuente lo permite.'};
- return {state:'ready',title:'Sala conectada',advice:s.playing?'Reproducción solicitada; la conexión está confirmada.':'Sala preparada o en pausa.'};
-}
 // Monotonic, source-scoped stall observation. Background tabs, pause, seek and
 // missing samples cannot generate an automatic recovery. One attempt per 30 s.
 // @room-policy compassStall (generated; edit web/room/compass-policy.cjs)
-function compassStall(previous,s){
- const valid=s.active&&Number.isFinite(s.now)&&Number.isFinite(s.position)&&s.position>=0;
- if(!valid)return {source:null,position:null,since:null,lastAttempt:previous.lastAttempt,stalled:false,recover:false};
- if(previous.source!==s.source||!Number.isFinite(previous.position)||s.now<previous.since||Math.abs(s.position-previous.position)>.12)
-  return {source:s.source,position:s.position,since:s.now,lastAttempt:previous.lastAttempt,stalled:false,recover:false};
- const stalled=s.now-previous.since>=8000;
- const recover=stalled&&(!Number.isFinite(previous.lastAttempt)||s.now-previous.lastAttempt>=30000);
- return {...previous,stalled,recover,lastAttempt:recover?s.now:previous.lastAttempt};
-}
 let compassObservation={source:null,position:null,since:null,lastAttempt:null,stalled:false,recover:false};
 let compassSampleAt=-Infinity,compassConfirmedAt=null,compassActionAt=-Infinity;
 let compassReloadedSource=null,compassCheckedSource=null;
 // A recovery plan is local, finite and only valid for a fresh authoritative source.
 // @room-policy compassRecoveryPlan (generated; edit web/room/compass-policy.cjs)
-function compassRecoveryPlan(s){
- if(!s.fresh||!s.active||!s.stalled||!s.recover||!s.source)return 'none';
- if(s.checked!==s.source)return 'check';
- if(s.reloaded===s.source||!['mp4','webm'].includes(s.format))return 'check';
- return 'reload';
-}
 // @room-policy compassFresh (generated; edit web/room/compass-policy.cjs)
-function compassFresh(at,now){
- return Number.isFinite(at)&&Number.isFinite(now)&&now>=at&&now-at<=12000;
-}
 function refreshCompass(){
  if(!el('compassState')||document.hidden||!pageActive)return;
  const now=performance.now();if(now-compassSampleAt<1000)return;
@@ -190,9 +122,6 @@ function refreshImperialHealth(report,fresh){
  setTextIfChanged(el('imperialAdaptive'),'Adaptación: '+(!fresh?'sin medir':report.state==='adaptive'?'ajustando calidad':'sin alerta de presión'));
 }
 // @room-policy canRetryLocalSource (generated; edit web/room/compass-policy.cjs)
-function canRetryLocalSource(s){
- return !!(s.authorized&&s.active&&s.player&&s.error&&!s.ended&&s.fresh&&Number.isSafeInteger(s.id)&&s.id===s.source?.id&&Number.isSafeInteger(s.epoch)&&s.epoch===s.sourceEpoch&&['mp4','webm','hls','dash','youtube'].includes(s.format));
-}
 function retryLocalPlayback(){
  if(!roomAuthorized||!pageActive||currentScreen!=='player'||localEnded||lastState?.ended)return;
  const now=performance.now();if(now-compassActionAt<3000)return;compassActionAt=now;

@@ -240,11 +240,6 @@ async function poll(force=false){
  }finally{if(epoch===pageEpoch)polling=false}
 }
 // @room-policy controlSourceContext (generated; edit web/room/policy.cjs)
-function controlSourceContext(state){
- const id=state?.source?.id,epoch=state?.sourceEpoch,generation=state?.stateGeneration;
- if(![id,epoch,generation].every(n=>Number.isSafeInteger(n)&&n>0))return null;
- return {controlSource:String(id),controlEpoch:String(epoch),controlGeneration:String(generation)};
-}
 async function command(action,t,revision=null){
  if(!pageActive||!roomAuthorized){return}
  if(!roomControlsAllowed()){

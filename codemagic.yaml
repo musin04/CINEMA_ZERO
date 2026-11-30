@@ -28,18 +28,9 @@ workflows:
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
-          TOOL_DIR="$HOME/.cinema-build-tools"
-          mkdir -p "$TOOL_DIR"
-          cd "$TOOL_DIR"
-          if [ ! -x gradle-8.11.1/bin/gradle ]; then
-            curl --fail --location --retry 3 -o gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
-            curl --fail --location --retry 3 -o gradle.sha256 https://services.gradle.org/distributions/gradle-8.11.1-bin.zip.sha256
-            EXPECTED="$(tr -d '[:space:]' < gradle.sha256)"
-            printf "%s  gradle.zip\n" "$EXPECTED" | shasum -a 256 -c -
-            unzip -q gradle.zip
-            rm gradle.zip gradle.sha256
-          fi
-          "$TOOL_DIR/gradle-8.11.1/bin/gradle" --version
+          cd "$CM_BUILD_DIR"
+          node quality/verify-gradle-wrapper.cjs
+          ./gradlew --version
       - name: Run JVM and JavaScript regressions
         script: |
           #!/usr/bin/env bash
@@ -64,23 +55,26 @@ workflows:
           #!/usr/bin/env bash
           set -euo pipefail
           cd "$CM_BUILD_DIR"
-          "$HOME/.cinema-build-tools/gradle-8.11.1/bin/gradle" --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
+          ./gradlew --no-daemon :app:lintDebug :app:lintRelease --stacktrace
+          ./gradlew --no-daemon -PcinemaAbiSplits=true :app:assembleDebug --stacktrace
           APK=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
           test -s "$APK"
           TOOLS="$ANDROID_SDK_ROOT/build-tools/36.0.0"
           "$TOOLS/apksigner" verify --print-certs "$APK"
           "$TOOLS/aapt" dump badging "$APK" > /tmp/cinema-badging.txt
-          grep -q "versionCode='45'" /tmp/cinema-badging.txt
-          grep -q "versionName='3.2.11'" /tmp/cinema-badging.txt
+          VERSION_CODE="$(node quality/version.cjs code)"
+          VERSION_NAME="$(node quality/version.cjs name)"
+          grep -Fq "versionCode='$VERSION_CODE'" /tmp/cinema-badging.txt
+          grep -Fq "versionName='$VERSION_NAME'" /tmp/cinema-badging.txt
           ARCHS="$(unzip -Z -1 "$APK" | awk -F/ '/^lib\/.+\.so$/ { print $2 }' | sort -u)"
           test "$ARCHS" = arm64-v8a
           mkdir -p dist-codemagic
           SHORT_SHA="$(git rev-parse --short HEAD)"
-          cp "$APK" "dist-codemagic/CINEMA-PRO-3.2.11-${SHORT_SHA}-ARM64.apk"
+          cp "$APK" "dist-codemagic/CINEMA-PRO-${VERSION_NAME}-${SHORT_SHA}-ARM64.apk"
           (cd dist-codemagic && shasum -a 256 *.apk > SHA256SUMS.txt)
           CERT="$("$TOOLS/apksigner" verify --print-certs "$APK" | awk '/Signer #1 certificate SHA-256 digest:/{print $NF;exit}')"
           test -n "$CERT"
-          printf 'version=3.2.11\nversionCode=45\ncommit=%s\nabi=arm64-v8a\nbuild=debug (testing only)\nsigner_sha256=%s\n' "$(git rev-parse HEAD)" "$CERT" > dist-codemagic/BUILD-INFO.txt
+          printf 'version=%s\nversionCode=%s\ncommit=%s\nabi=arm64-v8a\nbuild=debug (testing only)\nsigner_sha256=%s\n' "$VERSION_NAME" "$VERSION_CODE" "$(git rev-parse HEAD)" "$CERT" > dist-codemagic/BUILD-INFO.txt
     artifacts:
       - dist-codemagic/*.apk
       - dist-codemagic/SHA256SUMS.txt

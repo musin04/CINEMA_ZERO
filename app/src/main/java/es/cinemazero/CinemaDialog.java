@@ -28,9 +28,9 @@ import android.widget.TextView;
 
 /** Cinema Pro Obsidian: app-owned dialogs. System consent and Cast SDK UI remain native. */
 final class CinemaDialog {
-    static final int BG=0xff090912, SURFACE=0xff151520, CARD=0xff1C1C29,
-        BORDER=0xff2B273A, TEXT=0xffF8F7FE, MUTED=0xffC3BBD6,
-        ACCENT=0xffB87AFF, DANGER=0xffFDA4AF, INK=0xff190D29;
+    static final int BG=0xff0C0918, SURFACE=0xff14102E, CARD=0xff211836,
+        BORDER=0xff352848, TEXT=0xffFAF6FF, MUTED=0xffC6BBD6,
+        ACCENT=0xffB174FF, DANGER=0xffFDA4AF, INK=0xff190D29;
     private CinemaDialog(){}
     static final class Builder {
         private final Activity activity;
@@ -69,7 +69,7 @@ final class CinemaDialog {
         private RippleDrawable interactive(int fill,int stroke,int radius){
             StateListDrawable states=new StateListDrawable();
             states.addState(new int[]{android.R.attr.state_focused},shape(fill,fill==ACCENT||fill==DANGER?Color.WHITE:ACCENT,radius));
-            states.addState(new int[]{android.R.attr.state_hovered},shape(fill==ACCENT?0xffC4B5FD:fill==DANGER?0xffFECDD3:0xff242631,stroke,radius));
+            states.addState(new int[]{android.R.attr.state_hovered},shape(fill==ACCENT?0xffC4B5FD:fill==DANGER?0xffFECDD3:0xff302342,stroke,radius));
             states.addState(new int[]{},shape(fill,stroke,radius));
             return new RippleDrawable(ColorStateList.valueOf(0x30A78BFA),states,shape(Color.WHITE,0,radius));
         }
@@ -83,7 +83,7 @@ final class CinemaDialog {
             b.setTextColor(TEXT);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
             b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setGravity(Gravity.CENTER);
             b.setBackground(primary?new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF),glass(destructive?new int[]{0xffD44460,0xff9B213C}:new int[]{0xffB755FA,0xff7825D4},destructive?0xffF07891:0xffC483FF,11),shape(Color.WHITE,0,11)):interactive(CARD,BORDER,11));
-            b.setFocusable(true);return b;
+            b.setFocusable(true);CinemaMotion.pressFeedback(b);return b;
         }
         private void action(LinearLayout box,Dialog dialog,CharSequence label,boolean primary,int which,DialogInterface.OnClickListener listener){
             if(label==null)return;
@@ -107,7 +107,7 @@ final class CinemaDialog {
             boolean rich=sources&&index<names.length;
             LinearLayout r=new LinearLayout(activity);r.setOrientation(LinearLayout.HORIZONTAL);r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(dp(10),dp(11),dp(10),dp(11));r.setMinimumHeight(dp(rich?72:52));
-            r.setBackground(rich?new RippleDrawable(ColorStateList.valueOf(0x30B87AFF),glass(new int[]{0xff30253F,0xff181925},0xff514064,14),shape(Color.WHITE,0,14)):interactive(single&&selected==index?0xff252137:CARD,single&&selected==index?ACCENT:BORDER,12));
+            r.setBackground(rich?new RippleDrawable(ColorStateList.valueOf(0x30B174FF),glass(new int[]{0xff2B1D43,0xff161129},0xff514064,14),shape(Color.WHITE,0,14)):interactive(single&&selected==index?0xff252137:CARD,single&&selected==index?ACCENT:BORDER,12));
             r.setFocusable(true);r.setClickable(true);
             if(rich){
                 SourceIcon icon=new SourceIcon(activity,index);icon.setBackground(glass(new int[]{0xff653280,0xff342048},0xff694488,24));
@@ -153,7 +153,7 @@ final class CinemaDialog {
             boolean bottom=sources&&activity.getResources().getConfiguration().screenWidthDp<600 &&
                 activity.getResources().getConfiguration().orientation!=android.content.res.Configuration.ORIENTATION_LANDSCAPE;
             LinearLayout panel=column();panel.setPadding(dp(20),dp(bottom?12:20),dp(20),dp(20));
-            panel.setBackground(glass(new int[]{0xff221535,0xff11111C,0xff13101F},0xff9871BC,24));
+            panel.setBackground(glass(new int[]{0xff241732,0xff14102E,0xff100B20},0xff9871BC,24));
             if(bottom){
                 View grip=new View(activity);grip.setBackground(shape(0xff454853,0,4));
                 LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(32),dp(4));gp.gravity=Gravity.CENTER_HORIZONTAL;gp.bottomMargin=dp(16);panel.addView(grip,gp);
@@ -179,7 +179,7 @@ final class CinemaDialog {
             if(custom!=null){styleCustom(custom);add(panel,custom,12);}
             if(sources){
                 FrameLayout footer=new FrameLayout(activity);
-                footer.setBackground(glass(new int[]{0xff11111C,0xff24103F,0xff4D1D75},0,14));
+                footer.setBackground(glass(new int[]{0xff14102E,0xff24103F,0xff4D1D75},0,14));
                 android.widget.ImageView mark=new android.widget.ImageView(activity);
                 mark.setImageResource(R.drawable.cz_pro_mark);
                 FrameLayout.LayoutParams logo=new FrameLayout.LayoutParams(dp(70),dp(70),Gravity.CENTER);
@@ -202,7 +202,7 @@ final class CinemaDialog {
                 w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
                 w.setDimAmount(.68f);w.setGravity(bottom?Gravity.BOTTOM:Gravity.CENTER);
                 w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-                w.setWindowAnimations(bottom?R.style.CinemaObsidianSheetAnimation:R.style.CinemaObsidianDialogAnimation);
+                w.setWindowAnimations(CinemaMotion.enabled()?(bottom?R.style.CinemaObsidianSheetAnimation:R.style.CinemaObsidianDialogAnimation):0);
             }
             dialog.show();
             if(w!=null){

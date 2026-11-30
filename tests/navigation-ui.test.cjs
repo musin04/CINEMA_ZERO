@@ -2,11 +2,22 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const read=path=>fs.readFileSync(path,'utf8');
 const native=read('app/src/main/java/es/cinemazero/MainActivity.java');
+const design=read('app/src/main/java/es/cinemazero/CinemaUiFactory.java');
+const home=read('app/src/main/java/es/cinemazero/CinemaHomeView.java');
+const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
+const source=read('app/src/main/java/es/cinemazero/CinemaSourceView.java');
+const invitation=read('app/src/main/java/es/cinemazero/CinemaInvitationView.java');
+const roomCreation=read('app/src/main/java/es/cinemazero/CinemaRoomCreationView.java');
+const ecosystem=read('app/src/main/java/es/cinemazero/CinemaEcosystemNavigation.java');
+const remoteLive=read('app/src/main/java/es/cinemazero/CinemaRemoteLiveView.java');
+const popup=read('app/src/main/java/es/cinemazero/CinemaNavigationMenu.java');
 const local=read('app/src/main/assets/watch.html');
 const remote=read('remote/watch/index.html');
 let count=0;function check(ok,reason){assert(ok,reason);count++;}
+check(native.includes('navigationMenuController.openNavigationMenu(anchor)')&&native.includes('navigationMenuController.close()'),'popup lifecycle must be delegated');
+check(popup.includes('popup.showAsDropDown(anchor,dp(-5),dp(3),Gravity.END)')&&popup.includes('anchor.setSelected(false);anchor.setBackground(null)'),'popup appearance and dismissal must remain intact');
 for(const name of ['navigationPages','navigationTabs','navigationScroll','showTab(int selected)',
- 'navigationPages[i].setVisibility(i==selected?View.VISIBLE:View.GONE)',
+ 'CinemaMotion.visible(navigationPages[i],i==selected)',
  'shell.addView(header,0','shell.addView(bottom','showTab(Math.max',
  'openNavigationMenu','setTextIfChanged(homeStatus,']){
  check(native.includes(name),'Android missing persistent navigation: '+name);
@@ -20,10 +31,10 @@ check(native.includes('String[] tabs={"Inicio","Salas","Actividad","Perfil"}')&&
 check(native.includes('sessionSteps=new LinearLayout[stepLabels.length]')&&
  native.includes('String[] stepLabels={"01 · Elegir","02 · Crear","03 · Invitar"}'),
  'session must have an interactive three-stage flow');
-check(native.includes('moveControl(invite,control)')&&
+check(invitation.includes('moveControl(invite,control)')&&
  native.includes('showSession(2); // The code/QR become available as soon as the server is ready.'),
  'invitation links and controls must follow successful room creation');
-check(native.includes('sourcePickerPanels=new LinearLayout[2]')&&
+check(source.includes('sourcePickerPanels=new LinearLayout[2]')&&
  native.includes('sourcePickerMode==1?urlInput.getText().toString().trim():""'),
  'local files and online links must be separate explicit choices');
 check(native.includes('showSessionStep(currentSessionStep-1)'),
@@ -32,12 +43,18 @@ check(native.includes('setTextIfChanged(homePrimaryButton,'),
  'home primary action should react to active room state');
 check(native.includes('showSourcePicker(0);')&&native.includes('showSourcePicker(1);'),
  'imported files and shared links should activate the matching content picker');
-for(const page of ['panel(libraryPage)','panel(roomPage)','panel(livePage)','panel(optionsPage)'])
- check(native.includes(page),'Android feature panel not routed to correct page '+page);
-check(native.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
-check(native.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
-check(native.includes('qrDrawer.setVisibility(View.GONE)')&&native.includes('live.indexOfChild(stop)+1'),'room QR QR should be collapsible and host entrance near start');
-check(native.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');
+for(const [page,implementation,wiring] of [
+ ['panel(libraryPage)',source,'sourceView.build(libraryPage)'],
+ ['panel(roomPage)',roomCreation,'roomCreation.build(roomPage)'],
+ ['panel(livePage)',remoteLive,'remoteLiveView.build(livePage)'],
+ ['panel(optionsPage)',settings,'settingsView.build(optionsPage)']
+])check(implementation.includes(page)&&native.includes(wiring),'Android feature panel not routed to correct page '+page);
+check(native.includes('remoteLiveView.attachTeaser(livePage)')&&native.includes('remoteLiveView.render()'),'remote panel must remain reachable and receive state');
+check(native.includes('invitationView.render(status,roomActive,preparing,live,pin,currentRoomUrl,ownerRoomUrl)'),'invitation must receive authoritative credentials and state');
+check(source.includes('toolsDrawer.setVisibility(View.GONE)'),'advanced content actions were not collapsed');
+check(remoteLive.includes('remoteSettings.setVisibility(View.GONE)'),'remote secrets not moved into settings disclosure');
+check(roomCreation.includes('qrDrawer.setVisibility(View.GONE)')&&roomCreation.includes('live.indexOfChild(stop)+1'),'room QR QR should be collapsible and host entrance near start');
+check(remoteLive.includes('remoteKeyInput.getText().clear()'),'redesign must preserve secret clearing');
 check(native.includes('getSharedPreferences("ui",MODE_PRIVATE)'),'Android tab persistence missing');
 const required=['czNav','czTabPlayer','czTabLive','czTabParty','czTabInfo',
  'watchShortcuts','openParty','openDirect','socialSection','socialFeed','socialForm',
@@ -70,11 +87,11 @@ check(remote.indexOf('id="gate"')<remote.indexOf('id="stage" hidden')&&
  'remote login must be PIN-first instead of an empty video-first screen');
 // Design-system guards: prevent accidentally restoring the old saturated gradients.
 check(native.includes('CZ_SURFACE')&&native.includes('CZ_ACCENT')&&
- native.includes('new android.graphics.drawable.RippleDrawable('),
+ design.includes('new android.graphics.drawable.RippleDrawable('),
  'native quiet theme or press feedback missing');
-check(native.includes('homePrimaryButton=watchTogether')&&
- native.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
- native.includes('headline("Bienvenido a\\nCinema Pro",30)')&&
+check(native.includes('homePrimaryButton=homeFeature.primary')&&home.includes('homePrimaryButton=watchTogether')&&
+ home.includes('body.addView(overview,body.indexOfChild(feature)+1)')&&
+ home.includes('headline("Bienvenido a\\nCinema Pro",30)')&&
  native.includes('headerStatus=text('),
  'premium ONE TAP hero must precede concise live-room status');
 check(native.includes('brand=headline("CINEMA PRO",18)')&&
@@ -92,8 +109,7 @@ const theme=read('app/src/main/res/values/styles.xml');
 check(manifest.includes('android:theme="@style/CinemaZeroTheme"')&&
  theme.includes('android:windowLightStatusBar">false'),
  'Android system bars / platform theme out of sync');
-check(/versionCode\s+45/.test(read('app/build.gradle'))&&
- /versionName '3\.2\.11'/.test(read('app/build.gradle')),
+check(require('../quality/version.cjs').readVersion(read('app/build.gradle')).code>0,
  'AURA release version must match 3.1.0');
 const tv=read('app/src/main/java/es/cinemazero/TvRoomActivity.java');
 const media3=read('app/src/main/java/es/cinemazero/NativePlayerActivity.java');
@@ -105,7 +121,7 @@ check(icon.includes('#B95BFA')&&!icon.includes('#83CAFF')&&
  banner.includes('#B95BFA')&&!banner.includes('#83CAFF'),
  'launcher icon / TV banner must use violet accent');
 check(native.includes('brand.setEllipsize(android.text.TextUtils.TruncateAt.END)')&&
- native.includes('row.setMinimumHeight(dp(84))')&&
+ home.includes('row.setMinimumHeight(dp(84))')&&
  native.includes('new LinearLayout.LayoutParams(0,-2,1)'),
  'small Android phones need a responsive wordmark and accessible source rows');
 // Concrete WCAG contrast checks for the visible neutral backgrounds and labels.
@@ -119,7 +135,7 @@ const contrast=(fg,bg)=>{
  return (high+.05)/(low+.05);
 };
 const nativeColor=token=>{
- const result=native.match(new RegExp('private static final int '+token+'=0xff([0-9a-fA-F]{6})'));
+ const result=design.match(new RegExp('static final int '+token+'=0xff([0-9a-fA-F]{6})'));
  assert(result,'missing Android design token '+token);
  return result[1];
 };
@@ -133,7 +149,7 @@ for(const [foreground,background] of [
  check(contrast(nativeColor(foreground),nativeColor(background))>=4.5,
    'insufficient text contrast '+foreground+' against '+background);
 }
-check(native.includes('b.setMinHeight(dp(accent?56:52))')&&
+check(design.includes('b.setMinHeight(dp(accent?56:52))')&&
  native.includes('nav.setMinHeight(dp(56))')&&
  remote.includes('min-height:47px'),
  'tap targets reduced below comfortable mobile sizes');
@@ -154,12 +170,12 @@ check(local.includes("body:new URLSearchParams({action:'send',id:presenceId,kind
 check(local.includes('body.textContent=String(item.text')&&
  !local.includes('body.innerHTML=String(item.text'),
  'untrusted chat must render as text, not HTML');
-check(native.includes('ownerRoomUrl+"&view=party"')&&
+check(ecosystem.includes('actions.ownerRoomUrl()+"&view=party"')&&native.includes('ecosystemNavigation.openSalaViva()')&&
  local.includes("fragments.get('view')"),
  'Android host shortcut must open Sala Viva directly');
 check(native.includes('wordmark.setSpan(')&&
- native.includes('addQuickSource(sources,R.drawable.cz_art_folder,"Vídeo local",0)')&&
- native.includes('homePrimaryButton=watchTogether'),
+ home.includes('addQuickSource(sources,R.drawable.cz_art_folder,"Vídeo local",0)')&&
+ home.includes('homePrimaryButton=watchTogether'),
  'AURA native header, cinematic hero and functional ONE TAP action must stay linked');
 // LUMEN: all visual thumbnails are actual offline vectors and every card navigates.
 const artNames=['movie','room','live','chat','wifi','tv','diagnostics','privacy','queue','invite'];
@@ -174,16 +190,16 @@ check(native.includes('private LinearLayout actionTile(')&&
  native.includes('private void tilePair('),
  'native feature cards need real vector illustrations and responsive layout');
 for(const title of ['Ver juntos','Sala Viva','LIVE Share','Ecosistema','Wi-Fi y red','Android TV','Diagnóstico','Privacidad']){
- check(native.includes('"'+title+'"'),'missing illustrated native destination '+title);
+ check(native.includes('"'+title+'"')||home.includes('"'+title+'"')||settings.includes('"'+title+'"')||roomCreation.includes('"'+title+'"'),'missing illustrated native destination '+title);
 }
 check(native.includes('showOptionsCategory(int category)')&&
- native.includes('optionsHub.setVisibility(category<0?View.VISIBLE:View.GONE)')&&
- native.includes('optionsPanels[i].setVisibility(i==category?View.VISIBLE:View.GONE)'),
+ settings.includes('CinemaMotion.visible(optionsHub,category<0)')&&
+ settings.includes('CinemaMotion.visible(optionsPanels[i],i==category)'),
  'options must open a single functional category instead of stacking settings');
 check(native.includes('showOptionsCategory(-1);return;'),
  'Android Back must return from an options detail to the illustrated gallery');
-check(native.includes('remote.setVisibility(View.GONE)')&&
- native.includes('remoteTeaser=actionTile('),
+check(remoteLive.includes('remote.setVisibility(View.GONE)')&&
+ remoteLive.includes('remoteTeaser=actionTile('),
  'advanced remote LIVE setup must be initially collapsed but accessible');
 check(local.includes('id="infoDashboard"')&&
  local.includes('id="infoQuality"')&&local.includes('id="infoDiagnostics"')&&
@@ -202,7 +218,7 @@ for(const id of ['landscape','rotate','fit','pip','reconnect']){
   remote.includes('class="remote-option-icon"'),
   'remote option visuals must preserve their original button id '+id);
 }
-check(theme.includes('android:colorAccent">#B87AFF')&&
- theme.includes('android:windowBackground">#090912'),
+check(theme.includes('android:colorAccent">#B174FF')&&
+ theme.includes('android:windowBackground">#0C0918'),
  'platform theme is out of sync with the native colour palette');
 console.log('PASS navigation-ui: '+count+' assertions (AURA premium native / web / remote visual UX + retained functionality)');

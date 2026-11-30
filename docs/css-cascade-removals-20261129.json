@@ -1,0 +1,457 @@
+{
+  "before": 1128,
+  "after": 1078,
+  "method": "Same selector and conditional context; later important declaration on same property, conservatively supported literal value",
+  "removals": [
+    {
+      "file": "04-imperial.css",
+      "selector": "#roomSide .social-quick .social-react",
+      "condition": "",
+      "property": "background",
+      "removed": "#241835",
+      "winning": "#211c3b",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "#roomSide .social-compose input",
+      "condition": "",
+      "property": "background",
+      "removed": "#201631",
+      "winning": "#241942",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls",
+      "condition": "",
+      "property": "display",
+      "removed": "flex",
+      "winning": "grid",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "#stage #cinemaDock #back,#stage #cinemaDock #forward,\n#stage #cinemaCenterBack,#stage #cinemaCenterForward",
+      "condition": "",
+      "property": "font-size",
+      "removed": "11px",
+      "winning": "12px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body.theater-open #stage #cinemaDock .controls,#stage:fullscreen #cinemaDock .controls",
+      "condition": "",
+      "property": "gap",
+      "removed": "5px",
+      "winning": "7px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "#stage #cinemaDock #back,#stage #cinemaDock #forward",
+      "condition": "",
+      "property": "font-size",
+      "removed": "10px",
+      "winning": "11px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #play,\nbody:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause",
+      "condition": "",
+      "property": "min-height",
+      "removed": "48px",
+      "winning": "44px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #play,\nbody:not(.theater-open) #stage:not(:fullscreen) #cinemaDock #pause",
+      "condition": "",
+      "property": "height",
+      "removed": "48px",
+      "winning": "auto",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "#stage .stage-actions .cinema-tool",
+      "condition": "",
+      "property": "background",
+      "removed": "#30253e",
+      "winning": "#1b1430",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": ".app .queue-item.current",
+      "condition": "",
+      "property": "border-color",
+      "removed": "#8f54c1",
+      "winning": "#b174ff",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) #status",
+      "condition": "",
+      "property": "margin",
+      "removed": "5px 0 0",
+      "winning": "3px 0 0",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) #status",
+      "condition": "",
+      "property": "padding",
+      "removed": "11px",
+      "winning": "9px 10px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) #status",
+      "condition": "",
+      "property": "background",
+      "removed": "#1a1526",
+      "winning": "#211a2d",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) #status",
+      "condition": "",
+      "property": "border-radius",
+      "removed": "13px",
+      "winning": "11px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "#stage #cinemaDock .timeline",
+      "condition": "",
+      "property": "margin",
+      "removed": "0 3px 8px",
+      "winning": "0 0 10px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) .screen",
+      "condition": "",
+      "property": "background",
+      "removed": "#050508",
+      "winning": "#060509",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) .screen",
+      "condition": "",
+      "property": "border-radius",
+      "removed": "14px",
+      "winning": "12px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": ".app .topbar",
+      "condition": "",
+      "property": "border-color",
+      "removed": "#31273e",
+      "winning": "#39264e",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "04-imperial.css",
+      "selector": ".app .topbar",
+      "condition": "",
+      "property": "background",
+      "removed": "#12101cdb",
+      "winning": "#0e0a1c",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock #back,#stage #cinemaDock #forward",
+      "condition": "",
+      "property": "padding-top",
+      "removed": "4px",
+      "winning": "2px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock #play,#stage #cinemaDock #pause",
+      "condition": "",
+      "property": "color",
+      "removed": "#13101b",
+      "winning": "#180a2c",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock #play,#stage #cinemaDock #pause",
+      "condition": "",
+      "property": "height",
+      "removed": "46px",
+      "winning": "54px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock #play,#stage #cinemaDock #pause",
+      "condition": "",
+      "property": "min-width",
+      "removed": "46px",
+      "winning": "54px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock #play,#stage #cinemaDock #pause",
+      "condition": "",
+      "property": "width",
+      "removed": "46px",
+      "winning": "54px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock .controls .btn:hover:not(:disabled)",
+      "condition": "",
+      "property": "background",
+      "removed": "#ffffff17",
+      "winning": "#3a2451",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock .controls .btn",
+      "condition": "",
+      "property": "border-radius",
+      "removed": "9px",
+      "winning": "50%",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock .controls .spacer",
+      "condition": "",
+      "property": "display",
+      "removed": "block",
+      "winning": "none",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock .controls",
+      "condition": "",
+      "property": "gap",
+      "removed": "2px",
+      "winning": "4px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "#stage #cinemaDock .timeline",
+      "condition": "",
+      "property": "margin",
+      "removed": "0 0 4px",
+      "winning": "0 0 10px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) #status",
+      "condition": "",
+      "property": "margin",
+      "removed": "0",
+      "winning": "3px 0 0",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": "body:not(.theater-open) #stage:not(:fullscreen) .stage-head",
+      "condition": "",
+      "property": "padding",
+      "removed": "12px 15px",
+      "winning": "6px 5px 13px",
+      "winningFile": "04-imperial.css"
+    },
+    {
+      "file": "03-player.css",
+      "selector": ".app .btn-primary,#accessGate .btn-primary",
+      "condition": "",
+      "property": "border-color",
+      "removed": "#8b43ef",
+      "winning": "#ca86ff",
+      "winningFile": "03-player.css"
+    },
+    {
+      "file": "02-room-social.css",
+      "selector": ".stage",
+      "condition": "@media(max-width:730px)",
+      "property": "border-radius",
+      "removed": "12px",
+      "winning": "14px",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "02-room-social.css",
+      "selector": "body.tv-mode",
+      "condition": "",
+      "property": "background",
+      "removed": "#0c1117",
+      "winning": "#0b1220",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "02-room-social.css",
+      "selector": ".stage",
+      "condition": "",
+      "property": "border-radius",
+      "removed": "16px",
+      "winning": "19px",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "02-room-social.css",
+      "selector": ".stage",
+      "condition": "",
+      "property": "background",
+      "removed": "#151c25",
+      "winning": "#162235",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "02-room-social.css",
+      "selector": "html,body",
+      "condition": "",
+      "property": "background",
+      "removed": "#0c1117",
+      "winning": "#0b1220",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "color",
+      "removed": "#a3a9c0",
+      "winning": "#c1cbd4",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "background",
+      "removed": "#141927",
+      "winning": "#18202a",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "@media(orientation:landscape) and (max-height:550px)",
+      "property": "min-height",
+      "removed": "calc(24px + env(safe-area-inset-bottom))",
+      "winning": "22px",
+      "winningFile": "01-foundation.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "min-height",
+      "removed": "calc(34px + env(safe-area-inset-bottom))",
+      "winning": "28px",
+      "winningFile": "01-foundation.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "@media(orientation:landscape) and (max-height:550px)",
+      "property": "min-height",
+      "removed": "24px",
+      "winning": "22px",
+      "winningFile": "01-foundation.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail[aria-expanded=true],\n.stage:fullscreen .immersive-rail[aria-expanded=true]",
+      "condition": "",
+      "property": "background",
+      "removed": "#151d31",
+      "winning": "#273540",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "color",
+      "removed": "#8792ab",
+      "winning": "#c1cbd4",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "background",
+      "removed": "#05070b",
+      "winning": "#18202a",
+      "winningFile": "02-room-social.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "border-radius",
+      "removed": "0",
+      "winning": "0 0 0 10px",
+      "winningFile": "01-foundation.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "padding",
+      "removed": "0 14px",
+      "winning": "0",
+      "winningFile": "01-foundation.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "min-height",
+      "removed": "34px",
+      "winning": "28px",
+      "winningFile": "01-foundation.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .immersive-rail,.stage:fullscreen .immersive-rail",
+      "condition": "",
+      "property": "width",
+      "removed": "100%",
+      "winning": "38px",
+      "winningFile": "01-foundation.css"
+    },
+    {
+      "file": "01-foundation.css",
+      "selector": "body.theater-open .stage .toolbar,.stage:fullscreen .toolbar",
+      "condition": "",
+      "property": "background",
+      "removed": "linear-gradient(180deg,#182033,#0b1020)",
+      "winning": "#121923",
+      "winningFile": "02-room-social.css"
+    }
+  ]
+}

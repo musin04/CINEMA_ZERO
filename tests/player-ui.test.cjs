@@ -25,7 +25,7 @@ assert(html.includes('min-width:44px!important'),'player controls retain accessi
 assert(html.includes('grid-template-areas:"head" "picture" "dock" "status"'),'compact layout keeps controls inside player frame without obscuring video');
 assert(html.includes('function updateCinemaTransport()'),'transport visibility follows actual playback');
 assert(html.includes('function paintCinemaProgress(position,duration)'),'timeline fill follows media position');
-for(const id of ['cinemaSettingsSheet','cinemaCenterPlay','cinemaCenterBack','cinemaCenterForward','cinemaSocialSheet','cinemaPeople','cinemaChat','cinemaSideClose','cinemaInviteMore','cinemaVolume','cinemaBrightness','cinemaSubtitles']){
+for(const id of ['cinemaSettingsSheet','cinemaCenterPlay','cinemaCenterBack','cinemaCenterForward','cinemaSocialSheet','cinemaPeople','cinemaChat','cinemaSideClose','cinemaSidePlay','cinemaInviteMore','cinemaVolume','cinemaBrightness','cinemaSubtitles']){
  assert(ids.includes(id),'missing real Imperial control '+id);
 }
 assert(html.includes("if(roomControlsAllowed()&&!liveNow()&&mediaReady)"),'seek gestures obey owner permissions');
@@ -42,6 +42,7 @@ function makeMock(format, options={}) {
   const el={id,hidden:['diagPanel','liveSection','liveVideo','liveFrame','liveLeave'].includes(id),textContent:'',value:'',className:'',disabled:false,children:[],
    style:{setProperty(key,value){this[key]=value}},
     classList:{add(x){classes.add(x)},remove(x){classes.delete(x)},contains(x){return classes.has(x)},toggle(x,v){if(v)classes.add(x);else classes.delete(x)}},
+   listeners:new Map(),addEventListener(name,fn){this.listeners.set(name,fn)},
    setAttribute(name,value){this[name]=value},getAttribute(name){return this[name]},
    replaceChildren(...children){this.children=children},append(...children){(this.children||=[]).push(...children)},
    add(x){(this.children||=[]).push(x)},
@@ -56,7 +57,9 @@ function makeMock(format, options={}) {
   };
   elements.set(id,el);return el;
  }
- let shared={playing:true,ended:false,position:42,revision:1,guestControls:false,participants:[]};
+ const initialSource={id:1,title:'Vídeo de prueba',format,youtubeId:format==='youtube'?'M7lc1UVf-VE':''};
+ const withSource=s=>({source:initialSource,sourceEpoch:1,stateGeneration:1,...s});
+ let shared=withSource({playing:true,ended:false,position:42,revision:1,guestControls:false,participants:[]});
  if(options.queue)shared={
   ...shared,revision:5,position:10,queueRevision:1,sourceEpoch:1,autoNext:true,
   queueIndex:options.staleStart?1:0,
@@ -120,6 +123,12 @@ function makeMock(format, options={}) {
   };
  }
  if(options.liveWebRTC){
+  window.MediaStream=class{
+   constructor(){this.tracks=[];}
+   getTracks(){return this.tracks.slice();}
+   addTrack(track){this.tracks.push(track);}
+   removeTrack(track){this.tracks=this.tracks.filter(item=>item!==track);}
+  };
   window.RTCPeerConnection=class{
    constructor(config){this.config=config;this.connectionState='connecting';this.transceivers=[];
     this.remoteDescription=null;this.localDescription=null;this.ice=[];rtcPeers.push(this)}
@@ -268,7 +277,8 @@ function makeMock(format, options={}) {
    .replace('__ROOM_TOKEN__','testroom')
    .replace('__ROOM_FORMAT__',format)
    .replace('__YOUTUBE_ID__','M7lc1UVf-VE')
-   .replace('__SOURCE_ID__',options.queue?'11':'1');
+   .replace('__SOURCE_ID__',options.queue?'11':'1')
+   .replace('__SOURCE_EPOCH__','1');
  vm.runInNewContext(script,context,{timeout:3000,filename:'watch.html/inline.js'});
  return {elements,element,window,document,posts,shared,loginCalls,permissionChanges,queueActions,socialActions,kickActions,displayActions,sockets,
    rtcPeers,livePosts,
@@ -278,7 +288,7 @@ function makeMock(format, options={}) {
    releaseOffers(){for(const finish of pendingOfferResolves.splice(0))finish()},
    runIntervals(){for(const callback of intervalCallbacks)callback()},yt(){return ytOptions},
    getMuted(){return ytMuted},getYtPosition(){return ytPosition},getSeekCalls(){return seekCalls},
-   setShared(s){shared=s},getShared(){return shared},listen:listeners,windowListen:windowListeners,presence,
+   setShared(s){shared=withSource(s)},getShared(){return shared},listen:listeners,windowListen:windowListeners,presence,
    blockNextPlay(value){shouldBlock=value},
    fireYouTubeState(state){ytState=state;ytOptions.events.onStateChange({data:state})},
    fireAutoplayBlocked(){ytOptions.events.onAutoplayBlocked()},
@@ -306,6 +316,18 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(!y.element('activateNow').disabled,'activation button available after YouTube loads');
  assert(y.element('activateHint').textContent.includes('cada teléfono'),'first-start instructions mention per-browser gesture');
  assert.equal(y.getSeekCalls(),0,'remote play must not seek an unarmed YouTube player');
+ const navKey=y.element('czNav').listeners.get('keydown');
+ assert.equal(typeof navKey,'function','tab keyboard handler registered');
+ let navigationPrevented=0;
+ const navigate=(id,key)=>navKey({target:y.element(id),key,preventDefault(){navigationPrevented++},stopPropagation(){}});
+ navigate('czTabPlayer','ArrowRight');
+ assert.equal(y.element('czTabParty').getAttribute('aria-selected'),'true');
+ assert.equal(y.document.activeElement.id,'czTabParty');
+ navigate('czTabParty','Home');
+ assert.equal(y.element('czTabPlayer').getAttribute('aria-selected'),'true');
+ assert.equal(y.document.activeElement.id,'czTabPlayer');
+ assert.equal(navigationPrevented,2);
+
  y.element('sync').onclick();
  await tick();await tick();
  assert.equal(y.getSeekCalls(),0,'manual sync cannot thrash YouTube buffer before activation');
@@ -346,7 +368,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  y.element('activateNow').onclick();
  await tick();await tick();
  assert(!y.element('activateCard').hidden,'autoplay block must reopen local activation');
- assert(y.element('activateTitle').textContent.includes('bloqueada'),'blocked state is visible');
+ assert(y.element('activateTitle').textContent.includes('Toca para ver'),'blocked state offers a clear next action');
  assert(y.presence.some(x=>x.status==='blocked'),'presence reports blocked browser');
  const seeksAtBlock=y.getSeekCalls();
  y.element('sync').onclick();
@@ -505,7 +527,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert(y.element('controlModeLabel').textContent.includes('invitados'),'permission status updated');
  const m=makeMock('mp4');
  await tick();
- assert.equal(m.element('movie').src,'/media/testroom?source=1','MP4 origin stays local and cache-busting supports queue switching');
+ assert.equal(m.element('movie').src,'/media/testroom?source=1&epoch=1','MP4 origin stays local and cache-busting supports queue switching');
  m.element('movie').onloadedmetadata();
  m.element('activateNow').onclick();
  await tick();await tick();
@@ -561,8 +583,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  queue.element('queueAuto').onclick();
  await tick();await tick();
  assert.equal(queue.getShared().autoNext,false,'host can disable auto-next');
+ queue.element('movie').onloadedmetadata();await tick();await tick();
+ assert(!queue.element('seek').disabled,'old source has an active timeline');
+ queue.element('seek').onpointerdown();queue.element('seek').value='30';queue.element('seek').oninput();
+ const oldSeekCount=queue.posts.length;
  queue.element('queueNext').onclick();
  await tick();await tick();await tick();
+ queue.element('seek').onchange();await tick();await tick();
+ assert.equal(queue.posts.length,oldSeekCount,'a drag started on the old film cannot seek the next film');
  assert.equal(queue.getShared().source.format,'youtube','host next selects official YouTube track');
  assert(queue.element('youtubeHolder').hidden===false,'player changes source without new room');
  assert(queue.yt(),'YouTube player reinitializes after MP4');
@@ -606,6 +634,10 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
  const diag=makeMock('mp4');
  await tick();await tick();
+ assert(diag.element('seek').disabled,'timeline cannot be used before media metadata');
+ diag.element('movie').onloadedmetadata();
+ await tick();await tick();
+ assert(!diag.element('seek').disabled,'timeline becomes available after media metadata');
  assert(diag.element('diagPanel').hidden,'technical panel is hidden until requested');
  diag.element('diagToggle').onclick();
  assert(!diag.element('diagPanel').hidden,'diagnostics panel can be opened');
@@ -619,6 +651,13 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  diag.element('seek').oninput();
  diag.element('movie').ontimeupdate();
  assert.equal(diag.element('elapsed').textContent,'01:01','playback updates preserve the time being selected');
+ const diagPosts=diag.posts.length;
+ diag.element('seek').onchange();await tick();await tick();
+ assert.equal(diag.posts.length,diagPosts+1,'valid timeline input submits one seek');
+ assert.equal(diag.posts.at(-1).action,'seek');assert.equal(Number(diag.posts.at(-1).time),61.4);
+ diag.element('seek').onpointerdown();diag.element('seek').value='70';diag.element('seek').oninput();
+ diag.element('seek').onpointercancel();diag.element('seek').onchange();await tick();await tick();
+ assert.equal(diag.posts.length,diagPosts+1,'cancelled gesture cannot submit a late change');
  diag.element('diagClose').onclick();
  assert(diag.element('diagPanel').hidden,'technical panel closes without affecting playback');
  const statusOutage={liveStatusUnavailable:true};
@@ -721,10 +760,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   'movie stage remains visible when opening the contextual room sheet');
  assert(organized.element('body').classList.contains('cinema-social-open'),
   'the room shortcut must open the real social sheet');
+ assert(organized.element('body').classList.contains('theater-open'),'normal portrait opens a dedicated split workspace');
+ assert.equal(organized.element('cinemaChat')['aria-expanded'],'true');
  organized.element('sideQueue').onclick();
  assert.equal(organized.element('roomSide')['data-pane'],'queue','queue opens in the contextual room panel');
  organized.element('cinemaSideClose').onclick();
  assert(!organized.element('body').classList.contains('cinema-social-open'),'sheet closes without navigating away');
+ assert(!organized.element('body').classList.contains('theater-open'),'closing a chat-created workspace restores normal playback');
+ assert.equal(organized.element('cinemaChat')['aria-expanded'],'false');
  organized.element('czTabParty').onclick();
  assert(organized.element('stage').classList.contains('cz-not-current'),
   'full room workspace remains available through its tab');
@@ -792,6 +835,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   'quick reactions posted to authenticated social endpoint');
  assert(social.element('socialPulse').textContent.includes('🔥'),
   'reactions appear in video-adjacent pulse, not over movie controls');
+ assert.equal(social.element('socialFeed').children[0],socialRow,'reactions do not rebuild unchanged chat messages');
  await social.element('socialToggle').onclick();
  await tick();
  assert(social.element('socialText').disabled,'host mute disables composition');
@@ -817,8 +861,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(liveRtc.rtcPeers[0].remoteDescription.type,'answer',
   'guest installs host SDP answer');
  assert(liveRtc.rtcPeers[0].ice.length>0,'guest installs host trickle ICE');
- liveRtc.rtcPeers[0].ontrack({streams:[{id:'video-stream'}]});
- assert.equal(liveRtc.element('liveVideo').srcObject.id,'video-stream','guest attaches received stream');
+ const track={id:'video-stream',kind:'video',readyState:'live'};
+ liveRtc.rtcPeers[0].ontrack({track,streams:[{id:'video-stream'}]});
+ const stableMedia=liveRtc.element('liveVideo').srcObject;
+ assert.equal(stableMedia.getTracks()[0].id,'video-stream','guest attaches received video');
+ liveRtc.rtcPeers[0].ontrack({track:{id:'audio-stream',kind:'audio',readyState:'live'},streams:[{id:'audio-stream'}]});
+ liveRtc.rtcPeers[0].ontrack({track,streams:[]});
+ assert.equal(liveRtc.element('liveVideo').srcObject,stableMedia,'separate audio does not replace the picture');
+ assert.deepEqual(stableMedia.getTracks().map(t=>t.id),['video-stream','audio-stream']);
  assert(!liveRtc.element('liveVideo').hidden,'LIVE video visible after remote track');
  assert(!liveRtc.element('liveFrame').hidden,'responsive LIVE viewport shown with track');
  liveRtc.element('liveVideo').videoWidth=1920;
@@ -869,11 +919,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await liveRtc.element('liveJoin').onclick();await tick();await tick();
  assert.equal(liveRtc.rtcPeers.length,2,'reentry creates one fresh receiver');
  assert.equal(liveRtc.rtcPeers[1].connectionState,'connecting','fresh receiver remains active');
- liveRtc.rtcPeers[0].ontrack({streams:[{id:'stale-frame'}]});
- assert.notEqual(liveRtc.element('liveVideo').srcObject?.id,'stale-frame',
+ liveRtc.rtcPeers[0].ontrack({track:{id:'stale-frame',kind:'video',readyState:'live'},streams:[]});
+ assert(!liveRtc.element('liveVideo').srcObject?.getTracks().some(t=>t.id==='stale-frame'),
   'closed old track cannot overwrite the new session');
- liveRtc.rtcPeers[1].ontrack({streams:[{id:'fresh-frame'}]});
- assert.equal(liveRtc.element('liveVideo').srcObject.id,'fresh-frame',
+ liveRtc.rtcPeers[1].ontrack({track:{id:'fresh-frame',kind:'video',readyState:'live'},streams:[]});
+ assert.equal(liveRtc.element('liveVideo').srcObject.getTracks()[0].id,'fresh-frame',
   'second session attaches the new stream');
  await liveRtc.element('liveRetry').onclick();await tick();
  assert.equal(liveRtc.rtcPeers.length,3,'retry releases old peer and creates replacement');
@@ -1010,6 +1060,6 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
  const h=makeMock('hls');
  await tick();
- assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8?source=1','HLS source is pinned against host queue switching');
+ assert.equal(h.element('movie').src,'/hls/testroom/master.m3u8?source=1&epoch=1','HLS source is pinned against host queue switching');
  console.log('PASS player-ui: shorts/end, autoplay/controls, configurable seek, immersive theater and local media');
 })().catch(error=>{console.error(error);process.exitCode=1});

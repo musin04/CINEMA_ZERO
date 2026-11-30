@@ -33,7 +33,7 @@ final class CinemaNotice {
         View previous=root.findViewWithTag(TAG);if(previous!=null)root.removeView(previous);
         LinearLayout notice=new LinearLayout(activity);notice.setTag(TAG);notice.setOrientation(LinearLayout.HORIZONTAL);
         notice.setGravity(Gravity.CENTER_VERTICAL);notice.setPadding(dp(14),dp(12),dp(14),dp(12));notice.setElevation(dp(8));
-        GradientDrawable bg=new GradientDrawable();bg.setColor(CinemaDialog.SURFACE);bg.setCornerRadius(dp(14));bg.setStroke(dp(1),toneFor(message));notice.setBackground(bg);
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{CinemaDialog.CARD,CinemaDialog.SURFACE});bg.setCornerRadius(dp(14));bg.setStroke(dp(1),toneFor(message));notice.setBackground(bg);
         String lower=message.toString().toLowerCase(java.util.Locale.ROOT);
         boolean error=lower.startsWith("no se")||lower.startsWith("no hay")||lower.contains("denegado");
         boolean success=lower.contains("copiado");

@@ -12,20 +12,21 @@ permissions:
 jobs:
   signed-release:
     name: Compilar APK Release firmada con credenciales del propietario
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production-signing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5, Node 24
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6, Node 24
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
+      - name: Verify Gradle Wrapper integrity
+        run: node quality/verify-gradle-wrapper.cjs
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6, Node 24
       - name: Install Android SDK 36
         shell: bash
         run: |
@@ -34,11 +35,13 @@ jobs:
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5, Node 24
         with:
           node-version: '22'
       - name: Enforce all automated contracts before accessing signing secrets
         run: node quality/verify.cjs --release
+      - name: Enforce JVM core coverage thresholds
+        run: ./gradlew --no-daemon :quality-jvm:check
       - name: Bundle offline playback libraries before signing
         shell: bash
         run: |
@@ -51,6 +54,8 @@ jobs:
           test -s app/src/main/assets/hls.min.js
           test -s app/src/main/assets/dash.min.js
           test "$(wc -c < app/src/main/assets/dash.min.js)" -le 4000000
+      - name: Android Lint before accessing signing secrets
+        run: ./gradlew --no-daemon :app:lintDebug :app:lintRelease --stacktrace
       - name: Validate legitimate signing secrets
         shell: bash
         env:
@@ -58,10 +63,16 @@ jobs:
           STORE_PASSWORD: ${{ secrets.NEXUS_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.NEXUS_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.NEXUS_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.NEXUS_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
           if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
             echo "::error::Faltan secretos de firma del propietario. No se generará una APK Release."
+            exit 1
+          fi
+          expected="$(printf '%s' "$EXPECTED_SIGNER" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Configura NEXUS_SIGNER_SHA256 con la huella SHA-256 del certificado de distribución autorizado."
             exit 1
           fi
           umask 077
@@ -74,26 +85,24 @@ jobs:
           NEXUS_KEYSTORE_PASSWORD: ${{ secrets.NEXUS_KEYSTORE_PASSWORD }}
           NEXUS_KEY_ALIAS: ${{ secrets.NEXUS_KEY_ALIAS }}
           NEXUS_KEY_PASSWORD: ${{ secrets.NEXUS_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.NEXUS_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
-          gradle --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon :app:assembleRelease
           test -s app/build/outputs/apk/release/app-release.apk
-          APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
-          "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk
-          AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
-          if "$AAPT" dump badging app/build/outputs/apk/release/app-release.apk | grep -q application-debuggable; then
-            echo "::error::Refusing a debuggable production APK"; exit 1
-          fi
-          unzip -Z -1 app/build/outputs/apk/release/app-release.apk | grep -Fx assets/hls.min.js
-          unzip -Z -1 app/build/outputs/apk/release/app-release.apk | grep -Fx assets/dash.min.js
-          sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/SHA256SUMS.txt
+          version="$(node quality/version.cjs name)"
+          versionCode="$(node quality/version.cjs code)"
+          actual="$(bash quality/verify-signed-apk.sh app/build/outputs/apk/release/app-release.apk "$EXPECTED_SIGNER" "$versionCode" "$version")"
+          (cd app/build/outputs/apk/release && sha256sum app-release.apk > SHA256SUMS.txt)
+          printf 'version=%s\nversionCode=%s\ncommit=%s\nsigner_sha256=%s\nchannel=signed-candidate\nproductionCertified=false\n' "$version" "$versionCode" "$(git rev-parse HEAD)" "$actual" > app/build/outputs/apk/release/BUILD-INFO.txt
       - name: Upload signed APK privately for owner verification
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6, Node 24
         with:
           name: CINEMA-ZERO-NEXUS-RELEASE-SIGNED
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/apk/release/SHA256SUMS.txt
+            app/build/outputs/apk/release/BUILD-INFO.txt
             .quality-report.json
           if-no-files-found: error
           include-hidden-files: true

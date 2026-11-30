@@ -87,6 +87,12 @@ public final class RoomSocialHttpTest {
                 eq(post(base,path,
                     "action=send&id=memberGuest1234&kind=reaction&text=%F0%9F%92%A3",
                     guest.cookie,null).code==400,"unapproved reaction rejected");
+                Reply moment=post(base,path,"action=send&id=memberGuest1234&kind=moment&text=1",guest.cookie,null);
+                eq(moment.code==200&&moment.content.contains("\"kind\":\"moment\"")&&moment.content.contains("\"sourceId\":1"),"authenticated moment stamped by room");
+                eq(moment.content.contains("\"positionSeconds\":0"),"paused room clock is authoritative");
+                eq(post(base,path,"action=send&id=guestAlternate1234&kind=moment&text=1",guest.cookie,null).code==429,"moment cooldown is per authenticated cookie");
+                eq(post(base,path,"action=send&id=memberGuest1234&kind=moment&text=9999",guest.cookie,null).code==400,"stale source epoch rejected");
+                eq(post(base,path,"action=send&id=memberHost12345&kind=moment&text=1",guest.cookie,null).code==403,"moment cannot impersonate host");
                 eq(post(base,path,"action=clear",guest.cookie,null).code==403,
                     "guest cannot erase chat");
                 eq(post(base,path,"action=disable",guest.cookie,null).code==403,

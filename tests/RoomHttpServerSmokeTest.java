@@ -279,6 +279,23 @@ public class RoomHttpServerSmokeTest {
             eq(current.contains("\"queueIndex\":1")&&
                 current.contains("\"sourceEpoch\":2"),"source and revision advanced together");
             queueNext.disconnect();
+            SharedRoom.Snapshot active=room.snapshot();
+            long currentId=room.currentSource().id;
+            String scoped="action=seek&time=2&controlSource="+currentId+"&controlEpoch="+active.sourceEpoch+"&controlGeneration="+active.stateGeneration;
+            String[] staleControls={
+                "action=seek&time=99&controlSource=1&controlEpoch="+active.sourceEpoch+"&controlGeneration="+active.stateGeneration,
+                "action=seek&time=99&controlSource="+currentId+"&controlEpoch=1&controlGeneration="+active.stateGeneration,
+                "action=seek&time=99&controlSource="+currentId+"&controlEpoch="+active.sourceEpoch+"&controlGeneration="+(active.stateGeneration+1)
+            };
+            for(String staleControl:staleControls){
+                eq(rawStatus(server.port(),prefix+"Content-Length: "+staleControl.length()+"\r\n\r\n"+staleControl)==409,"stale browser control rejected");
+                eq(room.snapshot().revision==active.revision,"stale browser control cannot mutate new source");
+            }
+            String partial="action=seek&controlSource="+currentId;
+            eq(rawStatus(server.port(),prefix+"Content-Length: "+partial.length()+"\r\n\r\n"+partial)==400,"partial source reference rejected");
+            eq(room.snapshot().revision==active.revision,"partial reference cannot change room");
+            eq(rawStatus(server.port(),prefix+"Content-Length: "+scoped.length()+"\r\n\r\n"+scoped)==200,"current browser control accepted");
+            eq(room.snapshot().revision>active.revision,"current browser control mutates room");
             HttpURLConnection youtubeMedia=connect(base+"/media/"+room.token,"GET");
             eq(youtubeMedia.getResponseCode()==404,"queued YouTube never proxied as video");
             youtubeMedia.disconnect();

@@ -1,0 +1,173 @@
+name: CINEMA PRO | Extended browser and dependency acceptance
+on:
+  pull_request:
+    branches: [main, feat/cinema-pro-ecosystem-20261128]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cinema-extended-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    name: Browser integration (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Install exact Playwright test tool and browser
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinema-playwright" --no-audit --no-fund --no-save --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/cinema-playwright/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
+          if [ "${{ matrix.engine }}" = webkit ]; then
+            "$RUNNER_TEMP/cinema-playwright/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+      - name: Real browser, broker, media, keyboard, chat and fullscreen
+        env:
+          CINEMA_BROWSER_ENGINE: ${{ matrix.engine }}
+        run: |
+          set -euo pipefail
+          export CINEMA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/cinema-playwright/node_modules/playwright"
+          export CINEMA_VISUAL_DIR="$RUNNER_TEMP/cinema-visual"
+          node remote/test/browser-e2e.test.mjs
+          sha256sum "$CINEMA_VISUAL_DIR"/*.png
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Verify Gradle Wrapper integrity
+        run: node quality/verify-gradle-wrapper.cjs
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          cache-read-only: true
+      - name: Resolve Android production and offline web dependencies
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0'
+          export CINEMA_DEPENDENCY_INVENTORY="$RUNNER_TEMP/cinema-maven.json"
+          ./gradlew --no-daemon -I quality/dependency-inventory.gradle :app:cinemaDependencyInventory
+          mkdir -p "$RUNNER_TEMP/cinema-vendor-audit"
+          printf '{"private":true,"dependencies":{"hls.js":"1.7.3","dashjs":"5.3.0"}}\n' > "$RUNNER_TEMP/cinema-vendor-audit/package.json"
+          npm install --prefix "$RUNNER_TEMP/cinema-vendor-audit" --package-lock-only --ignore-scripts --no-audit --no-fund
+          node quality/dependency-audit.cjs "$CINEMA_DEPENDENCY_INVENTORY" "$RUNNER_TEMP/cinema-vendor-audit/package-lock.json" "$RUNNER_TEMP/cinema-osv.json"
+
+  container-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Build and verify deployable non-root signaling container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --tag cinema-signal-test remote
+          test "$(docker image inspect --format '{{.Config.User}}' cinema-signal-test)" = node
+          docker run --detach --rm --name cinema-signal-test --read-only --cap-drop=ALL --security-opt no-new-privileges --pids-limit 100 --memory 256m --publish 127.0.0.1::3000 \
+            -e PORT=3000 -e PUBLIC_ORIGIN=https://cinema.test.example \
+            -e CZ_ENROLLMENT_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+            -e RAILWAY_GIT_COMMIT_SHA="$GITHUB_SHA" cinema-signal-test
+          trap 'docker rm -f cinema-signal-test >/dev/null 2>&1 || true' EXIT
+          ORIGIN="http://$(docker port cinema-signal-test 3000/tcp)"
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 "$ORIGIN/health" >/dev/null; then break; fi
+            sleep 1
+          done
+          node quality/remote-deployment.mjs "$ORIGIN" "$GITHUB_SHA" off --local
+
+  git-history-secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Redacted scan of reachable Git history
+        run: bash quality/scan-git-secrets.sh
+
+  deployed-broker:
+    # Production endpoint is separate from candidate-only isolated security checks.
+    if: github.repository == 'musin04/CINEMA_ZERO' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == 'musin04/CINEMA_ZERO' && github.event.pull_request.head.ref == 'feat/cinema-pro-ecosystem-20261128'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Verify the exact deployed secondary Railway revision over HTTPS
+        run: node quality/remote-deployment.mjs https://cinema-zero-signal-production.up.railway.app 5ea79c2e3611f794c8c8203e0706a73d43e58ee0 off
+
+  turn-relay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+      - name: Install isolated local coturn
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends coturn
+      - name: Install pinned Chromium for isolated TURN acceptance
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cinema-playwright" --no-audit --no-fund --no-save --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/cinema-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Native WebRTC forced through real TURN on the runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CINEMA_TEST_TURN_HOST="$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++)if($i=="src"){print $(i+1);exit}}')"
+          export CINEMA_TEST_TURN_SECRET="$(openssl rand -hex 32)"
+          test -n "$CINEMA_TEST_TURN_HOST"
+          turnserver -n --listening-ip="$CINEMA_TEST_TURN_HOST" --relay-ip="$CINEMA_TEST_TURN_HOST" \
+            --listening-port=34780 --min-port=49160 --max-port=49200 --realm=cinema.test.example \
+            --use-auth-secret --static-auth-secret="$CINEMA_TEST_TURN_SECRET" \
+            --no-cli --no-tls --no-dtls --no-tcp-relay --no-multicast-peers \
+            --log-file=stdout > "$RUNNER_TEMP/cinema-coturn.log" 2>&1 &
+          TURN_PID=$!
+          trap 'kill "$TURN_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            kill -0 "$TURN_PID"
+            if ss -lun | grep -q ':34780 '; then break; fi
+            sleep 1
+          done
+          export CINEMA_BROWSER_ENGINE=chromium
+          export CINEMA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/cinema-playwright/node_modules/playwright"
+          node remote/test/browser-e2e.test.mjs

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- Session preferences contain room PINs and owner credentials. -->
+    <cloud-backup>
+        <exclude domain="sharedpref" path="session.xml" />
+        <exclude domain="device_sharedpref" path="session.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="session.xml" />
+        <exclude domain="device_sharedpref" path="session.xml" />
+    </device-transfer>
+</data-extraction-rules>

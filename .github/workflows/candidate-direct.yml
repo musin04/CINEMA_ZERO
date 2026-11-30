@@ -1,0 +1,14 @@
+name: CINEMA PRO | Public debug publication disabled
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  blocked:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require owner-signed non-debug APK
+        run: |
+          echo "::error::Public debug distribution disabled. Use sign-release.yml with the protected production-signing environment."
+          exit 1

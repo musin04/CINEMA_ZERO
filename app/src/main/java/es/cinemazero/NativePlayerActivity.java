@@ -9,8 +9,12 @@ import android.provider.OpenableColumns;
 import android.database.Cursor;
 import java.util.List;
 import java.util.ArrayList;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.lang.ref.WeakReference;
+import android.content.Context;
+import android.os.CancellationSignal;
+import android.content.res.AssetFileDescriptor;
+import es.cinemazero.core.CancellableIo;
+import es.cinemazero.core.ImportCancellationBudget;
 import java.io.InputStream;
 import java.io.IOException;
 import androidx.media3.common.C;
@@ -54,6 +58,8 @@ import es.cinemazero.core.FormatSupport;
  * Media3 does not transcode/remux browser guests. The LAN party continues to
  * use RoomHttpServer and web/native browser capabilities separately.
  */
+// Media3's pinned playback/transformer APIs explicitly require consumer opt-in.
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class NativePlayerActivity extends Activity {
     public static final String EXTRA_URI="es.cinemazero.PREVIEW_URI";
     public static final String EXTRA_TITLE="es.cinemazero.PREVIEW_TITLE";
@@ -69,7 +75,21 @@ public final class NativePlayerActivity extends Activity {
     private int jumpSeconds=10;
     private boolean ended=false;
     private static final int REQUEST_SUBTITLES=1047;
-    private final ExecutorService subtitleTasks=Executors.newSingleThreadExecutor();
+    // A provider can ignore both interruption and Binder cancellation. Keep
+    // the number of blocked reads bounded across all player Activity instances.
+    private static final ImportCancellationBudget subtitleTasks=new ImportCancellationBudget();
+    private static final class SubtitleLoad {
+        final CancellationSignal signal=new CancellationSignal();
+        final CancellableIo io=new CancellableIo();
+        final ImportCancellationBudget.Lease cleanup;
+        SubtitleLoad(ImportCancellationBudget.Lease cleanup){this.cleanup=cleanup;}
+        void cancel(){
+            io.cancel(task->cleanup.submit(task));
+            cleanup.submit(signal::cancel);
+            cleanup.close();
+        }
+    }
+    private SubtitleLoad subtitleLoad;
     private SubtitleCues externalCues;
     private TextView subtitleOverlay;
     private Button subtitlesButton, audioButton, qualityButton;
@@ -108,11 +128,12 @@ public final class NativePlayerActivity extends Activity {
     private Button button(String value) {
         Button b=new Button(this);b.setText(value);b.setTextColor(0xffF8F1FF);
         b.setTextSize(12);b.setAllCaps(false);b.setPadding(dp(10),0,dp(10),0);
-        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff312541,0xff181420});
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff2B1D43,0xff161129});
         surface.setCornerRadius(dp(15));surface.setStroke(dp(1),0xff59416C);
         b.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x55C896FF),surface,null));
         b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setStateListAnimator(null);
+        CinemaMotion.pressFeedback(b);
         return b;
     }
     private void updateSkipGlyphs(){
@@ -218,11 +239,14 @@ public final class NativePlayerActivity extends Activity {
             else showControls();
         });
         header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(18),dp(18),dp(18),dp(12));
+        header.setPadding(dp(18),dp(18),dp(64),dp(12));
         header.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xe80C0718,0x000C0718}));
-        TextView brand=text("CINEMA PRO",12,0xffDDC1F4,true);
-        header.addView(brand);
+            new int[]{0xe80C0918,0x000C0918}));
+        LinearLayout brandRow=new LinearLayout(this);brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(R.drawable.cz_pro_mark);logo.setContentDescription(null);
+        brandRow.addView(logo,new LinearLayout.LayoutParams(dp(28),dp(28)));
+        TextView brand=text("CINEMA PRO",12,0xffDDC1F4,true);brandRow.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(brandRow);
         title=text(selected==null||selected.isEmpty()?"Vista previa":selected,20,Color.WHITE,true);
         title.setMaxLines(2);header.addView(title);
         status=text("Preparando motor nativo…",12,0xffBAACCD,false);header.addView(status);
@@ -232,11 +256,11 @@ public final class NativePlayerActivity extends Activity {
         controls=new LinearLayout(this);controls.setOrientation(LinearLayout.VERTICAL);
         controls.setPadding(dp(12),dp(14),dp(12),dp(16));
         controls.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{0xf5090710,0xe51A1026,0x001A1026}));
+            new int[]{0xf50C0918,0xe514102E,0x0014102E}));
         LinearLayout progress=new LinearLayout(this);
         progress.setGravity(Gravity.CENTER_VERTICAL);
         clock=text("00:00 / --:--",12,0xffB95BFA,true);
-        seekBar=new SeekBar(this);seekBar.setMax(1000);seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffB95BFA));
+        seekBar=new SeekBar(this);seekBar.setContentDescription("Posición del vídeo");seekBar.setMax(1000);seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffB95BFA));
         progress.addView(clock);
         progress.addView(seekBar,new LinearLayout.LayoutParams(0,dp(42),1));
         controls.addView(progress);
@@ -300,13 +324,13 @@ public final class NativePlayerActivity extends Activity {
         qualityInfo=text(FormatSupport.label(kind)+" · códecs según dispositivo",11,0xffBAACCD,false);
         auxiliary.addView(qualityInfo,new LinearLayout.LayoutParams(0,-2,1));
         Button exit=button("✕ Salir");
-        auxiliary.addView(exit,new LinearLayout.LayoutParams(dp(85),dp(38)));
+        auxiliary.addView(exit,new LinearLayout.LayoutParams(dp(85),dp(48)));
         controls.addView(auxiliary);
         root.addView(controls,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
 
         lock=button("◎");
         lock.setContentDescription("Bloquear o desbloquear controles");
-        FrameLayout.LayoutParams lockLayout=new FrameLayout.LayoutParams(dp(47),dp(43),Gravity.TOP|Gravity.RIGHT);
+        FrameLayout.LayoutParams lockLayout=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.RIGHT);
         lockLayout.setMargins(0,dp(6),dp(7),0);root.addView(lock,lockLayout);
         lock.setOnClickListener(v->{
             locked=!locked;lock.setText(locked?"▣":"◎");
@@ -466,48 +490,77 @@ public final class NativePlayerActivity extends Activity {
         super.onActivityResult(code,result,data);
         if(code!=REQUEST_SUBTITLES||result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
-        String display="Subtítulo externo";
-        try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
-            if(c!=null&&c.moveToFirst())display=c.getString(0);
-        }catch(Exception ignored){}
-        final String filename=display;
-        String lower=display==null?"":display.toLowerCase(java.util.Locale.ROOT);
-        if(!lower.endsWith(".srt")&&!lower.endsWith(".vtt")){
-            status.setText("Selecciona un archivo .srt o .vtt");
-            return;
-        }
+        if(subtitleLoad!=null){subtitleLoad.cancel();subtitleLoad=null;}
+        ImportCancellationBudget.Lease cleanup=subtitleTasks.tryReserve();
+        if(cleanup==null){status.setText("Proveedor de subtítulos ocupado. Inténtalo de nuevo.");return;}
+        SubtitleLoad load=new SubtitleLoad(cleanup);
+        subtitleLoad=load;
+        Context app=getApplicationContext();
+        WeakReference<NativePlayerActivity> receiver=new WeakReference<>(this);
         status.setText("Cargando subtítulos…");
-        try{subtitleTasks.execute(()->{
-            try(InputStream stream=getContentResolver().openInputStream(uri)){
-                SubtitleCues parsed=SubtitleCues.parse(stream);
-                if(parsed.size()==0)throw new IOException("El archivo no contiene cues compatibles");
-                ui.post(()->{
-                    if(isFinishing()||isDestroyed())return;
-                    externalCues=parsed;showExternal=true;subtitleSourceName=filename;
-                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true)
-                        .clearOverridesOfType(C.TRACK_TYPE_TEXT).build());
-                    subtitlesButton.setText("SRT / VTT ("+parsed.size()+")");
-                    status.setText("Subtítulos externos: "+filename);
-                    updateSubtitlePlacement();
-                    updateSubtitleOverlay();
-                    if(resumed){
-                        ui.removeCallbacks(refreshSubtitles);
-                        ui.postDelayed(refreshSubtitles,125);
-                    }
-                    showControls();
-                });
-            }catch(Exception error){
-                ui.post(()->{
-                    if(!isFinishing()&&!isDestroyed())
-                        status.setText("No se pudieron cargar los subtítulos: "+error.getMessage());
-                });
-            }
-        });}catch(java.util.concurrent.RejectedExecutionException stopped){
-            // Subtitle results may return after Android closed the player.
-            if(!isFinishing()&&!isDestroyed())
-                status.setText("Carga cancelada al cerrar el reproductor.");
+        if(!subtitleTasks.tryStartImport(()->readSubtitles(app,uri,load,receiver))){
+            subtitleLoad=null;cleanup.close();
+            status.setText("Proveedor de subtítulos ocupado. Inténtalo de nuevo.");
         }
+    }
+    private static void readSubtitles(Context app,Uri uri,SubtitleLoad load,
+                                      WeakReference<NativePlayerActivity> receiver){
+        load.io.enter();
+        String display=null;
+        SubtitleCues parsed=null;
+        String error=null;
+        try{
+            try(Cursor c=app.getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME},null,null,null,load.signal)){
+                if(c!=null&&c.moveToFirst())display=c.getString(0);
+            }catch(RuntimeException ignored){
+                if(load.signal.isCanceled()||Thread.currentThread().isInterrupted())
+                    throw new IOException("Carga cancelada");
+            }
+            if(display==null)display=uri.getLastPathSegment();
+            String lower=display==null?"":display.toLowerCase(java.util.Locale.ROOT);
+            if(!lower.endsWith(".srt")&&!lower.endsWith(".vtt"))
+                throw new IOException("Selecciona un archivo .srt o .vtt");
+            if(Thread.currentThread().isInterrupted()||load.signal.isCanceled())
+                throw new IOException("Carga cancelada");
+            AssetFileDescriptor descriptor=app.getContentResolver().openAssetFileDescriptor(uri,"r",load.signal);
+            if(descriptor==null)throw new IOException("Archivo no disponible");
+            InputStream input;
+            try{input=descriptor.createInputStream();}
+            catch(IOException|RuntimeException failure){try{descriptor.close();}catch(IOException ignored){}throw failure;}
+            try(InputStream stream=input){
+                load.io.attach(stream);
+                try{parsed=SubtitleCues.parse(stream);}
+                finally{load.io.detach(stream);}
+            }
+            if(parsed.size()==0)throw new IOException("El archivo no contiene cues compatibles");
+        }catch(Exception failure){
+            error="No se pudieron cargar los subtítulos: "+failure.getMessage();
+        }finally{load.io.exit();load.cleanup.close();}
+        final String filename=display,message=error;
+        final SubtitleCues result=parsed;
+        new Handler(Looper.getMainLooper()).post(()->{
+            NativePlayerActivity activity=receiver.get();
+            if(activity!=null)activity.finishSubtitleLoad(load,result,filename,message);
+        });
+    }
+    private void finishSubtitleLoad(SubtitleLoad load,SubtitleCues parsed,String filename,String error){
+        if(subtitleLoad!=load||isFinishing()||isDestroyed()||player==null)return;
+        subtitleLoad=null;
+        if(error!=null){status.setText(error);return;}
+        externalCues=parsed;showExternal=true;subtitleSourceName=filename;
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT).build());
+        subtitlesButton.setText("SRT / VTT ("+parsed.size()+")");
+        status.setText("Subtítulos externos: "+filename);
+        updateSubtitlePlacement();
+        updateSubtitleOverlay();
+        if(resumed){
+            ui.removeCallbacks(refreshSubtitles);
+            ui.postDelayed(refreshSubtitles,125);
+        }
+        showControls();
     }
     private void showSubtitleOffset(){
         // Offset applies to external SRT/VTT loaded in this native player.
@@ -601,8 +654,8 @@ public final class NativePlayerActivity extends Activity {
         if(locked&&visible)return;
         if(controlsVisible!=visible){
             controlsVisible=visible;
-            controls.setVisibility(visible?View.VISIBLE:View.GONE);
-            header.setVisibility(visible?View.VISIBLE:View.GONE);
+            CinemaMotion.visible(controls,visible);
+            CinemaMotion.visible(header,visible);
             updateSubtitlePlacement();
             ui.removeCallbacks(refresh);
             if(visible&&resumed)refresh.run();
@@ -637,7 +690,7 @@ public final class NativePlayerActivity extends Activity {
     }
     @Override protected void onDestroy(){
         ui.removeCallbacks(refresh);ui.removeCallbacks(refreshSubtitles);ui.removeCallbacks(autoHide);
-        subtitleTasks.shutdownNow();
+        if(subtitleLoad!=null){subtitleLoad.cancel();subtitleLoad=null;}
         if(video!=null)video.setPlayer(null);
         if(player!=null){player.release();player=null;}
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

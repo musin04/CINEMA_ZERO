@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.webrtc.PeerConnection;
+import es.cinemazero.core.RemoteIceDeliveryPolicy;
+import es.cinemazero.core.ConnectionRecovery;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -31,8 +33,15 @@ public final class RemoteLiveBridge implements AutoCloseable {
     private final Map<String,String> answers=new ConcurrentHashMap<>();
     private final Map<String,JSONArray> pendingIce=new ConcurrentHashMap<>();
     private volatile boolean closed;
+    private boolean pinAccessLimited;
     private volatile String roomId="",ownerToken="";
     private long lastSequence=0;
+    private static final long ROOM_LIFETIME_MS=3*60*60*1000L;
+    private long roomDeadline,retryAt;
+    private int pollFailures,creationFailures;
+    private boolean recovering;
+    private volatile String chatSnapshot="[]",chatStatus="";
+    private final java.util.concurrent.atomic.AtomicBoolean chatBusy=new java.util.concurrent.atomic.AtomicBoolean();
     private List<PeerConnection.IceServer> iceServers=Collections.emptyList();
 
     public RemoteLiveBridge(Context context,LiveRtcHost live,String origin,String enrollmentKey)
@@ -62,14 +71,18 @@ public final class RemoteLiveBridge implements AutoCloseable {
     }
 
     private SharedPreferences session(){
-        return context.getSharedPreferences("session",Context.MODE_PRIVATE);
+        return SessionVault.preferences(context);
     }
-    private void state(String message){
+    private synchronized void state(String message){
         if(!closed)session().edit().putString("remoteState",message).apply();
+    }
+    private static final class HttpFailure extends IOException {
+        final int status;
+        HttpFailure(int status){super("Señalización remota HTTP "+status);this.status=status;}
     }
     private JSONObject request(String method,String path,String token,JSONObject body)
             throws IOException {
-        HttpURLConnection conn=(HttpURLConnection)new URL(origin+path).openConnection();
+        HttpURLConnection conn=(HttpURLConnection)es.cinemazero.core.TransportPolicy.requireHttps(origin+path).openConnection();
         if(!(conn instanceof javax.net.ssl.HttpsURLConnection))
             throw new IOException("HTTPS obligatorio");
         conn.setConnectTimeout(4000);conn.setReadTimeout(5500);
@@ -88,7 +101,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
                 try(OutputStream out=conn.getOutputStream()){out.write(payload);}
             }
             int status=conn.getResponseCode();
-            if(status<200||status>=300)throw new IOException("Señalización remota HTTP "+status);
+            if(status<200||status>=300)throw new HttpFailure(status);
             try(InputStream stream=conn.getInputStream();
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
                 byte[] buf=new byte[4096];int n;
@@ -131,41 +144,107 @@ public final class RemoteLiveBridge implements AutoCloseable {
     public void start(){
         state("Conectando con servidor HTTPS…");
         executor.execute(()->{
+            createRoom();
+            if(!closed)executor.scheduleWithFixedDelay(this::tick,0,800,TimeUnit.MILLISECONDS);
+        });
+    }
+    private void createRoom(){
+        if(closed)return;
+        long startedAt=android.os.SystemClock.elapsedRealtime();
             try{
                 JSONObject response=request("POST","/api/rooms",enrollmentKey,new JSONObject());
-                if(closed)return;
                 String room=response.optString("room","");
                 String owner=response.optString("ownerToken","");
                 String pin=response.optString("pin","");
                 String url=response.optString("watchUrl","");
                 if(!room.matches("[0-9a-f]{40}")||!owner.matches("[0-9a-f]{64}")||
-                   !pin.matches("\\d{6}")||!url.startsWith(origin+"/watch/"+room+"#pin="+pin))
+                   !pin.matches("\\d{6}")||!url.equals(origin+"/watch/"+room+"#pin="+pin))
                     throw new IOException("Respuesta de sala remota inválida");
-                roomId=room;ownerToken=owner;
+                synchronized(this){if(!closed){roomId=room;ownerToken=owner;}}
+                if(closed){try{request("DELETE","/api/rooms/"+room+"/host",owner,null);}catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}return;}
                 iceServers=parseIce(request("GET","/api/rooms/"+room+"/host/turn",owner,null)
                     .optJSONArray("iceServers"));
+                synchronized(this){
                 if(closed)return;
+                roomDeadline=startedAt+ROOM_LIFETIME_MS;
+                pollFailures=0;creationFailures=0;retryAt=0;
+                boolean replaced=recovering;recovering=false;
+                String transport=response.optBoolean("turnConfigured",false)?
+                    "TURN habilitado":"solo STUN (NAT restringido puede fallar)";
                 session().edit().putString("remoteWatchUrl",url)
                     .putString("remotePin",pin)
-                    .putString("remoteState",response.optBoolean("turnConfigured",false)?
-                        "Sala remota lista · TURN habilitado":"Sala remota lista · solo STUN (NAT restringido puede fallar)")
+                    .putString("remoteState",(replaced?
+                        "Sala remota recuperada · comparte la nueva invitación · ":"Sala remota lista · ")+transport)
                     .apply();
-                executor.scheduleWithFixedDelay(this::tick,0,800,TimeUnit.MILLISECONDS);
+                }
             }catch(Exception error){
-                if(!closed)state("Error remoto: "+String.valueOf(error.getMessage()));
+                String id=roomId,token=ownerToken;
+                if(!closed&&!id.isEmpty()&&!token.isEmpty())try{request("DELETE","/api/rooms/"+id+"/host",token,null);}catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
+                synchronized(this){
+                    if(!closed){
+                        roomId="";ownerToken="";
+                        int status=error instanceof HttpFailure?((HttpFailure)error).status:0;
+                        if(recovering&&ConnectionRecovery.retryRemoteCreation(status,++creationFailures)){
+                            retryAt=android.os.SystemClock.elapsedRealtime()+ConnectionRecovery.remoteDelayMs(status,creationFailures);
+                            state("Recuperando acceso remoto; esperando al servidor…");
+                        }else{
+                            recovering=false;
+                            state("Acceso remoto no disponible. Actívalo de nuevo: "+String.valueOf(error.getMessage()));
+                        }
+                    }
+                }
             }
-        });
+    }
+    // Called only on the signaling worker, never on the main thread.
+    private void retireRoom(boolean replace,String message){
+        synchronized(this){
+            if(closed)return;
+            roomId="";ownerToken="";lastSequence=0;pinAccessLimited=false;
+            chatSnapshot="[]";chatStatus="";pollFailures=0;creationFailures=0;
+            recovering=replace;
+            retryAt=android.os.SystemClock.elapsedRealtime()+1000;
+            session().edit().remove("remoteWatchUrl").remove("remotePin")
+                .putString("remoteState",message).apply();
+        }
+        for(String id:new ArrayList<>(remoteIds)){
+            try{endViewer(id);}
+            catch(RuntimeException|LinkageError failure){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.CLEANUP_FAILURE);}
+        }
+        pendingIce.clear();answers.clear();
     }
     private void tick(){
-        if(closed||roomId.isEmpty())return;
+        if(closed||android.os.SystemClock.elapsedRealtime()<retryAt)return;
+        if(roomId.isEmpty()){
+            if(recovering){
+                if(android.os.SystemClock.elapsedRealtime()<roomDeadline)createRoom();
+                else{recovering=false;state("La sala remota terminó. Activa de nuevo el acceso remoto.");}
+            }
+            return;
+        }
         try{
             JSONObject events=request("GET","/api/rooms/"+roomId+
                 "/host/events?since="+lastSequence,ownerToken,null);
             if(closed)return;
+            boolean recoveredPoll=pollFailures>0;
+            pollFailures=0;retryAt=0;
+            JSONArray chat=events.optJSONArray("chat");if(chat!=null)chatSnapshot=chat.toString();
+            long pinLimitedUntil=events.optLong("pinAccessLimitedUntil",0L);
+            boolean limited=pinLimitedUntil>0;
+            if(limited!=pinAccessLimited||recoveredPoll){
+                pinAccessLimited=limited;
+                state(limited?"Demasiados PIN incorrectos · nuevas invitaciones temporalmente bloqueadas; espectadores actuales siguen conectados":
+                    "Sala remota lista · acceso por PIN restablecido");
+            }
             if(events.optBoolean("reset",false)){
                 // A disconnected host cannot safely recover missing offers
                 // without renegotiation; make room explicitly unavailable.
-                state("Se perdió señalización; detén y reinicia acceso remoto.");
+                String oldRoom=roomId,oldOwner=ownerToken;
+                // Do not create a replacement while the old room may still be active.
+                try{request("DELETE","/api/rooms/"+oldRoom+"/host",oldOwner,null);}
+                catch(HttpFailure missing){if(!ConnectionRecovery.remoteRoomMissing(missing.status))throw missing;}
+                boolean replace=android.os.SystemClock.elapsedRealtime()<roomDeadline;
+                retireRoom(replace,replace?"Recuperando sala remota; se generará una nueva invitación.":
+                    "La sala remota terminó. Activa de nuevo el acceso remoto.");
                 return;
             }
             JSONArray newEvents=events.optJSONArray("events");
@@ -188,7 +267,19 @@ public final class RemoteLiveBridge implements AutoCloseable {
                 else sendStatus(peer);
             }
         }catch(Exception problem){
-            state("Reconectando señalización HTTPS: "+String.valueOf(problem.getMessage()));
+            if(closed)return;
+            int status=problem instanceof HttpFailure?((HttpFailure)problem).status:0;
+            if(ConnectionRecovery.remoteRoomMissing(status)){
+                boolean replace=android.os.SystemClock.elapsedRealtime()<roomDeadline;
+                retireRoom(replace,replace?"Sala remota perdida; recuperando con una nueva invitación…":
+                    "La sala remota terminó. Activa de nuevo el acceso remoto.");
+            }else if(status==401||status==403){
+                retireRoom(false,"Acceso remoto rechazado. Comprueba la configuración y vuelve a activarlo.");
+            }else{
+                pollFailures=Math.min(32,pollFailures+1);
+                retryAt=android.os.SystemClock.elapsedRealtime()+ConnectionRecovery.remoteDelayMs(status,pollFailures);
+                state("Reconectando señalización HTTPS: "+String.valueOf(problem.getMessage()));
+            }
         }
     }
     private void handle(JSONObject event){
@@ -215,27 +306,53 @@ public final class RemoteLiveBridge implements AutoCloseable {
                     payload.put("id",id);
                     payload.put("error","El anfitrión no admite más espectadores o la sesión LIVE terminó");
                     request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
-                }catch(Exception ignored){}
+                }catch(Exception ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
             }
         }
     }
+    private void reportPeerFailure(String peer,String reason)throws Exception{
+        if(closed)return;
+        JSONObject payload=new JSONObject().put("id",peer).put("error",reason);
+        try{
+            JSONObject response=request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
+            if(!Boolean.TRUE.equals(response.opt("ok")))throw new IOException("Confirmación remota ausente");
+        }catch(HttpFailure failure){
+            if(failure.status!=404&&failure.status!=410)throw failure;
+        }
+        endViewer(peer);
+    }
     private void sendStatus(String peer){
-        JSONObject data;
-        try{data=new JSONObject(live.poll(peer));}
-        catch(org.json.JSONException|RuntimeException ignored){return;}
-        String answer=data.optString("answer","");
-        JSONArray candidates=data.optJSONArray("candidates");
-        if(candidates==null)candidates=new JSONArray();
+        if(closed)return;
         JSONArray backlog=pendingIce.get(peer);
         if(backlog==null)backlog=new JSONArray();
-        for(int i=0;i<candidates.length();i++)if(backlog.length()<128)
-            backlog.put(candidates.optJSONObject(i));
-        pendingIce.put(peer,backlog);
-        if((answer.isEmpty()||answer.equals(answers.get(peer)))&&backlog.length()==0)return;
+        String answer="";
         try{
-            // Limit to 16 so even 4KB candidate blobs stay below our JSON cap. Sending the
-            // entire 128-entry retry queue returned 413 forever in 1.6.0.
-            final int batchSize=Math.min(16,backlog.length());
+            // poll() consumes up to 32 native candidates. Never drain it when
+            // there is not enough space for the entire batch in the retry queue.
+            if(RemoteIceDeliveryPolicy.canDrainNative(backlog.length())){
+                JSONObject data=new JSONObject(live.poll(peer));
+                if(!data.optBoolean("active",false)||data.optBoolean("missing",false)){
+                    reportPeerFailure(peer,"El receptor necesita renegociar la sesión LIVE");return;
+                }
+                answer=data.optString("answer","");
+                JSONArray candidates=data.optJSONArray("candidates");
+                if(candidates!=null){
+                    if(!RemoteIceDeliveryPolicy.canAppend(backlog.length(),candidates.length())){
+                        reportPeerFailure(peer,"Límite ICE de la sesión alcanzado; vuelve a conectar");return;
+                    }
+                    for(int i=0;i<candidates.length();i++){
+                        JSONObject entry=candidates.optJSONObject(i);
+                        if(entry==null){
+                            reportPeerFailure(peer,"Candidato ICE nativo inválido; vuelve a conectar");return;
+                        }
+                        backlog.put(entry);
+                    }
+                }
+            }
+            if(closed)return;
+            pendingIce.put(peer,backlog);
+            if((answer.isEmpty()||answer.equals(answers.get(peer)))&&backlog.length()==0)return;
+            final int batchSize=RemoteIceDeliveryPolicy.httpBatch(backlog.length());
             JSONArray batch=new JSONArray();
             for(int i=0;i<batchSize;i++)batch.put(backlog.get(i));
             JSONObject payload=new JSONObject();
@@ -245,20 +362,51 @@ public final class RemoteLiveBridge implements AutoCloseable {
                 payload.put("answer",new String(decoded,StandardCharsets.UTF_8));
             }
             payload.put("candidates",batch);
-            request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
-            // Advance the queue ONLY on HTTP 2xx; preserve it after timeouts.
+            JSONObject response=request("POST","/api/rooms/"+roomId+"/host/peer",ownerToken,payload);
+            // A successful HTTP status without an explicit JSON ACK is not delivery.
+            if(!Boolean.TRUE.equals(response.opt("ok")))throw new IOException("Confirmación remota ausente");
+            if(closed)return;
             JSONArray remaining=new JSONArray();
             for(int i=batchSize;i<backlog.length();i++)remaining.put(backlog.get(i));
             if(remaining.length()==0)pendingIce.remove(peer);
             else pendingIce.put(peer,remaining);
             if(!answer.isEmpty())answers.put(peer,answer);
+        }catch(HttpFailure failure){
+            if(failure.status==404||failure.status==410){endViewer(peer);return;}
+            if(RemoteIceDeliveryPolicy.permanentRejection(failure.status)){
+                try{reportPeerFailure(peer,"La señalización fue rechazada; vuelve a conectar");return;}
+                catch(Exception retry){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
+            }
+            state("Reintentando ICE/SDP remoto…");
         }catch(Exception issue){
             state("Reintentando ICE/SDP remoto…");
         }
     }
+    public String chatSnapshot(){return closed?"[]":chatSnapshot;}
+    public String chatStatus(){return closed?"Sala remota cerrada":chatStatus;}
+    public boolean chatBusy(){return !closed&&chatBusy.get();}
+    public boolean sendChat(String message){
+        if(closed||roomId.isEmpty()||message==null||message.trim().isEmpty()||message.codePointCount(0,message.length())>160||
+            !chatBusy.compareAndSet(false,true))return false;
+        final String targetRoom=roomId;
+        chatStatus="Enviando…";
+        try{
+            executor.execute(()->{
+                try{
+                    if(closed||!targetRoom.equals(roomId))return;
+                    JSONObject response=request("POST","/api/rooms/"+targetRoom+"/host/chat",ownerToken,new JSONObject().put("text",message.trim()));
+                    if(closed)return;
+                    JSONArray chat=response.optJSONArray("chat");if(chat!=null)chatSnapshot=chat.toString();
+                    chatStatus="Mensaje enviado";
+                }catch(Exception e){if(!closed)chatStatus="Mensaje no enviado. Inténtalo de nuevo.";}
+                finally{chatBusy.set(false);}
+            });
+            return true;
+        }catch(RejectedExecutionException e){chatBusy.set(false);chatStatus="Sala remota no disponible";return false;}
+    }
     private void endViewer(String id){
         if(remoteIds.remove(id)){
-            live.leave(id);pendingIce.remove(id);answers.remove(id);
+            try{live.leave(id);}finally{pendingIce.remove(id);answers.remove(id);}
         }
     }
     @Override public synchronized void close(){
@@ -287,7 +435,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
         if(!id.isEmpty()&&!owner.isEmpty()){
             Thread cleanup=new Thread(()->{
                 try{request("DELETE","/api/rooms/"+id+"/host",owner,null);}
-                catch(IOException ignored){}
+                catch(IOException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);}
             },"CinemaRemoteDelete");
             cleanup.setDaemon(true);
             cleanup.start();

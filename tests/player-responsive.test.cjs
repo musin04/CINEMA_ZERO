@@ -13,10 +13,11 @@ const source=fs.readFileSync('app/src/main/assets/watch.html','utf8')
  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
  .replace(/__ROOM_TITLE__/g,'Pantalla compartida');
 const fixture=JSON.stringify(source).replace(/</g,'\\u003c');
+const remoteFixture=JSON.stringify(fs.readFileSync('remote/watch/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')).replace(/</g,'\\u003c');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-layout-'));
 const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><script>'+
- 'const fixture='+fixture+';('+function(){
- const widths=[280,320,360,393,430,620,768,844,1024,1440];
+ 'const fixture='+fixture+';const remoteFixture='+remoteFixture+';('+function(){
+ const widths=[280,320,360,393,430,620,768,844,1024,1440,1648,1672,1920];
  const result=document.getElementById('result'),failures=[],checks=[];
  const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
  const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
@@ -71,6 +72,45 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
    }
    button.setAttribute('data-seconds','10');
   }
+  // New ecosystem widgets must remain readable and within the actual viewport.
+  const compass=e('cinemaCompass');compass.open=true;e('compassCompanion').hidden=false;
+  const compassRect=rect(compass);
+  guard(inside(rect(e('compassRepair')),compassRect)&&inside(rect(e('compassCompanion')),compassRect),'Compass buttons clipped');
+  guard(rect(e('compassRepair')).height>=43&&rect(e('compassCompanion')).height>=43,'Compass targets too small');
+  guard(compassRect.left>=-1&&compassRect.right<=width+1,'Compass exceeds viewport');
+  compass.open=false;
+  const ecosystem=e('imperialEcosystem'),ecosystemRect=rect(ecosystem);
+  for(const card of ecosystem.querySelectorAll('button')){const b=rect(card);guard(inside(b,ecosystemRect)&&b.width>=43&&b.height>=43,'ecosystem action clipped '+card.id)}
+  guard(rect(e('imperialDiagnostics')).height>=43,'intelligence action too small');
+  const panel=rect(e('imperialStatusPanel'));
+  guard(inside(rect(e('imperialIntelligence')),panel)&&inside(rect(e('cinemaCompass')),panel),'health card clipped');
+  if(width>=1600){const intro=rect(e('imperialIntroduction'));guard(panel.left>=shell.right-1,'wide health column overlaps player');guard(intro.right<=shell.left+1&&intro.width/width>=.14&&intro.width/width<=.19,'reference intro proportions');guard(shell.width/width>=.43&&shell.width/width<=.51,'reference player proportions');for(const b of e('imperialIntroduction').querySelectorAll('button'))guard(inside(rect(b),intro)&&rect(b).height>=43,'intro button clipped '+b.id);const local=e('imperialLocalTools');guard(shown(local)&&inside(rect(e('imperialInlineCC')),shell),'local tools clipped');guard(!overlap(rect(e('imperialInlineCC')),dock)&&!overlap(rect(e('imperialInlineVolume')),dock),'inline local controls overlap transport');}else guard(!shown(e('imperialIntroduction')),'desktop intro leaks into compact viewport');
+  if(width>=1180){const rail=rect(e('imperialRail'));guard(inside(rail,shell)&&!overlap(rail,screen),'tool rail overlaps video');for(const button of e('imperialRail').querySelectorAll('button'))guard(rect(button).height>=43,'tool rail target too small');}
+  // The docked social panel must be tested with actual long user content, not only empty shells.
+  if(width>=1000){
+   const sidebar=e('roomSide'),social=e('socialSection'),feed=e('socialFeed');
+   sidebar.dataset.pane='chat';
+   const message=doc.createElement('div');message.className='social-message';
+   const meta=doc.createElement('div');meta.className='social-message-meta';meta.textContent='NombreMuyLargoDeUnParticipante';
+   const body=doc.createElement('div');body.className='social-message-body';body.textContent='MensajeSinEspacios'.repeat(12);
+   message.append(meta,body);feed.replaceChildren(message);
+   const side=rect(sidebar);
+   guard(shown(social)&&inside(rect(feed),side),'desktop chat feed missing or clipped');
+   guard(feed.scrollWidth<=feed.clientWidth+1,'desktop chat has horizontal overflow');
+   guard(shown(e('socialForm'))&&inside(rect(e('socialSend')),side),'desktop send action clipped');
+   e('socialCatchUp').hidden=false;e('socialCatchUp').textContent='↓ 99+ nuevos · Ir al final';
+   guard(inside(rect(e('socialCatchUp')),rect(sidebar))&&rect(e('socialCatchUp')).height>=43,'catch-up action clipped');e('socialCatchUp').hidden=true;
+   for(const id of ['sideChat','sidePeople','sideMoments','sideQueue'])guard(shown(e(id))&&inside(rect(e(id)),side)&&rect(e(id)).height>=43,'desktop tab clipped '+id);
+   if(width>=1600){
+    guard(side.left>=shell.right-1&&side.right<=panel.left+1,'reference social column overlaps adjacent panels');
+    guard(side.width/width>=.10&&side.width/width<=.17,'reference social column proportions');
+   }
+   sidebar.dataset.pane='moments';e('cinemaMoments').open=true;
+   guard(shown(e('cinemaMoments'))&&shown(e('socialStatus'))&&!shown(e('socialForm')),'desktop moments feedback hidden or chat leaks');
+   sidebar.dataset.pane='people';guard(shown(e('roomPeople'))&&!shown(social),'desktop people tab not isolated');
+   sidebar.dataset.pane='queue';guard(shown(e('queueSection'))&&!shown(e('roomPeople')),'desktop queue tab not isolated');
+   sidebar.dataset.pane='chat';
+  }
   const both=[...actions,...main];
   for(let i=0;i<both.length;i++)for(let j=i+1;j<both.length;j++)guard(!overlap(rect(both[i]),rect(both[j])),'overlapping touch targets '+both[i].id+' / '+both[j].id);
   if(dock.width>=284&&width>300){
@@ -105,10 +145,54 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
     const media=rect(stage.querySelector('.stage-media')),toolbar=rect(e('cinemaDock'));
     guard(Math.abs(media.bottom-toolbar.top)<=4,'portrait video and timeline detached');
    }
+   {
+    const savedHeight=iframe.style.height;
+    if(width<560)iframe.style.height='720px';else if(width<=844)iframe.style.height='360px';
+    const dialog=e('cinemaSocialSheet'),panel=e('roomSide'),anchor=e('cinemaSocialAnchor');
+    doc.body.classList.add('cinema-social-open');panel.dataset.pane='chat';dialog.appendChild(panel);dialog.show();
+    const landscape=win.innerWidth>=560&&win.innerWidth>win.innerHeight;
+    const pane=rect(dialog),viewport={left:0,top:0,right:width,bottom:win.innerHeight};
+    const picture=rect(e('screen')),playerDock=rect(e('cinemaDock'));
+    guard(inside(pane,viewport),'split chat outside viewport');
+    guard(!dialog.matches(':modal'),'split chat blocks playback');
+    guard(picture.width>80&&picture.height>40&&inside(picture,viewport),'split picture collapsed '+JSON.stringify(picture.toJSON()));
+    guard(!overlap(pane,picture)&&!overlap(pane,playerDock),'chat covers video or transport');
+    guard(landscape?picture.right<=pane.left+1:picture.bottom<=pane.top+1,'incorrect split orientation');
+    for(const id of ['cinemaSideClose','cinemaSidePlay','socialText','socialSend']){const r=rect(e(id));guard(shown(e(id))&&inside(r,pane)&&r.height>=43,'chat action clipped '+id)}
+    guard(!overlap(rect(e('cinemaSideClose')),rect(e('cinemaSidePlay'))),'chat controls overlap');
+    const feed=e('socialFeed');
+    for(let i=0;i<35;i++){const m=doc.createElement('div');m.className='social-message';m.textContent='Nombre largo · Mensaje de prueba '+i+' '+('texto '.repeat(20));feed.appendChild(m)}
+    const inputBefore=rect(e('socialText'));feed.scrollTop=feed.scrollHeight;
+    guard(feed.scrollHeight>feed.clientHeight&&feed.clientHeight>0,'message feed is not independently scrollable');
+    guard(Math.abs(rect(e('socialText')).top-inputBefore.top)<1,'scroll moved composer');
+    guard(inside(rect(e('socialText')),pane),'composer outside split after long history');
+    for(const id of ['cinemaCenterBack','cinemaCenterPlay','cinemaCenterForward','controlReveal']){
+     const r=rect(e(id));guard(shown(e(id))&&!overlap(r,pane)&&inside(r,viewport),'split player control clipped '+id);
+    }
+    const tab=e('sideMoments');guard(win.getComputedStyle(tab).whiteSpace==='nowrap','Moments label splits in the middle');
+    panel.dataset.pane='moments';e('cinemaMoments').open=true;guard(shown(e('cinemaMoments'))&&shown(e('socialStatus'))&&!shown(e('socialForm')),'Moments tab loses feedback or leaks chat');
+    panel.dataset.pane='people';guard(shown(e('roomPeople'))&&!shown(e('socialSection')),'split people missing');
+    panel.dataset.pane='queue';guard(shown(e('queueSection'))&&!shown(e('socialSection')),'split queue missing');
+    panel.dataset.pane='chat';guard(shown(e('socialForm'))&&!shown(e('cinemaMoments')),'chat leaks Moments');
+    // Simulate reduced visual viewport while the keyboard is present.
+    if(width<=430){
+     doc.body.classList.add('cinema-chat-keyboard');stage.style.setProperty('--cinema-visible-height','300px');
+     const shortPane=rect(dialog),shortVideo=rect(e('screen'));
+     guard(!overlap(shortPane,shortVideo)&&shortVideo.height>40,'keyboard hides the picture '+JSON.stringify({video:shortVideo.toJSON(),pane:shortPane.toJSON()}));
+     guard(inside(rect(e('cinemaSidePlay')),shortPane),'keyboard hides room playback toggle');
+     guard(inside(rect(e('socialSend')),shortPane),'keyboard hides send button');
+     stage.style.removeProperty('--cinema-visible-height');doc.body.classList.remove('cinema-chat-keyboard');
+    }
+    dialog.close();anchor.parentNode.insertBefore(panel,anchor.nextSibling);doc.body.classList.remove('cinema-social-open');
+    guard(rect(e('screen')).width>=picture.width-1,'closing chat fails to restore picture');
+    checks.push(width+'px non-overlapping room split');
+    iframe.style.height=savedHeight;
+   }
    checks.push(width+'px theater');
    doc.body.classList.remove('theater-open');stage.classList.remove('controls-visible');
    stage.classList.add('cz-not-current');e('roomMain').classList.remove('pro-player');
-   e('watchShortcuts').classList.add('cz-not-current');
+   e('watchShortcuts').classList.add('cz-not-current');e('imperialStatusPanel').classList.add('cz-not-current');e('imperialIntroduction').classList.add('cz-not-current');
+   guard(!shown(e('watchShortcuts'))&&!shown(e('imperialStatusPanel')),'player-only panels leaked into LIVE');
    const live=e('liveSection');live.hidden=false;live.classList.remove('cz-not-current');
    const frame=e('liveFrame');frame.hidden=false;e('liveVideo').hidden=false;e('liveLeave').hidden=false;
    frame.style.aspectRatio='720/1608';frame.style.setProperty('--live-aspect',String(720/1608));
@@ -129,8 +213,57 @@ const html='<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><
   }
   iframe.remove();
  }
+ async function checkRemote(width){
+  const frame=document.createElement('iframe');frame.style.cssText='display:block;border:0;width:'+width+'px;height:'+(width>=768?420:850)+'px';
+  const loaded=new Promise(resolve=>frame.onload=resolve);frame.srcdoc=remoteFixture;document.body.appendChild(frame);await loaded;
+  const d=frame.contentDocument,e=id=>d.getElementById(id),rect=node=>node.getBoundingClientRect();
+  const guard=(ok,message)=>{if(!ok)failures.push('remote '+width+'px '+message)};
+  const withinX=r=>r.left>=-1&&r.right<=width+1;
+  e('gateStatus').textContent='No hay señal temporalmente. Comprueba el PIN y vuelve a intentar la conexión.';
+  for(const id of ['gate','pin','join','gateStatus'])guard(withinX(rect(e(id)))&&rect(e(id)).width>0,'gate clipped '+id);
+  guard(rect(e('join')).height>=43,'PIN action too small');
+  e('gate').hidden=true;e('stage').hidden=false;e('actions').hidden=false;e('advancedMenu').open=true;
+  for(const id of ['stage','actions','activate','fullscreen','disconnect','landscape','rotate','fit','pip','reconnect']){
+   const r=rect(e(id));guard(withinX(r)&&r.height>=43,'receiver control clipped '+id);
+  }
+  const actions=['activate','fullscreen','disconnect'].map(id=>rect(e(id)));
+  for(let i=0;i<actions.length;i++)for(let j=i+1;j<actions.length;j++)guard(!overlap(actions[i],actions[j]),'receiver actions overlap');
+  e('stage').classList.add('theater');
+  guard(inside(rect(e('exitScreen')),rect(e('stage'))),'fullscreen exit clipped');
+  guard(!overlap(rect(e('exitScreen')),rect(e('status'))),'fullscreen status overlaps exit');
+  e('remoteChat').hidden=false;e('stage').classList.add('chat-open');
+  const chat=rect(e('remoteChat')),picture=rect(e('remotePicture'));
+  guard(inside(chat,rect(e('stage')))&&inside(picture,rect(e('stage')))&&!overlap(chat,picture),'fullscreen chat must share space without covering video');
+  guard(rect(e('remoteChatSend')).height>=43&&rect(e('remoteChatClose')).height>=43,'chat targets too small');
+  guard(withinX(rect(e('remoteChatText')))&&withinX(rect(e('remoteChatSend'))),'chat composer exceeds viewport');
+  checks.push('remote '+width+'px');frame.remove();
+ }
+ async function checkDialogs(width){
+  const iframe=document.createElement('iframe');iframe.style.cssText='display:block;border:0;width:'+width+'px;height:320px';
+  const loaded=new Promise(resolve=>iframe.onload=resolve);iframe.srcdoc=fixture;document.body.appendChild(iframe);await loaded;
+  const doc=iframe.contentDocument,win=iframe.contentWindow,e=id=>doc.getElementById(id),rect=node=>node.getBoundingClientRect();
+  const viewport={left:0,top:0,right:width,bottom:win.innerHeight};
+  const guard=(ok,message)=>{if(!ok)failures.push('short dialogs '+width+'px '+message)};
+  const gate=e('accessGate'),panel=gate.querySelector('.gate-panel');
+  e('pinMessage').textContent='No se pudo confirmar la conexión. Comprueba el PIN, la red y vuelve a intentar el acceso privado a tu sala.';
+  guard(inside(rect(panel),viewport),'access panel extends beyond short viewport');
+  for(const id of ['pinInput','enterRoom']){const b=rect(e(id));guard(b.left>=rect(panel).left-1&&b.right<=rect(panel).right+1&&b.height>=43,'access target clipped '+id)}
+  guard(panel.scrollWidth<=panel.clientWidth+1,'access form has horizontal overflow');
+  if(panel.scrollHeight>panel.clientHeight){panel.scrollTop=panel.scrollHeight;guard(rect(e('pinMessage')).bottom<=rect(panel).bottom+1,'access feedback cannot scroll into view')}
+  gate.hidden=true;
+  const settings=e('cinemaSettingsSheet');settings.showModal();
+  guard(inside(rect(settings),viewport),'settings exceeds short viewport');
+  guard(inside(rect(e('cinemaSettingsClose')),rect(settings)),'settings close clipped');
+  guard(settings.scrollWidth<=settings.clientWidth+1,'settings horizontal overflow');
+  settings.close();
+  const confirm=e('referenceConfirm');e('referenceConfirmTitle').textContent='¿Eliminar este contenido de la cola?';e('referenceConfirmMessage').textContent='La operación afecta solamente al contenido de esta sesión. '.repeat(6);confirm.showModal();
+  guard(inside(rect(confirm),viewport),'confirmation exceeds short viewport');
+  guard(confirm.scrollWidth<=confirm.clientWidth+1,'confirmation horizontal overflow');
+  for(const button of confirm.querySelectorAll('.confirm-actions button'))guard(rect(button).height>=43,'confirmation action too small');
+  confirm.close();iframe.remove();checks.push(width+'px short dialogs');
+ }
  (async()=>{
-  for(const width of widths){await check(width,false,false);await check(width,true,true)}
+  for(const width of widths){await check(width,false,false);await check(width,true,true);await checkRemote(width);await checkDialogs(width)}
   result.textContent=failures.length?'FAIL '+failures.join(' | '):'PASS '+checks.length+' responsive layouts: '+checks.join(', ');
  })().catch(error=>{result.textContent='FAIL '+String(error.stack||error)});
 }.toString()+')();</script>';
@@ -172,9 +305,9 @@ async function main(){
  // Never turn a failed or incomplete layout assertion into a passing test.
  if(marker&&marker[1].startsWith('FAIL '))throw Error(marker[1]);
  if(marker&&marker[1].startsWith('PASS ')){
-  assert(/^PASS 40 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
+  assert(/^PASS 91 responsive layouts:/.test(marker[1]),'Incomplete responsive matrix: '+marker[1]);
   console.log(marker[1]);
-  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 40 passing layouts.');
+  if(run.timedOut)console.warn('Chrome shutdown timed out after reporting all 91 passing layouts.');
   return;
  }
  if(optionalBrowser&&(run.timedOut||run.error||run.signal)){

@@ -1,0 +1,192 @@
+/* CINEMA SOCIAL SPLIT — a reserved media rectangle and a separate room panel.
+   The original video, transport and authenticated chat are never recreated.
+   Fullscreen root stays #stage; no modal backdrop, no viewport-fixed overlay.
+   The stage padding reserves the chat's rectangle BEFORE media layout. */
+body.theater-open.cinema-social-open #stage{
+ --social-side:0px;
+ --social-target:44px;
+ --social-landscape-min:234px;
+ --social-landscape-max:380px;
+ --social-landscape-preferred:35vw;
+ --social-divider:#493366;
+ --social-surface:#151025;
+ --social-vh:var(--cinema-visible-height,100dvh);
+ --social-bottom:clamp(0px,calc(var(--social-vh) * .57),calc(var(--social-vh) - 88px));
+ box-sizing:border-box!important;top:var(--cinema-visible-top,0px)!important;
+ height:var(--social-vh)!important;max-height:var(--social-vh)!important;
+ padding:0 var(--social-side) var(--social-bottom) 0!important;
+ justify-content:stretch!important;align-items:stretch!important;overflow:hidden!important;
+}
+@media(orientation:landscape) and (min-width:560px){
+ body.theater-open.cinema-social-open #stage{
+  --social-side:min(43%,clamp(var(--social-landscape-min),var(--social-landscape-preferred),var(--social-landscape-max)));--social-bottom:0px;
+ }
+}
+body.theater-open.cinema-social-open #stage .stage-media{
+ position:absolute!important;inset:0 var(--social-side) var(--social-bottom) 0!important;
+ flex:none!important;width:auto!important;height:auto!important;min-height:0!important;
+ max-width:none!important;max-height:none!important;margin:0!important;align-self:stretch!important;
+}
+body.theater-open.cinema-social-open #stage .screen{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ min-width:0!important;min-height:0!important;max-height:100%!important;aspect-ratio:auto!important;
+}
+body.theater-open.cinema-social-open #stage .stage-head{
+ position:absolute!important;inset:0 var(--social-side) auto 0!important;width:auto!important;
+ max-width:none!important;margin:0!important;padding:5px 49px 7px 8px!important;
+}
+body.theater-open.cinema-social-open #stage #cinemaDock{
+ position:absolute!important;inset:auto var(--social-side) var(--social-bottom) 0!important;
+ width:auto!important;max-width:none!important;margin:0!important;padding:12px 7px 5px!important;
+ max-height:38%!important;overflow:auto!important;background:linear-gradient(transparent,#090611e8 40%,#090611fa)!important;
+}
+body.theater-open.cinema-social-open #stage #controlReveal{
+ position:absolute!important;top:0!important;right:var(--social-side)!important;bottom:auto!important;left:auto!important;
+}
+body.theater-open.cinema-social-open #stage #cinemaDock .controls{
+ display:flex!important;justify-content:center!important;flex-wrap:wrap!important;gap:3px!important;
+ max-width:100%!important;margin:0!important;
+}
+body.theater-open.cinema-social-open #stage #cinemaDock .timeline{margin:0 0 3px!important;min-width:0}
+body.theater-open.cinema-social-open #stage #cinemaSocialSheet[open]{
+ position:absolute!important;inset:auto 0 0 0!important;width:100%!important;
+ height:var(--social-bottom)!important;max-width:none!important;max-height:none!important;
+ min-width:0!important;min-height:0!important;box-sizing:border-box!important;
+ margin:0!important;padding:0!important;overflow:hidden!important;display:flex!important;
+ border:0!important;border-top:1px solid var(--social-divider)!important;border-radius:0!important;
+ box-shadow:none!important;background:var(--social-surface)!important;z-index:20!important;
+ overscroll-behavior:contain;
+}
+@media(orientation:landscape) and (min-width:560px){
+ body.theater-open.cinema-social-open #stage #cinemaSocialSheet[open]{
+  inset:0 0 0 auto!important;width:var(--social-side)!important;height:100%!important;
+  border-top:0!important;border-left:1px solid var(--social-divider)!important;
+ }
+}
+#cinemaSocialSheet::backdrop{background:transparent}
+#cinemaSocialSheet #roomSide{
+ display:flex!important;position:relative!important;inset:auto!important;flex:1 1 0%;
+ width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+ max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important;
+ background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ flex-direction:column;box-sizing:border-box;
+}
+#cinemaSocialSheet .cinema-side-heading{
+ display:flex!important;flex:none;min-height:var(--social-target);gap:4px;padding:3px 8px!important;
+ background:#211836;border-bottom:1px solid #392950;color:#f9f4ff;
+}
+#cinemaSocialSheet .cinema-side-heading strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cinemaSocialSheet .cinema-side-transport{gap:4px}
+#cinemaSocialSheet .cinema-side-transport button{width:var(--social-target)!important;height:var(--social-target)!important;padding:0!important}
+#cinemaSocialSheet .room-side-tabs{
+ display:flex!important;flex:none;gap:3px!important;padding:3px 5px!important;margin:0!important;
+ overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain;
+}
+#cinemaSocialSheet .room-side-tabs button{
+ flex:1 0 auto;min-width:max-content!important;min-height:var(--social-target)!important;padding:5px 8px!important;
+ white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;font-size:12px!important;
+}
+#cinemaSocialSheet #roomSide>section{
+ flex:1 1 0%;min-height:0!important;min-width:0!important;max-height:none!important;
+ margin:0!important;padding:5px 8px!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;overflow:auto;overscroll-behavior:contain;
+}
+#cinemaSocialSheet #roomSide[data-pane=chat]>#socialSection{
+ display:flex!important;flex-direction:column;overflow:hidden!important;gap:4px;
+}
+#cinemaSocialSheet #socialSection .social-title{display:none!important}
+#cinemaSocialSheet #socialFeed{
+ flex:1 1 0%!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:6px 3px!important;overflow-y:auto!important;overflow-x:hidden;
+ overscroll-behavior:contain;scrollbar-width:thin;order:2;
+}
+#cinemaSocialSheet .social-empty{font-size:12px;line-height:1.35}
+#cinemaSocialSheet #socialFeed>*{flex-shrink:0}
+#cinemaSocialSheet #socialCatchUp{order:3;flex:none;min-height:32px!important;margin:0!important}
+#cinemaSocialSheet .social-quick{
+ order:4;display:flex!important;flex:none;flex-wrap:nowrap!important;
+ gap:3px!important;margin:0!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+}
+#cinemaSocialSheet .social-quick .social-react{
+ flex:1 0 var(--social-target)!important;max-width:52px;min-width:var(--social-target)!important;min-height:var(--social-target)!important;padding:0!important;font-size:20px!important;
+}
+#cinemaSocialSheet #socialForm{
+ order:5;flex:none;position:relative!important;bottom:auto!important;margin:0!important;
+ padding:0 0 max(2px,env(safe-area-inset-bottom))!important;background:transparent!important;
+}
+#cinemaSocialSheet #socialForm label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#cinemaSocialSheet #socialForm>div{gap:5px!important}
+#cinemaSocialSheet #socialText{min-height:var(--social-target)!important;padding:8px!important;font-size:16px!important}
+#cinemaSocialSheet #socialSend{min-height:var(--social-target)!important;width:var(--social-target)!important;padding:0!important}
+#cinemaSocialSheet #socialStatus{order:1;flex:none;margin:0!important;max-height:2.8em;overflow:auto;font-size:11px!important}
+#cinemaSocialSheet #socialModeration{order:0;flex:none;margin:0!important;padding:0!important;max-height:96px;overflow:auto}
+#cinemaSocialSheet #socialModeration summary{min-height:32px!important;font-size:11px!important}
+#cinemaSocialSheet #socialModeration[hidden]{display:none!important}
+#cinemaSocialSheet #roomSide[data-pane=moments] #socialSection{overflow:auto}
+#cinemaSocialSheet #roomSide[data-pane=moments] #cinemaMoments{margin:0!important}
+#cinemaSocialSheet #roomSide[data-pane=chat] #cinemaMoments{display:none!important}
+@media(max-height:500px){
+ #cinemaSocialSheet #socialStatus{max-height:1.4em}
+ #cinemaSocialSheet #socialModeration:not([open]){max-height:28px}
+ #cinemaSocialSheet #socialModeration summary{min-height:28px!important}
+ body.theater-open.cinema-social-open #stage .stage-head .stage-name{font-size:14px!important}
+ body.theater-open.cinema-social-open #stage .stage-sub{font-size:10px!important}
+ body.theater-open.cinema-social-open #stage #cinemaDock{max-height:45%!important}
+}
+/* A short keyboard viewport keeps video and composer mounted. Secondary
+   chat controls return when the keyboard closes, rather than covering video. */
+body.cinema-social-open.cinema-chat-keyboard #cinemaSocialSheet #roomSide[data-pane=chat] :is(.room-side-tabs,.social-quick,#socialModeration,#socialStatus){display:none!important}
+body.cinema-social-open.cinema-chat-keyboard #stage{--social-bottom:clamp(0px,calc(var(--social-vh) * .62),calc(var(--social-vh) - 64px))}
+@media(orientation:landscape) and (min-width:560px){
+ body.cinema-social-open.cinema-chat-keyboard #stage{--social-bottom:0px}
+}
+body.cinema-social-open.cinema-chat-keyboard #cinemaSocialSheet #socialFeed{padding:2px!important}
+body.cinema-social-open.cinema-chat-keyboard #stage #cinemaDock{max-height:36%!important}
+/* When a very short soft-keyboard viewport is present, let the film use its
+   entire reserved rectangle. Play/pause remains available in the room header. */
+body.theater-open.cinema-social-open.cinema-chat-keyboard #stage .stage-head,
+body.theater-open.cinema-social-open.cinema-chat-keyboard #stage #cinemaDock{visibility:hidden!important}
+body.theater-open.cinema-social-open.cinema-chat-keyboard #stage #controlReveal{visibility:hidden!important}
+body.theater-open.cinema-social-open.cinema-chat-keyboard #stage .cinema-center{visibility:hidden!important}
+
+
+/* Imperial Motion: finite, compositor-friendly feedback; never animate video,
+   layout, scrolling, focus rings, chat dimensions or the progress timeline.
+   TV browser mode retains its low-overhead static presentation. */
+@media (prefers-reduced-motion: no-preference){
+ body:not(.tv-mode){
+  --imperial-motion-press:85ms;
+  --imperial-motion-release:145ms;
+  --imperial-motion-enter:190ms;
+  --imperial-motion-ease:cubic-bezier(.2,.75,.25,1);
+ }
+ body:not(.tv-mode) :is(.cz-tab,.btn,.btn-small,.cinema-tool,.cinema-center button,.imperial-rail-btn,.imperial-ecosystem-card,.option-card,.social-react):not(:disabled){
+  transition:scale var(--imperial-motion-release) var(--imperial-motion-ease),opacity var(--imperial-motion-release) ease,border-color var(--imperial-motion-release) ease;
+ }
+ body:not(.tv-mode) :is(.cz-tab,.btn,.btn-small,.cinema-tool,.cinema-center button,.imperial-rail-btn,.imperial-ecosystem-card,.option-card,.social-react):not(:disabled):active{
+  scale:.985;
+  transition-duration:var(--imperial-motion-press);
+ }
+ body:not(.tv-mode) :is(#cinemaSettingsSheet,#cinemaSocialSheet,#referenceConfirm)[open]{
+  animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
+ }
+ body:not(.tv-mode) :is(#cinemaSettingsSheet,#referenceConfirm)[open]::backdrop{
+  animation:imperial-motion-enter 145ms ease-out both;
+ }
+ body:not(.tv-mode) #accessGate:not([hidden]) .gate-panel,
+ body:not(.tv-mode) :is(#infoDashboard,#companionIntro,#queueSection,#roomPeople,#cinemaMoments,#statsSection,#liveSection):not([hidden]):not(.cz-not-current),
+ body:not(.tv-mode) #stage.controls-visible #cinemaDock{
+  animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
+ }
+ body:not(.tv-mode) #overlay:not([hidden]) .overlay-icon{
+  animation:imperial-motion-signal 540ms ease-in-out 2;
+ }
+ @keyframes imperial-motion-enter{
+  from{opacity:.84}
+  to{opacity:1}
+ }
+ @keyframes imperial-motion-signal{
+  0%,100%{opacity:1}
+  50%{opacity:.65}
+ }
+}

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b1220">
 <title>CINEMA PRO · LIVE remoto</title>
@@ -179,21 +179,126 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
 .stage .close-screen{background:#1d152be8;border-color:#654684}
 .remote-option-text button{min-height:44px}
 @media(max-width:520px){main{padding:10px}.panel{padding:13px}.remote-option-card{min-height:100px}}
+/* Safe areas and compact landscape: keep controls reachable on notched phones. */
+main{padding-top:max(clamp(10px,2.5vw,28px),env(safe-area-inset-top));padding-left:max(clamp(10px,2.5vw,28px),env(safe-area-inset-left));padding-right:max(clamp(10px,2.5vw,28px),env(safe-area-inset-right));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.remote-header>div:first-child,.control-heading>div{min-width:0;overflow-wrap:anywhere}
+.primary-controls button,.remote-option-text button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.stage .close-screen{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+.stage:fullscreen .status,.stage.theater .status{bottom:max(12px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+@media(max-width:320px){.remote-header{gap:8px;flex-wrap:wrap}.primary-controls{grid-template-columns:1fr}.primary-controls #activate{grid-column:auto}.remote-option-card{gap:8px}.remote-option-icon{width:40px;height:40px}}
+@media(orientation:landscape) and (max-height:440px){.stage:not(:fullscreen):not(.theater){max-height:62dvh}.remote-header{margin-bottom:8px;padding-bottom:8px}}
+/* Imperial refinement — private cinema, restrained gradients, readable states. */
+:root{--accent:#d3a0ff;--text:#faf5ff;--muted:#c9bdd8;--line:#463458}
+.remote-header{align-items:flex-start}
+.banner{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-weight:800;letter-spacing:.065em}
+.remote-brand-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#a855e8;color:#fff;font-size:12px}
+.remote-brand-edition{font-size:9px;letter-spacing:.13em;color:#c5a6e8}
+.header-chip{flex-shrink:0;background:#21182c;border-color:#55406b;color:#e3cbfa}
+#gate{max-width:520px;margin-inline:auto;border-radius:22px}
+#gate input{min-width:0;text-align:center;letter-spacing:.22em}
+#gate label{color:var(--text)}
+.gate-status{margin:14px 0 3px;padding:10px 12px;border:1px solid #57416b;background:#130e1d;border-radius:10px;color:#e7d5f8;overflow-wrap:anywhere}
+button{color:#140a20;background:linear-gradient(145deg,#e1b5ff,#bd85f1);border-color:#d6a5ff}
+button:active{transform:translateY(1px)}
+.status{bottom:auto;top:10px;left:10px;right:10px;background:#100b19d9;max-width:100%;font-size:12px}
+.stage:fullscreen .status,.stage.theater .status{top:max(10px,env(safe-area-inset-top));bottom:auto;right:max(96px,calc(env(safe-area-inset-right) + 96px));left:max(10px,env(safe-area-inset-left))}
+.control-heading{align-items:flex-start}
+.remote-option-card{min-height:0}
+.remote-option-text button{margin-top:5px}
+@media(max-width:370px){.remote-header{flex-wrap:wrap;gap:8px}.primary-controls{grid-template-columns:1fr}.primary-controls #activate{grid-column:auto}.remote-option-icon{width:38px;height:38px}.remote-option-card{padding:10px;gap:8px}}
+@media(orientation:landscape) and (max-height:440px){.remote-header h1{font-size:20px}.remote-header .banner{font-size:11px}.stage:not(:fullscreen):not(.theater){max-height:65dvh}}
+/* Same Imperial reference tokens as the LAN room. */
+:root{--bg:#080612;--surface:#151025;--raised:#211836;--line:#493366;--accent:#b174ff;--text:#f9f4ff;--muted:#bfb1d8}
+body{background:radial-gradient(ellipse at 42% 0%,#281242,transparent 48%),#080612}
+.panel,#gate{background:linear-gradient(145deg,#24183b,#151025);border-color:#624486}
+.stage{border-color:#7650a1;box-shadow:0 0 22px #8f45e52b,0 12px 30px #0006}
+.remote-brand-mark{background:linear-gradient(145deg,#e1a4ff,#9d45f1,#5921c5);box-shadow:0 0 12px #9d45f150}
+button{background:linear-gradient(135deg,#b678ff,#6928d6);border-color:#b975ff;color:white}
+button.secondary,.remote-option-card{background:linear-gradient(145deg,#211836,#151025);border-color:#4b3669}
+.remote-option-icon{background:linear-gradient(145deg,#713ab0,#301b55);color:#e5bcff}
+.remote-brand-mark{background:none;box-shadow:none;width:32px;height:32px}.remote-brand-mark svg{width:32px;height:32px;filter:drop-shadow(0 0 7px #9d45f170)}
+:root{--bg:#0c0918;--surface:#14102e;--raised:#211836;--line:#42305f;--accent:#b174ff;--text:#faf6ff;--muted:#c6bbd6}
+body{background:radial-gradient(ellipse at 29% 0%,#3b1a57,transparent 42%),#0c0918}
+.panel,#gate{background:linear-gradient(145deg,#241732,#151025);border-color:#42305f}
+#gate input{background:#161129;border-color:#725095;color:#faf6ff;min-height:44px}
+button:focus-visible,input:focus-visible,.options-menu summary:focus-visible{outline:2px solid #e1b8ff;outline-offset:2px}
+button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.options-menu summary{min-height:44px}
+.remote-option-text{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){button,.remote-option-card{transition:none!important;animation:none!important}}
+#gate input[aria-invalid=true]{border-color:#ed9ca8;outline-color:#ed9ca8}
+#join[aria-busy=true]{cursor:progress;opacity:.8}
+
+ /* Chat shares the video surface; no overlay over native transport. */
+ .remote-picture{position:relative;width:100%;height:100%;min-width:0;min-height:0;background:#000}
+ .remote-full-chat{position:absolute;z-index:4;right:10px;bottom:60px;min-width:44px;min-height:44px;padding:8px 12px;border-radius:12px}
+ .stage:not(:fullscreen):not(.theater) .remote-full-chat{bottom:62px}
+ .remote-full-chat[data-unread=true]::after{content:'';position:absolute;top:3px;right:3px;width:8px;height:8px;background:#d6a5ff;border-radius:50%}
+ .remote-chat{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;background:#14102e;padding:12px;color:var(--text);border-left:1px solid var(--line);overflow:auto}
+ .remote-chat header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+ .remote-chat header button{min-width:44px;padding:7px 10px}
+ .remote-chat-feed{overflow-y:auto;overflow-wrap:anywhere;overscroll-behavior:contain;min-height:0;scrollbar-width:thin}
+ .remote-chat-feed p{padding:7px 8px;border-bottom:1px solid #42305f;margin:0;color:var(--text)}
+ .remote-chat-feed strong{display:block;color:#d3afff;font-size:12px}
+ .remote-chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;min-width:0}
+ .remote-chat-form input{width:100%;max-width:none;min-width:0;padding:8px;min-height:44px;font-size:16px}
+ .remote-chat-form button{min-height:44px;padding:8px}
+ .remote-chat-form small{grid-column:1/-1;margin:0;overflow-wrap:anywhere}
+ .stage.chat-open{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,32%);align-items:stretch}
+ .stage.chat-open .remote-chat{height:100%}
+ .stage.chat-open .remote-picture{width:100%;height:100%}
+ @media(max-width:600px){
+  .stage.chat-open:not(:fullscreen):not(.theater){max-height:none;aspect-ratio:auto!important}
+  .stage.chat-open{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(160px,42%);}
+  .stage.chat-open:not(:fullscreen):not(.theater) .remote-picture{aspect-ratio:16/9}
+  .stage.chat-open:not(:fullscreen):not(.theater) .remote-chat{height:220px}
+  .remote-chat{border-left:0;border-top:1px solid var(--line)}
+ }
+ @media(orientation:landscape) and (min-width:481px){
+  .stage.chat-open{grid-template-columns:minmax(0,1fr) minmax(205px,34%);grid-template-rows:minmax(0,1fr)}
+ }
+ @media(max-height:360px) and (orientation:landscape){.remote-chat{padding:6px;gap:4px}.remote-chat header button{min-height:44px}}
+
+/* Remote receiver: same motion tokens; keep the video rectangle stationary. */
+@media (prefers-reduced-motion: no-preference){
+ :root{
+  --imperial-motion-press:85ms;
+  --imperial-motion-release:145ms;
+  --imperial-motion-enter:190ms;
+  --imperial-motion-ease:cubic-bezier(.2,.75,.25,1);
+ }
+ button:not(:disabled),.options-menu summary{
+  transition:scale var(--imperial-motion-release) var(--imperial-motion-ease),opacity var(--imperial-motion-release) ease,border-color var(--imperial-motion-release) ease;
+ }
+ button:not(:disabled):active,.options-menu summary:active{
+  scale:.985;transition-duration:var(--imperial-motion-press);
+ }
+ #gate:not([hidden]),#actions:not([hidden]),#remoteChat:not([hidden]),.options-menu[open] .options-grid{
+  animation:imperial-motion-enter var(--imperial-motion-enter) var(--imperial-motion-ease) both;
+ }
+ #gate:has(#join[aria-busy="true"]) .gate-status{
+  animation:imperial-motion-signal 540ms ease-in-out 2;
+ }
+ @keyframes imperial-motion-enter{from{opacity:.84}to{opacity:1}}
+ @keyframes imperial-motion-signal{0%,100%{opacity:1}50%{opacity:.65}}
+}
 </style>
 </head>
 <body>
 <main>
-<header class="remote-header"><div><div class="banner">CINEMA PRO</div><h1>Directo privado</h1><p>Accede con el PIN de la sala.</p></div><div class="header-chip">● WEBRTC</div></header>
+<header class="remote-header"><div><div class="banner"><span class="remote-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="remoteImperialBrand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0aaff"/><stop offset=".52" stop-color="#a44af4"/><stop offset="1" stop-color="#5625d9"/></linearGradient></defs><path fill="url(#remoteImperialBrand)" d="M7 4Q3 2 3 10v20q0 8 7 5l25-12q5-3 0-7L10 4Q8 3 7 4Z"/><path fill="#10091e" d="M13 11q-3-2-3 2v14q0 3 3 2l15-8q3-1 0-3z"/></svg></span> CINEMA PRO <span class="remote-brand-edition">IMPERIAL</span></div><h1>Directo privado</h1><p>Accede con el PIN de la sala.</p></div><div class="header-chip">WebRTC</div></header>
 <section class="panel" id="gate">
 <h2 class="gate-heading">Tu invitación empieza aquí.</h2>
 <label for="pin">Código de acceso de seis cifras</label>
-<div class="controls"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+<div class="controls"><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" aria-describedby="gateStatus" placeholder="000000">
 <button id="join">Entrar y conectar</button></div>
+<p id="gateStatus" class="gate-status" role="status" aria-live="polite">Introduce el PIN que te ha facilitado el anfitrión.</p>
 <small>Sin PIN no puedes acceder. El enlace puede contenerlo en un fragmento que no se envía al servidor.</small>
 </section>
-<div class="stage" id="stage" hidden><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button></div>
+<div class="stage" id="stage" hidden><div class="remote-picture" id="remotePicture"><video id="video" playsinline controls autoplay aria-label="Pantalla remota compartida"></video><div class="status" id="status" role="status" aria-live="polite">Esperando acceso privado…</div><button class="close-screen" id="exitScreen" type="button" aria-label="Salir de pantalla completa">✕ Salir</button><button class="remote-full-chat secondary" id="remoteFullChat" type="button" aria-expanded="false" aria-controls="remoteChat" aria-label="Abrir conversación">▤ Chat</button></div>
+<section class="remote-chat" id="remoteChat" hidden aria-label="Conversación privada"><header><strong>Chat del directo</strong><button class="secondary" id="remoteChatClose" type="button" aria-label="Cerrar chat">✕</button></header><div class="remote-chat-feed" id="remoteChatFeed" role="log" aria-live="polite"></div><form class="remote-chat-form" id="remoteChatForm"><input id="remoteChatText" aria-label="Mensaje" maxlength="160" autocomplete="off" placeholder="Escribe un mensaje…"><button id="remoteChatSend" type="submit">Enviar</button><small id="remoteChatStatus" role="status"></small></form></section></div>
 <section class="panel control-panel" id="actions" hidden>
-<div class="control-heading"><div><strong>Controles del directo</strong><small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small></div><span class="header-chip">En vivo</span></div>
+<div class="control-heading"><div><strong>Controles del directo</strong><small id="streamInfo" class="live-data" aria-live="polite">Resolución y orientación pendientes…</small></div><span class="header-chip">Receptor</span></div>
 <div class="controls primary-controls"><button id="activate">▶ Activar imagen y sonido</button><button id="fullscreen" class="secondary">⛶ Pantalla completa</button><button class="secondary" id="disconnect">Salir</button></div>
 <details class="options-menu" id="advancedMenu">
 <summary>⚙ Opciones de visualización <span aria-hidden="true">⌄</span></summary>
@@ -202,6 +307,7 @@ button.secondary:hover,.options-menu summary:hover,.options-menu[open] summary{b
 <div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="11" width="34" height="26" rx="4"/><path d="m13 19 7-7m-7 7v-6m0 6h6m16 11-7 7m7-7h-6m6 0v6"/></svg></span><div class="remote-option-text"><strong>Ajustar imagen</strong><small>Elige entre encajar o rellenar.</small><button id="fit" class="secondary" type="button" aria-pressed="false">▣ Rellenar</button></div></div>
 <div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="9" width="40" height="30" rx="4"/><rect x="21" y="23" width="19" height="12" rx="2"/><path d="M10 17h14"/></svg></span><div class="remote-option-text"><strong>Ventana flotante</strong><small>Sigue mirando mientras haces otra cosa.</small><button id="pip" class="secondary" type="button">▣ Ventana flotante</button></div></div>
 <div class="remote-option-card"><span class="remote-option-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M37 17a15 15 0 0 0-26-4L7 18m0-10v10h10M11 31a15 15 0 0 0 26 4l4-5m0 10V30H31"/></svg></span><div class="remote-option-text"><strong>Reconectar</strong><small>Recupera la sesión cuando pierdas señal.</small><button id="reconnect" class="secondary" type="button">↻ Reconectar</button></div></div></div>
+<div class="remote-option-card"><div class="remote-option-text"><strong>Diagnóstico de conexión</strong><small>Exporta métricas locales sin IP, PIN ni credenciales.</small><button id="exportLiveMetrics" class="secondary" type="button">Exportar diagnóstico</button><button id="forceRelay" class="secondary" type="button" aria-pressed="false" disabled>Probar conexión por TURN</button><small id="metricStatus" role="status"></small></div></div>
 <small id="quality">Gira el móvil anfitrión para cambiar la imagen real. Horizontal requiere soporte del navegador; Girar 90° solo modifica la vista local. WebRTC protege el transporte, pero no permite capturar contenidos DRM o protegidos.</small>
 </details>
 </section>

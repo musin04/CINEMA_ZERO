@@ -10,13 +10,22 @@
         "CastTicketsTest",
         "CastHttpTest",
         "CastReceiverControlTest",
-        "CastAdaptiveHttpTest"
+        "CastAdaptiveHttpTest",
+        "UpdateTrustPolicyTest",
+        "RoomAccessConcurrentTest",
+        "RoomHttpProtocolTest"
       ],
       "js": [
         "tests/live-receiver-contract.test.cjs",
         "tests/owner-control-loopback-contract.test.cjs",
         "remote/test/integration.test.mjs",
-        "remote/test/cloudflare.test.mjs"
+        "remote/test/cloudflare.test.mjs",
+        "tests/production-hardening.test.cjs",
+        "remote/test/update-manifest.test.mjs",
+        "tests/deployment-readiness.test.cjs",
+        "tests/dependency-audit.test.cjs",
+        "tests/git-secret-policy.test.cjs",
+        "quality/verify-gradle-wrapper.cjs"
       ]
     },
     {
@@ -34,7 +43,8 @@
         "tests/formal-room-model.test.cjs",
         "tests/room-differential.test.cjs",
         "tests/adversarial-schedule-model.test.cjs",
-        "tests/room-convergence.test.cjs"
+        "tests/room-convergence.test.cjs",
+        "tests/room-queue-controller.test.cjs"
       ]
     },
     {
@@ -45,7 +55,8 @@
         "RoomAdversarialTest",
         "ConnectionRecoveryTest",
         "LiveSignalingHttpTest",
-        "RoomDiagnosticsTest"
+        "RoomDiagnosticsTest",
+        "RemoteIceDeliveryPolicyTest"
       ],
       "js": [
         "tests/live-lifecycle-contract.test.cjs",
@@ -54,17 +65,29 @@
         "tests/startup-guard-contract.test.cjs",
         "tests/background-resume-contract.test.cjs",
         "tests/deep-lifecycle-contract.test.cjs",
-        "remote/test/viewer-resilience.test.mjs"
+        "remote/test/viewer-resilience.test.mjs",
+        "tests/cinema-compass.test.cjs",
+        "tests/ecosystem-lifecycle.test.cjs"
       ]
     },
     {
       "id": "resources",
       "java": [
-        "ResourceBudgetTest"
+        "ResourceBudgetTest",
+        "PcmCaptureLoopTest",
+        "MediaCopyPolicyTest",
+        "CancellableIoTest",
+        "LivePcmBudgetTest"
       ],
       "js": [
         "tests/adaptive-resource-policy.test.cjs",
-        "tests/apk-distribution.test.cjs"
+        "tests/core-mutation.test.cjs",
+        "tests/apk-distribution.test.cjs",
+        "tests/physical-evidence.test.cjs",
+        "remote/test/live-metrics.test.mjs",
+        "tests/native-resource-lifecycle.test.cjs",
+        "tests/room-diagnostics-controller.test.cjs",
+        "remote/test/broker-load.test.mjs"
       ]
     },
     {
@@ -81,7 +104,8 @@
         "DashHttpTest",
         "EcosystemHandoffTest",
         "CastReceiverEventsTest",
-        "CastManifestUrlsTest"
+        "CastManifestUrlsTest",
+        "MediaShareLinkTest"
       ],
       "js": [
         "tests/playback-controls-contract.test.cjs",
@@ -94,7 +118,14 @@
         "tests/multidevice-contract.test.cjs",
         "tests/navigation-ui.test.cjs",
         "tests/internal-audio.test.cjs",
-        "remote/test/viewer.test.mjs"
+        "remote/test/viewer.test.mjs",
+        "tests/imperial-reference.test.cjs",
+        "remote/test/chat.test.mjs",
+        "remote/test/browser-e2e.test.mjs",
+        "remote/test/browser-cleanup.test.mjs",
+        "tests/watch-module-contract.test.cjs",
+        "tests/lan-browser-e2e.test.cjs",
+        "tests/imperial-motion-contract.test.cjs"
       ]
     }
   ],
@@ -105,6 +136,12 @@
     "energy-cpu-memory-baseline",
     "usability",
     "signed-upgrade",
-    "chromecast-real"
+    "chromecast-real",
+    "eight-hour-playback",
+    "twenty-four-hour-playback",
+    "remote-turn-real",
+    "browser-physical",
+    "accessibility-physical",
+    "imperial-visual-review"
   ]
 }

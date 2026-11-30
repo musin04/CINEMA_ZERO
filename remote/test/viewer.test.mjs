@@ -27,6 +27,8 @@ for(const id of ['pin','join','disconnect','reconnect','activate','status','vide
 elements.get('pin').value='123456';
 const callbacks={};
 let candidatePosts=0,successfulCandidates=0,leavePosts=0,joinPosts=0,interval=null;
+let rejectCandidate=0,invalidAckOnce=false;
+let remoteBatch=[],remoteAnswer='',remotePolls=[];
 let instance;
 const tabMemory=new Map();
 const sessionStorage={
@@ -39,14 +41,15 @@ class FakePeer{
   addTransceiver(){}
   createDataChannel(){return {binaryType:'arraybuffer'};}
   async createOffer(){return {type:'offer',sdp:'v=0\r\nm=video 9 RTP/SAVPF 96'};}
-  async setLocalDescription(){
+  async setLocalDescription(offer){
+    this.localDescription={...offer,sdp:offer.sdp+'\r\na=x-installed'};
     queueMicrotask(()=>this.onicecandidate({candidate:{
       candidate:'candidate:123 1 udp 123 203.0.113.9 5000 typ srflx',
       sdpMid:'0',sdpMLineIndex:0
     }}));
   }
   async setRemoteDescription(){}
-  async addIceCandidate(){}
+  async addIceCandidate(entry){(this.receivedIce??=[]).push(entry);}
   getStats(){
     return Promise.resolve(new Map([
       ['transport',{type:'transport',selectedCandidatePairId:'pair'}],
@@ -64,17 +67,23 @@ async function fetchMock(url,opts={}){
     token:'a'.repeat(64),peerId:'r'+('b'.repeat(24)),iceServers:[],
     turnConfigured:true
   });}
-  if(endpoint.endsWith('/guest/offer'))return ok({ok:true});
+  if(endpoint.endsWith('/guest/offer')){
+    assert.equal(JSON.parse(opts.body).sdp,instance.localDescription.sdp,'signal installed SDP');
+    return ok({ok:true});
+  }
   if(endpoint.endsWith('/guest/candidate')){
     candidatePosts++;
     if(candidatePosts===1){
       return {ok:false,status:503,json:async()=>({error:'Temporary offline'})};
     }
+    if(rejectCandidate){const status=rejectCandidate;rejectCandidate=0;return {ok:false,status,json:async()=>({error:'Rejected candidate'})};}
+    if(invalidAckOnce){invalidAckOnce=false;return ok({});}
     successfulCandidates++;return ok({ok:true});
   }
-  if(endpoint.endsWith('/guest/poll'))return ok({
-    answer:'v=0\r\nm=video 9 RTP/SAVPF 96',candidates:[],error:''
-  });
+  if(endpoint.split('?')[0].endsWith('/guest/poll')){
+    remotePolls.push(endpoint);
+    return ok({answer:remoteAnswer||'v=0\r\nm=video 9 RTP/SAVPF 96',candidates:remoteBatch,error:''});
+  }
   if(endpoint.endsWith('/guest/leave')){leavePosts++;return ok({ok:true});}
   throw Error('Unexpected request '+method+' '+url);
 }
@@ -85,7 +94,14 @@ doc={
   async exitFullscreen(){this.fullscreenElement=null;},
   async exitPictureInPicture(){this.pictureInPictureElement=null;}
 };
+class FakeMediaStream{
+  constructor(){this.tracks=[];}
+  getTracks(){return this.tracks.slice();}
+  addTrack(track){this.tracks.push(track);}
+  removeTrack(track){this.tracks=this.tracks.filter(item=>item!==track);}
+}
 const ctx=vm.createContext({
+  MediaStream:FakeMediaStream,
   document:doc,
   location:{pathname:'/watch/'+'a'.repeat(40),hash:'#pin=123456'},
   history:{replaceState(){}},
@@ -93,7 +109,10 @@ const ctx=vm.createContext({
   URLSearchParams,
   RTCPeerConnection:FakePeer,
   fetch:fetchMock,
-  AbortSignal,
+  AbortController,AbortSignal,
+  // The actual viewer owns a deadline for each request. Use Node's real
+  // timers so abort/cleanup paths behave like the browser, not a missing API.
+  setTimeout,clearTimeout,
   atob,
   setInterval:fn=>{interval=fn;return 1},
   clearInterval:()=>{interval=null},
@@ -114,11 +133,48 @@ const tabKey='cz_remote_pin_'+'a'.repeat(40);
 assert.equal(tabMemory.get(tabKey),'123456',
   'an authenticated viewer must remember the PIN only in sessionStorage');
 await new Promise(resolve=>setImmediate(resolve));
-assert(candidatePosts>=2,'ICE candidate was not retried after the first 503');
-assert.equal(successfulCandidates,1,'ICE retry must eventually succeed exactly once');
+assert.equal(candidatePosts,1,'temporary failure must back off rather than hammer the broker');
 assert(interval,'guest poll timer missing');
+assert.equal(vm.runInContext('signalingRequests.size',ctx),0,'completed requests must release their AbortControllers');
+await interval();
+assert.equal(candidatePosts,1,'poll bypassed ICE backoff');
+vm.runInContext('nextIceAt=Date.now()-1',ctx);
+await interval();
+assert.equal(successfulCandidates,1,'ICE retry must eventually succeed exactly once');
 await interval();
 assert.equal(successfulCandidates,1,'already-acked ICE candidate transmitted twice');
+const normalized=vm.runInContext("normalizeLocalIce({candidate:'candidate:test',sdpMid:'audio',sdpMLineIndex:null},'v=0\\r\\nm=video 9 RTP/SAVPF 96\\r\\na=mid:video\\r\\nm=audio 9 RTP/SAVPF 111\\r\\na=mid:audio')",ctx);
+assert.equal(normalized.line,1,'MID-only candidate must resolve its actual m-line');
+assert.equal(vm.runInContext("normalizeLocalIce({candidate:'candidate:test',sdpMid:'missing',sdpMLineIndex:null},'v=0')",ctx),null);
+rejectCandidate=400;
+await vm.runInContext("sendIce({candidate:'candidate:bad',sdpMid:'0',sdpMLineIndex:0})",ctx);
+await vm.runInContext("sendIce({candidate:'candidate:good',sdpMid:'0',sdpMLineIndex:0})",ctx);
+assert.equal(successfulCandidates,2,'permanently invalid candidate blocked later valid candidates');
+rejectCandidate=429;
+await vm.runInContext("sendIce({candidate:'candidate:limited',sdpMid:'0',sdpMLineIndex:0})",ctx);
+const limitedPosts=candidatePosts;
+await interval();
+assert.equal(candidatePosts,limitedPosts,'ICE 429 cooldown bypassed');
+assert(vm.runInContext('nextIceAt-Date.now()',ctx)>50000);
+vm.runInContext('nextIceAt=Date.now()-1',ctx);
+await interval();
+assert.equal(successfulCandidates,3,'ICE candidate lost after cooldown');
+remoteBatch=[{seq:1,mid:'0',line:0,data:btoa('candidate:remote 1 udp 123 203.0.113.9 5000 typ host')}];
+await interval();assert.equal(instance.receivedIce.length,1);
+assert.equal(vm.runInContext('remoteIceAck',ctx),1);
+await interval();assert(remotePolls.at(-1).endsWith('?iceAck=1'),'next poll must acknowledge processed ICE');
+assert.equal(instance.receivedIce.length,1,'replayed ICE applied twice');
+remoteBatch=[{...remoteBatch[0],seq:2}];await interval();
+assert.equal(instance.receivedIce.length,2);
+assert.equal(vm.runInContext('remoteIceAck',ctx),2);
+remoteBatch=[];
+invalidAckOnce=true;
+const beforeInvalidAck=successfulCandidates;
+await vm.runInContext("sendIce({candidate:'candidate:missingack',sdpMid:'0',sdpMLineIndex:0})",ctx);
+assert.equal(successfulCandidates,beforeInvalidAck,'incomplete acknowledgement must not count as delivered');
+assert.equal(vm.runInContext('iceQueue.length',ctx),1);
+vm.runInContext('nextIceAt=0',ctx);await interval();
+assert.equal(successfulCandidates,beforeInvalidAck+1,'candidate not recovered after incomplete HTTP success');
 instance.connectionState='connected';
 instance.onconnectionstatechange();
 await new Promise(resolve=>setImmediate(resolve));
@@ -126,7 +182,7 @@ assert.match(elements.get('status').textContent,/TURN RELÉ/,'actual selected re
 // Real video resizes must recalculate aspect without reestablishing RTC.
 elements.get('video').videoWidth=1920;
 elements.get('video').videoHeight=1080;
-instance.ontrack({streams:[{id:'stream-landscape'}]});
+instance.ontrack({track:{id:'video-landscape',kind:'video',readyState:'live'},streams:[{id:'stream-landscape'}]});
 elements.get('video').listeners.get('resize')();
 assert.equal(elements.get('stage').style.aspectRatio,'1920/1080',
   'landscape stream ratio not reflected in viewer');
@@ -179,4 +235,5 @@ assert.equal(elements.get('gate').hidden,false,
   'the PIN form should be immediately visible after disconnect');
 assert(elements.get('reconnect').listeners.has('click'),'reconnect button not bound');
 assert.equal(elements.get('join').disabled,false,'join control stays disabled');
+assert.equal(vm.runInContext('signalingRequests.size',ctx),0,'disconnect must retire outstanding signaling requests');
 console.log('PASS browser remote ICE retries, selected TURN route and cleanup');

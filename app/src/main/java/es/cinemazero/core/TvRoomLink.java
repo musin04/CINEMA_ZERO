@@ -53,14 +53,18 @@ public final class TvRoomLink {
             URI link=new URI(invitation.trim());
             if(!"http".equalsIgnoreCase(link.getScheme())||link.getUserInfo()!=null||
                 link.getRawQuery()!=null)throw new IllegalArgumentException("Solo direcciones LAN http://");
-            String[] path=link.getRawPath().split("/");
+            if(link.getRawPath()==null)throw new IllegalArgumentException("Dirección de sala inválida");
+            String[] path=link.getRawPath().split("/",-1);
             if(path.length!=3||!"".equals(path[0])||!"room".equals(path[1]))
                 throw new IllegalArgumentException("El enlace debe contener /room/TOKEN");
-            String pin="";
+            String pin="";boolean pinSeen=false;
             String fragment=link.getRawFragment();
             if(fragment!=null){
                 for(String part:fragment.split("&")){
-                    if(part.startsWith("pin="))pin=part.substring(4);
+                    if(part.startsWith("pin=")){
+                        if(pinSeen)throw new IllegalArgumentException("Código PIN ambiguo");
+                        pinSeen=true;pin=part.substring(4);
+                    }
                 }
             }
             return create(link.getHost(),link.getPort(),path[2],pin);

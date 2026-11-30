@@ -23,7 +23,13 @@ public final class SharedRoom {
         expireClients(System.nanoTime());
         ClientPresence person=clients.get(client);
         if(person==null)throw new SecurityException("Dispositivo desconectado");
-        social.publish(session,person.name,kind,value);
+        if("moment".equals(kind)){
+            RoomQueue.View current=queue.view();
+            if(!Long.toString(current.epoch).equals(value))throw new IllegalArgumentException("El vídeo cambió");
+            if(!java.util.Arrays.asList("mp4","webm","mkv","ts","youtube").contains(current.source.format))
+                throw new IllegalArgumentException("Momentos solo para vídeos");
+            social.mark(session,person.name,current.source.id,current.source.title,positionNow());
+        }else social.publish(session,person.name,kind,value);
         return snapshot();
     }
     public synchronized Snapshot socialModerate(boolean enabled,boolean clear){
@@ -336,6 +342,18 @@ public final class SharedRoom {
         if(!owner&&(!guestControlsAllowed||!access.authenticated(cookie)))
             throw new SecurityException("Control no autorizado");
         return command(action,time,expectedRevision,id);
+    }
+
+    /** Browser controls are scoped to the source instance observed at the tap. */
+    public synchronized Snapshot sourceScopedCommand(boolean owner,String cookie,String action,
+            double time,long expectedRevision,String id,long sourceId,long sourceEpoch,long generation){
+        if(!access.authenticated(cookie)||!canControl(owner))
+            throw new SecurityException("Control no autorizado");
+        if(sourceId<=0||sourceEpoch<=0||generation<=0)
+            throw new IllegalArgumentException("Referencia de fuente incorrecta");
+        if(queue.current().id!=sourceId||queue.epoch()!=sourceEpoch||stateGeneration!=generation)
+            return null;
+        return authorizedCommand(owner,cookie,action,time,expectedRevision,id);
     }
 
     private Snapshot rememberCommand(String id,MutationState previous,boolean changed){

@@ -24,7 +24,7 @@ const ctx={
  },
  destination:'output'
 };
-const sandbox={ctx,scheduled,buffers};
+const sandbox={ctx,scheduled,buffers,liveVideo:{muted:false,volume:1}};
 vm.createContext(sandbox);
 vm.runInContext('let liveAudioCtx=ctx,liveAudioNextAt=0;'+src+';\n'+
  'function send(samples){const data=new ArrayBuffer(samples.length*2);'+
@@ -45,4 +45,21 @@ vm.runInContext('ctx.currentTime=40;send([1000])',sandbox);
 assert(scheduled[2]>40&&scheduled[2]<40.3,'audio queue did not resync');
 vm.runInContext('ctx.state="suspended";send([1000])',sandbox);
 assert.equal(sandbox.scheduled.length,before+1,'suspended context played audio');
-console.log('PASS internal-audio.test.cjs: PCM16 decode, rate, bounds, timing, resync and suspension');
+vm.runInContext('ctx.state="running";liveVideo.muted=true;send([1000])',sandbox);
+assert.equal(scheduled.length,before+1,'muted receiver scheduled PCM');
+vm.runInContext('liveVideo.muted=false;liveVideo.volume=0;send([1000])',sandbox);
+assert.equal(scheduled.length,before+1,'zero volume scheduled PCM');
+vm.runInContext('liveVideo.volume=.5;send([16384])',sandbox);
+assert.equal(scheduled.length,before+2,'half-volume PCM not scheduled');
+assert(Math.abs(buffers.at(-1).getChannelData(0)[0]-.25)<1e-6,'PCM ignores volume');
+vm.runInContext('liveVideo.paused=true;send([1000])',sandbox);
+assert.equal(scheduled.length,before+2,'paused local receiver played PCM');
+// Burst traffic is capped at 250 ms, without rewinding the schedule.
+vm.runInContext('liveVideo.paused=false;ctx.currentTime=50;for(let i=0;i<200;i++)send(Array(960).fill(1000))',sandbox);
+assert(vm.runInContext('nextAt()',sandbox)<=50.25,'unbounded PCM backlog');
+const burstCount=scheduled.length;
+vm.runInContext('send(Array(960).fill(1000))',sandbox);
+assert.equal(scheduled.length,burstCount,'burst must not rewind and overlap prior audio');
+vm.runInContext('ctx.currentTime=51;send([1000])',sandbox);
+assert.equal(scheduled.length,burstCount+1,'audio failed to recover after backlog drains');
+console.log('PASS internal-audio.test.cjs: PCM16 decode, rate, bounds, timing, resync, suspension, mute and volume');

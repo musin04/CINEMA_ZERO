@@ -58,7 +58,31 @@ public final class RoomWebSocketTest {
         for(int i=0;i<text.length;i++)out.write(text[i]^mask[i&3]);
         s.getOutputStream().write(out.toByteArray());s.getOutputStream().flush();
     }
+    // Exercise the actual frame decoder with partial reads and premature EOF.
+    // The test stream deliberately fails if a Java 9+ readNBytes API is used.
+    static void legacyFrameReads()throws Exception{
+        java.lang.reflect.Method method=es.cinemazero.core.RoomSocketBridge.class.getDeclaredMethod("readFrame",InputStream.class);
+        method.setAccessible(true);
+        byte[] wire={(byte)0x81,(byte)0x82,1,2,3,4,(byte)('o'^1),(byte)('k'^2)};
+        for(int size=2;size<=wire.length;size++){
+            final byte[] bytes=Arrays.copyOf(wire,size);
+            InputStream input=new ByteArrayInputStream(bytes){
+                @Override public synchronized int read(byte[] b,int off,int len){return super.read(b,off,Math.min(1,len));}
+                @Override public byte[] readNBytes(int len){throw new AssertionError("Android API 33 required");}
+            };
+            try{
+                Object frame=method.invoke(null,input);
+                eq(size==wire.length,"truncated frame must throw EOFException");
+                java.lang.reflect.Field body=frame.getClass().getDeclaredField("body");
+                body.setAccessible(true);
+                eq(Arrays.equals((byte[])body.get(frame),new byte[]{'o','k'}),"partial legacy reads decode exact payload");
+            }catch(java.lang.reflect.InvocationTargetException ex){
+                eq(size<wire.length&&ex.getCause() instanceof EOFException,"only incomplete frames may fail with EOF");
+            }
+        }
+    }
     public static void main(String[] args)throws Exception{
+        legacyFrameReads();
         Path file=Files.createTempFile("cinema-ws-", ".mp4");
         try{
             Files.write(file,new byte[]{1,2,3});

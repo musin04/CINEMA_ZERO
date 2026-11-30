@@ -34,7 +34,10 @@ public final class SubtitleCues {
         ByteArrayOutputStream buffer=new ByteArrayOutputStream();
         byte[] block=new byte[8192];
         int n;
-        while((n=source.read(block))!=-1){
+        while(true){
+            if(Thread.currentThread().isInterrupted())throw new IOException("Carga cancelada");
+            n=source.read(block);
+            if(n==-1)break;
             if(buffer.size()+n>MAX_BYTES)throw new IOException("Subtítulos demasiado grandes (máximo 2 MB)");
             buffer.write(block,0,n);
         }
@@ -43,6 +46,7 @@ public final class SubtitleCues {
         String[] blocks=input.split("\n\\s*\n");
         List<Cue> parsed=new ArrayList<>();
         for(String chunk:blocks){
+            if(Thread.currentThread().isInterrupted())throw new IOException("Carga cancelada");
             String[] lines=chunk.split("\n",-1);
             int timing=-1;
             for(int i=0;i<Math.min(lines.length,4);i++){

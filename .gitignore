@@ -15,3 +15,13 @@ remote/caddy_data/
 remote/caddy_config/
 *.pem
 *.key
+
+# Owner signing material must never enter public Git history.
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pkcs12
+.env
+.env.*
+!.env.example

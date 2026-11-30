@@ -1,0 +1,71 @@
+plugins {
+    id 'java'
+    id 'jacoco'
+}
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+sourceSets {
+    main.java {
+        srcDir '../app/src/main/java'
+        include 'es/cinemazero/core/**'
+    }
+    test.java {
+        srcDir '../tests'
+        include '*.java'
+    }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }
+jacoco { toolVersion = '0.8.13' }
+// Each canonical JVM contract executes in its own instrumented process.
+// The normal quality runner remains independent; coverage uses the same inventory.
+def inventory = new groovy.json.JsonSlurper().parse(rootProject.file('quality/contracts.json'))
+        .groups.collectMany { it.java }.unique()
+def evidenceFiles = inventory.collect { layout.buildDirectory.file("jacoco/inventory-${it}.exec").get().asFile }
+def executions = inventory.collect { className ->
+    tasks.register("coverage${className}", JavaExec) { task ->
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = className
+        workingDir = rootProject.projectDir
+        enableAssertions = true
+        project.extensions.getByType(org.gradle.testing.jacoco.plugins.JacocoPluginExtension).applyTo(task)
+        task.jacoco.destinationFile = layout.buildDirectory.file("jacoco/inventory-${className}.exec").get().asFile
+    }
+}
+test {
+    useJUnit()
+    include '**/CorePolicyCoverageTest.class'
+    workingDir = rootProject.projectDir
+}
+jacocoTestReport {
+    dependsOn test, executions
+    executionData.from(evidenceFiles)
+    reports { xml.required = true; html.required = true }
+}
+jacocoTestCoverageVerification {
+    dependsOn test, executions
+    executionData.from(evidenceFiles)
+    violationRules {
+        rule {
+            element = 'CLASS'
+            includes = ['es.cinemazero.core.PlaybackControlPolicy','es.cinemazero.core.ResourceBudget','es.cinemazero.core.RoomRecoveryPolicy']
+            limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 0.85 }
+            limit { counter = 'BRANCH'; value = 'COVEREDRATIO'; minimum = 0.80 }
+        }
+        // Critical transport, credential routing and bounded file copy policies.
+        rule {
+            element = 'CLASS'
+            includes = ['es.cinemazero.core.RemoteIceDeliveryPolicy','es.cinemazero.core.OwnerControlRoute','es.cinemazero.core.MediaCopyPolicy']
+            limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 0.90 }
+            limit { counter = 'BRANCH'; value = 'COVEREDRATIO'; minimum = 0.85 }
+        }
+        // New security policy has dedicated positive/negative branch tests.
+        rule {
+            element = 'CLASS'
+            includes = ['es.cinemazero.core.UpdateTrustPolicy']
+            limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 0.80 }
+        }
+    }
+}
+check.dependsOn jacocoTestCoverageVerification, jacocoTestReport

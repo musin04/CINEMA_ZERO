@@ -21,14 +21,19 @@ public final class ResourceBudget {
         if(requested>tier){tier=requested;healthy=0;}
         else if(requested<tier){
             // Missing system telemetry alone must not unlock a previously reduced budget.
-            if(thermal<0&&battery<0){healthy=0;return current();}
+            if(thermal<0&&battery<0){healthy=0;return current(viewers);}
             if(++healthy>=6){tier--;healthy=0;}
         }else healthy=0;
-        return current();
+        return current(viewers);
     }
-    public synchronized Decision current(){
+    /** Single-viewer ceiling; use current(viewers) for a live fan-out. */
+    public synchronized Decision current(){return current(1);}
+    public synchronized Decision current(int viewers){
         int[] fpsPercent={100,80,60,40},bitPercent={100,75,50,30};
-        return new Decision(tier,Math.max(1,(int)((long)maxFps*fpsPercent[tier]/100)),
-            Math.max(1,(int)((long)maxBitrate*bitPercent[tier]/100)));
+        int ceiling=Math.max(1,(int)((long)maxBitrate*bitPercent[tier]/100));
+        // Bound total configured video sender bitrate to two tier-adjusted streams.
+        // This is a target, not a measured network/energy or TURN billing cap.
+        int perViewer=(int)Math.max(1L,Math.min((long)ceiling,2L*ceiling/Math.max(1,viewers)));
+        return new Decision(tier,Math.max(1,(int)((long)maxFps*fpsPercent[tier]/100)),perViewer);
     }
 }

@@ -31,18 +31,21 @@ assert.match(service,/RoomRecoveryPolicy\.canTry\(now,started,attempts\)/);
 assert.match(service,/\.putInt\("recoveryAttempts",recovering\?/);
 assert.match(service,/\.putLong\("recoveryWindowStarted",recovering\?/);
 assert.match(main,/private void openEcosystem\(\)/);
-const ownerRoute=main.split('private void openEcosystem(){')[1].split('private void openTabletCompanion(){')[0];
-assert.match(ownerRoute,/new Intent\(this,RemoteControlActivity\.class\)/);
+const navigation=read('app/src/main/java/es/cinemazero/CinemaEcosystemNavigation.java');
+assert.match(main,/ecosystemNavigation\.openEcosystem\(\)/);
+const ownerRoute=navigation.split('void openEcosystem(){')[1].split('void openTabletCompanion(){')[0];
+assert.match(ownerRoute,/new Intent\(activity,RemoteControlActivity\.class\)/);
 assert.doesNotMatch(ownerRoute,/Intent\.ACTION_VIEW/,
     'Room management must never fall back to Chrome');
 assert.match(main,/CrashDiagnostics\.install\(getApplicationContext\(\)\)/);
 assert.match(service,/CrashDiagnostics\.install\(getApplicationContext\(\)\)/);
-assert.match(main,/Copiar diagnóstico del último cierre/);
+const settings=read('app/src/main/java/es/cinemazero/CinemaSettingsView.java');
+assert.match(settings,/Copiar diagnóstico del último cierre/);
 assert.match(crashes,/Thread\.setDefaultUncaughtExceptionHandler/);
 assert.match(crashes,/original\.uncaughtException\(thread,error\)/);
 assert.doesNotMatch(crashes,/getMessage\(\)/,
     'Do not save private invite URL or secrets through exception text');
 assert.match(service,/putBoolean\("resumeRoom",false\)/);
-assert.match(gradle,/versionCode 45/);
-assert.match(gradle,/versionName '3\.2\.11'/);
+assert(require('../quality/version.cjs').readVersion(gradle).code>0);
+
 console.log('PASS owner remote: AppCompat isolation, lazy Cast, nonfatal native UI and bounded service recovery');

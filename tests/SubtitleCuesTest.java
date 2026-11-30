@@ -26,6 +26,12 @@ public class SubtitleCuesTest {
         byte[] huge=new byte[SubtitleCues.MAX_BYTES+1];
         try{SubtitleCues.parse(new ByteArrayInputStream(huge));}catch(IOException e){rejected=true;}
         eq(rejected,"large file denied");
+        Thread.currentThread().interrupt();
+        try{
+            boolean cancelled=false;
+            try{parse("WEBVTT");}catch(IOException expected){cancelled=true;}
+            eq(cancelled,"interrupted parser stops before reading");
+        }finally{Thread.interrupted();}
         System.out.println("PASS SubtitleCuesTest: "+checks+" checks");
     }
 }

@@ -13,16 +13,17 @@ const classes=()=>({add(){},remove(){},contains(){return false},toggle(){return 
 const elements=new Map();
 const ids=['pin','join','disconnect','reconnect','activate','status','video','stage',
   'exitScreen','fullscreen','landscape','rotate','fit','pip','streamInfo',
-  'gate','actions','quality'];
+  'gate','actions','quality','gateStatus'];
 for(const id of ids)elements.set(id,{
   value:'',textContent:'',hidden:false,disabled:false,muted:false,
   classList:classes(),style:{setProperty(){}},listeners:new Map(),
   addEventListener(name,fn){this.listeners.set(name,fn)},
-  setAttribute(){},getBoundingClientRect(){return {width:800,height:450}},
+  setAttribute(name,value){this[name]=value;},getBoundingClientRect(){return {width:800,height:450}},
   play:async()=>{},pause(){},videoWidth:0,videoHeight:0
 });
 const callbacks={},pendingTimers=new Map(),peers=[];
-let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false;
+let retiredSignal=null;
+let timerSeq=0,joinAttempts=0,oldLeavePosts=0,heldPoll=null,holdNextPoll=false,rejectNextJoin=false,pollAttempts=0,pollFailure=0;
 const ok=data=>({ok:true,status:200,json:async()=>data});
 const fail=(status,error)=>({ok:false,status,json:async()=>({error})});
 class Peer{
@@ -30,7 +31,7 @@ class Peer{
   addTransceiver(){}
   createDataChannel(){return {binaryType:'arraybuffer'};}
   async createOffer(){return {type:'offer',sdp:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96'};}
-  async setLocalDescription(){}
+  async setLocalDescription(offer){this.localDescription={...offer};}
   async setRemoteDescription(){this.remoteSets++;}
   async addIceCandidate(){this.iceAdded=(this.iceAdded||0)+1;}
   close(){this.connectionState='closed';}
@@ -39,6 +40,7 @@ async function mockFetch(url,options={}){
   const path=String(url);
   if(path.endsWith('/join')){
     joinAttempts++;
+    if(rejectNextJoin){rejectNextJoin=false;return fail(429,'Demasiados intentos');}
     if(joinAttempts===1)return fail(503,'Wi-Fi temporalmente inaccesible');
     const body=JSON.parse(options.body);
     assert.equal(body.pin,'123456');
@@ -50,9 +52,11 @@ async function mockFetch(url,options={}){
   if(path.endsWith('/guest/leave')){oldLeavePosts++;return ok({ok:true});}
   if(path.endsWith('/guest/offer'))return ok({ok:true});
   if(path.endsWith('/guest/candidate'))return ok({ok:true});
-  if(path.endsWith('/guest/poll')){
+  if(path.split('?')[0].endsWith('/guest/poll')){
+    pollAttempts++;
+    if(pollFailure)return fail(pollFailure,'Temporary signaling failure');
     if(holdNextPoll){
-      holdNextPoll=false;
+      holdNextPoll=false;retiredSignal=options.signal;
       return new Promise(resolve=>{heldPoll=resolve});
     }
     return ok({answer:'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96',
@@ -65,11 +69,18 @@ const document={
   addEventListener:(key,fn)=>{callbacks[key]=fn},
   fullscreenElement:null,pictureInPictureEnabled:false
 };
+class MockMediaStream{
+  constructor(){this.tracks=[];}
+  getTracks(){return this.tracks.slice();}
+  addTrack(track){this.tracks.push(track);}
+  removeTrack(track){this.tracks=this.tracks.filter(item=>item!==track);}
+}
 const context=vm.createContext({
+  MediaStream:MockMediaStream,
   document,location:{pathname:'/watch/'+room,hash:''},
   window:{screen:{},sessionStorage,addEventListener(){}},
   history:{replaceState(){}},URLSearchParams,RTCPeerConnection:Peer,
-  fetch:mockFetch,AbortSignal,atob,
+  fetch:mockFetch,AbortController,AbortSignal,atob,
   setInterval:()=>99,clearInterval:()=>{},
   setTimeout:(fn)=>{const id=++timerSeq;pendingTimers.set(id,fn);return id},
   clearTimeout:id=>pendingTimers.delete(id),
@@ -98,6 +109,7 @@ const oldPoll=vm.runInContext('poll()',context);
 await flush();
 assert(heldPoll,'the old response was not held');
 vm.runInContext('disconnect(true,false,true)',context);
+assert(retiredSignal.aborted,'obsolete poll HTTP request not aborted');
 await flush();
 await vm.runInContext('connect(true)',context);
 await flush();
@@ -145,7 +157,109 @@ const beforeAudio=peers.length;
 const slowAudio=vm.runInContext('connect(false)',context);
 await flush();
 assert.equal(typeof resumeAudio,'function');
+await slowAudio;
+assert.equal(peers.length,beforeAudio+1,'blocked audio resume must not block WebRTC negotiation');
+const peerBeforeExit=vm.runInContext('peer',context);assert(peerBeforeExit,'peer should exist before audio resumes');
 elements.get('disconnect').listeners.get('click')();
-resumeAudio();await slowAudio;
-assert.equal(peers.length,beforeAudio,'old audio resume allocated an orphan WebRTC peer');
-console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation and explicit exit');
+resumeAudio();await flush();
+assert.equal(peers.length,beforeAudio+1,'late audio resume allocated an orphan WebRTC peer');
+assert.equal(vm.runInContext('peer',context),null,'late audio resume survived explicit exit');
+// A real 429 must not be bypassed by focus/online/manual reconnect.
+delete context.window.AudioContext;
+store.set(key,'123456');elements.get('pin').value='123456';
+vm.runInContext('suppressAutoResume=false;lastRecoveryAt=0',context);
+rejectNextJoin=true;
+await vm.runInContext('connect(true)',context);
+const limitedAttempts=joinAttempts;
+assert(vm.runInContext('retryNotBefore-Date.now()',context)>50000,'missing rate limit cooldown');
+callbacks.focus();callbacks.online();callbacks.visibilitychange();
+await vm.runInContext('connect(false)',context);await flush();
+assert.equal(joinAttempts,limitedAttempts,'event or manual action bypassed rate limit');
+vm.runInContext('retryNotBefore=Date.now()-1;lastRecoveryAt=0;maybeRecover()',context);
+await flush();
+assert.equal(joinAttempts,limitedAttempts+1,'recovery did not resume after cooldown');
+// An audio activation that resolves after exit must not restart playback.
+let lateAudio;
+context.window.AudioContext=class{
+  resume(){return new Promise(resolve=>{lateAudio=resolve;});}
+  close(){return Promise.resolve();}
+};
+let played=0;
+elements.get('video').play=async()=>{played++;};
+const activate=elements.get('activate').listeners.get('click')();
+await flush();
+assert.equal(typeof lateAudio,'function','activation did not reach audio resume');
+elements.get('disconnect').listeners.get('click')();
+const afterExit=played;
+lateAudio();await activate;await flush();
+assert.equal(played,afterExit,'late audio activation played after exit');
+assert.equal(vm.runInContext('soundRequested',context),false,'exit must reset audio preference');
+elements.get('pin').value='123';
+await vm.runInContext('connect(false)',context);
+assert(elements.get('gateStatus').textContent.includes('PIN incorrecto'),'invalid PIN feedback must be visible outside hidden video');
+assert.equal(elements.get('gateStatus').textContent,elements.get('status').textContent,'gate and stage diagnostics agree');
+// A functioning stream is not torn down during a signaling outage, and polling backs off.
+delete context.window.AudioContext; // Release the deliberately stalled audio fixture before the next connection.
+elements.get('pin').value='123456';await vm.runInContext('connect(false)',context);
+const livePeer=peers.at(-1);livePeer.connectionState='connected';
+elements.get('video').srcObject={};elements.get('video').readyState=3;
+pollFailure=503;await vm.runInContext('poll()',context);
+const attemptsBefore=pollAttempts;
+await vm.runInContext('poll()',context);
+assert.equal(pollAttempts,attemptsBefore,'poll bypassed backoff');
+assert.equal(vm.runInContext('peer',context),livePeer,'signaling failure destroyed working media');
+pollFailure=0;vm.runInContext('nextPollAt=0',context);await vm.runInContext('poll()',context);
+assert.equal(vm.runInContext('pollFailures',context),0,'successful poll did not reset backoff');
+assert.equal(vm.runInContext('signalingBackoff(10,503)',context),8000);
+assert.equal(vm.runInContext('signalingBackoff(1,429)',context),60000);
+assert.equal(vm.runInContext('pcmVolume(.5)',context),.5);
+assert.equal(vm.runInContext('pcmVolume(0)',context),0);
+assert.equal(vm.runInContext('negotiationTimedOut("connecting",35000,true)',context),false);
+assert.equal(vm.runInContext('negotiationTimedOut("connected",90000,false)',context),false);
+livePeer.connectionState='connecting';
+vm.runInContext('peerCreatedAt=Date.now()-36000',context);
+await vm.runInContext('poll()',context);
+assert.equal(vm.runInContext('peer',context),null,'stuck negotiation never recovered');
+assert(pendingTimers.size>0,'watchdog failed to schedule recovery');
+let fullscreenExits=0;
+document.fullscreenElement=elements.get('stage');
+document.exitFullscreen=async()=>{fullscreenExits++;document.fullscreenElement=null};
+elements.get('disconnect').listeners.get('click')();
+assert.equal(fullscreenExits,1,'leaving LIVE did not exit fullscreen');
+// The gate can be submitted by keyboard; validation and error messages stay local.
+assert.equal(vm.runInContext('joinMessage(409,false)',context),'La sala está completa. Pide al anfitrión que libere una plaza.');
+assert(vm.runInContext('joinMessage(429,false)',context).includes('un minuto'));
+elements.get('pin').value='123';
+let prevented=0;elements.get('pin').listeners.get('keydown')({key:'Enter',isComposing:true,preventDefault(){prevented++}});
+assert.equal(prevented,0,'IME composition must not submit the PIN');
+elements.get('pin').listeners.get('keydown')({key:'Enter',isComposing:false,preventDefault(){prevented++}});
+assert.equal(prevented,1,'Enter did not submit PIN');
+assert.equal(elements.get('pin')['aria-invalid'],'true');
+elements.get('pin').listeners.get('input')();
+assert.equal(elements.get('pin')['aria-invalid'],'false');
+elements.get('pin').value='123456';await vm.runInContext('connect(false)',context);
+vm.runInContext('soundRequested=false;video.muted=true',context);
+await elements.get('reconnect').listeners.get('click')();
+assert.equal(elements.get('video').muted,true,'manual reconnect unmuted a muted stream');
+assert.equal(elements.get('join').disabled,false,'join action remained locked after success');
+elements.get('disconnect').listeners.get('click')();
+// Track events from distinct streams must not replace the existing video.
+elements.get('pin').value='123456';await vm.runInContext('connect(false)',context);
+const trackPeer=peers.at(-1),oldTrackHandler=trackPeer.ontrack;
+const videoTrack={id:'video-one',kind:'video',readyState:'live'};
+const audioTrack={id:'audio-one',kind:'audio',readyState:'live'};
+oldTrackHandler({track:videoTrack,streams:[{getTracks:()=>[videoTrack]}]});
+const composite=elements.get('video').srcObject;
+oldTrackHandler({track:audioTrack,streams:[{getTracks:()=>[audioTrack]}]});
+oldTrackHandler({track:videoTrack,streams:[]});
+assert.equal(elements.get('video').srcObject,composite);
+assert.deepEqual(composite.getTracks().map(t=>t.id),['video-one','audio-one']);
+videoTrack.readyState='ended';
+oldTrackHandler({track:{id:'video-two',kind:'video',readyState:'live'},streams:[]});
+assert.deepEqual(composite.getTracks().map(t=>t.id),['audio-one','video-two']);
+elements.get('disconnect').listeners.get('click')();
+assert.equal(trackPeer.ontrack,null);
+assert.equal(trackPeer.onconnectionstatechange,null);
+oldTrackHandler({track:videoTrack,streams:[]});
+assert.equal(elements.get('video').srcObject,null,'stale media callback cannot restore closed video');
+console.log('PASS remote viewer: transient error recovery, owned peer resume, stale async isolation, negotiation watchdog, signaling backoff, accessible PIN and mute continuity');

@@ -54,6 +54,9 @@ final class CinemaTvHttpClient {
         final String cookie;final JSONObject state;
         JoinResult(String c,JSONObject state){cookie=c;this.state=state;}
     }
+    static final class SessionExpired extends IOException {
+        SessionExpired(){super("Sesión caducada. Vuelve a entrar con el PIN de la sala.");}
+    }
     static JoinResult join(TvRoomLink.Endpoint target,String pin)throws Exception{
         String body=form(Collections.singletonMap("code",pin));
         HttpURLConnection conn=request(target.joinUrl(),null);
@@ -78,7 +81,8 @@ final class CinemaTvHttpClient {
         HttpURLConnection connection=request(target.stateUrl(),cookie);
         try{
             int code=connection.getResponseCode();
-            if(code!=200)throw new IOException(code==401?"Sesión caducada: introduce de nuevo el PIN":"HTTP "+code);
+            if(code==401)throw new SessionExpired();
+            if(code!=200)throw new IOException("HTTP "+code);
             return new JSONObject(read(connection,65536));
         }finally{connection.disconnect();}
     }

@@ -403,7 +403,10 @@ async function poll(){
   pollBusy=true;
   let sending=null;
   try{
-    const data=await api('guest/poll'+(remoteIceAck?'?iceAck='+remoteIceAck:''),{authToken:token});
+    const params=new URLSearchParams({chatSince:String(remoteChatRevision)});
+    if(seenAnswer)params.set('answerSeen','1');
+    if(remoteIceAck)params.set('iceAck',String(remoteIceAck));
+    const data=await api('guest/poll?'+params,{authToken:token});
     if(!current())return;
     renderRemoteChat(data.chat);
     if(pollFailures>0&&connection.connectionState==='connected'&&!missingVideoTooLong())describeRoute(connection);

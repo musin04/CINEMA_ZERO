@@ -27,6 +27,21 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 @androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
 public final class TvPlaybackInstrumentedTest {
+    @Test public void installedTvReceiverAcceptsWiredDevicesWithoutMicrophones()throws Exception{
+        Context context=ApplicationProvider.getApplicationContext();
+        android.content.pm.PackageManager packages=context.getPackageManager();
+        android.content.pm.FeatureInfo[] features=packages.getPackageInfo(context.getPackageName(),
+            android.content.pm.PackageManager.GET_CONFIGURATIONS).reqFeatures;
+        assertNotNull(features);
+        for(String name:new String[]{android.content.pm.PackageManager.FEATURE_WIFI,android.content.pm.PackageManager.FEATURE_MICROPHONE}){
+            boolean optional=false;
+            for(android.content.pm.FeatureInfo feature:features){
+                if(name.equals(feature.name))optional=(feature.flags&android.content.pm.FeatureInfo.FLAG_REQUIRED)==0;
+            }
+            assertTrue(name+" must be optional in the installed APK",optional);
+        }
+    }
+
     private static <T extends View> T find(View view,Class<T> type,String label){
         if(type.isInstance(view)&&(label==null||((Button)view).getText().toString().contains(label)))return type.cast(view);
         if(view instanceof ViewGroup){

@@ -1,6 +1,7 @@
 package es.cinemazero;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
@@ -36,16 +37,28 @@ final class CinemaTvDiscovery {
         }catch(IllegalArgumentException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
     }
     private void deliver(long scan,Runnable action){ui.post(()->{if(scan==epoch&&discovery!=null)action.run();});}
+    private void acquireWifiLock(){
+        if(!context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI))return;
+        try{
+            WifiManager wifi=(WifiManager)context.getSystemService(Context.WIFI_SERVICE);
+            if(wifi!=null){
+                lock=wifi.createMulticastLock("cinema-tv-discovery");
+                lock.setReferenceCounted(false);lock.acquire();
+            }
+        }catch(RuntimeException unavailable){
+            // NSD can still discover rooms over Ethernet.
+            CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.NETWORK_MONITOR_FAILURE);
+        }
+    }
     void start(){
         if(discovery!=null)return;
         long scan=++epoch;
         try{
-            WifiManager wifi=(WifiManager)context.getSystemService(Context.WIFI_SERVICE);
-            if(wifi!=null){lock=wifi.createMulticastLock("cinema-tv-discovery");lock.setReferenceCounted(false);lock.acquire();}
+            acquireWifiLock();
             manager=(NsdManager)context.getSystemService(Context.NSD_SERVICE);
             if(manager==null)throw new IllegalStateException("mDNS no disponible");
             discovery=new NsdManager.DiscoveryListener(){
-                public void onDiscoveryStarted(String type){deliver(scan,()->listener.message("Buscando salas en Wi-Fi…"));}
+                public void onDiscoveryStarted(String type){deliver(scan,()->listener.message("Buscando salas en la red local…"));}
                 public void onServiceFound(NsdServiceInfo info){
                     if(info.getServiceType()!=null&&info.getServiceType().contains("_cinemazero._tcp"))
                         deliver(scan,()->resolutions.found(info));

@@ -72,7 +72,7 @@ body.theater-open.cinema-social-open #stage #cinemaSocialSheet[open]{
  flex-direction:column;box-sizing:border-box;
 }
 #cinemaSocialSheet .cinema-side-heading{
- display:flex!important;flex:none;min-height:var(--social-target);gap:4px;padding:3px 8px!important;
+ display:flex;flex:none;min-height:var(--social-target);gap:4px;padding:3px 8px;
  background:#211836;border-bottom:1px solid #392950;color:#f9f4ff;
 }
 #cinemaSocialSheet .cinema-side-heading strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -115,10 +115,10 @@ body.theater-open.cinema-social-open #stage #cinemaSocialSheet[open]{
  padding:0 0 max(2px,env(safe-area-inset-bottom))!important;background:transparent!important;
 }
 #cinemaSocialSheet #socialForm label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-#cinemaSocialSheet #socialForm>div{gap:5px!important}
+#cinemaSocialSheet #socialForm>div{gap:5px}
 #cinemaSocialSheet #socialText{min-height:var(--social-target)!important;padding:8px!important;font-size:16px!important}
 #cinemaSocialSheet #socialSend{min-height:var(--social-target)!important;width:var(--social-target)!important;padding:0!important}
-#cinemaSocialSheet #socialStatus{order:1;flex:none;margin:0!important;max-height:2.8em;overflow:auto;font-size:11px!important}
+#cinemaSocialSheet #socialStatus{order:1;flex:none;margin:0;max-height:2.8em;overflow:auto;font-size:11px}
 #cinemaSocialSheet #socialModeration{order:0;flex:none;margin:0!important;padding:0!important;max-height:96px;overflow:auto}
 #cinemaSocialSheet #socialModeration summary{min-height:32px!important;font-size:11px!important}
 #cinemaSocialSheet #socialModeration[hidden]{display:none!important}

@@ -8,6 +8,16 @@ if(process.argv[2]==='--fixture'){
  const {server}=await import('../server.mjs');
  if(!server.listening)await once(server,'listening');
  assert.equal(server.address().address,'127.0.0.1','Load fixture must never bind public interfaces');
+ // Bracket creation on the broker's own clock. Each response carries its own
+ // bounds, even if the parent is suspended while the other rooms are created.
+ server.prependListener('request',(req,res)=>{
+  if(req.method!=='POST'||req.url!=='/api/rooms')return;
+  const received=Date.now(),writeHead=res.writeHead;
+  res.writeHead=function(status,...args){
+   this.setHeader('X-Fixture-Creation-Window',received+','+Date.now());
+   return writeHead.call(this,status,...args);
+  };
+ });
  process.send({port:server.address().port});
  process.on('disconnect',()=>{server.closeAllConnections();server.close();});
 }else{
@@ -39,6 +49,13 @@ if(process.argv[2]==='--fixture'){
    headers:{'X-Real-IP':ip,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},
    body:body?JSON.stringify(body):undefined});
   const data=await response.json();
+  if(method==='POST'&&route==='/api/rooms'&&response.status===201){
+   const window=response.headers.get('x-fixture-creation-window');
+   assert.match(window||'',/^\d+,\d+$/);
+   const [received,replied]=window.split(',').map(Number);
+   const creation=Date.parse(data.expiresAt)-3*60*60*1000;
+   assert(creation>=received&&creation<=replied,'Three-hour expiry outside broker creation window');
+  }
   requests++;latencies.push(performance.now()-at);
   assert(response.status<500,'Unexpected server error '+response.status);
   return {status:response.status,data};
@@ -53,9 +70,6 @@ if(process.argv[2]==='--fixture'){
   await start();
   await expect(403,'GET','/api/admin/metrics','invalid');
   const rooms=await Promise.all(Array.from({length:10},(_,i)=>expect(201,'POST','/api/rooms',admin,{},'192.0.2.'+(i<5?2:3))));
-  for(const r of rooms){
-   const ttl=Date.parse(r.expiresAt)-Date.now();assert(ttl>10790000&&ttl<=10800000,'Three-hour TTL changed');
-  }
   await expect(429,'POST','/api/rooms',admin,{},'192.0.2.4');
   const viewers=await Promise.all(rooms.map(async r=>{
    const joins=await Promise.all(Array.from({length:5},()=>call('POST',prefix(r)+'/join',null,{pin:r.pin})));

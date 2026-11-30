@@ -27,6 +27,17 @@ final class CinemaRoomReachability {
     // An old LAN probe must never open Chrome after a later Gestionar sala tap.
     private final java.util.concurrent.atomic.AtomicInteger lanActionEpoch=
         new java.util.concurrent.atomic.AtomicInteger();
+    void beforeRoomStart(Runnable ready,Runnable unavailable){
+        int request=lanActionEpoch.incrementAndGet();
+        connectionProbe.execute(()->{
+            boolean available=NetAddresses.localAddress()!=null;
+            ui.post(()->{
+                if(request!=lanActionEpoch.get()||activity.isFinishing()||activity.isDestroyed())return;
+                if(available)ready.run();
+                else unavailable.run();
+            });
+        });
+    }
     /** Before sharing a link or opening Chrome, prove the same LAN URL actually responds. */
     void verify(Runnable verifiedAction){
         refresh.run();

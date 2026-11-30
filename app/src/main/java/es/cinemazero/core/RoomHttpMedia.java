@@ -20,6 +20,16 @@ final class RoomHttpMedia {
         extra.put("Access-Control-Expose-Headers","Content-Range, Accept-Ranges");
         return extra;
     }
+    private static Map<String,String> rangeHeaders(boolean forCast){
+        Map<String,String> headers=forCast?castCors():new LinkedHashMap<>();
+        headers.put("Accept-Ranges","bytes");
+        return headers;
+    }
+    private static void rangeUnavailable(OutputStream out,String extent,boolean forCast)throws IOException{
+        Map<String,String> headers=rangeHeaders(forCast);
+        if(extent!=null&&extent.matches("(?i)bytes \\*/[0-9]{1,19}"))headers.put("Content-Range",extent);
+        head(out,416,"Range Not Satisfiable","text/plain",0,headers);
+    }
     void relayDashManifest(OutputStream out,URI source,boolean headOnly,long epoch)throws IOException{
         relayDashManifest(out,source,headOnly,epoch,null);
     }
@@ -56,12 +66,28 @@ final class RoomHttpMedia {
     HlsRelay webHlsSigner(long epoch){
         return new HlsRelay(token,relaySigningSecret+":web:"+epoch);
     }
+    void relayHlsItem(OutputStream out,String item,String range,boolean head,String castBase,long epoch)throws IOException{
+        HlsRelay signer=castBase==null?webHlsSigner(epoch):new HlsRelay(token,relaySigningSecret+":"+epoch);
+        URI target;
+        try{target=signer.parseItem(item);}
+        catch(IOException invalid){respondText(out,403,"Forbidden","Segmento HLS no autorizado");return;}
+        relayHls(out,target,range,head,HlsRelay.isPlaylist(target.toString()),castBase,epoch);
+    }
+    void relayDashItem(OutputStream out,String item,String range,boolean head,boolean forCast,long epoch)throws IOException{
+        URI target;
+        try{target=new DashRelay(token,relaySigningSecret,epoch).parseItem(item);}
+        catch(IOException invalid){respondText(out,403,"Forbidden","Segmento DASH no autorizado");return;}
+        streamRemote(out,target.toString(),range,head,forCast);
+    }
     void relayHls(OutputStream out,URI uri,String range,boolean headOnly,
                           boolean playlist,String castItemBase,long sourceEpoch)throws IOException{
         HlsRelay.RelayResponse remote = null;
         try {
             remote = transport.open(uri, headOnly ? "HEAD" : "GET", playlist ? null : range);
             int code = remote.getResponseCode();
+            if(code==416&&!playlist){
+                rangeUnavailable(out,remote.getHeaderField("Content-Range"),castItemBase!=null);return;
+            }
             if (code != 200 && code != 206) {
                 respondText(out, 502, "Bad Gateway", "Fuente HLS no disponible (HTTP " + code + ")");
                 return;
@@ -171,19 +197,11 @@ final class RoomHttpMedia {
                 }
                 if (first < 0 || first >= length || first > last) throw new IllegalArgumentException();
             } catch (RuntimeException e) {
-                Map<String, String> extra = new LinkedHashMap<>();
-                extra.put("Content-Range", "bytes */" + length);
-                head(out, 416, "Range Not Satisfiable", "text/plain", 0L, extra);
+                rangeUnavailable(out,"bytes */"+length,forCast);
                 return;
             }
         }
-        Map<String, String> extra = new LinkedHashMap<>();
-        extra.put("Accept-Ranges", "bytes");
-        if(forCast){
-            extra.put("Access-Control-Allow-Origin","*");
-            extra.put("Access-Control-Allow-Private-Network","true");
-            extra.put("Access-Control-Expose-Headers","Content-Range, Accept-Ranges");
-        }
+        Map<String,String> extra=rangeHeaders(forCast);
         if (partial) extra.put("Content-Range", "bytes " + first + "-" + last + "/" + length);
         // Keep the correct container MIME: Chrome can decode WebM only if the
         // video codecs and the Content-Type agree. MKV/TS remain host-preview only.
@@ -215,42 +233,23 @@ final class RoomHttpMedia {
             }
             remote = transport.open(HlsRelay.validateUri(url.toString()), headOnly ? "HEAD" : "GET", range);
             int status = remote.getResponseCode();
+            if(status==416){
+                rangeUnavailable(out,remote.getHeaderField("Content-Range"),forCast);return;
+            }
             if (status != 200 && status != 206) {
                 respondText(out, 502, "Bad Gateway", "El origen no ofrece un MP4 directo reproducible (HTTP " + status + ")");
                 return;
             }
             String type = remote.getContentType();
             if (type == null || type.trim().isEmpty()) type = "video/mp4";
-            Map<String, String> extra = new LinkedHashMap<>();
-            extra.put("Accept-Ranges", "bytes");
-            if(forCast){
-            extra.put("Access-Control-Allow-Origin","*");
-            extra.put("Access-Control-Allow-Private-Network","true");
-            extra.put("Access-Control-Expose-Headers","Content-Range, Accept-Ranges");
-        }
+            Map<String,String> extra=rangeHeaders(forCast);
             String contentRange = remote.getHeaderField("Content-Range");
             if (contentRange != null && status == 206) extra.put("Content-Range", contentRange);
             long size = remote.getContentLengthLong();
             head(out, status, status == 206 ? "Partial Content" : "OK", type, size, extra);
             if (!headOnly) {
                 try (InputStream source = remote.getInputStream()) {
-                    byte[] data = new byte[64 * 1024];
-                    int got;
-                    if (size < 0) {
-                        while ((got = source.read(data)) != -1) {
-                            out.write(Integer.toHexString(got).getBytes(StandardCharsets.US_ASCII));
-                            out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
-                            out.write(data, 0, got);
-                            out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
-                        }
-                        out.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
-                    } else {
-                        long left = size;
-                        while (left > 0 && (got = source.read(data, 0, (int)Math.min(data.length, left))) != -1) {
-                            out.write(data, 0, got);
-                            left -= got;
-                        }
-                    }
+                    transferRemote(out,source,size);
                 }
             }
         } finally {

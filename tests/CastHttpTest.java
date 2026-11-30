@@ -91,6 +91,9 @@ public final class CastHttpTest {
                     "Cast partial bytes correct");
                 Reply head=request(base,path,"HEAD",null,null,null,"bytes=128-255");
                 check(head.status==206&&head.bytes.length==0,"Cast HEAD has no body");
+                Reply pastEnd=request(base,path,"GET",null,null,null,"bytes=4096-");
+                check(pastEnd.status==416&&"bytes */4096".equals(pastEnd.range)&&"*".equals(pastEnd.cors),
+                    "Cast can read the length after seeking past a local file");
                 Reply preflight=request(base,path,"OPTIONS",null,null,null,null);
                 check(preflight.status==204&&"*".equals(preflight.cors),
                     "Cast receiver CORS preflight allowed only with valid bearer");

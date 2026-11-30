@@ -96,6 +96,7 @@
         "PlaybackControlPolicyTest",
         "RoomHttpServerSmokeTest",
         "HlsRelayTest",
+        "MediaRangeHttpTest",
         "YouTubeSourceTest",
         "FormatSupportTest",
         "SubtitleCuesTest",

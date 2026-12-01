@@ -19,5 +19,6 @@ export async function brokerResponse(broker,request,address){
     destroy(){throw Error('Response interrupted');}
   };
   await broker.handle(req,res);
+  if(new URL(request.url).protocol==='https:')response.headers.set('Strict-Transport-Security','max-age=31536000');
   return response;
 }

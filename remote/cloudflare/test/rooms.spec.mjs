@@ -15,6 +15,18 @@ async function json(status,...args){
   return data;
 }
 const make=ip=>json(201,'/api/rooms','POST',admin,{}, {'cf-connecting-ip':ip});
+it('requires HTTPS at the public Worker and advertises HSTS on the viewer',async()=>{
+  const plain='http://cinema.example';
+  const health=await workers.default.fetch(new Request(plain+'/health'));
+  expect(health.status).toBe(403);
+  const create=await workers.default.fetch(new Request(plain+'/api/rooms',{method:'POST',headers:{Authorization:'Bearer '+admin}}));
+  expect(create.status).toBe(403);
+  const page=await call('/watch/'+'0'.repeat(40));
+  expect(page.status).toBe(200);
+  expect(page.headers.get('Strict-Transport-Security')).toBe('max-age=31536000');
+  const local=await workers.default.fetch(new Request('http://127.0.0.1/health'));
+  expect(local.status).toBe(200);
+});
 it('validates late trickle after eviction without retaining the acknowledged transport descriptions',async()=>{
   const room=await make('192.0.2.219'),path='/api/rooms/'+room.room,stub=env.ROOMS.getByName(room.room);
   const v=await json(200,path+'/join','POST',null,{pin:room.pin}),answer=videoOffer.replace('actpass','active');

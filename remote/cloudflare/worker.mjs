@@ -14,6 +14,9 @@ const validAdmin=(req,key)=>key?.length>=32&&timingSafeEqual(Buffer.from(tokenDi
 export default {
   async fetch(request,env){
     const url=new URL(request.url),path=url.pathname,origin=publicOrigin(env,request);
+    if(url.protocol!=='https:'&&!['127.0.0.1','[::1]','localhost'].includes(url.hostname)){
+      return error(403,'Se requiere HTTPS');
+    }
     if(!env.CZ_ENROLLMENT_KEY||!env.CZ_STATE_SECRET||!origin.startsWith('https://'))return error(503,'Broker sin configurar');
     if(request.headers.has('origin')&&request.headers.get('origin')!==origin)return error(403,'Origen no permitido');
     const key=stateKey(env);

@@ -2,6 +2,7 @@ package es.cinemazero;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -13,6 +14,7 @@ import android.view.View;
 final class InviteSeal extends View {
     private static final int MAGENTA=0xffF0B9FF, ERROR=0xffFF9EAF;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint symbol=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path mark=new Path();
     // All coordinates are in the seal's local space. The canvas handles resizing.
     private final RadialGradient halo=new RadialGradient(0,0,73,
@@ -31,6 +33,9 @@ final class InviteSeal extends View {
 
     InviteSeal(Context context){
         super(context);
+        symbol.setStyle(Paint.Style.STROKE);
+        symbol.setStrokeCap(Paint.Cap.ROUND);
+        symbol.setStrokeJoin(Paint.Join.ROUND);
         mark.moveTo(-15,1);mark.lineTo(-5,12);mark.lineTo(17,-15);
     }
     void setState(int next){if(state!=next){state=next;invalidate();}}
@@ -41,6 +46,8 @@ final class InviteSeal extends View {
         if(unit<=0)return;
         canvas.save();canvas.translate(getWidth()/2f,getHeight()/2f);canvas.scale(unit,unit);
         boolean checked=state==1||state==2;
+        // The translucent border and the previous state's symbol must not tint the halo.
+        paint.setColor(Color.BLACK);
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(halo);
         canvas.drawCircle(0,0,73,paint);
@@ -51,11 +58,11 @@ final class InviteSeal extends View {
         paint.setShader(face);canvas.drawCircle(0,0,46,paint);
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.8f);
         paint.setShader(state==3?errorRim:rim);canvas.drawCircle(0,0,46,paint);
-        paint.setShader(null);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setColor(state==3?ERROR:MAGENTA);paint.setStrokeWidth(8f);
-        if(checked)canvas.drawPath(mark,paint);
-        else if(state==3){canvas.drawLine(0,-15,0,5,paint);canvas.drawPoint(0,17,paint);}
-        else{paint.setStrokeWidth(3.5f);canvas.drawCircle(0,0,15,paint);}
+        symbol.setColor(state==3?ERROR:MAGENTA);
+        symbol.setStrokeWidth(checked||state==3?8f:3.5f);
+        if(checked)canvas.drawPath(mark,symbol);
+        else if(state==3){canvas.drawLine(0,-15,0,5,symbol);canvas.drawPoint(0,17,symbol);}
+        else canvas.drawCircle(0,0,15,symbol);
         canvas.restore();
     }
 }

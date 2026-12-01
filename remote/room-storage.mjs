@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 
 export const SIGNAL_TTL=120_000;
+export const CREATE_TTL=120_000;
+export const validCreationKey=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);
 const ROOM=/^[0-9a-f]{40}$/;
 const PEER=/^r[0-9a-f]{24}$/;
 const coarse=time=>Math.floor(time/15000)*15000;
@@ -20,6 +22,12 @@ const roomTag=(key,prefix)=>crypto.createHmac('sha256',key).update('routing/'+pr
 export function signedRoomId(key){
   const prefix=crypto.randomBytes(12).toString('hex');
   return prefix+roomTag(key,prefix);
+}
+export function creationCredentials(key,id,nonce){
+  const mac=purpose=>crypto.createHmac('sha256',key).update(JSON.stringify([purpose,id,nonce])).digest();
+  let number,index=0;
+  do{number=mac('creation-pin/'+index++).readUInt32BE(0);}while(number>=4294000000);
+  return {pin:String(number%1000000).padStart(6,'0'),ownerToken:mac('creation-owner').toString('hex')};
 }
 export function validRoomId(key,id){
   return ROOM.test(id)&&crypto.timingSafeEqual(Buffer.from(id.slice(24)),Buffer.from(roomTag(key,id.slice(0,24))));
@@ -46,7 +54,7 @@ export function durableSql(storage){
   return {rows:(q,...v)=>[...storage.sql.exec(q,...v)],exec:(q,...v)=>storage.sql.exec(q,...v),
     transaction:fn=>storage.transactionSync(fn)};
 }
-const ROOM_FIELDS=['id','owner','pinFailures','sequence','chat','chatSeq','chatBudget','hostChatAt','revision','hostAck','hostDelivered','relayBytes','frozen','turnExpiry'];
+const ROOM_FIELDS=['id','owner','pinFailures','sequence','chat','chatSeq','chatBudget','hostChatAt','revision','hostAck','hostDelivered','relayBytes','frozen','turnExpiry','creationProof','creationUntil'];
 const PEER_FIELDS=['id','token','chatAt','answerAck','iceSeq','iceAck','iceDelivered','iceCount','error','offerDigest','answerDigest','turnUsername','previousId','relayBytes'];
 const pick=(obj,fields)=>Object.fromEntries(fields.filter(k=>obj[k]!==undefined).map(k=>[k,obj[k]]));
 function emptyPeer(p){
@@ -65,9 +73,23 @@ export class RoomStorage{
       sql.exec('CREATE TABLE IF NOT EXISTS pending (room TEXT NOT NULL, peer TEXT NOT NULL, expires INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(room,peer))');
       sql.exec('CREATE INDEX IF NOT EXISTS pending_expiry ON pending(expires)');
       sql.exec('CREATE TABLE IF NOT EXISTS budget (scope TEXT PRIMARY KEY, period INTEGER NOT NULL, grants INTEGER NOT NULL, bytes INTEGER NOT NULL)');
+      sql.exec('CREATE TABLE IF NOT EXISTS creation_routes (proof TEXT PRIMARY KEY, room TEXT NOT NULL, expires INTEGER NOT NULL)');
+      sql.exec('CREATE INDEX IF NOT EXISTS creation_expiry ON creation_routes(expires)');
+      sql.exec('CREATE TABLE IF NOT EXISTS closed_creations (room TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
     });
   }
   count(){return this.sql.rows('SELECT COUNT(*) AS n FROM rooms')[0].n;}
+  routeCreation(proof,now){
+    if(!proof)return signedRoomId(this.key);
+    return this.sql.transaction(()=>{
+      const current=this.sql.rows('SELECT room FROM creation_routes WHERE proof=? AND expires>?',proof,now)[0];
+      if(current)return current.room;
+      const id=signedRoomId(this.key);
+      this.sql.exec('INSERT OR REPLACE INTO creation_routes VALUES (?,?,?)',proof,id,now+CREATE_TTL);
+      return id;
+    });
+  }
+  closedUntil(id){return this.sql.rows('SELECT expires FROM closed_creations WHERE room=?',id)[0]?.expires||0;}
   save(r,failures,now){
     const peers=[...r.peers.values()];
     const durable={...pick(r,ROOM_FIELDS),schema:1,hostSeen:coarse(r.hostSeen),
@@ -118,11 +140,16 @@ export class RoomStorage{
     r.events.sort((a,b)=>a.seq-b.seq);
     return r;
   }
-  remove(id){this.sql.transaction(()=>{this.sql.exec('DELETE FROM pending WHERE room=?',id);this.sql.exec('DELETE FROM rooms WHERE id=?',id);});}
+  remove(id,retryUntil=0){this.sql.transaction(()=>{
+    this.sql.exec('DELETE FROM pending WHERE room=?',id);this.sql.exec('DELETE FROM rooms WHERE id=?',id);
+    if(retryUntil)this.sql.exec('INSERT OR REPLACE INTO closed_creations VALUES (?,?)',id,retryUntil);
+  });}
   sweep(now){this.sql.transaction(()=>{
     this.sql.exec('DELETE FROM pending WHERE expires<=?',now);
     this.sql.exec('DELETE FROM rooms WHERE expires<=?',now);
     this.sql.exec('DELETE FROM budget WHERE period<?',Math.floor(now/86400000));
+    this.sql.exec('DELETE FROM creation_routes WHERE expires<=?',now);
+    this.sql.exec('DELETE FROM closed_creations WHERE expires<=?',now);
   });}
   exportRoom(id,now){
     const row=this.sql.rows('SELECT data FROM rooms WHERE id=? AND expires>?',id,now)[0];
@@ -136,20 +163,20 @@ export class RoomStorage{
       doc=open(this.key,'transfer/'+id,archive);
       if(doc.schema!==1||doc.id!==id||doc.expires<=now||doc.peers.some(p=>!PEER.test(p.id)))throw Error();
     }catch{throw Object.assign(Error('Archivo incompatible o caducado'),{status:400});}
-    doc.turnUsers=[];doc.hostSeen=0;
+    doc.turnUsers=[];doc.turnExpiry={};doc.hostSeen=0;
     for(const p of doc.peers){p.established=false;p.answerAck=false;p.error='Vuelve a negociar la conexión';p.turnUsername='';}
     this.sql.exec('INSERT INTO rooms VALUES (?,?,?)',id,doc.expires,seal(this.key,id,JSON.stringify(doc)));
   }
   reserveRelay(id,env,now){
-    const grants=integerOption(env.CZ_RELAY_GRANTS_PER_DAY,0,1,100000);
-    const session=integerOption(env.CZ_RELAY_SESSION_GRANTS,0,1,10000);
-    const quota=integerOption(env.CZ_RELAY_BUDGET_BYTES,0,1,Number.MAX_SAFE_INTEGER);
-    const perGrant=integerOption(env.CZ_RELAY_GRANT_BYTES,0,1,Number.MAX_SAFE_INTEGER);
+    const grants=integerOption(env.CZ_RELAY_GRANTS_PER_DAY,0,0,100000);
+    const session=integerOption(env.CZ_RELAY_SESSION_GRANTS,0,0,10000);
+    const quota=integerOption(env.CZ_RELAY_BUDGET_BYTES,0,0,Number.MAX_SAFE_INTEGER);
+    const perGrant=integerOption(env.CZ_RELAY_GRANT_BYTES,0,0,Number.MAX_SAFE_INTEGER);
     const day=Math.floor(now/86400000);
     this.sql.transaction(()=>{
       for(const [scope,max] of [['global',grants],[id,session]]){
         const row=this.sql.rows('SELECT grants,bytes FROM budget WHERE scope=? AND period=?',scope,day)[0]||{grants:0,bytes:0};
-        const bytes=scope==='global'?quota:integerOption(env.CZ_RELAY_SESSION_BYTES,quota,1,Number.MAX_SAFE_INTEGER);
+        const bytes=scope==='global'?quota:integerOption(env.CZ_RELAY_SESSION_BYTES,quota,0,Number.MAX_SAFE_INTEGER);
         if(!max||!perGrant||row.grants>=max||row.bytes+perGrant>bytes)throw Object.assign(Error('Presupuesto de relé agotado'),{status:429});
         this.sql.exec('INSERT OR REPLACE INTO budget VALUES (?,?,?,?)',scope,day,row.grants+1,row.bytes+perGrant);
       }

@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import { stableUpdateManifest } from './update-manifest.mjs';
 import { validAnswer, validOffer, candidateMatches, validCandidate, MAX_HOST_ICE, candidateKey, guestIceBatch } from './signaling.mjs';
 
-import {integerOption,tokenDigest,signedRoomId,SIGNAL_TTL} from './room-storage.mjs';
+import {integerOption,tokenDigest,creationCredentials,validCreationKey,CREATE_TTL,SIGNAL_TTL} from './room-storage.mjs';
 
 export function clientNetwork(raw){
   if(isIP(raw)===4)return raw;
@@ -77,8 +77,10 @@ export function createBroker(env,platform){
   if (!!TURN_SECRET !== !!TURN_URLS.length) {
     throw Error('TURN_AUTH_SECRET and TURN_URLS must be configured together');
   }
+  if(env.CZ_MIGRATION_KEY&&(env.CZ_MIGRATION_KEY===ENROLLMENT_KEY||env.CZ_MIGRATION_KEY===env.CZ_STATE_SECRET))
+    throw Error('Migration requires an independent administrative capability');
   if (TURN_URLS.some(x => !/^turns?:[^/\s]+$/i.test(x))) throw Error('Invalid TURN_URLS');
-  if (!!CF_TURN_KEY_ID !== !!CF_TURN_API_TOKEN || (CF_TURN && TURN_SECRET)) {
+  if ((env.CZ_RELAY_MODE==='managed'&&!!CF_TURN_KEY_ID !== !!CF_TURN_API_TOKEN) || (CF_TURN && TURN_SECRET)) {
     throw Error('Configure exactly one complete TURN provider: coturn OR Cloudflare');
   }
   if(CF_TURN && (!/^[a-zA-Z0-9_-]{8,128}$/.test(CF_TURN_KEY_ID)||
@@ -305,11 +307,11 @@ export function createBroker(env,platform){
   }
   function releasePeer(r,p){
     r.peers.delete(p.id);
-    if(p.turnUsername){r.turnUsers.delete(p.turnUsername);revokeTurn(p.turnUsername);}
+    if(p.turnUsername){r.turnUsers.delete(p.turnUsername);if(r.turnExpiry)delete r.turnExpiry[p.turnUsername];revokeTurn(p.turnUsername);}
     addEvent(r,{type:'leave',id:p.id});
   }
   function releaseRoom(id,r){
-    platform.store.remove(id);
+    platform.store.remove(id,r.creationUntil>now()?r.creationUntil:0);
     rooms.delete(id);
     platform.closed?.(id);
     attempts.delete('join-all:'+id);attempts.delete('join-invalid:'+id);
@@ -323,19 +325,23 @@ export function createBroker(env,platform){
       }
       if(r.frozen)continue;
       const sequence=r.sequence;
+      let expiredSignals=false;
       for(const [pid,p] of r.peers){
         if(p.seen+PEER_TTL_MS<now()){
           releasePeer(r,p);
         }else if(p.signalUntil&&p.signalUntil<=now()){
+          expiredSignals=true;
           if(!p.answerAck&&p.offerDigest)p.error='Es necesario renegociar la conexión';
           p.signalUntil=0;p.offer=false;p.offerSdp='';p.answer='';p.candidates=[];
           p.iceKeys.clear();p.guestIceKeys.clear();
           r.events=r.events.filter(e=>e.id!==pid||e.type==='leave');
         }
       }
-      if(sequence!==r.sequence){r.revision++;checkpoint(r);platform.wake?.(r);}
+      if(sequence!==r.sequence||expiredSignals){r.revision++;checkpoint(r);platform.wake?.(r);}
+      if(!platform.wake&&!r.peers.size&&!r.inFlight&&r.hostSeen+120000<now()){
+        rooms.delete(id);attempts.delete('join-all:'+id);attempts.delete('join-invalid:'+id);
+      }
     }
-    for(const r of rooms.values())checkpoint(r);
     platform.store.sweep(now());
     for(const [scope,table] of attempts){
       for(const [id,entry] of table)if(entry.until<=now())table.delete(id);
@@ -395,17 +401,28 @@ export function createBroker(env,platform){
       if(req.method==='POST'&&p==='/api/rooms'){
         rateLimit(req,'create',5);
         if(!same(bearer(req),ENROLLMENT_KEY))fail(403,'Clave de administración inválida');
+        const nonce=req.headers['idempotency-key'];
+        if(nonce!==undefined&&!validCreationKey(nonce))fail(400,'Identificador de creación inválido');
+        const proof=nonce?tokenDigest(nonce):'';
+        const id=platform.creationId||platform.store.routeCreation(proof,now());
+        const {ownerToken,pin}=nonce?creationCredentials(stateKey,id,nonce):{ownerToken:random(32),pin:String(crypto.randomInt(0,1_000_000)).padStart(6,'0')};
+        const invite=room=>({room:id,ownerToken,pin,watchUrl:ORIGIN+'/watch/'+id+'#pin='+pin,
+          expiresAt:new Date(room.expires).toISOString(),lifetime:'activity',realtime:!!platform.wake,turnConfigured:TURN_ENABLED});
+        const existing=loadRoom(id);
+        if(existing){
+          if(!proof||existing.creationProof!==proof||existing.creationUntil<=now())fail(409,'La sala ya existe');
+          if(existing.frozen)fail(423,'Migración de sala en curso');
+          reply(res,201,invite(existing));return;
+        }
+        if(proof&&platform.store.closedUntil(id)>now())fail(410,'La sala se cerró');
         if(Number.isFinite(MAX_ROOMS)&&platform.store.count()>=MAX_ROOMS)fail(429,'Capacidad de salas agotada');
-        const id=platform.creationId||signedRoomId(stateKey),ownerToken=random(32);
-        if(loadRoom(id))fail(409,'La sala ya existe');
-        const pin=String(crypto.randomInt(0,1_000_000)).padStart(6,'0');
         const pinKey=crypto.randomBytes(32);
         const r={id,owner:tokenDigest(ownerToken),pinKey,pinDigest:pinDigest(pin,pinKey),pinFailures:{count:0,until:0},
           expires:now()+idleMs,hostSeen:now(),sequence:0,hostAck:0,hostDelivered:0,revision:0,events:[],peers:new Map(),
           pendingJoins:0,hostIcePromise:null,turnUsers:new Set(),chat:[],chatSeq:0,chatBudget:{until:0,count:0},hostChatAt:null};
         rooms.set(id,r);res.roomId=id;res.changed=true;
-        reply(res,201,{room:id,ownerToken,pin,watchUrl:ORIGIN+'/watch/'+id+'#pin='+pin,
-          expiresAt:new Date(r.expires).toISOString(),lifetime:"activity",realtime:!!platform.wake,turnConfigured:TURN_ENABLED});return;
+        if(proof){r.creationProof=proof;r.creationUntil=now()+CREATE_TTL;}
+        reply(res,201,invite(r));return;
       }
       const m=/^\/api\/rooms\/([a-f0-9]{40})(?:\/(.*))?$/.exec(p);
       if(!m)fail(404,'Ruta no encontrada');

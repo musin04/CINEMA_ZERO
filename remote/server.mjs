@@ -39,7 +39,9 @@ const broker=createBroker(env,{
   js:await readFile(new URL('./watch/viewer.js',import.meta.url)),
   resources:()=>({...process.memoryUsage(),uptimeSeconds:Math.floor(process.uptime()),eventLoopP95Ms:delay.count?delay.percentile(95)/1e6:0})
 });
-const timer=setInterval(()=>broker.prune(),15000);timer.unref();
+const timer=setInterval(()=>{
+  try{broker.prune();}catch{console.error('Cinema SQLite maintenance postponed');}
+},15000);timer.unref();
 const server=http.createServer(broker.handle);
 server.once('close',()=>{clearInterval(timer);delay.disable();db.close();});
 server.requestTimeout=12000;server.headersTimeout=10000;

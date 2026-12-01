@@ -15,6 +15,17 @@ async function json(status,...args){
   return data;
 }
 const make=ip=>json(201,'/api/rooms','POST',admin,{}, {'cf-connecting-ip':ip});
+it('replays a lost creation receipt through both cold actors and respects explicit closure',async()=>{
+  const headers={'cf-connecting-ip':'192.0.2.217','Idempotency-Key':crypto.randomUUID()};
+  const retry=()=>json(201,'/api/rooms','POST',admin,{},headers);
+  const [a,b]=await Promise.all([retry(),retry()]);
+  expect(a.room).toBe(b.room);expect(a.ownerToken===b.ownerToken&&a.pin===b.pin).toBe(true);
+  await evictDurableObject(env.ROOMS.getByName(a.room));await evictDurableObject(env.GATE.getByName('admission-v1'));
+  expect((await retry()).watchUrl===a.watchUrl).toBe(true);
+  await json(200,'/api/rooms/'+a.room+'/host','DELETE',a.ownerToken);
+  await evictDurableObject(env.ROOMS.getByName(a.room));
+  await json(410,'/api/rooms','POST',admin,{},headers);
+});
 it('matches the Node HTTP authentication, chat and consumption transcript',async()=>{
   const room=await make('192.0.2.230');
   const {transcript}=await portableRoom(call,room);

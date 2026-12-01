@@ -24,6 +24,7 @@ jobs:
       - run: npm audit --prefix remote/cloudflare --audit-level=moderate
       - run: npm --prefix remote/cloudflare run check
       - run: npm --prefix remote/cloudflare test
+      - run: npm --prefix remote/cloudflare run test:browser
       - name: Shared protocol coverage and abrupt Node restarts
         run: >-
           node --test --experimental-test-coverage

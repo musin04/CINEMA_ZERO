@@ -1,7 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {createBroker,clientNetwork} from '../broker.mjs';
-import {RoomStorage,durableSql,signedRoomId,stateKey,tokenDigest,validRoomId} from '../room-storage.mjs';
+import {RoomStorage,durableSql,stateKey,tokenDigest,validRoomId,validCreationKey} from '../room-storage.mjs';
 import {brokerResponse} from './http.mjs';
 
 const root='/api/rooms';
@@ -22,8 +22,10 @@ export default {
     if(path===root&&request.method==='POST'){
       if(!validAdmin(request,env.CZ_ENROLLMENT_KEY))return error(403,'Clave de administración inválida');
       const bucket=createHmac('sha256',key).update(clientNetwork(address)).digest('hex').slice(0,24);
-      if(!await gate(env).admit(bucket))return error(429,'Demasiadas creaciones');
-      id=signedRoomId(key);
+      const nonce=request.headers.get('idempotency-key');
+      if(nonce!==null&&!validCreationKey(nonce))return error(400,'Identificador de creación inválido');
+      id=await gate(env).admit(bucket,nonce?tokenDigest(nonce):'');
+      if(!id)return error(429,'Demasiadas creaciones');
     }else if(path.startsWith(root+'/')){
       id=matchRoom.exec(path)?.[1];
       if(!id||!validRoomId(key,id))return error(404,'Sala no disponible');
@@ -58,7 +60,7 @@ export class CinemaGate extends DurableObject{
     this.store.sql.exec('CREATE TABLE IF NOT EXISTS admission (bucket TEXT PRIMARY KEY, until INTEGER NOT NULL, count INTEGER NOT NULL)');
     this.store.sql.exec('CREATE INDEX IF NOT EXISTS admission_expiry ON admission(until)');
   }
-  async admit(bucket){
+  async admit(bucket,proof){
     const now=Date.now(),sql=this.store.sql;
     const allowed=sql.transaction(()=>{
       sql.exec('DELETE FROM admission WHERE until<=?',now);
@@ -67,7 +69,9 @@ export class CinemaGate extends DurableObject{
       sql.exec('INSERT INTO admission VALUES (?,?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1',bucket,now+60000);
       return true;
     });
-    await this.schedule();return allowed;
+    if(!allowed)return null;
+    const room=this.store.routeCreation(proof,now);
+    await this.schedule();return room;
   }
   async reserve(id){
     try{this.store.reserveRelay(id,this.env,Date.now());}
@@ -118,8 +122,14 @@ export class CinemaRoom extends DurableObject{
   async schedule(){
     const room=this.broker.loadRoom(this.id);
     if(!room){
+      const until=this.store.closedUntil(this.id);
+      if(until>Date.now()){
+        if(this.nextAlarm!==until){await this.ctx.storage.setAlarm(until);this.nextAlarm=until;}
+        return;
+      }
       await this.ctx.blockConcurrencyWhile(async()=>{
         if(!this.store||this.store.count())return;
+        for(const ws of this.ctx.getWebSockets())try{ws.close(1000,'Sala cerrada');}catch{}
         await this.ctx.storage.deleteAlarm();await this.ctx.storage.deleteAll();
         this.broker=null;this.store=null;this.nextAlarm=null;
       });
@@ -135,10 +145,16 @@ export class CinemaRoom extends DurableObject{
     if(!this.nextAlarm||due<this.nextAlarm){this.nextAlarm=due;await this.ctx.storage.setAlarm(due);}
   }
   async alarm(){
+    if(![...this.ctx.storage.sql.exec("SELECT 1 FROM sqlite_schema WHERE name='rooms'")].length)return;
     const row=[...this.ctx.storage.sql.exec('SELECT id FROM rooms LIMIT 1')][0];
     this.nextAlarm=null;
-    if(!row)return;
+    if(!row){
+      const {until}=this.ctx.storage.sql.exec('SELECT MAX(expires) AS until FROM closed_creations').one();
+      if(until>Date.now()){await this.ctx.storage.setAlarm(until);this.nextAlarm=until;return;}
+      await this.ctx.storage.deleteAll();this.store=null;this.broker=null;return;
+    }
     this.init(row.id,publicOrigin(this.env));
+    this.broker.loadRoom(row.id);
     this.store.sql.exec('DELETE FROM tickets WHERE expires<=?',Date.now());
     this.broker.prune();
     await this.schedule();

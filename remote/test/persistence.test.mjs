@@ -5,6 +5,7 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
+import {randomUUID} from 'node:crypto';
 import {RoomStorage,nodeSql,stateKey} from '../room-storage.mjs';
 import {portableRoom} from './portable-room.mjs';
 
@@ -29,8 +30,8 @@ if(process.argv[2]==='fixture'){
   }
   async function stop(){if(proc){const done=once(proc,'exit');proc.kill('SIGKILL');await done;proc=null;}}
   async function advance(ms){const done=once(proc,'message');proc.send(ms);await done;}
-  function call(path,method='GET',token,body,ip='192.0.2.1'){
-    return fetch(base+path,{method,signal:AbortSignal.timeout(7000),headers:{'X-Real-IP':ip,
+  function call(path,method='GET',token,body,ip='192.0.2.1',headers={}){
+    return fetch(base+path,{method,signal:AbortSignal.timeout(7000),headers:{...headers,'X-Real-IP':ip,
       ...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
   }
   async function json(status,...args){
@@ -39,6 +40,9 @@ if(process.argv[2]==='fixture'){
   }
   try{
     await start();
+    const creationArgs=['/api/rooms','POST',admin,{},'192.0.2.220',{'Idempotency-Key':randomUUID()}];
+    const [receipt,retry]=await Promise.all([json(201,...creationArgs),json(201,...creationArgs)]);
+    assert.equal(receipt.room,retry.room);assert.equal(receipt.ownerToken,retry.ownerToken);assert.equal(receipt.pin,retry.pin);
     const rooms=await Promise.all(Array.from({length:12},(_,i)=>json(201,'/api/rooms','POST',admin,{},'192.0.2.'+(i+10))));
     const room=rooms[0],path='/api/rooms/'+room.room;
     const {viewer}=await portableRoom(call,room);
@@ -46,6 +50,9 @@ if(process.argv[2]==='fixture'){
       'a=ice-ufrag:abcd','a=ice-pwd:'+'a'.repeat(22),'a=fingerprint:sha-256 '+Array(32).fill('AA').join(':'),'a=setup:actpass',''].join('\r\n');
     await json(200,path+'/guest/offer','POST',viewer.token,{sdp:offer});
     await stop();await start();
+    assert.equal((await json(201,...creationArgs)).ownerToken,receipt.ownerToken);
+    await json(200,'/api/rooms/'+receipt.room+'/host','DELETE',receipt.ownerToken);
+    await json(410,...creationArgs);
     const pending=await json(200,path+'/host/events','GET',room.ownerToken);
     assert.equal(pending.events[0].sdp,offer);assert.equal(pending.chat[0].seq,1);
     await json(200,path+'/host/events?since='+pending.events[0].seq,'GET',room.ownerToken);
@@ -88,6 +95,7 @@ if(process.argv[2]==='fixture'){
     try{
       const store=new RoomStorage(nodeSql(db),stateKey(env));
       const policy={CZ_RELAY_GRANTS_PER_DAY:'3',CZ_RELAY_SESSION_GRANTS:'2',CZ_RELAY_GRANT_BYTES:'100',CZ_RELAY_BUDGET_BYTES:'300',CZ_RELAY_SESSION_BYTES:'100'};
+      assert.throws(()=>store.reserveRelay('roomA',{...policy,CZ_RELAY_BUDGET_BYTES:'0'},1),{status:429});
       store.reserveRelay('roomA',policy,1);
       assert.throws(()=>store.reserveRelay('roomA',policy,2),{status:429});
       store.reserveRelay('roomB',policy,3);store.reserveRelay('roomC',policy,4);

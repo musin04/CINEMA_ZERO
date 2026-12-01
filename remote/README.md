@@ -13,6 +13,8 @@ El anfitrión Android comparte LIVE mediante WebRTC. El broker conserva la ident
 
 Ambos adaptadores ejecutan `broker.mjs`, `signaling.mjs` y `room-storage.mjs`. Los clientes antiguos conservan las rutas HTTP de protocolo 2. Los clientes nuevos negocian capacidades en la respuesta de creación o acceso.
 
+Android envía una clave de idempotencia UUIDv4 al crear la sala y conserva el intento cifrado hasta recibir la invitación. Durante dos minutos, los reintentos autenticados obtienen la misma sala, propietario y PIN, incluso después de un reinicio. Si el anfitrión cierra la sala, un reintento tardío en esa ventana recibe HTTP 410.
+
 ## Costes y capacidad
 
 El perfil `CZ_RELAY_MODE=zero-cost` usa STUN de Cloudflare y excluye la emisión de credenciales de su TURN comercial, incluso con las claves del proveedor presentes. El tráfico directo depende de las redes de los participantes. Ante un NAT que exige relé, el usuario puede necesitar coturn propio o una configuración autorizada del servicio comercial. Cloudflare documenta STUN gratuito y una franquicia de 1.000 GB compartida por TURN y SFU, con 0,05 USD por GB de salida adicional. [Tarifas de Realtime](https://developers.cloudflare.com/realtime/turn/faq/)
@@ -34,6 +36,8 @@ El anfitrión y el espectador consultan el estado al recibir una revisión. Con 
 ### Wrangler y pruebas locales
 
 Desde `remote/cloudflare`, usa `npm ci`, `npm test` y `npm run check`. El último comando utiliza `wrangler deploy --dry-run --env staging`. Para desarrollo, `npm run dev` levanta Wrangler local. Los valores privados de desarrollo se introducen en un archivo excluido de Git, `.dev.vars.staging`. En el panel del entorno autorizado, configura las claves como secretos y el origen como variable. Mantén la cuenta en Workers Free para el perfil gratuito. El workflow de Cloud Zero empaqueta y ejecuta pruebas locales, con permisos de lectura.
+
+La prueba `npm run test:browser` abre la invitación en Chromium contra Wrangler local por HTTPS, verifica las confirmaciones WSS y corta el socket para comprobar la entrega por HTTP. También traslada una sala de Workers a Node y de vuelta a Workers después de escribir en Node. Requiere Chromium y OpenSSL.
 
 ### Docker y coturn
 

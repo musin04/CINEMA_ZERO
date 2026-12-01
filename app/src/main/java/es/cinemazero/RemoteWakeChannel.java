@@ -13,31 +13,34 @@ import org.json.JSONObject;
 final class RemoteWakeChannel extends WebSocketListener {
     private static final OkHttpClient CLIENT=new OkHttpClient.Builder()
         .followRedirects(false).followSslRedirects(false).build();
+    private final WebSocket.Factory factory;
     private WebSocket socket;
-    private boolean open;
+    private boolean open,cursorDue;
     private int failures;
     private long revision=-1,nextAttempt,lastSnapshot;
 
+    RemoteWakeChannel(){this(CLIENT);}
+    RemoteWakeChannel(WebSocket.Factory factory){this.factory=factory;}
     synchronized boolean shouldConnect(long now){return socket==null&&now>=nextAttempt;}
     synchronized void connect(String origin,String room,String ticket)throws IOException{
         if(!ticket.matches("[0-9a-f]{64}"))throw new IOException("Ticket WebSocket inválido");
         if(socket!=null)return;
         Request request=new Request.Builder().url(origin+"/api/rooms/"+room+"/host/socket")
             .header("Origin",origin).header("Sec-WebSocket-Protocol","cinema.v1, ticket."+ticket).build();
-        socket=CLIENT.newWebSocket(request,this);
+        socket=factory.newWebSocket(request,this);
     }
     synchronized void retry(){
         failures=Math.min(6,failures+1);
         nextAttempt=SystemClock.elapsedRealtime()+(1000L<<failures);
     }
-    synchronized boolean needsSnapshot(long now){return !open||revision>=0||now-lastSnapshot>=20000;}
+    synchronized boolean needsSnapshot(long now){return !open||cursorDue||revision>=0||now-lastSnapshot>=20000;}
     synchronized long pending(){return revision;}
-    synchronized void applied(long notice){
-        lastSnapshot=SystemClock.elapsedRealtime();
+    synchronized void applied(long notice,boolean needsCursorAck){
+        cursorDue=needsCursorAck;lastSnapshot=SystemClock.elapsedRealtime();
         if(notice>=0&&notice==revision&&socket!=null&&socket.send("{\"ack\":"+notice+"}"))revision=-1;
     }
     synchronized void close(){
-        WebSocket old=socket;socket=null;open=false;revision=-1;failures=0;lastSnapshot=0;nextAttempt=0;
+        WebSocket old=socket;socket=null;open=false;cursorDue=false;revision=-1;failures=0;lastSnapshot=0;nextAttempt=0;
         if(old!=null)old.cancel();
     }
     @Override public synchronized void onOpen(WebSocket ws,Response response){

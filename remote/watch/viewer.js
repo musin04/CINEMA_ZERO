@@ -17,6 +17,7 @@ let pollFailures=0,nextPollAt=0;
 let remoteChatRevision=0,remoteChatFingerprint='',remoteChatBusy=false;
 let relayDiagnostic=false,turnAvailable=false,metricsBusy=false;
 let wakeChannel=null,canRestart=false,restartIceInPlace=null,renewAt=0,usageAt=0,reportedBytes=0;
+let observedRelayBytes=0,relayPairs=new Map();
 
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
@@ -434,11 +435,16 @@ async function maintainRelay(connection,epoch){
   usageAt=Date.now()+30000;
   try{
     const stats=await connection.getStats();if(!current())return;
-    let bytes=0;
+    const activePairs=new Map();
     stats.forEach(p=>{
-      if(p.type==='candidate-pair'&&(stats.get(p.localCandidateId)?.candidateType==='relay'||stats.get(p.remoteCandidateId)?.candidateType==='relay'))
-        bytes+=(p.bytesReceived||0)+(p.bytesSent||0);
+      if(p.type!=='candidate-pair'||(stats.get(p.localCandidateId)?.candidateType!=='relay'&&stats.get(p.remoteCandidateId)?.candidateType!=='relay'))return;
+      const current=(p.bytesReceived||0)+(p.bytesSent||0),previous=relayPairs.get(p.id)||0;
+      if(!Number.isSafeInteger(current)||current<0)return;
+      activePairs.set(p.id,current);
+      observedRelayBytes+=current>=previous?current-previous:current;
     });
+    relayPairs=activePairs;
+    const bytes=observedRelayBytes;
     if(Number.isSafeInteger(bytes)&&bytes>reportedBytes){
       await api('guest/usage',{method:'POST',body:{bytes}});
       if(current())reportedBytes=bytes;
@@ -455,6 +461,7 @@ async function poll(){
   }
   const epoch=connectionEpoch,connection=peer,token=viewerToken;
   const channel=wakeChannel,notice=channel?.pending;
+  const acknowledgedIce=remoteIceAck,acknowledgedAnswer=seenAnswer;
   if(channel?.ws?.readyState===1&&notice==null&&Date.now()-channel.last<20000&&!iceQueue.length)return;
   const current=()=>epoch===connectionEpoch&&peer===connection&&!closed;
   pollBusy=true;
@@ -510,7 +517,7 @@ async function poll(){
     }
     if(current())sending=flushIce(epoch);
     if(channel&&current()){
-      channel.last=Date.now();
+      channel.last=acknowledgedIce===remoteIceAck&&acknowledgedAnswer===seenAnswer?Date.now():0;
       if(notice!=null&&channel.pending===notice&&channel.ws?.readyState===1){
         channel.ws.send(JSON.stringify({ack:notice}));channel.pending=null;
       }
@@ -722,6 +729,7 @@ function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
   const previous=wakeChannel;wakeChannel=null;previous?.ws?.close();
   restartIceInPlace=null;canRestart=false;renewAt=0;usageAt=0;reportedBytes=0;
+  observedRelayBytes=0;relayPairs.clear();
   // Abort obsolete HTTP work, but not the independent keepalive leave request.
   for(const controller of signalingRequests)controller.abort();
   signalingRequests.clear();

@@ -1,5 +1,4 @@
-import {readFile,writeFile} from 'node:fs/promises';
-import {stat} from 'node:fs/promises';
+import {readFile,stat,writeFile} from 'node:fs/promises';
 
 // Only opaque archives touch disk. The private migration capability comes from the environment.
 const [action,id,file]=process.argv.slice(2);

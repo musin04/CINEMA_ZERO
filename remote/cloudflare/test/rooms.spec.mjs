@@ -1,7 +1,7 @@
 import {env,exports as workers} from 'cloudflare:workers';
 import {evictDurableObject,abortAllDurableObjects,runInDurableObject,runDurableObjectAlarm} from 'cloudflare:test';
 import {expect,it} from 'vitest';
-import {portableRoom} from '../../test/portable-room.mjs';
+import {portableRoom,videoOffer} from '../../test/portable-room.mjs';
 
 const origin='https://cinema.example',admin='e'.repeat(48);
 function call(path,method='GET',token,body,headers={}){
@@ -15,6 +15,25 @@ async function json(status,...args){
   return data;
 }
 const make=ip=>json(201,'/api/rooms','POST',admin,{}, {'cf-connecting-ip':ip});
+it('validates late trickle after eviction without retaining the acknowledged transport descriptions',async()=>{
+  const room=await make('192.0.2.219'),path='/api/rooms/'+room.room,stub=env.ROOMS.getByName(room.room);
+  const v=await json(200,path+'/join','POST',null,{pin:room.pin}),answer=videoOffer.replace('actpass','active');
+  await json(200,path+'/guest/offer','POST',v.token,{sdp:videoOffer});
+  const {seq}=await json(200,path+'/host/events','GET',room.ownerToken);
+  await json(200,path+'/host/events?since='+seq,'GET',room.ownerToken);
+  await json(200,path+'/host/peer','POST',room.ownerToken,{id:v.peerId,answer});
+  expect((await json(200,path+'/guest/poll','GET',v.token)).answer===answer).toBe(true);
+  await json(200,path+'/guest/poll?answerSeen=1','GET',v.token);
+  expect(await runInDurableObject(stub,(_,ctx)=>ctx.storage.sql.exec('SELECT COUNT(*) AS n FROM pending').one().n)).toBe(0);
+  await evictDurableObject(stub);
+  const ice={mid:'0',line:0,candidate:'candidate:late 1 UDP 123 192.0.2.1 5000 typ host'};
+  await json(400,path+'/guest/candidate','POST',v.token,{...ice,mid:'unused'});
+  await json(200,path+'/guest/candidate','POST',v.token,ice);
+  await evictDurableObject(stub);
+  await json(200,path+'/guest/candidate','POST',v.token,ice);
+  const events=await json(200,path+'/host/events?since='+seq,'GET',room.ownerToken);
+  expect(events.events.map(e=>e.type)).toEqual(['ice']);
+});
 it('replays a lost creation receipt through both cold actors and respects explicit closure',async()=>{
   const headers={'cf-connecting-ip':'192.0.2.217','Idempotency-Key':crypto.randomUUID()};
   const retry=()=>json(201,'/api/rooms','POST',admin,{},headers);

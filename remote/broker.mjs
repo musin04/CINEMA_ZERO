@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { isIP } from 'node:net';
 import { stableUpdateManifest } from './update-manifest.mjs';
-import { validAnswer, validOffer, candidateMatches, validCandidate, MAX_HOST_ICE, candidateKey, guestIceBatch } from './signaling.mjs';
+import { validAnswer, validOffer, mediaRoutes, candidateMatches, validCandidate, MAX_HOST_ICE, candidateKey, guestIceBatch } from './signaling.mjs';
 
 import {integerOption,tokenDigest,creationCredentials,validCreationKey,CREATE_TTL,SIGNAL_TTL} from './room-storage.mjs';
 
@@ -331,7 +331,7 @@ export function createBroker(env,platform){
           releasePeer(r,p);
         }else if(p.signalUntil&&p.signalUntil<=now()){
           expiredSignals=true;
-          if(!p.answerAck&&p.offerDigest)p.error='Es necesario renegociar la conexión';
+          if((!p.answerAck&&p.offerDigest)||p.iceAck<p.iceSeq)p.error='Es necesario renegociar la conexión';
           p.signalUntil=0;p.offer=false;p.offerSdp='';p.answer='';p.candidates=[];
           p.iceKeys.clear();p.guestIceKeys.clear();
           r.events=r.events.filter(e=>e.id!==pid||e.type==='leave');
@@ -566,11 +566,11 @@ export function createBroker(env,platform){
       if(action==='host/events'&&req.method==='GET'){
         owner(req,r);touch(r);
         const since=Math.max(0,Math.floor(Number(url.searchParams.get('since'))||0));
-        r.hostAck=Math.max(r.hostAck,Math.min(since,r.hostDelivered));
+        if(since<=r.sequence)r.hostAck=Math.max(r.hostAck,Math.min(since,r.hostDelivered));
         const batch=r.events.filter(e=>e.seq>since).slice(0,16);
         if(batch.length)r.hostDelivered=Math.max(r.hostDelivered,batch.at(-1).seq);
         const next=batch[0]?.seq??r.sequence+1;
-        const gap=since<next-1||batch.some((event,i)=>i>0&&event.seq!==batch[i-1].seq+1);
+        const gap=since>r.sequence||since<next-1||batch.some((event,i)=>i>0&&event.seq!==batch[i-1].seq+1);
         reply(res,200,{seq:r.sequence,reset:gap,resync:true,
           events:batch,realtime:!!platform.wake,revision:r.revision,
           peers:[...r.peers.keys()],chat:chatForPoll(r,url.searchParams),
@@ -603,16 +603,16 @@ export function createBroker(env,platform){
                !/^[A-Za-z0-9+/]+={0,2}$/.test(c.data))fail(400,'ICE no válido');
             const decoded=Buffer.from(c.data,'base64');
             if(decoded.toString('base64')!==c.data||!validCandidate(decoded.toString('utf8')))fail(400,'ICE no válido');
-            const description=b.answer||target.answer||target.offerSdp;
+            const description=b.answer||target.answerMids||target.answer||target.offerMids||target.offerSdp;
             if(description&&!candidateMatches(description,c.line,c.mid))fail(400,'ICE no corresponde al SDP');
             const key=tokenDigest(candidateKey(c));
             if(!target.iceKeys.has(key))additions.set(key,{line:c.line,mid:c.mid,data:c.data});
           }
         }
-        if(target.iceKeys.size+additions.size>MAX_HOST_ICE)fail(429,'Límite ICE del anfitrión alcanzado');
+        if(target.iceSeq+additions.size>MAX_HOST_ICE)fail(429,'Límite ICE del anfitrión alcanzado');
         if(rooms.get(id)!==r||r.expires<now()||r.peers.get(b.id)!==target)fail(410,'Sala cerrada durante la solicitud');
         target.signalUntil=now()+SIGNAL_TTL;
-        if(Object.hasOwn(b,'answer')){target.answer=b.answer;target.answerDigest=tokenDigest(b.answer);}
+        if(Object.hasOwn(b,'answer')){target.answer=b.answer;target.answerDigest=tokenDigest(b.answer);target.answerMids=mediaRoutes(b.answer);}
         if(Object.hasOwn(b,'error'))target.error=b.error;
         for(const [key,candidate] of additions){
           target.iceKeys.add(key);
@@ -667,7 +667,7 @@ export function createBroker(env,platform){
           if(!v.offerDigest||b.peerId!==v.id||digest===v.offerDigest)fail(409,'Generación ICE obsoleta');
           const previous=v.id;
           r.peers.delete(previous);addEvent(r,{type:'leave',id:previous});
-          Object.assign(v,{id:'r'+random(12),previousId:previous,offerDigest:'',answerDigest:'',answer:'',answerAck:false,
+          Object.assign(v,{id:'r'+random(12),previousId:previous,offerDigest:'',answerDigest:'',answerMids:null,answer:'',answerAck:false,
             candidates:[],iceKeys:new Set(),guestIceKeys:new Set(),iceCount:0,iceSeq:0,iceAck:0,iceDelivered:0,error:''});
           r.peers.set(v.id,v);
         }
@@ -676,17 +676,18 @@ export function createBroker(env,platform){
           reply(res,200,{ok:true});return;
         }
         v.signalUntil=now()+SIGNAL_TTL;
-        v.offer=true;v.offerSdp=b.sdp;v.offerDigest=tokenDigest(b.sdp);addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
+        v.offer=true;v.offerSdp=b.sdp;v.offerDigest=tokenDigest(b.sdp);v.offerMids=mediaRoutes(b.sdp);
+        addEvent(r,{type:'offer',id:v.id,sdp:b.sdp});
         reply(res,200,{ok:true,peerId:v.id});return;
       }
       if(action==='guest/candidate'&&req.method==='POST'){
-        const v=peer(req,r);if(!v.offer)fail(409,'ICE antes de oferta');
+        const v=peer(req,r);if(!v.offer&&!(v.answerAck&&v.offerMids))fail(409,'ICE antes de oferta');
         const b=await body(req,4_000);
         if(b.peerId!==undefined&&b.peerId!==v.id)fail(409,'Generación ICE obsoleta');
         if(rooms.get(id)!==r||r.expires<now()||r.peers.get(v.id)!==v)fail(403,'Sesión de espectador no válida');
         if(r.hostSeen+45_000<now())fail(503,'Anfitrión desconectado');
         if(!validCandidate(b.candidate)||!Number.isInteger(b.line)||b.line<0||b.line>32||
-           typeof b.mid!=='string'||b.mid.length>16||!candidateMatches(v.offerSdp,b.line,b.mid))fail(400,'ICE inválido');
+           typeof b.mid!=='string'||b.mid.length>16||!candidateMatches(v.offerMids||v.offerSdp,b.line,b.mid))fail(400,'ICE inválido');
         const key=tokenDigest(candidateKey({line:b.line,mid:b.mid,data:b.candidate}));
         if(v.guestIceKeys.has(key)){reply(res,200,{ok:true});return;}
         if(v.iceCount>=128)fail(429,'Límite ICE del espectador alcanzado');
@@ -698,7 +699,7 @@ export function createBroker(env,platform){
       if(action==='guest/poll'&&req.method==='GET'){
         const v=peer(req,r);
         if(url.searchParams.get('answerSeen')==='1'&&v.answer)v.answerAck=true;
-        const candidates=guestIceBatch(v,url.searchParams.getAll('iceAck'));
+        const candidates=v.error?[]:guestIceBatch(v,url.searchParams.getAll('iceAck'));
         if(candidates===null)fail(400,'Confirmación ICE inválida');
         reply(res,200,{active:true,answer:url.searchParams.get('answerSeen')==='1'?undefined:v.answer,
           candidates,revision:r.revision,realtime:!!platform.wake,error:v.error,chat:chatForPoll(r,url.searchParams),viewers:r.peers.size});return;

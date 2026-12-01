@@ -55,7 +55,7 @@ export function durableSql(storage){
     transaction:fn=>storage.transactionSync(fn)};
 }
 const ROOM_FIELDS=['id','owner','pinFailures','sequence','chat','chatSeq','chatBudget','hostChatAt','revision','hostAck','hostDelivered','relayBytes','frozen','turnExpiry','creationProof','creationUntil'];
-const PEER_FIELDS=['id','token','chatAt','answerAck','iceSeq','iceAck','iceDelivered','iceCount','error','offerDigest','answerDigest','turnUsername','previousId','relayBytes'];
+const PEER_FIELDS=['id','token','chatAt','answerAck','iceSeq','iceAck','iceDelivered','iceCount','error','offerDigest','answerDigest','offerMids','answerMids','turnUsername','previousId','relayBytes'];
 const pick=(obj,fields)=>Object.fromEntries(fields.filter(k=>obj[k]!==undefined).map(k=>[k,obj[k]]));
 function emptyPeer(p){
   return {...p,answer:'',offer:false,offerSdp:'',candidates:[],iceKeys:new Set(),guestIceKeys:new Set()};
@@ -101,9 +101,9 @@ export class RoomStorage{
     for(const p of peers){
       if(!(p.signalUntil>now))continue;
       const events=r.events.filter(e=>e.id===p.id&&e.seq>r.hostAck&&e.type!=='leave');
-      const packet={events,offer:p.offerSdp,answer:p.answerAck?'':p.answer,candidates:p.candidates,
+      const packet={events,offer:p.answerAck?'':p.offerSdp,answer:p.answerAck?'':p.answer,candidates:p.candidates,
         iceKeys:[...p.iceKeys],guestIceKeys:[...p.guestIceKeys]};
-      if(!events.length&&!packet.answer&&!packet.candidates.length&&p.answerAck)continue;
+      if(!events.length&&!packet.offer&&!packet.answer&&!packet.candidates.length&&!packet.iceKeys.length&&!packet.guestIceKeys.length)continue;
       const data=JSON.stringify(packet),hash=tokenDigest(data+':'+p.signalUntil);
       next.set(p.id,hash);
       if(previous.get(p.id)!==hash)writes.push([p.id,p.signalUntil,data]);
@@ -136,7 +136,10 @@ export class RoomStorage{
       r.events.push(...packet.events);
       r.diskSignals.set(p.id,tokenDigest(JSON.stringify(packet)+':'+item.expires));
     }
-    for(const p of r.peers.values())if(p.offerDigest&&!p.offer&&!p.answerAck)p.error='Es necesario renegociar la conexión';
+    for(const p of r.peers.values()){
+      if((p.offerDigest&&!p.offer&&!p.answerAck)||(!p.signalUntil&&p.iceAck<p.iceSeq))
+        p.error='Es necesario renegociar la conexión';
+    }
     r.events.sort((a,b)=>a.seq-b.seq);
     return r;
   }

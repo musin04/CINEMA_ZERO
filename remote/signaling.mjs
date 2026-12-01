@@ -71,9 +71,12 @@ export function validAnswer(sdp,offer){
    section.formats.every(format=>original.formats.includes(format));
  });
 }
-export function candidateMatches(sdp,line,mid){
- const section=mediaSections(sdp.split(/\r?\n/))?.[line];
- return !!section&&section.port>0&&(!mid||mid===section.mid);
+export function mediaRoutes(sdp){
+ return (mediaSections(sdp.split(/\r?\n/))||[]).map(section=>section.port>0?section.mid:null);
+}
+export function candidateMatches(description,line,mid){
+ const route=(Array.isArray(description)?description:mediaRoutes(description))[line];
+ return typeof route==='string'&&(!mid||mid===route);
 }
 export function validCandidate(value){
  return typeof value==='string'&&value.length<=2048&&

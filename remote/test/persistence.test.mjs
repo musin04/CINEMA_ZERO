@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
 import {RoomStorage,nodeSql,stateKey} from '../room-storage.mjs';
-import {portableRoom} from './portable-room.mjs';
+import {portableRoom,videoOffer as offer} from './portable-room.mjs';
 
 if(process.argv[2]==='fixture'){
   const original=Date.now.bind(Date);let offset=0;
@@ -46,8 +46,6 @@ if(process.argv[2]==='fixture'){
     const rooms=await Promise.all(Array.from({length:12},(_,i)=>json(201,'/api/rooms','POST',admin,{},'192.0.2.'+(i+10))));
     const room=rooms[0],path='/api/rooms/'+room.room;
     const {viewer}=await portableRoom(call,room);
-    const offer=['v=0','o=- 1 1 IN IP4 127.0.0.1','s=-','t=0 0','m=video 9 UDP/TLS/RTP/SAVPF 96','c=IN IP4 0.0.0.0','a=mid:0',
-      'a=ice-ufrag:abcd','a=ice-pwd:'+'a'.repeat(22),'a=fingerprint:sha-256 '+Array(32).fill('AA').join(':'),'a=setup:actpass',''].join('\r\n');
     await json(200,path+'/guest/offer','POST',viewer.token,{sdp:offer});
     await stop();await start();
     assert.equal((await json(201,...creationArgs)).ownerToken,receipt.ownerToken);
@@ -60,6 +58,15 @@ if(process.argv[2]==='fixture'){
     await stop();await start();
     assert.equal((await json(200,path+'/guest/poll','GET',viewer.token)).answer,offer.replace('actpass','active'));
     await json(200,path+'/guest/poll?answerSeen=1','GET',viewer.token);
+    await stop();await start();
+    const lateIce={mid:'0',line:0,candidate:'candidate:late 1 UDP 123 192.0.2.1 5000 typ host'};
+    await json(200,path+'/guest/candidate','POST',viewer.token,lateIce);
+    await json(400,path+'/guest/candidate','POST',viewer.token,{...lateIce,mid:'unused'});
+    await json(200,path+'/guest/candidate','POST',viewer.token,lateIce);
+    const future=await json(200,path+'/host/events?since=999999','GET',room.ownerToken);
+    assert.equal(future.reset,true);
+    const late=await json(200,path+'/host/events?since='+pending.events[0].seq,'GET',room.ownerToken);
+    assert.deepEqual(late.events.map(event=>event.type),['ice']);
     const restart={peerId:viewer.peerId,sdp:offer.replace('ufrag:abcd','ufrag:efgh')};
     const renewed=await json(200,path+'/guest/restart','POST',viewer.token,restart);
     assert.notEqual(renewed.peerId,viewer.peerId);
@@ -79,6 +86,7 @@ if(process.argv[2]==='fixture'){
     await json(503,path+'/guest/poll','GET',viewer.token);
     const restored=await json(200,path+'/host/events','GET',room.ownerToken);
     assert.equal(restored.chat[0].text,'Prueba de continuidad');
+    assert.match((await json(200,path+'/guest/poll?iceAck=17','GET',viewer.token)).error,/negociar/);
     const started=Date.parse(room.expiresAt);
     for(let i=0;i<4;i++){await advance(3600000);await json(200,path+'/host/events','GET',room.ownerToken);}
     await advance(21*3600000);
@@ -102,6 +110,6 @@ if(process.argv[2]==='fixture'){
       assert.throws(()=>store.reserveRelay('roomD',policy,5),{status:429});
       store.reserveRelay('roomA',policy,86400000);
     }finally{db.close();}
-    console.log('PASS 12 independent rooms, two abrupt restarts, chat/SDP/ACK recovery, idempotent ICE restart, authenticated restore, 25h virtual activity horizon and atomic relay budgets');
+    console.log('PASS 12 independent rooms, three abrupt restarts, late trickle after SDP retirement, cursor recovery, idempotent ICE restart, authenticated restore, 25h virtual activity horizon and atomic relay budgets');
   }finally{await stop();await rm(dir,{recursive:true,force:true});}
 }

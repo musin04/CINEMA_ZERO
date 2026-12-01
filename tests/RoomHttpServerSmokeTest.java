@@ -28,6 +28,29 @@ public class RoomHttpServerSmokeTest {
             return Integer.parseInt(first.split(" ")[1]);
         }
     }
+    static void delayedRejectedPost(int port,String target,String headers,int status)throws Exception{
+        byte[] body="action=play".getBytes(StandardCharsets.US_ASCII);
+        try(Socket socket=new Socket("127.0.0.1",port)){
+            socket.setSoTimeout(3000);socket.setTcpNoDelay(true);
+            String request="POST "+target+" HTTP/1.1\r\nHost: 127.0.0.1:"+port+"\r\n"+
+                headers+"Content-Length: "+body.length+"\r\nConnection: close\r\n\r\n";
+            OutputStream out=socket.getOutputStream();
+            out.write(request.getBytes(StandardCharsets.US_ASCII));out.flush();
+            BufferedReader reader=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8));
+            String line=reader.readLine();
+            eq(line!=null&&line.startsWith("HTTP/1.1 "+status+" "),"early rejection does not wait for body");
+            out.write(body);out.flush();socket.shutdownOutput();
+            int contentLength=-1;
+            while((line=reader.readLine())!=null&&!line.isEmpty()){
+                if(line.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:"))
+                    contentLength=Integer.parseInt(line.substring(15).trim());
+            }
+            StringBuilder reply=new StringBuilder();int ch;
+            while((ch=reader.read())!=-1)reply.append((char)ch);
+            eq(contentLength>=0&&reply.toString().getBytes(StandardCharsets.UTF_8).length==contentLength,
+                "complete rejection response without TCP reset");
+        }
+    }
     public static void main(String[] args) throws Exception {
         Path temp=Files.createTempFile("cinema-zero-test", ".mp4");
         byte[] payload=new byte[2048];
@@ -38,6 +61,7 @@ public class RoomHttpServerSmokeTest {
         try(RoomHttpServer server=new RoomHttpServer(room,0,html)) {
             server.start();
             String base="http://127.0.0.1:"+server.port();
+                        delayedRejectedPost(server.port(),"/api/control/"+room.token,"X-Cinema-Control: 1\r\n",401);
             HttpURLConnection noToken=connect(base+"/room/invalid","GET");
             eq(noToken.getResponseCode()==404,"token protection"); noToken.disconnect();
             HttpURLConnection roomHtml=connect(base+server.path(),"GET");
@@ -63,6 +87,9 @@ public class RoomHttpServerSmokeTest {
             cookie=join.getHeaderField("Set-Cookie").split(";")[0];
             owner=room.access.ownerSecret;
             String target="/api/control/"+room.token;
+            long rejectedRevision=room.snapshot().revision;
+            delayedRejectedPost(server.port(),target,"Cookie: "+cookie+"\r\nX-Cinema-Owner: "+owner+"\r\n",403);
+            eq(room.snapshot().revision==rejectedRevision,"rejected delayed body cannot mutate room");
             String prefix="POST "+target+" HTTP/1.1\r\nHost: 127.0.0.1:"+server.port()+"\r\n"+
                 "Cookie: "+cookie+"\r\nX-Cinema-Owner: "+owner+"\r\nX-Cinema-Control: 1\r\n";
             String form="action=play";

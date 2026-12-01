@@ -20,6 +20,13 @@ public final class RoomHttpProtocolChecks {
         check(!RoomHttpProtocol.matchesRequestedSource("/media?source=2&epoch=2",2,3),"stale epoch accepted");
         check(RoomHttpProtocol.readLine(new ByteArrayInputStream("truncated".getBytes(StandardCharsets.UTF_8)),100)==null,"unterminated line");
         try{RoomHttpProtocol.readFormBody(new ByteArrayInputStream(new byte[1]),Map.of("content-length","2"),8);throw new AssertionError("truncated body");}catch(EOFException expected){}
+        ByteArrayInputStream framed=new ByteArrayInputStream(new byte[]{1,2,3,4,5});
+        RoomHttpProtocol.RequestBodyInput body=RoomHttpProtocol.RequestBodyInput.forPost(framed,Map.of("content-length","3"));
+        check(body!=null&&body.read()==1&&body.pending(),"partially consumed body");
+        body.discard();
+        check(!body.pending()&&body.read()==-1&&framed.read()==4,"drain stops at exact body boundary");
+        check(RoomHttpProtocol.RequestBodyInput.forPost(framed,Map.of("content-length","18001"))==null,"oversized body not drained");
+        check(RoomHttpProtocol.RequestBodyInput.forPost(framed,Map.of("content-length","bad"))==null,"invalid body not drained");
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         RoomHttpProtocol.ResponseOutput response=new RoomHttpProtocol.ResponseOutput(bytes);
         RoomHttpProtocol.respondBytes(response,200,"OK","text/plain",new byte[]{65},true);

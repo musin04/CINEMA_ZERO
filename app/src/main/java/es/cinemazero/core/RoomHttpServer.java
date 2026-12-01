@@ -199,6 +199,7 @@ public final class RoomHttpServer implements AutoCloseable {
             RequestInput deadlineInput=new RequestInput(s);
             InputStream input = new BufferedInputStream(deadlineInput);
             ResponseOutput output = new ResponseOutput(s.getOutputStream());
+            RequestBodyInput requestBody=null;
             try{
             String request = readLine(input, 8192);
             if (request == null || request.isEmpty()) return;
@@ -231,6 +232,10 @@ public final class RoomHttpServer implements AutoCloseable {
             if(h==null||headers.containsKey("transfer-encoding")||
                 ("HTTP/1.1".equals(parts[2])&&headers.getOrDefault("host","").isEmpty())){
                 respondText(output,400,"Bad Request","Petición incompleta o no compatible");return;
+            }
+            if("POST".equals(method)){
+                requestBody=RequestBodyInput.forPost(input,headers);
+                if(requestBody!=null)input=requestBody;
             }
             String path = rawPath.split("\\?", 2)[0];
             boolean head = "HEAD".equals(method);
@@ -634,6 +639,20 @@ public final class RoomHttpServer implements AutoCloseable {
             }catch(RuntimeException failure){
                 room.diagnostics.record(admitted==liveSlots?RoomDiagnostics.Code.LIVE_FAILURE:RoomDiagnostics.Code.REQUEST_FAILURE);
                 if(!output.committed)respondText(output,503,"Service Unavailable","Operación temporalmente no disponible");
+            }finally{
+                // Closing TCP with unread request bytes can reset an already
+                // written 401/403 (notably on Windows). Publish the reply first,
+                // then consume only the remaining, bounded body without dispatch.
+                if(requestBody!=null&&requestBody.pending()&&output.committed){
+                    try{
+                        output.flush();
+                        s.shutdownOutput();
+                        deadlineInput.limitDrain();
+                        requestBody.discard();
+                    }catch(IOException disconnected){
+                        // Timeout, EOF or peer closure must not affect the room.
+                    }
+                }
             }
         } catch(IOException disconnected){
             // Socket closure is local to this request.

@@ -1,96 +1,66 @@
-# CINEMA ZERO 1.7 · HTTPS remoto y TURN opcional
+# Cinema Cloud Zero
 
-**Estado verificado:** señalización HTTPS desplegada en https://cinema-zero-https-production.up.railway.app. Todavía no hay TURN configurado en Railway. El servicio HTTPS no transmite vídeo por sí mismo; MediaProjection, ICE y la conexión WebRTC real se deben probar entre dos teléfonos. CASA360 permanece separado.
+El anfitrión Android comparte LIVE mediante WebRTC. El broker conserva la identidad de la sala, autoriza a sus participantes e intercambia señalización y chat. Con una ruta ICE directa, el vídeo, el audio y el canal PCM viajan entre los dispositivos. Una sala LAN funciona también sin Internet.
 
-## Arquitectura
+## Modalidades
 
-- Anfitrión Android (ShareService + LiveRtcHost): MediaProjection y permiso Android del usuario; se registra con una clave privada de matrícula `CZ_ENROLLMENT_KEY` de al menos 32 caracteres en el backend HTTPS.
-- Señalización de una sola instancia Node 22: memoria con salas efímeras (máximo 10 salas, 4 invitados por sala, hasta tres horas), PIN 6 cifras + identificador de sala 160 bits, tokens de portador aleatorios de 256 bits, límites de longitud y tasa de solicitudes.
-- En despliegues VPS, Caddy obtiene certificado TLS de ACME y expone HTTPS/443 y redirige desde HTTP/80.
-- coturn opcional con autenticación REST HMAC-SHA1 y credenciales de cuatro horas. `TURN_AUTH_SECRET` permanece **solo** en el servidor (nunca APK o web).
-- Invitados: navegador HTTPS en `/watch/ID#pin=######` con WebRTC directo o TURN (según ICE). Vídeo/sonido van por SRTP/DTLS entre anfitrión y espectador; el servidor HTTPS retransmite solo SDP/ICE, no imágenes ni PCM.
-- El anfitrión solo efectúa conexiones HTTPS salientes, sin abrir puertos ni configurar NAT en el móvil.
-- YouTube y ficheros compartidos por HTTP LAN no se convierten en retransmisión remota automáticamente: esta función es **LIVE SHARE**.
+| Modalidad | Estado y transporte | Uso |
+| --- | --- | --- |
+| Cloudflare | Un Durable Object SQLite por sala. Un objeto aparte coordina la admisión y los presupuestos. HTTPS y WebSockets con hibernación. | Infraestructura remota principal. Cada entorno Wrangler crea sus propios objetos. |
+| Node y Docker | Una instancia Node 22.13 o posterior con SQLite en modo WAL y almacenamiento persistente. API HTTPS detrás de Caddy. | Autoalojamiento y recuperación portable. La base admite un proceso de broker por volumen. |
+| Coturn | Credenciales temporales HMAC y relé UDP/TCP propio. | Redes que necesitan relé y cuentan con infraestructura propia. |
+| Cloudflare Realtime TURN | Concesiones temporales, presupuestos y revocación del proveedor. | Optativo mediante configuración explícita del operador. |
 
-## Resolver redes que bloquean conexiones directas: TURN gestionado o VPS
+Ambos adaptadores ejecutan `broker.mjs`, `signaling.mjs` y `room-storage.mjs`. Los clientes antiguos conservan las rutas HTTP de protocolo 2. Los clientes nuevos negocian capacidades en la respuesta de creación o acceso.
 
-Railway ofrece HTTPS para la señalización pero no los puertos UDP públicos requeridos por un relay coturn completo. La propiedad turnConfigured de /health informa si existe configuración, no demuestra un enlace de vídeo.
+## Costes y capacidad
 
-### Alternativa A: Cloudflare Realtime TURN
+El perfil `CZ_RELAY_MODE=zero-cost` usa STUN de Cloudflare y excluye la emisión de credenciales de su TURN comercial, incluso con las claves del proveedor presentes. El tráfico directo depende de las redes de los participantes. Ante un NAT que exige relé, el usuario puede necesitar coturn propio o una configuración autorizada del servicio comercial. Cloudflare documenta STUN gratuito y una franquicia de 1.000 GB compartida por TURN y SFU, con 0,05 USD por GB de salida adicional. [Tarifas de Realtime](https://developers.cloudflare.com/realtime/turn/faq/)
 
-En el servicio de Railway cinema-zero-https, añadir como variables privadas CF_TURN_KEY_ID y CF_TURN_API_TOKEN, creadas en Cloudflare Realtime TURN. En ese servicio Railway se recomienda TRUST_PROXY_CLIENT_IP=1: confiar en X-Real-IP solo si Railway sobreescribe la cabecera, sin permitir conexiones directas al puerto.
+En Workers Free hay 100.000 solicitudes de Worker al día y un límite de CPU de 10 ms por invocación. En Durable Objects Free se incluyen 100.000 solicitudes y 13.000 GB-s diarios, cinco millones de filas SQLite leídas y 100.000 escritas al día. El almacenamiento total es de 5 GB con un máximo de 1 GB por objeto. Las alarmas, llamadas RPC, escrituras de índices y confirmaciones también consumen recursos según las reglas del producto. Estas cifras corresponden a la consulta del 1 de diciembre de 2026. [Workers](https://developers.cloudflare.com/workers/platform/limits/) · [Precios de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Almacenamiento por objeto](https://developers.cloudflare.com/durable-objects/platform/limits/)
 
-El broker solicita credenciales efímeras por anfitrión y espectador, de cuatro horas (14400 segundos), limita los endpoints aceptados y permite TURN por UDP, TCP y TLS/443. Los secretos permanentes nunca se envían a la APK ni al navegador. Si Cloudflare falla, la conexión no se anuncia como TURN activa. No mezclar estas variables con TURN_AUTH_SECRET y TURN_URLS de coturn.
+El anfitrión y el espectador consultan el estado al recibir una revisión. Con el socket en reposo conservan un latido HTTPS de aproximadamente 20 segundos. Una conexión presente durante 24 horas generaría unas 4.320 consultas de presencia, más las operaciones reales de la sala. Es un cálculo de capacidad. La cuota efectiva depende también de la actividad de las demás salas, los índices, las alarmas y los reintentos. Un anfitrión admite cuatro espectadores por defecto según su capacidad de codificación. `CZ_ROOM_PEERS` permite reducirla. Solo Node permite imponer una capacidad global de instalación con `CZ_MAX_ROOMS`.
 
-Costes: Cloudflare documenta una franquicia de 1.000 GB de salida compartida de Realtime, seguida de 0,05 USD por GB. No existe en esta app un límite automático garantizado que impida cargos. Comprueba alertas y condiciones del proveedor: https://developers.cloudflare.com/realtime/turn/faq/
+## Configuración
 
-La integración está IMPLEMENTADA pero NO ACTIVADA en Railway hasta proporcionar las dos credenciales desde el panel privado. No compartas tokens en chats, código ni capturas.
+- `PUBLIC_ORIGIN` fija el origen HTTPS canónico. Para Workers puede usarse el subdominio gratuito asignado por Cloudflare o un dominio propio. Debe declararse por separado en staging y producción. Los sockets y las claves de sesión quedan vinculados a ese origen.
+- `CZ_ENROLLMENT_KEY` autoriza la creación de salas. Android recibe la clave por entrada explícita del anfitrión y limpia el campo.
+- `CZ_STATE_SECRET` es un secreto independiente de al menos 32 caracteres que cifra los registros y autentica los identificadores de sala. En Workers es obligatorio. Node genera `state/cinema.sqlite.key` con permisos de propietario cuando se inicia por primera vez sin esta variable. Una copia de recuperación necesita la clave original.
+- `CZ_MIGRATION_KEY` habilita los comandos privados de transferencia. Utiliza un valor independiente, largo y aleatorio. Al retirarlo se cierra esa capacidad.
+- `CZ_ROOM_IDLE_SECONDS` define la retención desde la última actividad del anfitrión. El valor predeterminado es 86.400 segundos y se renueva. Un anfitrión ausente durante 45 segundos se indica como desconectado. Los espectadores vencen a los 60 segundos de inactividad. La pestaña puede volver a entrar con la invitación.
+- `CZ_STATE_FILE` cambia la ruta de SQLite en Node. La modalidad explícita `:memory:` está destinada a pruebas efímeras.
+- El origen de distribución de Android se fija con `-PcinemaPublicOrigin=https://<origen-aprobado>`. El valor de compatibilidad sigue apuntando al servicio anterior hasta seleccionar un origen registrado. Un origen LIVE elegido por el usuario se conserva. El canal de actualizaciones permanece vinculado al origen de la compilación y verifica paquete, versión, firma y SHA-256.
 
-### Alternativa B: VPS propio y coturn
+### Wrangler y pruebas locales
 
-El despliegue Docker Compose incluido requiere Linux, IP pública y puertos UDP de relay abiertos. El VPS puede tener coste. Las opciones A y B son excluyentes.
+Desde `remote/cloudflare`, usa `npm ci`, `npm test` y `npm run check`. El último comando utiliza `wrangler deploy --dry-run --env staging`. Para desarrollo, `npm run dev` levanta Wrangler local. Los valores privados de desarrollo se introducen en un archivo excluido de Git, `.dev.vars.staging`. En el panel del entorno autorizado, configura las claves como secretos y el origen como variable. Mantén la cuenta en Workers Free para el perfil gratuito. El workflow de Cloud Zero empaqueta y ejecuta pruebas locales, con permisos de lectura.
 
-**Validación definitiva:** conectar Android anfitrión y navegador invitado en dos redes independientes, confirmar que el candidato seleccionado es de tipo relay y que se reciben imagen y audio. La conexión puede fallar incluso con TURN en redes extremadamente bloqueadas.
+### Docker y coturn
 
-## Requisitos para despliegue VPS propio
+Desde `remote`, copia `.env.example` a `.env` y protege el archivo con permisos de propietario. Configura el dominio público, el origen y una clave de matrícula aleatoria. Caddy atiende TCP 80/443 y UDP 443. `docker compose config -q` comprueba la configuración. `docker compose up -d --build` inicia señalización y HTTPS. El volumen `cinema_state` conserva la base y su clave. El contenedor corre como usuario sin privilegios con raíz de solo lectura.
 
-Un **servidor Linux con IPv4 pública**, Docker Engine + Docker Compose, dominio con dos registros A apuntando al servidor, acceso TCP 80/443/3478 y UDP 3478 y UDP 49160-49200. El alojamiento podría tener costes y límites de tráfico: verifícalos antes de contratar. No requiere cuenta Vercel ni afectar a la base de datos CASA360; Vercel Functions no es una instancia adecuada para ejecutar coturn como relay UDP.
+Para habilitar coturn propio, configura `TURN_AUTH_SECRET`, `TURN_URLS`, `TURN_REALM` y `TURN_PUBLIC_IP` y arranca con `docker compose --profile relay up -d --build`. El servicio incluido requiere Linux con IP pública, TCP/UDP 3478 y UDP 49160–49200. Caddy sobrescribe la IP de origen para los límites de admisión. Mantén el puerto interno de señalización en la red privada de Compose. La red del VPS tiene sus propias tarifas.
 
-## Instalación en tu propio VPS (sin publicar credenciales)
+### Relé gestionado
 
-```bash
-cd remote
-cp .env.example .env
-openssl rand -hex 32
-openssl rand -hex 32
-```
+Para emitir credenciales comerciales se requieren `CZ_RELAY_MODE=managed`, `CF_TURN_KEY_ID`, `CF_TURN_API_TOKEN` y presupuestos positivos. Configura `CZ_RELAY_GRANTS_PER_DAY`, `CZ_RELAY_SESSION_GRANTS`, `CZ_RELAY_BUDGET_BYTES` y `CZ_RELAY_GRANT_BYTES`. `CZ_RELAY_SESSION_BYTES` permite un techo de reserva por sala y día. La reserva global y la de la sala se confirman juntas. El cambio de día usa UTC. El valor predeterminado de `CZ_TURN_TTL_SECONDS` es 900 segundos. La configuración comercial y coturn son alternativas.
 
-Utiliza **dos valores distintos** generados arriba: uno para `CZ_ENROLLMENT_KEY`, otro para `TURN_AUTH_SECRET`. Edita `.env` y sustituye `CINEMA_DOMAIN`, `PUBLIC_ORIGIN`, `TURN_DOMAIN`, `TURN_PUBLIC_IP`, `TURN_REALM`, `TURN_URLS` y las claves. Nunca subas `.env`, tokens, certificados ni URL privadas de salas a GitHub o capturas públicas. Si el proveedor te asigna NAT, configura `TURN_PUBLIC_IP` y puertos externos en consecuencia; un VPS con IPv4 pública directa es más sencillo.
+La sala mide los bytes de los pares ICE de tipo relé que comunica el navegador. El anfitrión puede consultar el agregado con `GET host/usage`. Los contadores del cliente y los bytes reservados para cada concesión tienen un margen distinto al de facturación del proveedor. Una credencial ya emitida puede transportar más tráfico que su reserva. Agotar el presupuesto detiene concesiones nuevas. El modo gratuito mantiene desactivado el TURN comercial. Un fallo del proveedor permite continuar con STUN. [Generación y revocación de credenciales](https://developers.cloudflare.com/realtime/turn/generate-credentials/)
 
-```bash
-chmod 600 .env
-docker compose config -q
-docker compose up -d
-docker compose ps
-curl --fail-with-body https://TU_DOMINIO/health
-```
+## Persistencia y recuperación
 
-El JSON de `/health` indica si la configuración TURN está presente, **no prueba que la red UDP sea accesible**. Comprueba también el certificado HTTPS, el firewall del proveedor y `docker compose logs coturn`. Para validar un relay real usa una prueba ICE con `iceTransportPolicy: "relay"` en dispositivos separados. La verificación definitiva debe demostrar un candidato `relay` seleccionado y recepción de vídeo/audio.
+Las mutaciones se confirman después de la escritura SQLite. Los tokens de autorización se verifican por resumen criptográfico, el PIN se verifica mediante HMAC y cada registro se cifra con AES-256-GCM. La sala conserva 64 mensajes, los cursores de entrega y un historial acotado de identificadores de operación. Los paquetes de señalización pendientes caducan a los dos minutos. Las confirmaciones retiran candidatos pendientes. Las alarmas cierran las salas abandonadas y liberan su almacenamiento. El PIN y el token del navegador se guardan en la sesión de la pestaña. Android cifra el punto de recuperación del anfitrión con Android Keystore.
 
-## En el anfitrión Android
+Un socket usa un ticket de un solo uso, válido durante 30 segundos, transmitido como subprotocolo. Cada participante puede tener una revisión pendiente de confirmación. Las revisiones siguientes se agrupan hasta que el cliente aplica la lectura HTTPS. Si el socket se interrumpe, el cliente usa HTTP y reintenta con espera creciente. La pérdida de señalización puede coexistir con un flujo P2P todavía activo. Tras perder una negociación, los participantes vuelven a intercambiar SDP e ICE. Android requiere consentimiento válido para iniciar una nueva captura.
 
-1. Instala una APK firmada con continuidad de certificado respecto a la anterior; no desinstales sin guardar tus ajustes.
-2. Crea una sala normal y pulsa **Compartir mi pantalla · LIVE**. Android vuelve a pedir consentimiento para cada sesión.
-3. Ve a **Live Share entre redes · HTTPS**. Introduce el dominio HTTPS real y la clave privada de inscripción del servidor (no un PIN). Pulsa **Habilitar acceso remoto LIVE**.
-4. Copia el nuevo enlace HTTPS con PIN y compártelo privadamente. El espectador abre la URL desde datos móviles u otra Wi-Fi e inicia la recepción con un toque.
-5. Al acabar, detén el acceso remoto y LIVE SHARE. Detener la sala también corta la proyección.
+## Exportación, migración y reversión
 
-## Seguridad y limitaciones
+1. Prepara la implementación destino con el mismo `CZ_STATE_SECRET`, su propio acceso administrativo y el mismo origen público previsto. Mantén rutas de administración HTTPS independientes para cada instalación durante la transición. Un operador necesita el identificador de cada sala que transfiere. El identificador se encuentra en la invitación. Conserva los secretos en el gestor de la plataforma.
+2. En la terminal administrativa, inyecta `PUBLIC_ORIGIN` y `CZ_MIGRATION_KEY` del origen. Ejecuta `node remote/transfer.mjs freeze ID` y después `node remote/transfer.mjs export ID sala.cinema`. Una sala congelada responde HTTP 423 a los clientes. Si hay una operación en curso, espera a que termine y repite la congelación. El archivo exportado está autenticado y cifrado. El comando requiere un nombre de archivo nuevo.
+3. En el destino, usa las variables administrativas correspondientes y ejecuta `node remote/transfer.mjs import ID sala.cinema`. La importación rechaza una sala ya existente, una clave equivocada, un archivo alterado o caducado. La sala importada conserva la congelación del origen. Enruta el origen público aprobado al destino y ejecuta `node remote/transfer.mjs thaw ID` allí. El propietario debe volver a estar presente para que entren los espectadores.
+4. Si reviertes antes de aceptar cambios en el destino, dirige el origen público al anterior y descongela allí. Si el destino ya ha recibido cambios, congélalo y exporta su estado más reciente. Restaura ese archivo en una instalación compatible vacía, conmuta la ruta y descongela la sala restaurada. Mantén un único escritor por sala. Para copia de seguridad consistente de un volumen Node completo, detén el proceso y copia el volumen entero con su clave.
+5. El broker anterior a Cloud Zero guardaba sus salas únicamente en RAM y carecía de exportación. Durante la primera adopción, deja terminar esas sesiones en el servidor original. Las invitaciones nuevas se crean en Cloud Zero. Si cambias de dominio, el anfitrión debe elegirlo expresamente y los espectadores deben recibir la nueva URL.
 
-- El navegador remoto recibe un token de espectador solo tras introducir el PIN; el PIN llega por POST HTTPS. El PIN y el token efímero de espectador se conservan en `sessionStorage` de esa pestaña para recuperar una sesión tras recarga; se borran al salir explícitamente o si la sala deja de existir. No se guardan en `localStorage`.
-- La clave privada de matrícula se introduce manualmente en la app y se borra del campo tras enviarse. **No es una clave de acceso público**: solo la conoce el titular del servidor.
-- Una misma IP tiene límites de creación/intentos de PIN; el servidor también limita salas y espectadores. No sustituye un WAF, ni detección de ataques distribuidos.
-- Una sola instancia Node mantiene la información en memoria: un reinicio elimina todas las salas y credenciales. No escalar horizontalmente sin almacenamiento compartido y coordinación.
-- La conexión WebRTC no es perfecta: en redes corporativas puede requerirse TURN/TLS por 443, que **no está configurado** en este compose (coturn ofrece UDP/TCP en 3478). Este despliegue no es un servicio TURN/TLS 443 universal.
-- El proveedor coturn puede generar tráfico de salida facturable. Monitoriza consumo y límites; el código no instala límites de gasto externos.
-- El servidor no graba el vídeo. Los espectadores reciben lo que Android permite mostrar/capturar, nunca DRM o `FLAG_SECURE`.
-- No afirmes que una conexión interred funciona porque el backend responde a `/health`. Hay que demostrar ICE y vídeo entre **dos redes reales**.
+## Uso en Android
 
-## Pruebas automatizadas
-
-`node remote/test/integration.test.mjs` y `node remote/test/cloudflare.test.mjs` validan la máquina de estados en memoria, autorización, PIN, máximo de espectadores, SDP/ICE, respuesta, revocación y credenciales coturn HMAC. También se ejecuta en el workflow Android de GitHub Actions, junto con la compilación Debug/Release.
-
-## Alternativas de infraestructura
-
-Cloudflare Realtime TURN requiere claves privadas del proveedor y su propia política de uso. La integración del broker ya existe, pero continúa desactivada mientras las variables privadas no estén configuradas. STUN público por sí solo no sustituye TURN en NAT restrictivos.
-
-## Presupuesto operativo
-
-El límite de vídeo configurado por emisor se reparte entre espectadores, con un objetivo agregado de dos flujos ajustados al perfil y al estado térmico. Esto no es una cuota de proveedor: audio, retransmisiones, sobrecarga, credenciales TURN vigentes y tráfico en otros servicios pueden aumentar el consumo. Para una estimación decimal de salida de relay: GB ≈ Mbps medios agregados × horas × 0,45. Por ejemplo, 7 Mbps durante una hora ≈ 3,15 GB de vídeo, sin sobrecarga. Configurar alertas y límites en el proveedor antes de activar TURN de pago. No se han contratado servicios ni activado credenciales en esta revisión.
-
-## Robustez de la señalización
-El broker acepta únicamente objetos JSON con tipo de contenido application/json, exige PIN de tipo cadena, valida los lotes ICE completos antes de mutar la sesión y vuelve a comprobar la identidad de espectadores después de leer el cuerpo. La tabla de intentos se limita a 4096 entradas: si se llena de contadores vigentes, se rechazan nuevas entradas hasta su caducidad; no se expulsan contadores activos para evitar reiniciar ventanas de fuerza bruta. No sustituye un límite de tráfico en el proveedor ni evita todos los ataques de disponibilidad.
-
-The browser receiver backs off failed signaling polls while preserving a connected video, and recovers a negotiation stuck in new/connecting after 35 seconds in the foreground. This does not guarantee seamless media delivery during an actual outage. Internal PCM respects volume and mute for newly scheduled samples; already scheduled audio can drain briefly.
-
-**Candidata pública:** el servicio secundario HTTPS https://cinema-zero-signal-production.up.railway.app está conectado al commit `5ea79c2e3611f794c8c8203e0706a73d43e58ee0` de la rama candidata. No se ha sustituido el endpoint anterior de la APK. Se comprueba externamente con `node quality/remote-deployment.mjs https://cinema-zero-signal-production.up.railway.app 5ea79c2e3611f794c8c8203e0706a73d43e58ee0 off`. No confundir TURN de prueba local con TURN de producción; nunca publiques la clave de matrícula ni las credenciales del proveedor.
+Inicia LIVE con el consentimiento de Android y habilita el acceso remoto en los controles habituales. Comparte en privado la invitación con el PIN en su fragmento. El flujo de invitación, el chat, los controles de reproducción y el acceso LAN conservan su interfaz. Detener explícitamente la sala cierra las sesiones y retira sus credenciales. Para evaluar redes que exigen relé, verifica el par ICE seleccionado y los fotogramas decodificados en dos dispositivos en redes independientes.

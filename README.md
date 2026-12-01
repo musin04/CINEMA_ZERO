@@ -12,6 +12,7 @@ Candidata Imperial 3.2.13 (versionCode 47). Comparte un vídeo o una emisión LI
 - [Estándar de excelencia y criterios de aceptación](docs/QUALITY_STANDARD.md)
 - [Remediación de auditoría](docs/AUDIT_REMEDIATION_20261128.md)
 - [Actualizaciones y firma](docs/STABLE_UPDATES.md)
+- [Cinema Cloud Zero, costes, persistencia y migración](remote/README.md)
 - [Historial íntegro de versiones](docs/RELEASE_HISTORY.md)
 
 ## Desarrollo y comprobaciones

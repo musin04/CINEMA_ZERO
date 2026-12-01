@@ -31,13 +31,31 @@ El anfitrión y el espectador consultan el estado al recibir una revisión. Con 
 - `CZ_MIGRATION_KEY` habilita los comandos privados de transferencia. Utiliza un valor independiente, largo y aleatorio. Al retirarlo se cierra esa capacidad.
 - `CZ_ROOM_IDLE_SECONDS` define la retención desde la última actividad del anfitrión. El valor predeterminado es 86.400 segundos y se renueva. Un anfitrión ausente durante 45 segundos se indica como desconectado. Los espectadores vencen a los 60 segundos de inactividad. La pestaña puede volver a entrar con la invitación.
 - `CZ_STATE_FILE` cambia la ruta de SQLite en Node. La modalidad explícita `:memory:` está destinada a pruebas efímeras.
-- El origen de distribución de Android se fija con `-PcinemaPublicOrigin=https://<origen-aprobado>`. El valor de compatibilidad sigue apuntando al servicio anterior hasta seleccionar un origen registrado. Un origen LIVE elegido por el usuario se conserva. El canal de actualizaciones permanece vinculado al origen de la compilación y verifica paquete, versión, firma y SHA-256.
+- El origen de distribución Android predeterminado es `https://cinema-cloud-zero.pruebafera1.workers.dev`, sincronizado con `remote/cloudflare/wrangler.jsonc`. Se puede sustituir explícitamente con `-PcinemaPublicOrigin=https://<origen-aprobado>`, incluida la instalación anterior para reversión. Un origen LIVE elegido o guardado previamente por el usuario se conserva; para adoptar Cloud Zero en una instalación existente, selecciona el nuevo origen en los ajustes de LIVE remoto. El canal de actualizaciones permanece vinculado al origen de la compilación y verifica paquete, versión, firma y SHA-256.
 
 ### Wrangler y pruebas locales
 
 Desde `remote/cloudflare`, usa `npm ci`, `npm test` y `npm run check`. El último comando utiliza `wrangler deploy --dry-run --env staging`. Para desarrollo, `npm run dev` levanta Wrangler local. Los valores privados de desarrollo se introducen en un archivo excluido de Git, `.dev.vars.staging`. En el panel del entorno autorizado, configura las claves como secretos y el origen como variable. Mantén la cuenta en Workers Free para el perfil gratuito. El workflow de Cloud Zero empaqueta y ejecuta pruebas locales, con permisos de lectura.
 
 La prueba `npm run test:browser` abre la invitación en Chromium contra Wrangler local por HTTPS, verifica las confirmaciones WSS y corta el socket para comprobar la entrega por HTTP. También traslada una sala de Workers a Node y de vuelta a Workers después de escribir en Node. Requiere Chromium y OpenSSL.
+
+### Verificación de producción Cloudflare
+
+Mantén la rama de producción y el directorio `remote/cloudflare` seleccionados en Workers Builds. El comando de compilación es `npm ci`. Para identificar la revisión real en `/health`, configura en el panel el comando de despliegue:
+
+```sh
+npx wrangler deploy --var CZ_DEPLOYMENT_COMMIT:$WORKERS_CI_COMMIT_SHA
+```
+
+Workers Builds proporciona el SHA completo del commit. Los secretos de ejecución se configuran exclusivamente en Production > Runtime variables and secrets; no se necesitan en el entorno de compilación ni en Git. No rotes la clave de estado de una instalación con salas persistidas sin un procedimiento de recuperación.
+
+Después de que Workers Builds confirme el despliegue, comprueba el SHA esperado desde la raíz del repositorio:
+
+```sh
+node quality/remote-deployment.mjs https://cinema-cloud-zero.pruebafera1.workers.dev SHA_COMPLETO_ESPERADO off
+```
+
+Sustituye `SHA_COMPLETO_ESPERADO` por los 40 caracteres de la revisión aprobada. El workflow Cinema Cloud Zero también acepta ese valor mediante la entrada manual `production_commit` cuando el workflow esté disponible en la rama predeterminada. Se comprueban HTTPS, identidad de revisión, origen, recursos del visor, canal de actualización y rechazo de creación anónima y orígenes ajenos; no se crean salas ni se requieren secretos. La prueba real con un anfitrión Android y un espectador de otra red sigue siendo necesaria.
 
 ### Docker y coturn
 

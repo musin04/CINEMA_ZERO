@@ -1,0 +1,85 @@
+import {env,exports as workers} from 'cloudflare:workers';
+import {evictDurableObject,abortAllDurableObjects,runInDurableObject,runDurableObjectAlarm} from 'cloudflare:test';
+import {expect,it} from 'vitest';
+import {portableRoom} from '../../test/portable-room.mjs';
+
+const origin='https://cinema.example',admin='e'.repeat(48);
+function call(path,method='GET',token,body,headers={}){
+  return workers.default.fetch(new Request(origin+path,{method,headers:{
+    ...headers,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},
+    body:body?JSON.stringify(body):undefined}));
+}
+async function json(status,...args){
+  const res=await call(...args),data=await res.json();
+  expect(res.status,JSON.stringify(data.error)).toBe(status);
+  return data;
+}
+const make=ip=>json(201,'/api/rooms','POST',admin,{}, {'cf-connecting-ip':ip});
+it('matches the Node HTTP authentication, chat and consumption transcript',async()=>{
+  const room=await make('192.0.2.230');
+  const {transcript}=await portableRoom(call,room);
+  expect(transcript).toEqual([200,403,200,200,409,200,200,200,200]);
+});
+const next=ws=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('WebSocket delivery timed out')),3500);
+  ws.addEventListener('message',e=>{clearTimeout(timer);resolve(JSON.parse(e.data).revision);},{once:true});
+});
+it('retains the authenticated sockets and coalesces revisions across actual hibernation',async()=>{
+  const room=await make('192.0.2.1'),path='/api/rooms/'+room.room,stub=env.ROOMS.getByName(room.room);
+  const guest=await json(200,path+'/join','POST',null,{pin:room.pin});
+  const {ticket}=await json(200,path+'/guest/socket-ticket','POST',guest.token);
+  const headers={upgrade:'websocket',origin,'sec-websocket-protocol':'cinema.v1, ticket.'+ticket};
+  await json(403,path+'/guest/socket','GET',null,null,{...headers,origin:'https://other.invalid'});
+  const connected=await call(path+'/guest/socket','GET',null,null,headers);
+  expect(connected.status).toBe(101);
+  const ws=connected.webSocket,initial=next(ws);ws.accept();
+  const first=await initial;
+  await json(403,path+'/guest/socket','GET',null,null,headers);
+  await evictDurableObject(stub);
+  const requestId='hibernation-msg-1';
+  await json(200,path+'/host/chat','POST',room.ownerToken,{text:'Mensaje tras hibernar',requestId});
+  const repeated=await json(200,path+'/host/chat','POST',room.ownerToken,{text:'Mensaje tras hibernar',requestId});
+  expect(repeated.chat).toHaveLength(1);
+  await json(200,path+'/guest/chat','POST',guest.token,{text:'Confirmado por el espectador'});
+  expect(await runInDurableObject(stub,(_,ctx)=>ctx.getWebSockets()[0].deserializeAttachment().sent)).toBe(first);
+  const delivery=next(ws);ws.send(JSON.stringify({ack:first}));
+  const revision=await delivery;expect(revision).toBe(first+2);
+  const state=await json(200,path+'/guest/poll','GET',guest.token);
+  expect(state.chat.map(m=>m.text)).toEqual(['Mensaje tras hibernar','Confirmado por el espectador']);
+  ws.send(JSON.stringify({ack:revision}));ws.close(1000);
+  await abortAllDurableObjects();
+  expect((await json(200,path+'/host/events','GET',room.ownerToken)).chat).toHaveLength(2);
+  expect((await json(200,path+'/guest/poll','GET',guest.token)).chat).toHaveLength(2);
+  await json(200,path+'/host','DELETE',room.ownerToken);
+  await json(404,path+'/guest/poll','GET',guest.token);
+});
+it('rolls back a storage failure before acknowledging and reclaims storage on an idle alarm',async()=>{
+  const room=await make('192.0.2.220'),path='/api/rooms/'+room.room,stub=env.ROOMS.getByName(room.room);
+  await runInDurableObject(stub,instance=>{
+    const save=instance.store.save;
+    instance.store.save=function(...args){this.save=save;throw Error('fixture storage exhausted');};
+  });
+  await json(503,path+'/host/chat','POST',room.ownerToken,{text:'No confirmado'});
+  expect((await json(200,path+'/host/events','GET',room.ownerToken)).chat).toEqual([]);
+  await runInDurableObject(stub,instance=>{instance.broker.loadRoom(instance.id).expires=Date.now()-1;});
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
+  await json(404,path+'/host/events','GET',room.ownerToken);
+  expect(await runInDurableObject(stub,(_,ctx)=>[...ctx.storage.sql.exec("SELECT name FROM sqlite_schema WHERE name='rooms'")])).toEqual([]);
+});
+it('isolates twelve concurrent room actors, enforces admission and preserves zero-cost defaults',async()=>{
+  const rooms=await Promise.all(Array.from({length:12},(_,i)=>make('192.0.2.'+(20+i))));
+  expect(new Set(rooms.map(r=>r.room)).size).toBe(12);
+  const room=rooms[0],path='/api/rooms/'+room.room;
+  await json(403,path+'/host/events','GET',rooms[1].ownerToken);
+  const joins=await Promise.all(Array.from({length:5},()=>call(path+'/join','POST',null,{pin:room.pin})));
+  expect(joins.map(r=>r.status).sort()).toEqual([200,200,200,200,409]);
+  const ice=await json(200,path+'/host/turn','GET',room.ownerToken);
+  expect(ice.iceServers).toEqual([{urls:['stun:stun.cloudflare.com:3478']}]);
+  for(let i=0;i<5;i++)await make('198.51.100.1');
+  await evictDurableObject(env.GATE.getByName('admission-v1'));
+  await json(429,'/api/rooms','POST',admin,{}, {'cf-connecting-ip':'198.51.100.1'});
+  const page=await call('/watch/'+room.room);
+  expect(page.status).toBe(200);expect(await page.text()).toContain('viewer.js');
+  expect((await call('/watch/viewer.js')).status).toBe(200);
+  expect(await runInDurableObject(env.ROOMS.getByName(room.room),(_,ctx)=>ctx.storage.sql.exec('SELECT COUNT(*) AS n FROM rooms').one().n)).toBe(1);
+});

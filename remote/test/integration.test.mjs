@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
 process.env.PORT='0';
+process.env.CZ_STATE_FILE=':memory:';
+process.env.CZ_ROOM_IDLE_SECONDS='180';
 process.env.RAILWAY_GIT_COMMIT_SHA='e'.repeat(40);
 process.env.PUBLIC_ORIGIN='https://cinema.test.example';
 process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);

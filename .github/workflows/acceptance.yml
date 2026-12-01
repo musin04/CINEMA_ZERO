@@ -90,6 +90,7 @@ jobs:
           docker build --tag cinema-signal-test remote
           test "$(docker image inspect --format '{{.Config.User}}' cinema-signal-test)" = node
           docker run --detach --rm --name cinema-signal-test --read-only --cap-drop=ALL --security-opt no-new-privileges --pids-limit 100 --memory 256m --publish 127.0.0.1::3000 \
+            --tmpfs /app/state:rw,noexec,nosuid,size=32m,uid=1000,gid=1000,mode=0700 \
             -e PORT=3000 -e PUBLIC_ORIGIN=https://cinema.test.example \
             -e CZ_ENROLLMENT_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
             -e RAILWAY_GIT_COMMIT_SHA="$GITHUB_SHA" cinema-signal-test

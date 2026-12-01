@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const compose=fs.readFileSync('remote/compose.yaml','utf8');
-const server=fs.readFileSync('remote/server.mjs','utf8');
+const server=['server.mjs','broker.mjs','room-storage.mjs'].map(file=>fs.readFileSync('remote/'+file,'utf8')).join('\n');
 for(const match of server.matchAll(/from '\.\/([^']+)'/g)){
  const file=match[1];assert(fs.existsSync('remote/'+file),'missing server module '+file);
  assert(compose.includes('./'+file+':/app/'+file+':ro'),'Compose missing server module '+file);

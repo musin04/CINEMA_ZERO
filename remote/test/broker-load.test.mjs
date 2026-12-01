@@ -25,6 +25,7 @@ if(process.argv[2]==='--fixture'){
  const latencies=[];
  async function start(){
   const env={...process.env,PORT:'0',PUBLIC_ORIGIN:origin,CZ_ENROLLMENT_KEY:admin,
+   CZ_STATE_FILE:':memory:',CZ_MAX_ROOMS:'10',CZ_ROOM_IDLE_SECONDS:'10800',
    CZ_BIND_LOOPBACK:'1',STUN_URL:'stun:127.0.0.1:9',TRUST_PROXY_CLIENT_IP:'1',TURN_AUTH_SECRET:'',TURN_URLS:'',CF_TURN_KEY_ID:'',CF_TURN_API_TOKEN:'',CINEMA_ANDROID_UPDATE_JSON:''};
   child=fork(new URL(import.meta.url),['--fixture'],{env,stdio:['ignore','ignore','inherit','ipc']});
   const proc=child;

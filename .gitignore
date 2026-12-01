@@ -29,3 +29,9 @@ remote/caddy_config/
 .env
 .env.*
 !.env.example
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+remote/state/
+remote/*.sqlite*

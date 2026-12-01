@@ -1,0 +1,15 @@
+{
+  "name": "cinema-cloud-zero",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --env staging",
+    "check": "wrangler deploy --dry-run --env staging",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.1",
+    "vitest": "4.1.12",
+    "wrangler": "4.169.1"
+  }
+}

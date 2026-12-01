@@ -29,6 +29,8 @@ globalThis.fetch=async(url,options={})=>{
   return realFetch(url,options);
 };
 process.env.PORT='0';
+Object.assign(process.env,{CZ_STATE_FILE:':memory:',CZ_RELAY_MODE:'managed',CZ_RELAY_REQUIRED:'1',CZ_TURN_TTL_SECONDS:'14400',
+  CZ_RELAY_GRANTS_PER_DAY:'100',CZ_RELAY_SESSION_GRANTS:'50',CZ_RELAY_BUDGET_BYTES:'100000',CZ_RELAY_GRANT_BYTES:'100'});
 process.env.PUBLIC_ORIGIN='https://cinema.test.example';
 process.env.CZ_ENROLLMENT_KEY='c'.repeat(64);
 process.env.CF_TURN_KEY_ID='key_test_0001';

@@ -1,6 +1,6 @@
 services:
   signal:
-    image: node:22-alpine
+    build: .
     restart: unless-stopped
     working_dir: /app
     read_only: true
@@ -9,6 +9,9 @@ services:
     command: ["node", "server.mjs"]
     volumes:
       - ./server.mjs:/app/server.mjs:ro
+      - ./broker.mjs:/app/broker.mjs:ro
+      - ./room-storage.mjs:/app/room-storage.mjs:ro
+      - cinema_state:/app/state
       - ./update-manifest.mjs:/app/update-manifest.mjs:ro
       - ./signaling.mjs:/app/signaling.mjs:ro
       - ./watch:/app/watch:ro
@@ -33,6 +36,7 @@ services:
     networks: [cinema_net]
 
   coturn:
+    profiles: [relay]
     image: coturn/coturn:4.19.2-r0-alpine
     restart: unless-stopped
     network_mode: host
@@ -49,5 +53,6 @@ networks:
   cinema_net:
 
 volumes:
+  cinema_state:
   caddy_data:
   caddy_config:

@@ -362,11 +362,7 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
         evictStale();
         if(viewers.containsKey(id))leave(id);
         if(viewers.size()>=MAX_VIEWERS)throw new IllegalStateException("Límite de espectadores");
-        PeerConnection.RTCConfiguration cfg=
-            new PeerConnection.RTCConfiguration(
-                iceServers==null?Collections.emptyList():new ArrayList<>(iceServers));
-        cfg.sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN;
-        cfg.iceTransportsType=PeerConnection.IceTransportsType.ALL;
+        PeerConnection.RTCConfiguration cfg=iceConfiguration(iceServers);
         final java.util.concurrent.atomic.AtomicReference<Viewer> slot=
             new java.util.concurrent.atomic.AtomicReference<>();
         PeerConnection connection=factory.createPeerConnection(cfg,new PeerConnection.Observer(){
@@ -487,6 +483,18 @@ public final class LiveRtcHost implements LiveSession, AutoCloseable {
     }
     private static String encode(String s){
         return Base64.getEncoder().encodeToString(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    private static PeerConnection.RTCConfiguration iceConfiguration(List<PeerConnection.IceServer> servers){
+        PeerConnection.RTCConfiguration cfg=new PeerConnection.RTCConfiguration(
+            servers==null?Collections.emptyList():new ArrayList<>(servers));
+        cfg.sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN;
+        cfg.iceTransportsType=PeerConnection.IceTransportsType.ALL;
+        return cfg;
+    }
+    synchronized void refreshIceServers(String id,List<PeerConnection.IceServer> servers){
+        Viewer viewer=viewers.get(id);
+        if(viewer!=null&&!closed&&!viewer.peer.setConfiguration(iceConfiguration(servers)))
+            CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.REQUEST_FAILURE);
     }
     @Override public synchronized String poll(String id){
         if(!active)return "{\"active\":false}";

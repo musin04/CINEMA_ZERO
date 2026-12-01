@@ -5,7 +5,9 @@ const read=path=>fs.readFileSync(path,'utf8');
 const service=read('app/src/main/java/es/cinemazero/ShareService.java');
 const main=read('app/src/main/java/es/cinemazero/MainActivity.java');
 const remote=read('remote/watch/viewer.js');
-const broker=read('remote/server.mjs');
+const broker=read('remote/broker.mjs');
+assert(read('remote/server.mjs').includes("from './broker.mjs'"));
+assert(read('remote/cloudflare/worker.mjs').includes("from '../broker.mjs'"));
 const flow=read('.github/workflows/apk.yml');
 
 // Foreground room recovery is sticky even after choosing TV, stopping only

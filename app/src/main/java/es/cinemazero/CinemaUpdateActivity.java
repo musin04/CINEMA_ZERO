@@ -28,7 +28,6 @@ import es.cinemazero.core.ImportCancellationBudget;
 
 /** Stable channel only. No credentials, silent installation or downgrade. */
 public final class CinemaUpdateActivity extends Activity {
-    private static final String FEED="https://cinema-zero-https-production.up.railway.app/api/update/android";
     private static final long MAX_APK=200L*1024*1024;
     // Network disconnect may itself block; reserve bounded off-UI cleanup
     // before starting work, across Activity recreation.
@@ -154,7 +153,7 @@ public final class CinemaUpdateActivity extends Activity {
             android.util.Log.w("CinemaUpdate","Could not remove expired update cache file");
     }
     private byte[] readFeed() throws Exception{
-        HttpsURLConnection conn=open(FEED);
+        HttpsURLConnection conn=open(getString(R.string.cinema_public_origin)+"/api/update/android");
         try{
             if(conn.getResponseCode()!=200)throw new IOException("Canal estable todavía no disponible");
             try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){

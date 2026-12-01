@@ -51,6 +51,7 @@
       "id": "recovery",
       "java": [
         "RoomRecoveryTest",
+        "RoomStartupTest",
         "RoomRecoveryPolicyTest",
         "RoomAdversarialTest",
         "ConnectionRecoveryTest",
@@ -87,7 +88,8 @@
         "remote/test/live-metrics.test.mjs",
         "tests/native-resource-lifecycle.test.cjs",
         "tests/room-diagnostics-controller.test.cjs",
-        "remote/test/broker-load.test.mjs"
+        "remote/test/broker-load.test.mjs",
+        "remote/test/persistence.test.mjs"
       ]
     },
     {
@@ -96,6 +98,7 @@
         "PlaybackControlPolicyTest",
         "RoomHttpServerSmokeTest",
         "HlsRelayTest",
+        "MediaRangeHttpTest",
         "YouTubeSourceTest",
         "FormatSupportTest",
         "SubtitleCuesTest",

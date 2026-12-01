@@ -24,8 +24,9 @@ assert.ok(host.includes('advancedLive.setOnClickListener(v->startLiveShare())'),
 assert.ok(host.includes('inviteLive.setOnClickListener(v->showSession(2))'));
 assert.ok(host.includes('"Compartir mi pantalla (directo)"'));
 assert.ok(host.includes('if(which==3){startGuidedScreenShare();return;}'));
-assert.ok(host.includes('NetAddresses.localAddress()==null'),'network check before onboarding');
-assert.ok(host.includes('android.provider.Settings.ACTION_WIFI_SETTINGS'));
+assert.match(host,/private void startGuidedScreenShare\(\)[\s\S]*?beforeRoomStart\(this::confirmScreenRoom,this::showLanRequired\)/,'network check before onboarding');
+assert.match(host,/private void showLanRequired\(\)[\s\S]*?startActivity\(new Intent\(Settings\.ACTION_WIFI_SETTINGS\)\)/);
+assert.ok(host.includes('import android.provider.Settings;'));
 assert.ok(host.includes('.putExtra(ShareService.EXTRA_KIND,"demo")'),'start a usable room without choosing a file');
 assert.ok(host.includes('if(Build.VERSION.SDK_INT>=26)startForegroundService(start);'),'room preparation in foreground service');
 const preparation=read('app/src/main/java/es/cinemazero/CinemaRoomPreparation.java');

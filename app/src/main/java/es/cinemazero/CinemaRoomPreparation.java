@@ -51,8 +51,6 @@ final class CinemaRoomPreparation {
                 } else if ("url".equals(kind)) {
                     newRoom = new SharedRoom(title,null,path,previousToken,previousPin,previousOwner);
                 } else throw new IOException("Fuente de vídeo inválida");
-                // App-private, excluded from Android backup. Restore before accepting requests.
-                newRoom.attachCheckpoint(new RoomCheckpointStore(checkpointFile(context,newRoom.token)),recovering);
                 String template;
                 try (InputStream input = context.getAssets().open("watch.html")) {
                     ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -95,6 +93,8 @@ final class CinemaRoomPreparation {
                     // Keep MP4/HLS/YouTube/Live/TV running instead of aborting the room.
                     // The guest DASH decoder explicitly reports that its JS asset is absent.
                 }
+            // Write the checkpoint only after all assets are ready and before binding the socket.
+            newRoom.attachCheckpoint(new RoomCheckpointStore(checkpointFile(context,newRoom.token)),recovering);
             return new Prepared(newRoom,server,createdDemo);
         }catch(IOException|RuntimeException|LinkageError failure){
             if(preparedServer!=null)preparedServer.close();

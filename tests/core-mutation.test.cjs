@@ -10,6 +10,11 @@ const cases=[
  ['RoomRecoveryPolicy','attempts<MAX_ATTEMPTS','attempts<=MAX_ATTEMPTS'],
  ['RoomRecoveryPolicy','?1:Math.max(0,attempts)+1','?1:Math.max(0,attempts)'],
  ['RoomRecoveryPolicy','now<started||','false||'],
+ ['RoomStartup','pending.compareAndSet(this,null);','pending.set(null);'],
+ ['RoomStartup','return pending.get()==this;','return pending.get()!=null;'],
+ ['RoomStartup','public void cancel(){pending.set(null);}','public void cancel(){}'],
+ ['RoomHttpMedia','if(status==416){','if(status==410){','MediaRangeHttpTest'],
+ ['RoomHttpMedia','Map<String,String> headers=rangeHeaders(forCast);','Map<String,String> headers=rangeHeaders(false);','MediaRangeHttpTest'],
  ['ResourceBudget','if(thermal>=4)requested=3;','if(thermal>=5)requested=3;'],
  ['ResourceBudget','if(++healthy>=6)','if(++healthy>=5)'],
  ['ResourceBudget','2L*ceiling/Math.max(1,viewers)','4L*ceiling/Math.max(1,viewers)'],
@@ -56,18 +61,18 @@ try{
  assert.equal(compiled.status,0,'Baseline compilation must succeed: '+compiled.stderr);
  const baselinePassed=new Set();
  let killed=0;
- for(const [name,from,to] of cases){
+ for(const [name,from,to,testName=name+'Test'] of cases){
   const original=fs.readFileSync(core+name+'.java','utf8');
   assert.equal(original.split(from).length,2,'Mutation anchor must be unique: '+name+' '+from);
   const dir=fs.mkdtempSync(path.join(root,'case-')),src=path.join(dir,name+'.java');
-  if(!baselinePassed.has(name)){
-   assert.equal(run('java',['-ea','-cp',baselineDir,name+'Test']).status,0,'Unmutated test must pass: '+name);
-   baselinePassed.add(name);
+  if(!baselinePassed.has(testName)){
+   assert.equal(run('java',['-ea','-cp',baselineDir,testName]).status,0,'Unmutated test must pass: '+testName);
+   baselinePassed.add(testName);
   }
   fs.writeFileSync(src,original.replace(from,to));
   const c=run('javac',['-encoding','UTF-8','-cp',baselineDir,'-d',dir,src]);
   assert.equal(c.status,0,'Mutation must compile: '+c.stderr);
-  const result=run('java',['-ea','-cp',dir+path.delimiter+baselineDir,name+'Test']);
+  const result=run('java',['-ea','-cp',dir+path.delimiter+baselineDir,testName]);
   assert.notEqual(result.status,0,'Surviving mutation: '+name+' '+from);
   assert.match(result.stderr,/AssertionError/,'Only an assertion failure kills a mutation: '+name+' '+from);
   killed++;

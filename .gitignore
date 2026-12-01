@@ -5,6 +5,10 @@ build/
 local.properties
 *.iml
 .test-classes/
+.quality-report.json
+# Offline playback bundles copied from the pinned npm packages at build time.
+/app/src/main/assets/hls.min.js
+/app/src/main/assets/dash.min.js
 .DS_Store
 
 # Private remote signaling and TURN credentials (never commit)
@@ -25,3 +29,9 @@ remote/caddy_config/
 .env
 .env.*
 !.env.example
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+remote/state/
+remote/*.sqlite*

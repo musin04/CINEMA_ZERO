@@ -24,6 +24,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import es.cinemazero.core.TvRoomLink;
+import es.cinemazero.core.ConnectionRecovery;
 import es.cinemazero.core.PlaybackControlPolicy;
 import org.json.JSONObject;
 import java.io.*;
@@ -70,6 +71,7 @@ public final class TvRoomActivity extends Activity {
     private String cookie;
     private long activeSource=-1;
     private volatile int generation=0;
+    private int joinAttempt,pollFailures;
     private int polls=0;
     private boolean active,wide,fullscreen,guestControls;
     private boolean roomPlaying;
@@ -122,7 +124,7 @@ public final class TvRoomActivity extends Activity {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         }
         tvDiscovery=new CinemaTvDiscovery(this,ui,new CinemaTvDiscovery.Listener(){
-            public void found(String label,TvRoomLink.Endpoint e){found.put(label,e);showRooms();message("Sala encontrada. Selecciónala y escribe el PIN.");}
+            public void found(String label,TvRoomLink.Endpoint e){roomFound(label,e);}
             public void lost(String label){found.remove(label);showRooms();}
             public void message(String text){TvRoomActivity.this.message(text);}
         });
@@ -340,8 +342,14 @@ public final class TvRoomActivity extends Activity {
             .show();
     }
 
+    void roomFound(String label,TvRoomLink.Endpoint room){
+        found.put(label,room);showRooms();
+        if(cookie==null)message("Sala encontrada. Selecciónala y escribe el PIN.");
+    }
     private void choose(TvRoomLink.Endpoint e,String label){
-        endpoint=e;inviteInput.setText(e.roomUrl());message("Sala seleccionada: "+label);
+        ++joinAttempt;
+        if(!e.roomUrl().equals(inviteInput.getText().toString()))pinInput.setText("");
+        inviteInput.setText(e.roomUrl());message("Sala seleccionada: "+label);
         pinInput.requestFocus();
     }
     private void showRooms(){
@@ -366,14 +374,11 @@ public final class TvRoomActivity extends Activity {
         final String pin=pinInput.getText().toString().trim();
         try{
             String raw=inviteInput.getText().toString().trim();
-            target=TvRoomLink.parse(raw);
+            TvRoomLink.Endpoint address=TvRoomLink.parse(raw);
             if(!TvRoomLink.validPin(pin))throw new IllegalArgumentException("El PIN tiene seis números");
+            target=TvRoomLink.create(address.host,address.port,address.token,pin);
         }catch(IllegalArgumentException invalid){message(invalid.getMessage());return;}
-        generation++;int requestId=generation;
-        leaveWebReceiver();
-        liveReceiverChosen=false;hostLiveActive=false;liveManuallyDismissed=false;
-        cookie=null;endpoint=target;activeSource=-1;synchronizing=false;
-        if(player!=null){player.stop();player.clearMediaItems();}
+        final int requestId=++joinAttempt;
         message("Validando PIN de la sala…");
         if(!enqueueNetwork(()->{
             try{
@@ -381,14 +386,17 @@ public final class TvRoomActivity extends Activity {
                 String safe=joined.cookie;
                 JSONObject payload=joined.state;
                 ui.post(()->{
-                    if(requestId!=generation||!active)return;
-                    cookie=safe;endpoint=target;polls=0;
+                    if(requestId!=joinAttempt||!active)return;
+                    ++generation;
+                    leaveWebReceiver();releasePlayer();
+                    liveReceiverChosen=false;hostLiveActive=false;liveManuallyDismissed=false;
+                    cookie=safe;endpoint=target;polls=0;pollFailures=0;synchronizing=false;
                     message("● Conectado a la sala privada");
                     updateMedia(payload,0);
                     schedulePoll();
                 });
             }catch(Exception error){
-                ui.post(()->{if(requestId==generation&&active)message("No se pudo conectar: "+error.getMessage());});
+                ui.post(()->{if(requestId==joinAttempt&&active)message("No se pudo conectar: "+error.getMessage());});
             }
         })){
             if(active)message("Conexión cancelada: pantalla cerrada");
@@ -396,7 +404,7 @@ public final class TvRoomActivity extends Activity {
     }
     private void schedulePoll(){
         ui.removeCallbacks(pollTask);
-        if(active&&cookie!=null)ui.postDelayed(pollTask,1050);
+        if(active&&cookie!=null)ui.postDelayed(pollTask,Math.max(1050L,ConnectionRecovery.delayMs(pollFailures)));
     }
     private void pollRoom(boolean force){
         if(!active||endpoint==null||cookie==null||synchronizing)return;
@@ -429,7 +437,7 @@ public final class TvRoomActivity extends Activity {
                 }
                 ui.post(()->{
                     if(myGeneration!=generation||!active)return;
-                    synchronizing=false;
+                    synchronizing=false;pollFailures=0;
                     updateMedia(state,rtt);
                     if(liveFound[0]!=null){
                         boolean nowLive=liveFound[0];
@@ -449,6 +457,13 @@ public final class TvRoomActivity extends Activity {
                 ui.post(()->{
                     if(myGeneration!=generation)return;
                     synchronizing=false;
+                    if(error instanceof CinemaTvHttpClient.SessionExpired){
+                        cookie=null;endpoint=null;guestControls=false;
+                        leaveWebReceiver();releasePlayer();
+                        playButton.setEnabled(false);pauseButton.setEnabled(false);
+                        message(error.getMessage());return;
+                    }
+                    pollFailures=Math.min(5,pollFailures+1);
                     message("Conexión interrumpida: "+error.getMessage());
                     schedulePoll();
                 });
@@ -458,8 +473,12 @@ public final class TvRoomActivity extends Activity {
         }
     }
     private void ensurePlayer(){
-        if(player!=null)return;
-        player=new ExoPlayer.Builder(this).build();
+        if(player!=null||cookie==null)return;
+        DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(2500).setReadTimeoutMs(4000)
+            .setDefaultRequestProperties(Collections.singletonMap("Cookie",cookie));
+        player=new ExoPlayer.Builder(this)
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
         playerView.setPlayer(player);
         player.addListener(new Player.Listener(){
             @Override public void onPlayerError(PlaybackException error){
@@ -469,6 +488,10 @@ public final class TvRoomActivity extends Activity {
                 if(state==Player.STATE_BUFFERING)diagnostics.setText("Búfer: cargando…");
             }
         });
+    }
+    private void releasePlayer(){
+        activeSource=-1;
+        if(player!=null){playerView.setPlayer(null);player.release();player=null;}
     }
     /**
      * Embedded browser receiver for official YouTube IFrame and guest WebRTC LIVE.
@@ -480,7 +503,7 @@ public final class TvRoomActivity extends Activity {
         if(endpoint==null||cookie==null){
             message("Primero entra en la sala mediante el PIN.");return;
         }
-        String pin=pinInput.getText().toString().trim();
+        String pin=endpoint.pin;
         if(!TvRoomLink.validPin(pin)){
             message("PIN de seis cifras necesario para el receptor web.");return;
         }
@@ -561,7 +584,6 @@ public final class TvRoomActivity extends Activity {
 
     private void updateMedia(JSONObject state,long roundTrip){
         if(state==null)return;
-        ensurePlayer();
         JSONObject current=state.optJSONObject("source");
         if(current==null)return;
         guestControls=state.optBoolean("guestControls",false);
@@ -606,23 +628,11 @@ public final class TvRoomActivity extends Activity {
             }
             leaveWebReceiver();
         }
+        ensurePlayer();
         if(activeSource!=sourceId){
             activeSource=sourceId;player.stop();player.clearMediaItems();
             if(format.equals("mp4")||format.equals("webm")||format.equals("hls")||
                 format.equals("dash")||format.equals("mkv")||format.equals("ts")){
-                DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory()
-                    .setConnectTimeoutMs(2500).setReadTimeoutMs(4000)
-                    .setDefaultRequestProperties(Collections.singletonMap("Cookie",cookie));
-                // The same auth cookie is used for HLS manifests and all segments.
-                player.release();
-                player=new ExoPlayer.Builder(this)
-                    .setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
-                playerView.setPlayer(player);
-                player.addListener(new Player.Listener(){
-                    @Override public void onPlayerError(PlaybackException error){
-                        message("No se pudo decodificar: "+error.getErrorCodeName());
-                    }
-                });
                 MediaItem.Builder item=new MediaItem.Builder()
                     .setUri(format.equals("hls")?endpoint.hlsUrl(sourceId):
                         format.equals("dash")?endpoint.dashUrl(sourceId):endpoint.mediaUrl(sourceId));
@@ -683,13 +693,13 @@ public final class TvRoomActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();active=true;showRooms();startDiscovery();
         if(webReceiver!=null&&webReceiverActive)webReceiver.onResume();
-        if(cookie!=null){ensurePlayer();pollRoom(true);}
+        if(cookie!=null)pollRoom(true);
     }
     @Override protected void onPause(){
-        active=false;generation++;synchronizing=false;
+        active=false;generation++;joinAttempt++;synchronizing=false;
         ui.removeCallbacks(pollTask);stopDiscovery();
         if(webReceiver!=null)webReceiver.onPause();
-        if(player!=null){playerView.setPlayer(null);player.release();player=null;activeSource=-1;}
+        releasePlayer();
         super.onPause();
     }
     @Override protected void onDestroy(){

@@ -449,6 +449,7 @@ window.addEventListener('pageshow',event=>{
 });
 window.addEventListener('pagehide',()=>{
  pageActive=false;++pageEpoch;
+ roomQueue.reset();
  compassConfirmedAt=null;compassObservation=compassStall(compassObservation,{active:false});
  socialSending=false;
  joinAttemptInProgress=false;setAccessBusy(false);

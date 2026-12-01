@@ -97,16 +97,51 @@ final class RoomHttpProtocol {
         private final Socket socket;
         private final long started=System.nanoTime();
         private boolean http=true;
+        private long budgetNanos=15_000_000_000L;
         RequestInput(Socket socket)throws IOException{super(socket.getInputStream());this.socket=socket;}
         void finishHttp(){http=false;}
+        // Error replies must not hold a worker waiting for a rejected upload.
+        void limitDrain(){budgetNanos=Math.min(budgetNanos,System.nanoTime()-started+1_000_000_000L);}
         private void beforeRead()throws IOException{
             if(!http)return;
-            long remaining=15_000_000_000L-(System.nanoTime()-started);
+            long remaining=budgetNanos-(System.nanoTime()-started);
             if(remaining<=0)throw new SocketTimeoutException("Tiempo de petición agotado");
             socket.setSoTimeout((int)Math.max(1,(remaining+999_999L)/1_000_000L));
         }
         @Override public int read()throws IOException{beforeRead();return in.read();}
         @Override public int read(byte[] b,int off,int len)throws IOException{beforeRead();return in.read(b,off,len);}
+    }
+    /** Track only a well-framed, small POST body; never drain an unbounded upload. */
+    static final class RequestBodyInput extends FilterInputStream {
+        private static final int MAX_DRAIN_BYTES=18000; // largest accepted LIVE form
+        private int remaining;
+        private RequestBodyInput(InputStream input,int length){super(input);remaining=length;}
+        static RequestBodyInput forPost(InputStream input,Map<String,String> headers){
+            String value=headers.get("content-length");
+            if(value==null||!value.matches("[0-9]+"))return null;
+            try{
+                int length=Integer.parseInt(value);
+                return length>0&&length<=MAX_DRAIN_BYTES?new RequestBodyInput(input,length):null;
+            }catch(NumberFormatException invalid){return null;}
+        }
+        boolean pending(){return remaining>0;}
+        @Override public int read()throws IOException{
+            if(remaining==0)return -1;
+            int value=in.read();
+            if(value>=0)remaining--;
+            return value;
+        }
+        @Override public int read(byte[] b,int off,int len)throws IOException{
+            if(len==0)return 0;
+            if(remaining==0)return -1;
+            int count=in.read(b,off,Math.min(len,remaining));
+            if(count>0)remaining-=count;
+            return count;
+        }
+        void discard()throws IOException{
+            byte[] buffer=new byte[512];
+            while(pending()&&read(buffer,0,buffer.length)>0){}
+        }
     }
     static String readLine(InputStream in, int limit) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream(128);

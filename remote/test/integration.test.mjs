@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
 process.env.PORT='0';
+process.env.CZ_STATE_FILE=':memory:';
+process.env.CZ_ROOM_IDLE_SECONDS='180';
 process.env.RAILWAY_GIT_COMMIT_SHA='e'.repeat(40);
 process.env.PUBLIC_ORIGIN='https://cinema.test.example';
 process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);
@@ -21,7 +23,8 @@ async function call(method,path,token,body,origin){
       ...(origin?{Origin:origin}:{})},
     body:body?JSON.stringify(body):undefined
   });
-  return {status:response.status,data:await response.json()};
+  const json=await response.text();
+  return {status:response.status,data:JSON.parse(json),bytes:Buffer.byteLength(json)};
 }
 async function raw(path,token,body,contentType='application/json'){
   const response=await fetch(base+path,{method:'POST',headers:{'Content-Type':contentType,...(token?{Authorization:'Bearer '+token}:{})},body});
@@ -67,6 +70,11 @@ try{
   check(conversation.length===2&&conversation[0].seq===1&&conversation[1].name==='Anfitrión','ordered conversation');
   check(!JSON.stringify(conversation).includes(second.token),'chat never leaks token');
   check((await call('GET',prefix+'/host/events?since=0',ownerToken)).data.chat.length===2,'host can read conversation');
+  const hostCurrent=await call('GET',prefix+'/host/events?since=0&chatSince=2',ownerToken);
+  check(hostCurrent.status===200&&!Object.hasOwn(hostCurrent.data,'chat'),'host needlessly received the same conversation');
+  const missed=await call('GET',prefix+'/guest/poll?chatSince=1',viewers[0].token);
+  check(missed.status===200&&missed.data.chat.length===2,'a missed chat revision must recover the bounded history');
+  check((await call('GET',prefix+'/guest/poll?chatSince=999',viewers[0].token)).data.chat.length===2,'unknown cursor needs a full snapshot');
   for(const payload of ['null','[]','42','"texto"','{'])check((await raw(prefix+'/host/peer',ownerToken,payload)).status===400,'malformed JSON shape was not rejected');
   check((await raw(prefix+'/host/peer',ownerToken,'{}','application/json-other')).status===415,'invalid MIME accepted');
   check((await call('POST',prefix+'/join',null,{pin:123456})).status===403,'numeric PIN must be rejected cleanly');
@@ -158,6 +166,11 @@ try{
   check(response.data.answer===hostPayload.answer&&response.data.candidates.length===1,
     'guest answer or ICE missing');
   check(response.data.candidates[0].seq===1,'first peer sequence must start independently');
+  const compact=await call('GET',prefix+'/guest/poll?answerSeen=1&chatSince=2',first.token);
+  check(compact.status===200&&!Object.hasOwn(compact.data,'answer')&&!Object.hasOwn(compact.data,'chat'),'confirmed data was retransmitted');
+  check(compact.data.candidates[0].seq===1&&compact.data.active,'compact polls still replay unconfirmed ICE');
+  check(compact.bytes<response.bytes,'compact polling must save payload bytes');
+  console.log('POLL_BODY_BYTES full='+response.bytes+' current='+compact.bytes);
   check((await call('POST',prefix+'/host/peer',ownerToken,hostPayload)).status===200,'identical host answer retry failed');
   check((await call('POST',prefix+'/host/peer',ownerToken,{...hostPayload,answer:validSdp.replace('o=- 1 2','o=- 1 3')})).status===409,'conflicting answer overwrote accepted answer');
   check((await call('GET',prefix+'/guest/poll',first.token)).data.candidates.length===1,'unconfirmed ICE was removed or duplicated');

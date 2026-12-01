@@ -199,6 +199,7 @@ public final class RoomHttpServer implements AutoCloseable {
             RequestInput deadlineInput=new RequestInput(s);
             InputStream input = new BufferedInputStream(deadlineInput);
             ResponseOutput output = new ResponseOutput(s.getOutputStream());
+            RequestBodyInput requestBody=null;
             try{
             String request = readLine(input, 8192);
             if (request == null || request.isEmpty()) return;
@@ -231,6 +232,10 @@ public final class RoomHttpServer implements AutoCloseable {
             if(h==null||headers.containsKey("transfer-encoding")||
                 ("HTTP/1.1".equals(parts[2])&&headers.getOrDefault("host","").isEmpty())){
                 respondText(output,400,"Bad Request","Petición incompleta o no compatible");return;
+            }
+            if("POST".equals(method)){
+                requestBody=RequestBodyInput.forPost(input,headers);
+                if(requestBody!=null)input=requestBody;
             }
             String path = rawPath.split("\\?", 2)[0];
             boolean head = "HEAD".equals(method);
@@ -367,22 +372,9 @@ public final class RoomHttpServer implements AutoCloseable {
                     if(localHost.contains(":"))localHost="["+localHost+"]";
                     String castBase=CastManifestUrls.itemBase(
                         "http://"+localHost+":"+port(),room.token,bearer,source.id,"hls");
-                    try{
-                        URI signed=new HlsRelay(room.token,relaySigningSecret+":"+sourceEpoch)
-                            .parseItem(signedChild);
-                        media.relayHls(output,signed,headers.get("range"),head,
-                            HlsRelay.isPlaylist(signed.toString()),castBase,sourceEpoch);
-                    }catch(IOException invalid){
-                        respondText(output,403,"Forbidden","Segmento Cast HLS no autorizado");
-                    }
+                    media.relayHlsItem(output,signedChild,headers.get("range"),head,castBase,sourceEpoch);
                 }else if(child&&"dash".equals(source.format)){
-                    try{
-                        URI signed=new DashRelay(room.token,relaySigningSecret,sourceEpoch)
-                            .parseItem(signedChild);
-                        media.streamRemote(output,signed.toString(),headers.get("range"),head,true);
-                    }catch(IOException invalid){
-                        respondText(output,403,"Forbidden","Segmento Cast DASH no autorizado");
-                    }
+                    media.relayDashItem(output,signedChild,headers.get("range"),head,true,sourceEpoch);
                 }else respondText(output,415,"Unsupported Media Type",
                     "Cast no admite esta fuente o ruta");            } else if (!path.equals("/favicon.ico") &&
                        !room.access.authenticated(headers.get("cookie"))) {
@@ -602,17 +594,12 @@ public final class RoomHttpServer implements AutoCloseable {
                 media.relayDashManifest(output,HlsRelay.validateUri(active.url),head,epoch);
             } else if (isDash()&&path.startsWith("/dash/"+room.token+"/item/")&&
                        (method.equals("GET")||head)) {
-                try{
-                    String signed=rawPath.substring(("/dash/"+room.token+"/item/").length());
-                    RoomQueue.View view=room.queueView();
-                    if(!"dash".equals(view.source.format)){
-                        respondText(output,410,"Gone","La fuente DASH ha cambiado");return;
-                    }
-                    URI segment=new DashRelay(room.token,relaySigningSecret,view.epoch).parseItem(signed);
-                    media.streamRemote(output,segment.toString(),headers.get("range"),head);
-                }catch(IOException invalid){
-                    respondText(output,403,"Forbidden","Segmento DASH no autorizado o incompatible");
+                String signed=rawPath.substring(("/dash/"+room.token+"/item/").length());
+                RoomQueue.View view=room.queueView();
+                if(!"dash".equals(view.source.format)){
+                    respondText(output,410,"Gone","La fuente DASH ha cambiado");return;
                 }
+                media.relayDashItem(output,signed,headers.get("range"),head,false,view.epoch);
             } else if (path.equals("/vendor/hls.min.js") && (method.equals("GET") || head)) {
                 if (hlsPlayer.length == 0) respondText(output, 404, "Not Found", "HLS no incluido");
                 else respondBytes(output, 200, "OK", "text/javascript; charset=utf-8", hlsPlayer, head);
@@ -634,20 +621,11 @@ public final class RoomHttpServer implements AutoCloseable {
             } else if (isHls() && (method.equals("GET") || head) &&
                        path.startsWith("/hls/" + room.token + "/item/")) {
                 String signed = path.substring(("/hls/" + room.token + "/item/").length());
-                try {
-                    long epoch;
-                    synchronized(room){
-                        if(!"hls".equals(room.currentSource().format)){
-                            respondText(output,410,"Gone","La fuente HLS ha cambiado");return;
-                        }
-                        epoch=room.queueView().epoch;
-                    }
-                    URI target = media.webHlsSigner(epoch).parseItem(signed);
-                    media.relayHls(output, target, headers.get("range"), head,
-                        HlsRelay.isPlaylist(target.toString()),null,epoch);
-                } catch (IOException invalid) {
-                    respondText(output, 403, "Forbidden", "Segmento HLS no autorizado");
+                RoomQueue.View view=room.queueView();
+                if(!"hls".equals(view.source.format)){
+                    respondText(output,410,"Gone","La fuente HLS ha cambiado");return;
                 }
+                media.relayHlsItem(output,signed,headers.get("range"),head,null,view.epoch);
             } else if (path.equals("/favicon.ico")) {
                 respondBytes(output, 204, "No Content", "text/plain", new byte[0], head);
             } else {
@@ -661,6 +639,20 @@ public final class RoomHttpServer implements AutoCloseable {
             }catch(RuntimeException failure){
                 room.diagnostics.record(admitted==liveSlots?RoomDiagnostics.Code.LIVE_FAILURE:RoomDiagnostics.Code.REQUEST_FAILURE);
                 if(!output.committed)respondText(output,503,"Service Unavailable","Operación temporalmente no disponible");
+            }finally{
+                // Closing TCP with unread request bytes can reset an already
+                // written 401/403 (notably on Windows). Publish the reply first,
+                // then consume only the remaining, bounded body without dispatch.
+                if(requestBody!=null&&requestBody.pending()&&output.committed){
+                    try{
+                        output.flush();
+                        s.shutdownOutput();
+                        deadlineInput.limitDrain();
+                        requestBody.discard();
+                    }catch(IOException disconnected){
+                        // Timeout, EOF or peer closure must not affect the room.
+                    }
+                }
             }
         } catch(IOException disconnected){
             // Socket closure is local to this request.

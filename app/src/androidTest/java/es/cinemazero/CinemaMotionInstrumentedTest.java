@@ -1,6 +1,8 @@
 package es.cinemazero;
 
 import android.animation.StateListAnimator;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.Manifest;
 import android.os.Build;
 import android.widget.FrameLayout;
@@ -17,6 +19,35 @@ import static org.junit.Assert.*;
 /** Actual Android widgets: visual feedback must never gate a user action. */
 @RunWith(AndroidJUnit4.class)
 public final class CinemaMotionInstrumentedTest {
+    private static Bitmap drawSeal(InviteSeal seal,int state){
+        seal.setState(state);
+        Bitmap frame=Bitmap.createBitmap(seal.getWidth(),seal.getHeight(),Bitmap.Config.ARGB_8888);
+        seal.draw(new Canvas(frame));
+        return frame;
+    }
+
+    @Test public void invitationSealKeepsItsColorsAndStatesAcrossRedraws(){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            InviteSeal seal=new InviteSeal(ApplicationProvider.getApplicationContext());
+            for(int scale:new int[]{1,2}){
+                seal.layout(0,0,180*scale,148*scale);
+                Bitmap idle=drawSeal(seal,0),preparing=drawSeal(seal,1),active=drawSeal(seal,2);
+                Bitmap failed=drawSeal(seal,3),restored=drawSeal(seal,0);
+                try{
+                    assertEquals(0,idle.getPixel(0,0));
+                    assertEquals(0xffF0B9FF,preparing.getPixel(85*scale,86*scale));
+                    assertEquals(0xffFF9EAF,failed.getPixel(90*scale,74*scale));
+                    assertFalse(idle.sameAs(preparing));
+                    assertTrue(preparing.sameAs(active));
+                    assertFalse(active.sameAs(failed));
+                    assertTrue(idle.sameAs(restored));
+                }finally{
+                    idle.recycle();preparing.recycle();active.recycle();failed.recycle();restored.recycle();
+                }
+            }
+        });
+    }
+
     @Test public void visibilityAndClicksRemainSynchronous(){
         InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
             Context context=ApplicationProvider.getApplicationContext();

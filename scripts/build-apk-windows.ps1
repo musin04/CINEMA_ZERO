@@ -2,7 +2,7 @@
 # Run inside a fresh checkout: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-apk-windows.ps1
 # Requires Java 17, Node/npm, Android SDK API 36 + Build Tools 36.0.0. Gradle is bootstrapped with SHA-256 verification.
 [CmdletBinding()]
-param()
+param([string]$OutputDirectory = (Join-Path $env:USERPROFILE 'Downloads'))
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -15,7 +15,7 @@ try {
     $appVersion = $Matches[1]
     Write-Host "CINEMA ZERO $appVersion - compilacion local Android" -ForegroundColor Cyan
 
-    foreach ($program in @('java', 'npm')) {
+    foreach ($program in @('java', 'node', 'npm')) {
         if (-not (Get-Command $program -ErrorAction SilentlyContinue)) {
             throw "No se ha encontrado $program. Instala JDK 17 y Node.js antes de compilar."
         }
@@ -24,8 +24,8 @@ try {
     Write-Host "Java: $javaVersion"
     if ($javaVersion -match 'version "([0-9]+)') {
         $major = [int]$Matches[1]
-        if ($major -lt 17 -or $major -gt 24) {
-            throw "Java $major no es compatible con Gradle 8.14.3. Configura JAVA_HOME y PATH para JDK 17 o 21."
+        if ($major -lt 17) {
+            throw "La compilación requiere JDK 17 o posterior. Configura JAVA_HOME y PATH."
         }
     }
 
@@ -43,6 +43,9 @@ try {
     $env:ANDROID_HOME = $sdk
     $env:ANDROID_SDK_ROOT = $sdk
 
+    & node quality/verify-gradle-wrapper.cjs
+    if ($LASTEXITCODE -ne 0) { throw 'El wrapper de Gradle no coincide con la versión verificada.' }
+
     # No CDN dependency in the final offline browser receiver.
     $vendor = Join-Path $env:TEMP "cinema-zero-offline-vendor-$appVersion"
     New-Item -ItemType Directory -Force -Path $vendor | Out-Null
@@ -53,31 +56,12 @@ try {
     Copy-Item (Join-Path $vendor 'node_modules\hls.js\dist\hls.min.js') (Join-Path $assets 'hls.min.js') -Force
     Copy-Item (Join-Path $vendor 'node_modules\dashjs\dist\modern\umd\dash.all.min.js') (Join-Path $assets 'dash.min.js') -Force
 
-    # Always use an exact verified Gradle version, not a random global Gradle 9.
-    # Android Gradle Plugin 8.10.1 requires Gradle 8.11.1 or newer.
-    # The official ZIP is checked against its independently downloaded SHA-256.
-    $version = '8.14.3'
-        $cache = Join-Path $env:LOCALAPPDATA 'cinema-zero-build-tools'
-        $unpacked = Join-Path $cache "gradle-$version"
-        $gradle = Join-Path $unpacked 'bin\gradle.bat'
-        if (-not (Test-Path $gradle)) {
-            New-Item -ItemType Directory -Force -Path $cache | Out-Null
-            $zip = Join-Path $cache "gradle-$version-bin.zip"
-            $hashFile = "$zip.sha256"
-            Invoke-WebRequest -Uri "https://services.gradle.org/distributions/gradle-$version-bin.zip" -OutFile $zip
-            Invoke-WebRequest -Uri "https://services.gradle.org/distributions/gradle-$version-bin.zip.sha256" -OutFile $hashFile
-            $expected = (Get-Content $hashFile -Raw).Trim().Split(' ')[0].ToUpperInvariant()
-            $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToUpperInvariant()
-            if ($actual -ne $expected) { Remove-Item $zip -Force; throw 'Checksum SHA-256 de Gradle incorrecta.' }
-            Expand-Archive $zip -DestinationPath $cache -Force
-        }
-
     Write-Host 'Compilando APKs debug ARM64, ARM32 y universal...' -ForegroundColor Cyan
-    & $gradle --no-daemon '-PcinemaAbiSplits=true' ':app:assembleDebug' --stacktrace
+    & .\gradlew.bat --no-daemon '-PcinemaAbiSplits=true' ':app:assembleDebug' --stacktrace
     if ($LASTEXITCODE -ne 0) { throw 'Error de compilacion Gradle: revisa el log anterior.' }
 
     $output = Join-Path $repo 'app\build\outputs\apk\debug'
-    $downloads = Join-Path $env:USERPROFILE 'Downloads'
+    $downloads = (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
     $apks = @{
         'app-arm64-v8a-debug.apk' = "CINEMA-ZERO-v$appVersion-arm64.apk"
         'app-armeabi-v7a-debug.apk' = "CINEMA-ZERO-v$appVersion-arm32.apk"

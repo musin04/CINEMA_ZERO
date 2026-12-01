@@ -13,6 +13,9 @@ assert(html.includes(marker));
 assert.throws(()=>render(crlf(html.replace(marker,marker+marker))),'duplicate CRLF marker must fail closed');
 assert.throws(()=>assemble(name=>name==='watch.template.html'?crlf(readSource(name).replace('__CINEMA_JS_SOURCE__','missing')):crlf(readSource(name))),'missing template placeholder must fail closed');
 assert.equal(assemble(),html,'generated delivery must exactly match all editable source fragments');
+for(const name of jsOrder){
+ assert.doesNotMatch(readSource('js/'+name),/\/\/ @room-policy (\w+) [^\n]+\r?\nfunction \1\(/,'source fragments must use the canonical module body');
+}
 assert.equal(new Set(cssOrder).size,cssOrder.length);
 assert.equal(new Set(jsOrder).size,jsOrder.length);
 assert.equal(render(html),html,'checked-in single-response HTML must match its source policies');

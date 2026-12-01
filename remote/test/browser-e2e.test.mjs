@@ -17,6 +17,7 @@ assert(['chromium-cdp','chromium','firefox','webkit'].includes(engine),'Unknown 
 if(engine==='chromium-cdp')assert(chrome,'Chromium required for remote browser integration');
 const playwright=engine==='chromium-cdp'?null:createRequire(import.meta.url)(process.env.CINEMA_PLAYWRIGHT_MODULE||'playwright');
 process.env.PORT='0';
+process.env.CZ_STATE_FILE=':memory:';
 process.env.PUBLIC_ORIGIN='https://cinema.test.example';
 process.env.CZ_ENROLLMENT_KEY='a'.repeat(64);
 process.env.STUN_URL='stun:127.0.0.1:9';
@@ -278,6 +279,20 @@ try{
   if(process.env.CINEMA_VISUAL_DIR){fs.mkdirSync(process.env.CINEMA_VISUAL_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.CINEMA_VISUAL_DIR,engine+'-landscape-chat.png')});}
  }
  await ev('document.getElementById("exitScreen").click()');
+ if(engine==='chromium-cdp'&&!relayTest){
+  await until(()=>ev('seenAnswer&&!pollBusy&&!iceSending&&typeof restartIceInPlace==="function"'),'ready to restart ICE');
+  assert(await ev('restartIceInPlace()'),'native ICE restart rejected');
+  const previous=offer.id;
+  offer=await until(async()=>{
+   const data=await request('GET',prefix+'/host/events?since='+cursor,ownerToken);
+   return data.events.find(event=>event.type==='offer'&&event.id!==previous);
+  },'ICE restart offer');
+  await hostEv('clearInterval(window.__paint);window.__hostPeer.close();window.__hostStream.getTracks().forEach(t=>t.stop())');
+  cursor=await establish(offer);
+  const before=await ev('document.getElementById("video").currentTime');
+  await until(()=>ev('seenAnswer&&window.__guestPeer===window.__originalPeer&&document.getElementById("video").currentTime>'+JSON.stringify(before+0.4)),'frames after ICE restart',15000);
+  console.log('PASS native Chromium ICE restart with the original receiver and new host transport');
+ }
  // Invalidate only the viewer session at the real broker. The viewer must
  // auto-rejoin, without a PIN prompt or a manual reconnect, and decode media again.
  const revoked=offer.id;

@@ -29,7 +29,17 @@ public final class LanWebViewInstrumentedTest {
     private static void waitTrue(WebView view,String script)throws Exception{
         long until=android.os.SystemClock.elapsedRealtime()+20000L;
         while(android.os.SystemClock.elapsedRealtime()<until){
-            if("true".equals(evaluate(view,script)))return;
+            if("true".equals(evaluate(view,script))){
+                // A DOM change may precede the compositor's first room or sheet frame.
+                CountDownLatch ready=new CountDownLatch(1);
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(()->view.postVisualStateCallback(0,
+                    new WebView.VisualStateCallback(){
+                        @Override public void onComplete(long requestId){ready.countDown();}
+                    }));
+                long remaining=Math.max(0L,until-android.os.SystemClock.elapsedRealtime());
+                assertTrue("WebView state was not ready to draw",ready.await(remaining,TimeUnit.MILLISECONDS));
+                return;
+            }
             Thread.sleep(150);
         }
         fail("WebView did not reach expected state");

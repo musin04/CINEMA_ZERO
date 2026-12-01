@@ -72,8 +72,16 @@ assert.match(sourceView,/uploadSurface\.setStroke\(dp\(1\),0xff9369BD,dp\(5\),dp
 assert.match(main,/selectedLiveQuality=pendingQuality\[0\]/);
 assert.ok(((main+'\n'+reachability+'\n'+settings+'\n'+invitation+'\n'+remoteLive+'\n'+ecosystem+'\n'+roomCreation).match(/CinemaNotice\.makeText\((?:this|MainActivity\.this|activity),/g)||[]).length>=42,'Existing CinemaNotice calls must remain; new diagnostics may add notices');
 assert.equal((remote.match(/CinemaNotice\.makeText\(this,/g)||[]).length,10);
+// Both room entry points must still reach the Wi-Fi dialog after checking
+// the LAN. They share its builder but count as two separately wired routes.
+const lanDialogRoutes=[...main.matchAll(/roomReachability\.beforeRoomStart\(this::(\w+),this::showLanRequired\)/g)].map(m=>m[1]);
+assert.deepEqual(lanDialogRoutes.sort(),['confirmScreenRoom','startRoomOnLan']);
+const lanDialog=main.match(/private void showLanRequired\(\)\s*\{([\s\S]*?)\n    \}/)?.[1]||'';
+assert.match(lanDialog,/new CinemaDialog\.Builder\(this\)[\s\S]*?setTitle\("Conecta los dispositivos"\)/);
+assert.match(lanDialog,/setPositiveButton\("Abrir ajustes de Wi-Fi"[\s\S]*?Settings\.ACTION_WIFI_SETTINGS/);
 for(const [name,source,count] of [['Main',main+'\n'+nav+'\n'+ecosystem+'\n'+roomCreation,12],['Player',native,9],['TV',tv,1],['Remote',remote,1]]){
- assert.equal((source.match(/new CinemaDialog\.Builder\((?:this|activity)\)/g)||[]).length,count,name);
+ const builders=(source.match(/new CinemaDialog\.Builder\((?:this|activity)\)/g)||[]).length;
+ assert.equal(builders+(name==='Main'?lanDialogRoutes.length-1:0),count,name);
  assert.ok(!/new (?:android\.app\.)?AlertDialog\.Builder\(this\)/.test(source),name);
 }
 assert.match(popup,/0xffB174FF/);

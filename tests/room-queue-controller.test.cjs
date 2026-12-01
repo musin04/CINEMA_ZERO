@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {createRoomQueueController}=require('../web/room/queue-controller.cjs');
 async function run(){
  const nodes=new Map();
- function node(){return {textContent:'',value:'',hidden:false,children:[],setAttribute(){},append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;}};}
+ function node(){return {textContent:'',value:'',hidden:false,children:[],attrs:{},setAttribute(k,v){this.attrs[k]=v;},append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;}};}
  const el=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
  const document={createElement:node,getElementById:()=>null};
  let ctx={roomAuthorized:true,isHost:true,ownerKey:'owner',pageEpoch:1,lastState:{queueRevision:9,autoNext:false}};
@@ -37,6 +37,31 @@ async function run(){
  respond=async()=>{ctx={...ctx,pageEpoch:4};throw Error('closed');};
  const before=sent.length;await q.queueCommand('next');assert.equal(sent.length,before+1,'stale command retried after navigation');
  assert.equal(await q.referenceConfirm('Title','Message','Confirm'),true);
+ const url=el('queueUrl'),title=el('queueTitle'),add=el('queueAdd');
+ url.value=' https://example.org/a.mp4 ';title.value='Mi vídeo';
+ respond=async()=>({ok:false,status:409,text:async()=>'La cola cambió'});
+ await add.onclick();
+ assert.equal(url.value,' https://example.org/a.mp4 ','a rejected addition must preserve the original draft');
+ assert.equal(title.value,'Mi vídeo');
+ respond=()=>new Promise(r=>resolve=r);
+ const submitting=add.onclick(),sentOnce=sent.length;
+ await add.onclick();
+ assert.equal(sent.length,sentOnce,'a second tap must not enqueue the same pending draft');
+ assert.equal(add.disabled,true);
+ title.value='Siguiente título';
+ resolve({ok:true,json:async()=>({queueRevision:10})});await submitting;
+ assert.equal(title.value,'Siguiente título','an older acknowledgement must preserve subsequent edits');
+ assert.equal(url.value,' https://example.org/a.mp4 ');
+ assert.equal(add.disabled,false);
+ const obsolete=add.onclick(),finishOld=resolve;
+ ctx={...ctx,pageEpoch:5};q.reset();
+ const fresh=add.onclick(),finishFresh=resolve;
+ finishOld({ok:true,json:async()=>({queueRevision:11})});await obsolete;
+ assert.equal(add.disabled,true,'old page cannot unlock the current submission');
+ finishFresh({ok:true,json:async()=>({queueRevision:12})});await fresh;
+ assert.equal(url.value,'');assert.equal(title.value,'');assert.equal(add.disabled,false);
+ q.renderQueue(shared);
+ assert.equal(el('queueItems').children[0].children[3].attrs['aria-label'],'Subir en la cola: <script>unsafe</script>');
  console.log('PASS isolated queue controller: rendering, permissions, retry identity, stale responses and confirmation');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

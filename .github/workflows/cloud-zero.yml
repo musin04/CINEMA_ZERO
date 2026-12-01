@@ -1,0 +1,57 @@
+name: Cinema Cloud Zero
+on:
+  pull_request:
+    branches: [main, codex/cinema-pro-ultimate-perfection]
+  workflow_dispatch:
+    inputs:
+      production_commit:
+        description: 'Full Git SHA reported by the deployed production Worker (optional)'
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  runtime:
+    name: Worker, SQLite, hibernation and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      CZ_BIND_LOOPBACK: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefix remote/cloudflare --no-audit --no-fund
+      - run: npm audit --prefix remote/cloudflare --audit-level=moderate
+      - run: npm --prefix remote/cloudflare run check
+      - run: npm --prefix remote/cloudflare test
+      - run: npm --prefix remote/cloudflare run test:browser
+      - name: Shared protocol coverage and abrupt Node restarts
+        run: >-
+          node --test --experimental-test-coverage
+          --test-coverage-include=remote/broker.mjs
+          --test-coverage-include=remote/room-storage.mjs
+          --test-coverage-include=remote/signaling.mjs
+          remote/test/integration.test.mjs remote/test/persistence.test.mjs remote/test/cloudflare.test.mjs
+
+  production-smoke:
+    name: Cloudflare production HTTPS and revision
+    if: github.repository == 'musin04/CINEMA_ZERO' && github.event_name == 'workflow_dispatch' && inputs.production_commit != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - name: Verify the exact deployed Cloudflare revision without credentials
+        env:
+          EXPECTED_COMMIT: ${{ inputs.production_commit }}
+        run: node quality/remote-deployment.mjs https://cinema-cloud-zero.pruebafera1.workers.dev "$EXPECTED_COMMIT" off

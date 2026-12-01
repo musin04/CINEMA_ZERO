@@ -16,6 +16,8 @@ let soundRequested=false, soundAuthorizedInTab=false;
 let pollFailures=0,nextPollAt=0;
 let remoteChatRevision=0,remoteChatFingerprint='',remoteChatBusy=false;
 let relayDiagnostic=false,turnAvailable=false,metricsBusy=false;
+let wakeChannel=null,canRestart=false,restartIceInPlace=null,renewAt=0,usageAt=0,reportedBytes=0;
+let observedRelayBytes=0,relayPairs=new Map();
 
 // A tab can restore its private PIN after refresh. This is intentionally
 // sessionStorage: a newly opened tab has no remembered access.
@@ -89,6 +91,7 @@ function maybeRecover(){
   lastRecoveryAt=now;recovering=true;
   Promise.resolve().then(async()=>{
     if(suppressAutoResume||tabPin()!==pin)return;
+    if(restartIceInPlace&&await restartIceInPlace())return;
     if(peer)disconnect(true,false,true);
     // Exit may have been tapped while the old peer was closing.
     if(suppressAutoResume||tabPin()!==pin)return;
@@ -162,8 +165,12 @@ async function sendRemoteChat(event){
   const current=()=>epoch===connectionEpoch&&token===viewerToken&&!closed;
   remoteChatBusy=true;button.disabled=true;status.textContent='Enviando…';
   try{
-    const response=await api('guest/chat',{method:'POST',authToken:token,body:{text}});
+    if(input.cinemaDraft!==text||input.cinemaActor!==token){
+      input.cinemaDraft=text;input.cinemaActor=token;input.cinemaRequest=globalThis.crypto?.randomUUID?.();
+    }
+    const response=await api('guest/chat',{method:'POST',authToken:token,body:{text,requestId:input.cinemaRequest}});
     if(!current())return;
+    input.cinemaDraft=null;
     if(input.value===draft)input.value='';
     renderRemoteChat(response.chat);status.textContent='Mensaje enviado';
   }catch(e){if(current())status.textContent='No enviado. '+String(e.message||'Inténtalo de nuevo.');}
@@ -244,7 +251,7 @@ async function api(path,options={}) {
     headers:{...(options.body?{'Content-Type':'application/json'}:{}),
       ...(auth?{'Authorization':'Bearer '+auth}:{})},
     body:options.body?JSON.stringify(options.body):undefined,
-    cache:'no-store',credentials:'omit',keepalive:!!options.keepalive,
+    cache:'no-store',credentials:'omit',redirect:'error',keepalive:!!options.keepalive,
     signal:controller?.signal||(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(8500):undefined)
   });
   let data;
@@ -288,6 +295,7 @@ async function sendIce(candidate,epoch=connectionEpoch){
   if(closed||epoch!==connectionEpoch)return;
   const normalized=normalizeLocalIce(candidate,peer?.localDescription?.sdp);
   if(!normalized)return;
+  if(canRestart)normalized.peerId=peerId;
   if(iceQueue.length>=128){
     message('ICE saturado: sal y vuelve a entrar para renegociar.');return;
   }
@@ -391,19 +399,78 @@ async function describeRoute(connection){
     if(peer===connection&&!closed)message('● DIRECTO CONECTADO · WebRTC cifrado');
   }
 }
+function openWake(channel){
+  if(channel!==wakeChannel||channel.opening||channel.ws||Date.now()<channel.retry)return;
+  channel.opening=true;
+  const retry=()=>{channel.failures=Math.min(6,channel.failures+1);channel.retry=Date.now()+1000*2**channel.failures;};
+  api('guest/socket-ticket',{method:'POST'}).then(data=>{
+    if(channel!==wakeChannel)return;
+    if(!/^[a-f0-9]{64}$/.test(data.ticket))throw Error('Ticket inválido');
+    const url=new URL(base+'/guest/socket',location.href);url.protocol='wss:';
+    const ws=new WebSocket(url,['cinema.v1','ticket.'+data.ticket]);
+    channel.ws=ws;
+    ws.onmessage=e=>{
+      if(channel!==wakeChannel||ws!==channel.ws)return;
+      try{
+        const n=JSON.parse(e.data).revision;
+        if(!Number.isSafeInteger(n)||n<0)throw Error();
+        channel.pending=n;channel.failures=0;void poll();
+      }catch{ws.close();}
+    };
+    ws.onclose=()=>{if(channel.ws===ws){channel.ws=null;channel.pending=null;retry();}};
+  }).catch(retry).finally(()=>{channel.opening=false;});
+}
+async function maintainRelay(connection,epoch){
+  const current=()=>peer===connection&&epoch===connectionEpoch&&!closed;
+  if(renewAt&&Date.now()>=renewAt){
+    renewAt=Date.now()+30000;
+    try{
+      const grant=await api('guest/turn');
+      if(!current())return;
+      connection.setConfiguration({...connection.getConfiguration(),iceServers:grant.iceServers});
+      renewAt=Date.now()+Math.max(30,grant.ttl-40)*1000;
+    }catch{}
+  }
+  if(!turnAvailable||Date.now()<usageAt||!current())return;
+  usageAt=Date.now()+30000;
+  try{
+    const stats=await connection.getStats();if(!current())return;
+    const activePairs=new Map();
+    stats.forEach(p=>{
+      if(p.type!=='candidate-pair'||(stats.get(p.localCandidateId)?.candidateType!=='relay'&&stats.get(p.remoteCandidateId)?.candidateType!=='relay'))return;
+      const current=(p.bytesReceived||0)+(p.bytesSent||0),previous=relayPairs.get(p.id)||0;
+      if(!Number.isSafeInteger(current)||current<0)return;
+      activePairs.set(p.id,current);
+      observedRelayBytes+=current>=previous?current-previous:current;
+    });
+    relayPairs=activePairs;
+    const bytes=observedRelayBytes;
+    if(Number.isSafeInteger(bytes)&&bytes>reportedBytes){
+      await api('guest/usage',{method:'POST',body:{bytes}});
+      if(current())reportedBytes=bytes;
+    }
+  }catch{}
+}
 async function poll(){
   if(!peer||closed||!viewerToken||pollBusy)return;
   if(Date.now()<nextPollAt)return;
+  if(wakeChannel)openWake(wakeChannel);
   if(negotiationTimedOut(peer.connectionState,Date.now()-peerCreatedAt,document.hidden===true)){
     message('La negociación no ha terminado. Recuperando el directo…');
     disconnect(true,false,true);queueRecovery(2500);return;
   }
   const epoch=connectionEpoch,connection=peer,token=viewerToken;
+  const channel=wakeChannel,notice=channel?.pending;
+  const acknowledgedIce=remoteIceAck,acknowledgedAnswer=seenAnswer;
+  if(channel?.ws?.readyState===1&&notice==null&&Date.now()-channel.last<20000&&!iceQueue.length)return;
   const current=()=>epoch===connectionEpoch&&peer===connection&&!closed;
   pollBusy=true;
   let sending=null;
   try{
-    const data=await api('guest/poll'+(remoteIceAck?'?iceAck='+remoteIceAck:''),{authToken:token});
+    const params=new URLSearchParams({chatSince:String(remoteChatRevision)});
+    if(seenAnswer)params.set('answerSeen','1');
+    if(remoteIceAck)params.set('iceAck',String(remoteIceAck));
+    const data=await api('guest/poll?'+params,{authToken:token});
     if(!current())return;
     renderRemoteChat(data.chat);
     if(pollFailures>0&&connection.connectionState==='connected'&&!missingVideoTooLong())describeRoute(connection);
@@ -449,6 +516,13 @@ async function poll(){
       }
     }
     if(current())sending=flushIce(epoch);
+    if(channel&&current()){
+      channel.last=acknowledgedIce===remoteIceAck&&acknowledgedAnswer===seenAnswer?Date.now():0;
+      if(notice!=null&&channel.pending===notice&&channel.ws?.readyState===1){
+        channel.ws.send(JSON.stringify({ack:notice}));channel.pending=null;
+      }
+    }
+    if(canRestart&&current())await maintainRelay(connection,epoch);
     // ICE can say connected while no remote video track or decoder ever
     // arrives. Retry after a long grace; static but visible frames stay intact.
     if(current()&&connection.connectionState==='connected'&&
@@ -493,6 +567,12 @@ function joinMessage(status,accepted){
 }
 async function connect(auto=false){
   if(connecting||(peer&&!closed))return;
+  if(typeof RTCPeerConnection!=='function'){
+    suppressAutoResume=true;
+    element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;
+    message('Este navegador no admite WebRTC. Abre la invitación en un navegador compatible.');
+    return;
+  }
   if(!auto)suppressAutoResume=false;
   if(auto&&suppressAutoResume)return;
   if(Date.now()<retryNotBefore){
@@ -546,6 +626,8 @@ async function connect(auto=false){
     if(relayUnavailable)relayDiagnostic=false;
     if(element('forceRelay')){element('forceRelay').disabled=!turnAvailable;element('forceRelay').setAttribute('aria-pressed',String(relayDiagnostic));element('forceRelay').textContent=relayDiagnostic?'Volver a conexión automática':'Probar conexión por TURN';}
     const connection=new RTCPeerConnection(rtcConfig(registration,relayDiagnostic));
+    canRestart=registration.iceRestart===true;
+    renewAt=canRestart&&turnAvailable&&registration.ttl?Date.now()+Math.max(30,registration.ttl-40)*1000:0;
     peer=connection;
     peerCreatedAt=Date.now();
     connection.addTransceiver('video',{direction:'recvonly'});
@@ -605,7 +687,26 @@ async function connect(auto=false){
     await api('guest/offer',{method:'POST',body:{sdp:localSdp}});
     if(epoch!==connectionEpoch)return;
     remoteReady=true;
-    for(const candidate of pendingLocal)sendIce(candidate,epoch);
+    for(const candidate of pendingLocal.splice(0))sendIce(candidate,epoch);
+    if(canRestart)restartIceInPlace=async function restart(){
+      if(peer!==connection||pollBusy||iceSending||!seenAnswer||connection.signalingState!=='stable')return false;
+      restartIceInPlace=null;remoteReady=false;iceQueue=[];pollBusy=true;
+      try{
+        const offer=await connection.createOffer({iceRestart:true});
+        if(epoch!==connectionEpoch)return true;
+        await connection.setLocalDescription(offer);
+        if(epoch!==connectionEpoch)return true;
+        const data=await api('guest/restart',{method:'POST',body:{peerId,sdp:connection.localDescription.sdp}});
+        if(epoch!==connectionEpoch)return true;
+        if(!data.ok||!/^r[0-9a-f]{24}$/.test(data.peerId))return false;
+        peerId=data.peerId;seenAnswer=false;remoteIceAck=0;pending=[];remoteReady=true;peerCreatedAt=Date.now();
+        if(wakeChannel)wakeChannel.last=0;
+        for(const candidate of pendingLocal.splice(0))sendIce(candidate,epoch);
+        restartIceInPlace=restart;
+        return true;
+      }catch{return false;}finally{if(epoch===connectionEpoch)pollBusy=false;}
+    };
+    if(registration.realtime&&typeof WebSocket==='function')wakeChannel={ws:null,opening:false,pending:null,last:0,failures:0,retry:0};
     element('gate').hidden=true;
     stage.hidden=false;
     element('actions').hidden=false;
@@ -632,6 +733,9 @@ async function connect(auto=false){
 }
 function disconnect(send=true,forget=false,preserveScreen=false){
   connectionEpoch++;
+  const previous=wakeChannel;wakeChannel=null;previous?.ws?.close();
+  restartIceInPlace=null;canRestart=false;renewAt=0;usageAt=0;reportedBytes=0;
+  observedRelayBytes=0;relayPairs.clear();
   // Abort obsolete HTTP work, but not the independent keepalive leave request.
   for(const controller of signalingRequests)controller.abort();
   signalingRequests.clear();

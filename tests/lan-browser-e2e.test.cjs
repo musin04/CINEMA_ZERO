@@ -106,6 +106,12 @@ async function run(){
      return {overlap,side:p.right<=c.left+1,below:p.bottom<=c.top+1,video:p.width>40&&p.height>40,modal:document.getElementById('cinemaSocialSheet').matches(':modal')};
    }.toString()+')()');
    assert(geometry.video&&!geometry.overlap&&!geometry.modal&&(landscape?geometry.side:geometry.below),'real chat geometry regression '+width);
+   const chatStyles=await ev('('+function(){
+     const style=selector=>getComputedStyle(document.querySelector('#cinemaSocialSheet '+selector));
+     return [style('.cinema-side-heading').display,style('.cinema-side-heading').paddingLeft,
+       style('#socialForm>div').columnGap,style('#socialStatus').marginTop,style('#socialStatus').fontSize];
+   }.toString()+')()');
+   assert.deepEqual(chatStyles,['flex','8px','5px','0px','11px'],'chat cascade at '+width+'px');
    assert.equal(await ev('getComputedStyle(document.getElementById("cinemaSocialSheet")).animationName'),'imperial-motion-enter','chat motion must not change its geometry');
    await emulateMotion('reduce');
    assert.equal(await ev('getComputedStyle(document.getElementById("cinemaSocialSheet")).animationName'),'none','reduced chat motion');

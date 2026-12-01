@@ -71,9 +71,12 @@ export function validAnswer(sdp,offer){
    section.formats.every(format=>original.formats.includes(format));
  });
 }
-export function candidateMatches(sdp,line,mid){
- const section=mediaSections(sdp.split(/\r?\n/))?.[line];
- return !!section&&section.port>0&&(!mid||mid===section.mid);
+export function mediaRoutes(sdp){
+ return (mediaSections(sdp.split(/\r?\n/))||[]).map(section=>section.port>0?section.mid:null);
+}
+export function candidateMatches(description,line,mid){
+ const route=(Array.isArray(description)?description:mediaRoutes(description))[line];
+ return typeof route==='string'&&(!mid||mid===route);
 }
 export function validCandidate(value){
  return typeof value==='string'&&value.length<=2048&&
@@ -82,3 +85,21 @@ export function validCandidate(value){
 }
 export const MAX_HOST_ICE=128;
 export function candidateKey(c){return JSON.stringify([c.line,c.mid,c.data]);}
+
+// Only a previously delivered sequence may retire candidates. A missing or old
+// acknowledgement leaves entries available for the next authenticated poll.
+export function guestIceBatch(peer,ackValues){
+  if(ackValues.length){
+    const [raw]=ackValues;
+    if(ackValues.length!==1||!/^(0|[1-9][0-9]{0,2})$/.test(raw)||Number(raw)>peer.iceDelivered)
+      return null;
+    const ack=Number(raw);
+    if(ack>peer.iceAck){
+      peer.iceAck=ack;
+      peer.candidates=peer.candidates.filter(c=>c.seq>ack);
+    }
+  }
+  const batch=peer.candidates.slice(0,32);
+  if(batch.length)peer.iceDelivered=Math.max(peer.iceDelivered,batch.at(-1).seq);
+  return batch;
+}

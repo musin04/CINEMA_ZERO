@@ -58,7 +58,8 @@ final class CinemaRemoteLiveView {
         remoteOriginInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         remoteOriginInput.setSingleLine(true);
         remoteOriginInput.setHint("https://cine.tudominio.com");
-        remoteOriginInput.setText(activity.getSharedPreferences("form",android.content.Context.MODE_PRIVATE).getString("remoteOrigin","https://cinema-zero-https-production.up.railway.app"));
+        remoteOriginInput.setText(activity.getSharedPreferences("form",android.content.Context.MODE_PRIVATE)
+            .getString("remoteOrigin",activity.getString(R.string.cinema_public_origin)));
         remoteOriginInput.setPadding(dp(13),dp(12),dp(13),dp(12));
         remoteOriginInput.setBackground(rounded(CZ_INPUT,CZ_BORDER,11));
         TextView remoteOriginLabel=kicker("URL HTTPS DEL SERVIDOR REMOTO");

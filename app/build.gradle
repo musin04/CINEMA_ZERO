@@ -12,6 +12,12 @@ def nexusSigningReady = [nexusStore,nexusStorePassword,nexusAlias,nexusKeyPasswo
 // Emit universal + architecture-specific INSTALLABLE debug APKs only when CI opts in.
 // The normal release/signing workflow remains a single universal APK.
 def cinemaAbiSplits = providers.gradleProperty('cinemaAbiSplits').map { it.toBoolean() }.orElse(false).get()
+// Existing distributions keep their pinned public origin until an operator selects a replacement.
+def cinemaPublicOrigin = providers.gradleProperty('cinemaPublicOrigin')
+        .orElse('https://cinema-zero-https-production.up.railway.app').get()
+if (!(cinemaPublicOrigin ==~ /https:\/\/[a-zA-Z0-9.-]+/) || !new URI(cinemaPublicOrigin).host) {
+    throw new GradleException('cinemaPublicOrigin must be a canonical HTTPS origin without a path')
+}
 
 android {
     signingConfigs {
@@ -50,6 +56,7 @@ android {
         versionCode 47
         versionName '3.2.13'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        resValue 'string', 'cinema_public_origin', cinemaPublicOrigin
     }
 
     buildTypes {

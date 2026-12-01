@@ -504,7 +504,7 @@ public final class ShareService extends Service {
         if(token.matches("[0-9a-f]{40}"))checkpointFile(token).delete();
         SessionVault.preferences(ShareService.this).edit().putBoolean("resumeRoom",false)
             .remove("resumeToken").remove("resumePin").remove("resumeOwnerSecret")
-            .remove("resumePath").remove("remoteWatchUrl").remove("remotePin").apply();
+            .remove("resumePath").remove("remoteWatchUrl").remove("remotePin").remove("remoteResume").apply();
         state("DETENIDO", "");
         stopForeground(STOP_FOREGROUND_REMOVE);
     }

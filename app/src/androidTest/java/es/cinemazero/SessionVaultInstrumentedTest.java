@@ -73,4 +73,16 @@ public final class SessionVaultInstrumentedTest {
         assertTrue(vault.edit().putString("pin","").commit());
         assertFalse(raw.contains("pin"));
     }
+    @Test public void remoteHostCheckpointSurvivesOnlyUnderItsOwnKey(){
+        String owner=java.util.UUID.randomUUID().toString();
+        assertTrue(vault.edit().putString("remoteResume",owner).commit());
+        String encrypted=raw.getString("remoteResume","");
+        assertTrue(encrypted.startsWith("gcm1:"));
+        assertFalse(encrypted.contains(owner));
+        assertEquals(owner,SessionVault.preferences(context).getString("remoteResume",""));
+        assertTrue(raw.edit().putString("remotePin",encrypted).commit());
+        assertEquals("",vault.getString("remotePin",""));
+        assertTrue(vault.edit().remove("remoteResume").commit());
+        assertFalse(raw.contains("remoteResume"));
+    }
 }

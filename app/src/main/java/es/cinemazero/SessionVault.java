@@ -26,7 +26,7 @@ final class SessionVault implements SharedPreferences {
     private static final String ALIAS="cinema.session.aes.v1", PREFIX="gcm1:";
     private static final Set<String> SENSITIVE=new HashSet<>(Arrays.asList(
         "token","pin","ownerSecret","resumeToken","resumePin","resumeOwnerSecret",
-        "remoteWatchUrl","remotePin","resumePath"));
+        "remoteWatchUrl","remotePin","remoteResume","resumePath"));
     private static final Object LOCK=new Object();
     private final SharedPreferences raw;
     private SessionVault(SharedPreferences raw){this.raw=raw;}

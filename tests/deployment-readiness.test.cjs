@@ -19,6 +19,9 @@ assert(!docker.includes('COPY . ')&&!docker.includes('CZ_ENROLLMENT_KEY'));
 assert(fs.readFileSync('remote/.dockerignore','utf8').includes('.env'));
 
 const acceptance=fs.readFileSync('.github/workflows/acceptance.yml','utf8');
+const secondaryJob=acceptance.split('  deployed-broker:')[1].split('\n  turn-relay:')[0];
+assert.match(secondaryJob,/github\.event_name == 'workflow_dispatch' && inputs\.verify_legacy_railway/,'legacy provider must be an explicit manual check');
+assert.match(acceptance,/verify_legacy_railway:[\s\S]*?type: boolean\s+default: false/);
 assert(acceptance.includes('branches: [main, feat/cinema-pro-ecosystem-20261128]'),'extended security gates must run on candidate PRs');
 for(const job of ['dependency-audit','container-smoke','git-history-secrets','turn-relay'])
  assert(acceptance.includes('  '+job+':'),'missing candidate security job '+job);

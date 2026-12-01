@@ -7,6 +7,7 @@
         <trust-anchors><certificates src="system" /></trust-anchors>
     </base-config>
     <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">cinema-cloud-zero.pruebafera1.workers.dev</domain>
         <domain includeSubdomains="false">cinema-zero-https-production.up.railway.app</domain>
     </domain-config>
 </network-security-config>

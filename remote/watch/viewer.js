@@ -567,6 +567,12 @@ function joinMessage(status,accepted){
 }
 async function connect(auto=false){
   if(connecting||(peer&&!closed))return;
+  if(typeof RTCPeerConnection!=='function'){
+    suppressAutoResume=true;
+    element('gate').hidden=false;stage.hidden=true;element('actions').hidden=true;
+    message('Este navegador no admite WebRTC. Abre la invitación en un navegador compatible.');
+    return;
+  }
   if(!auto)suppressAutoResume=false;
   if(auto&&suppressAutoResume)return;
   if(Date.now()<retryNotBefore){

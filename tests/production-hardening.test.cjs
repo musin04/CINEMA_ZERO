@@ -10,6 +10,10 @@ assert.match(manifest,/android:dataExtractionRules="@xml\/cinema_data_extraction
 const rules=read('app/src/main/res/xml/cinema_data_extraction_rules.xml');
 assert.match(manifest,/android:networkSecurityConfig="@xml\/cinema_network_security"/);
 const net=read('app/src/main/res/xml/cinema_network_security.xml');
+const defaultOrigin=read('app/build.gradle').match(/\.orElse\('(https:\/\/[^']+)'\)/)[1];
+const protectedDomains=[...net.matchAll(/<domain-config\s+cleartextTrafficPermitted="false">([\s\S]*?)<\/domain-config>/g)]
+  .flatMap(block=>[...block[1].matchAll(/<domain\b[^>]*>\s*([^<\s]+)\s*<\/domain>/g)].map(domain=>domain[1]));
+assert(protectedDomains.includes(new URL(defaultOrigin).hostname),'Default cloud host must deny cleartext in the Android platform policy');
 assert.match(net,/<domain-config cleartextTrafficPermitted="false">[\s\S]*?cinema-zero-https-production\.up\.railway\.app/);
 const java='app/src/main/java/es/cinemazero/';
 for(const name of ['CinemaUpdateActivity','RemoteLiveBridge'])assert(read(java+name+'.java').includes('TransportPolicy.requireHttps('));

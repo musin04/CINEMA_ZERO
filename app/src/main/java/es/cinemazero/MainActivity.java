@@ -415,19 +415,9 @@ public final class MainActivity extends Activity {
                 Toast.LENGTH_LONG).show();
             return;
         }
-        if(NetAddresses.localAddress()==null){
-            new CinemaDialog.Builder(this)
-                .warning().setTitle("Conecta los dispositivos")
-                .setMessage("Para enseñar tu pantalla, enciende el Wi-Fi o tu punto de acceso. Los otros móviles deben conectarse a la misma red.")
-                .setNegativeButton("Ahora no",null)
-                .setPositiveButton("Abrir ajustes de Wi-Fi",(d,w)->{
-                    try{startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));}
-                    catch(Exception unavailable){
-                        CinemaNotice.makeText(this,"Abre Wi-Fi desde los ajustes de Android.",Toast.LENGTH_LONG).show();
-                    }
-                }).show();
-            return;
-        }
+        roomReachability.beforeRoomStart(this::confirmScreenRoom,this::showLanRequired);
+    }
+    private void confirmScreenRoom(){
         new CinemaDialog.Builder(this)
             .setTitle("Compartir mi pantalla")
             .setMessage("CINEMA ZERO creará una sala privada automáticamente. Después Android te pedirá permiso para enseñar la pantalla. Comparte el enlace solo con quienes quieras invitar. El sonido de otras apps no se incluye por defecto.")
@@ -1103,16 +1093,22 @@ public final class MainActivity extends Activity {
         }
     }
     private void startRoom() {
-        if(NetAddresses.localAddress()==null){
-            statusText.setText("No hay Wi-Fi o punto de acceso con dirección local.");
-            new CinemaDialog.Builder(this)
-                .warning().setTitle("Conecta los dispositivos")
-                .setMessage("Activa Wi-Fi o tu punto de acceso e intenta de nuevo. No necesitas Internet para compartir un vídeo local.")
-                .setPositiveButton("Abrir ajustes de Wi-Fi",(d,w)->startActivity(
-                    new Intent(Settings.ACTION_WIFI_SETTINGS)))
-                .setNegativeButton("Más tarde",null).show();
-            return;
-        }
+        roomReachability.beforeRoomStart(this::startRoomOnLan,this::showLanRequired);
+    }
+    private void showLanRequired(){
+        statusText.setText("No hay Wi-Fi o punto de acceso con dirección local.");
+        new CinemaDialog.Builder(this)
+            .warning().setTitle("Conecta los dispositivos")
+            .setMessage("Activa Wi-Fi o tu punto de acceso y conecta los dispositivos a la misma red. Puedes compartir un vídeo local sin Internet.")
+            .setNegativeButton("Más tarde",null)
+            .setPositiveButton("Abrir ajustes de Wi-Fi",(d,w)->{
+                try{startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));}
+                catch(android.content.ActivityNotFoundException unavailable){
+                    CinemaNotice.makeText(this,"Abre Wi-Fi desde los ajustes de Android.",Toast.LENGTH_LONG).show();
+                }
+            }).show();
+    }
+    private void startRoomOnLan(){
         if(mediaImporter.isBusy()||videoConversion.isConverting()) { CinemaNotice.makeText(this,"Termina la importación o conversión primero",Toast.LENGTH_SHORT).show(); return; }
         if(sourcePickerMode==0&&localPath!=null&&!shareOriginalOnce){
             FormatSupport.Kind kind=FormatSupport.detect(localPath);

@@ -1,7 +1,7 @@
 'use strict';
 // Queue owns its render fingerprint, dialog, transport and event binding. All room dependencies are injected.
 function createRoomQueueController({document,el,request,readContext,apply,show,setTextIfChanged,token,confirmFallback,now=Date.now,random=Math.random}){
- let lastQueueFingerprint='';
+ let lastQueueFingerprint='',pendingAdd=null;
  function referenceConfirm(title,message,action){
   const panel=document.getElementById('referenceConfirm');
   if(!panel||typeof panel.showModal!=='function'||typeof panel.querySelectorAll!=='function'){
@@ -53,12 +53,12 @@ function createRoomQueueController({document,el,request,readContext,apply,show,s
    kind.textContent=String(track.format||'');
    line.append(thumbnail,name,kind);
    if(isHost){
-    for(const [title,action,disabled] of [
-     ['↑','up',index===0],['↓','down',index===shared.queue.length-1],
-     ['✕','remove',shared.queue.length===1]]){
+    for(const [title,action,label,disabled] of [
+     ['↑','up','Subir en la cola',index===0],['↓','down','Bajar en la cola',index===shared.queue.length-1],
+     ['✕','remove','Eliminar de la cola',shared.queue.length===1]]){
      const button=document.createElement('button');button.type='button';
      button.textContent=title;button.disabled=disabled;
-     button.setAttribute('aria-label',action+' '+String(track.title||'Vídeo'));
+     button.setAttribute('aria-label',label+': '+String(track.title||'Vídeo'));
      button.onclick=async()=>{
       if(action==='remove'&&!await referenceConfirm('¿Eliminar de la cola?','Este vídeo se eliminará solo de la cola de esta sala.','Eliminar'))return;
       return queueCommand(action,{id:track.id});
@@ -96,21 +96,32 @@ function createRoomQueueController({document,el,request,readContext,apply,show,s
     throw Error(message||'Servidor rechazó la operación ('+response.status+')');
    }
    const state=await response.json();
-   if(isCurrent())await apply(state,true);
+   if(!isCurrent())return false;
+   await apply(state,true);
+   return isCurrent();
   }catch(e){if(isCurrent())show('No se pudo modificar la cola: '+e.message,true)}
  }
  function bind(){
-  el('queueAdd').onclick=()=>{
-   const url=String(el('queueUrl').value||'').trim();
-   const title=String(el('queueTitle').value||'').trim();
-   if(!url){show('Pega una URL HTTPS de vídeo para añadirla.',true);return}
-   queueCommand('add',{url,title});
-   el('queueUrl').value='';el('queueTitle').value='';
+  const add=el('queueAdd'),url=el('queueUrl'),title=el('queueTitle');
+  add.onclick=async()=>{
+   if(pendingAdd)return;
+   const draft={url:url.value,title:title.value};
+   if(!draft.url.trim()){show('Pega una URL HTTPS de vídeo para añadirla.',true);return}
+   pendingAdd=draft;add.disabled=true;
+   try{
+    const accepted=await queueCommand('add',{url:draft.url.trim(),title:draft.title.trim()});
+    if(accepted&&pendingAdd===draft&&url.value===draft.url&&title.value===draft.title){
+     url.value='';title.value='';
+    }
+   }finally{
+    if(pendingAdd===draft){pendingAdd=null;add.disabled=false;}
+   }
   };
   el('queueNext').onclick=()=>queueCommand('next');
   el('queuePrevious').onclick=()=>queueCommand('previous');
   el('queueAuto').onclick=()=>{const {lastState}=readContext();return queueCommand(lastState&&lastState.autoNext?'auto-off':'auto-on');};
  }
- return {renderQueue,queueCommand,referenceConfirm,bind,reset:()=>{lastQueueFingerprint='';}};
+ function reset(){lastQueueFingerprint='';pendingAdd=null;el('queueAdd').disabled=false;}
+ return {renderQueue,queueCommand,referenceConfirm,bind,reset};
 }
 module.exports={createRoomQueueController};

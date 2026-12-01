@@ -1,6 +1,7 @@
 package es.cinemazero;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
@@ -22,38 +23,49 @@ final class CinemaTvDiscovery {
     private NsdManager.DiscoveryListener discovery;
     private WifiManager.MulticastLock lock;
     private volatile long epoch;
+    private final CinemaTvResolutionQueue resolutions;
     CinemaTvDiscovery(Context context,Handler ui,Listener listener){
         this.context=context.getApplicationContext();this.ui=ui;this.listener=listener;
+        resolutions=new CinemaTvResolutionQueue(ui,(info,callback)->manager.resolveService(info,callback),this::resolved);
+    }
+    private void resolved(NsdServiceInfo service){
+        byte[] token=service.getAttributes().get("room");
+        if(token==null||service.getHost()==null)return;
+        try{
+            TvRoomLink.Endpoint endpoint=TvRoomLink.fromDiscovery(service.getHost().getHostAddress(),service.getPort(),new String(token,StandardCharsets.US_ASCII));
+            listener.found(service.getServiceName(),endpoint);
+        }catch(IllegalArgumentException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
     }
     private void deliver(long scan,Runnable action){ui.post(()->{if(scan==epoch&&discovery!=null)action.run();});}
+    private void acquireWifiLock(){
+        if(!context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI))return;
+        try{
+            WifiManager wifi=(WifiManager)context.getSystemService(Context.WIFI_SERVICE);
+            if(wifi!=null){
+                lock=wifi.createMulticastLock("cinema-tv-discovery");
+                lock.setReferenceCounted(false);lock.acquire();
+            }
+        }catch(RuntimeException unavailable){
+            // NSD can still discover rooms over Ethernet.
+            CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.NETWORK_MONITOR_FAILURE);
+        }
+    }
     void start(){
         if(discovery!=null)return;
         long scan=++epoch;
         try{
-            WifiManager wifi=(WifiManager)context.getSystemService(Context.WIFI_SERVICE);
-            if(wifi!=null){lock=wifi.createMulticastLock("cinema-tv-discovery");lock.setReferenceCounted(false);lock.acquire();}
+            acquireWifiLock();
             manager=(NsdManager)context.getSystemService(Context.NSD_SERVICE);
             if(manager==null)throw new IllegalStateException("mDNS no disponible");
-            final NsdManager resolver=manager;
             discovery=new NsdManager.DiscoveryListener(){
-                public void onDiscoveryStarted(String type){deliver(scan,()->listener.message("Buscando salas en Wi-Fi…"));}
+                public void onDiscoveryStarted(String type){deliver(scan,()->listener.message("Buscando salas en la red local…"));}
                 public void onServiceFound(NsdServiceInfo info){
-                    if(scan!=epoch||!info.getServiceType().contains("_cinemazero._tcp"))return;
-                    try{
-                        resolver.resolveService(info,new NsdManager.ResolveListener(){
-                            public void onResolveFailed(NsdServiceInfo service,int error){}
-                            public void onServiceResolved(NsdServiceInfo service){
-                                try{
-                                    byte[] token=service.getAttributes().get("room");
-                                    if(token==null||service.getHost()==null)return;
-                                    TvRoomLink.Endpoint endpoint=TvRoomLink.fromDiscovery(service.getHost().getHostAddress(),service.getPort(),new String(token,StandardCharsets.US_ASCII));
-                                    deliver(scan,()->listener.found(service.getServiceName(),endpoint));
-                                }catch(IllegalArgumentException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
-                            }
-                        });
-                    }catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}
+                    if(info.getServiceType()!=null&&info.getServiceType().contains("_cinemazero._tcp"))
+                        deliver(scan,()->resolutions.found(info));
                 }
-                public void onServiceLost(NsdServiceInfo info){deliver(scan,()->listener.lost(info.getServiceName()));}
+                public void onServiceLost(NsdServiceInfo info){deliver(scan,()->{
+                    resolutions.lost(info.getServiceName());listener.lost(info.getServiceName());
+                });}
                 public void onDiscoveryStopped(String type){}
                 public void onStartDiscoveryFailed(String type,int error){
                     deliver(scan,()->{listener.message("Descubrimiento no disponible. Introduce el enlace privado.");stop();});
@@ -65,6 +77,7 @@ final class CinemaTvDiscovery {
     }
     void stop(){
         epoch++;
+        resolutions.clear();
         NsdManager.DiscoveryListener current=discovery;discovery=null;
         if(current!=null&&manager!=null){
             try{manager.stopServiceDiscovery(current);}catch(RuntimeException ignored){CrashDiagnostics.nonFatal(es.cinemazero.core.RoomDiagnostics.Code.UI_FAILURE);}

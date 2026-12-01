@@ -36,6 +36,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
     private boolean pinAccessLimited;
     private volatile String roomId="",ownerToken="";
     private long lastSequence=0;
+    private long chatSequence=0;
     private static final long ROOM_LIFETIME_MS=3*60*60*1000L;
     private long roomDeadline,retryAt;
     private int pollFailures,creationFailures;
@@ -200,7 +201,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
         synchronized(this){
             if(closed)return;
             roomId="";ownerToken="";lastSequence=0;pinAccessLimited=false;
-            chatSnapshot="[]";chatStatus="";pollFailures=0;creationFailures=0;
+            chatSequence=0;chatSnapshot="[]";chatStatus="";pollFailures=0;creationFailures=0;
             recovering=replace;
             retryAt=android.os.SystemClock.elapsedRealtime()+1000;
             session().edit().remove("remoteWatchUrl").remove("remotePin")
@@ -223,11 +224,11 @@ public final class RemoteLiveBridge implements AutoCloseable {
         }
         try{
             JSONObject events=request("GET","/api/rooms/"+roomId+
-                "/host/events?since="+lastSequence,ownerToken,null);
+                "/host/events?since="+lastSequence+"&chatSince="+chatSequence,ownerToken,null);
             if(closed)return;
             boolean recoveredPoll=pollFailures>0;
             pollFailures=0;retryAt=0;
-            JSONArray chat=events.optJSONArray("chat");if(chat!=null)chatSnapshot=chat.toString();
+            updateChat(events);
             long pinLimitedUntil=events.optLong("pinAccessLimitedUntil",0L);
             boolean limited=pinLimitedUntil>0;
             if(limited!=pinAccessLimited||recoveredPoll){
@@ -382,6 +383,15 @@ public final class RemoteLiveBridge implements AutoCloseable {
             state("Reintentando ICE/SDP remoto…");
         }
     }
+    private void updateChat(JSONObject response){
+        JSONArray chat=response.optJSONArray("chat");
+        if(chat==null)return;
+        JSONObject last=chat.optJSONObject(chat.length()-1);
+        long next=chat.length()==0?0:last==null?-1:last.optLong("seq",-1);
+        // Older brokers always send a full snapshot.
+        if(next<0||next!=chatSequence)chatSnapshot=chat.toString();
+        chatSequence=next;
+    }
     public String chatSnapshot(){return closed?"[]":chatSnapshot;}
     public String chatStatus(){return closed?"Sala remota cerrada":chatStatus;}
     public boolean chatBusy(){return !closed&&chatBusy.get();}
@@ -396,7 +406,7 @@ public final class RemoteLiveBridge implements AutoCloseable {
                     if(closed||!targetRoom.equals(roomId))return;
                     JSONObject response=request("POST","/api/rooms/"+targetRoom+"/host/chat",ownerToken,new JSONObject().put("text",message.trim()));
                     if(closed)return;
-                    JSONArray chat=response.optJSONArray("chat");if(chat!=null)chatSnapshot=chat.toString();
+                    updateChat(response);
                     chatStatus="Mensaje enviado";
                 }catch(Exception e){if(!closed)chatStatus="Mensaje no enviado. Inténtalo de nuevo.";}
                 finally{chatBusy.set(false);}

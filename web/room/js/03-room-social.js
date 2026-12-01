@@ -1,9 +1,5 @@
 // Construct only a guest invitation from the current room, never from location.href.
 // @room-policy guestInvitation (generated; edit web/room/presentation-policy.cjs)
-function guestInvitation(origin,room,pin,companion=false){
- if(typeof origin!=='string'||!/^https?:\/\/[^\/?#@]+$/.test(origin)||typeof room!=='string'||!room||typeof pin!=='string'||!/^\d{6}$/.test(pin))return '';
- return origin+'/room/'+encodeURIComponent(room)+'#pin='+encodeURIComponent(pin)+(companion?'&view=companion':'');
-}
 let invitationBusy=false;
 function inviteFeedback(message){
  for(const id of ['cinemaInviteStatus','cinemaDeviceInviteStatus','compassInviteStatus'])if(el(id))setTextIfChanged(el(id),message);
@@ -33,18 +29,8 @@ async function shareGuestInvitation(companion=false){
 }
 if(el('compassCompanion'))el('compassCompanion').onclick=()=>shareGuestInvitation(true);
 // @room-policy momentTime (generated; edit web/room/policy.cjs)
-function momentTime(seconds){
- const value=Math.floor(seconds),h=Math.floor(value/3600),m=Math.floor(value/60)%60,s=value%60;
- return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
-}
 let momentFingerprint='',imperialMomentFingerprint='';
 // @room-policy imperialPins (generated; edit web/room/policy.cjs)
-function imperialPins(events,sourceId,duration){
- if(!Number.isFinite(duration)||duration<=0||!Number.isSafeInteger(sourceId))return [];
- const positions=new Set();
- for(const event of (Array.isArray(events)?events:[])){if(event?.kind==='moment'&&event.sourceId===sourceId&&Number.isSafeInteger(event.positionSeconds)&&event.positionSeconds>=0&&event.positionSeconds<=duration)positions.add(event.positionSeconds);}
- return [...positions].sort((a,b)=>a-b).slice(0,24).map(t=>({time:t,percent:t/duration*100}));
-}
 function renderImperialPins(duration){
  const layer=el('imperialMomentPins');if(!layer)return;
  const pins=imperialPins(lastState?.social?.events||[],activeSourceId,duration);
@@ -70,9 +56,6 @@ function renderMoments(events,enabled){
  list.replaceChildren(...rows);
 }
 // @room-policy canMarkMoment (generated; edit web/room/policy.cjs)
-function canMarkMoment(shared){
- return !!(shared?.social?.enabled!==false&&Number.isSafeInteger(shared?.sourceEpoch)&&shared.sourceEpoch>0&&['mp4','webm','mkv','ts','youtube'].includes(shared?.source?.format));
-}
 function updateMomentControls(shared){
  const allowed=roomAuthorized&&canMarkMoment(shared);
  for(const id of ['markWatchMoment','markPartyMoment'])if(el(id)){
@@ -81,15 +64,7 @@ function updateMomentControls(shared){
  }
 }
 // @room-policy chatIsNearBottom (generated; edit web/room/policy.cjs)
-function chatIsNearBottom(metrics){
- return Math.max(0,Number(metrics.scrollHeight)||0)-Math.max(0,Number(metrics.clientHeight)||0)-Math.max(0,Number(metrics.scrollTop)||0)<=36;
-}
 // @room-policy chatScrollTarget (generated; edit web/room/policy.cjs)
-function chatScrollTarget({nearBottom,previousTop,height,clientHeight,anchorBefore,anchorAfter}){
- const max=Math.max(0,height-clientHeight);
- const target=nearBottom?height:Number.isFinite(anchorBefore)&&Number.isFinite(anchorAfter)?previousTop+anchorAfter-anchorBefore:previousTop;
- return Math.max(0,Math.min(max,Number.isFinite(target)?target:0));
-}
 function updateChatCatchUp(){
  const button=el('socialCatchUp');if(!button)return;
  button.hidden=chatPending===0;
@@ -350,12 +325,6 @@ async function kickGuest(client,name){
  }catch(e){show('No se pudo expulsar: '+String(e.message||e),true)}
 }
 // @room-policy accessMessage (generated; edit web/room/policy.cjs)
-function accessMessage(status){
- if(status===400||status===403)return 'Comprueba el código de la sala. Si has hecho varios intentos, espera un momento.';
- if(status===404||status===410)return 'Esta sala ya no está disponible. Pide una nueva invitación.';
- if(status===429)return 'Demasiados intentos. Espera un momento antes de volver a entrar.';
- return 'No se pudo contactar con el anfitrión. Comprueba tu conexión e inténtalo de nuevo.';
-}
 function setAccessGate(open,focus=false){
  const gate=el('accessGate'),app=el('authorizedRoom');
  if(open){

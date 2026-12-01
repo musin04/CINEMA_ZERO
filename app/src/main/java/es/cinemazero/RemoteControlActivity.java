@@ -26,6 +26,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -434,7 +435,7 @@ public final class RemoteControlActivity extends FragmentActivity {
     }
     private void refresh(){
         if(!active||!uiReady||isFinishing()||isDestroyed()||
-            System.currentTimeMillis()<retryAt||!polling.compareAndSet(false,true))return;
+            SystemClock.elapsedRealtime()<retryAt||!polling.compareAndSet(false,true))return;
         try{network.execute(()->{
             try{
                 if(!ownerHttp.hasSession())join();
@@ -473,7 +474,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 }
                 reconnectFailures=Math.min(32,reconnectFailures+1);
                 long pause=ConnectionRecovery.delayMs(reconnectFailures);
-                retryAt=System.currentTimeMillis()+pause;
+                retryAt=SystemClock.elapsedRealtime()+pause;
                 String message=!serverReady?
                     "El servidor de la sala se desconectó. Vuelve a Salas o pulsa Reconectar para recuperarlo.":
                     sameRoom?
@@ -688,7 +689,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         if(id<=0||epoch<=0)return;
         String key=session.getSessionId()+":"+id+":"+epoch;
         if(!key.equals(castLoadedKey)){
-            if(castPending||System.currentTimeMillis()<castRetryAfter)return;
+            if(castPending||SystemClock.elapsedRealtime()<castRetryAfter)return;
             castPending=true;
             castState.setText("Autorizando vídeo y preparando recepción Cast…");
             final String expected=key;
@@ -708,13 +709,13 @@ public final class RemoteControlActivity extends FragmentActivity {
                         src.optString("title","Vídeo compartido"),state));
                 }catch(Exception fail){
                     ui.post(()->{
-                        castPending=false;castRetryAfter=System.currentTimeMillis()+9000;
+                        castPending=false;castRetryAfter=SystemClock.elapsedRealtime()+9000;
                         if(active&&uiReady)castState.setText("No se pudo enviar a Cast: "+fail.getMessage());
                     });
                 }
             })){
                 castPending=false;
-                castRetryAfter=System.currentTimeMillis()+9000;
+                castRetryAfter=SystemClock.elapsedRealtime()+9000;
             }
             return;
         }
@@ -723,7 +724,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             !castSourceUrl.equals(remote.getMediaInfo().getContentId()))return;
         // Guest/TV controls change the same authoritative room; follow its clock
         // with a bounded adjustment, not by restarting a Cast receiver repeatedly.
-        long now=System.currentTimeMillis();
+        long now=SystemClock.elapsedRealtime();
         boolean playing=state.optBoolean("playing")&&!state.optBoolean("ended");
         CastReceiverEvents.Event receiverEvent=castEvents.sample(
             key,state.optLong("revision",-1),playing,state.optBoolean("ended"),
@@ -770,7 +771,7 @@ public final class RemoteControlActivity extends FragmentActivity {
                 JSONObject changed=post("/api/control",data);
                 ui.post(()->{
                     castEvents.reset();
-                    castCorrectionAt=System.currentTimeMillis();
+                    castCorrectionAt=SystemClock.elapsedRealtime();
                     if(active&&uiReady){
                         render(changed);
                         castState.setText("✓ Mando físico sincronizado con la sala");
@@ -779,7 +780,7 @@ public final class RemoteControlActivity extends FragmentActivity {
             }catch(Exception error){
                 ui.post(()->{
                     castEvents.reset();
-                    castCorrectionAt=System.currentTimeMillis();
+                    castCorrectionAt=SystemClock.elapsedRealtime();
                     if(active&&uiReady)castState.setText(
                         "La sala prevalece sobre Cast: "+error.getMessage());
                 });
@@ -794,10 +795,10 @@ public final class RemoteControlActivity extends FragmentActivity {
             freshSource.optLong("id",-1)+":"+
             fresh.optLong("sourceEpoch",-1);
         if(session==null||!session.isConnected()||!expected.equals(actual)){
-            castPending=false;castRetryAfter=System.currentTimeMillis()+2000;return;
+            castPending=false;castRetryAfter=SystemClock.elapsedRealtime()+2000;return;
         }
         RemoteMediaClient client=session.getRemoteMediaClient();
-        if(client==null){castPending=false;castRetryAfter=System.currentTimeMillis()+5000;return;}
+        if(client==null){castPending=false;castRetryAfter=SystemClock.elapsedRealtime()+5000;return;}
         try{
             MediaMetadata meta=new MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE);
             meta.putString(MediaMetadata.KEY_TITLE,title);
@@ -822,15 +823,15 @@ public final class RemoteControlActivity extends FragmentActivity {
                     if(result.getStatus().isSuccess()){
                         castLoadedKey=expected;castSourceUrl=url;
                         castEvents.reset();
-                        castCorrectionAt=System.currentTimeMillis();
+                        castCorrectionAt=SystemClock.elapsedRealtime();
                         castState.setText("✓ Enviado al Chromecast · "+title);
                     }else{
-                        castRetryAfter=System.currentTimeMillis()+10000;
+                        castRetryAfter=SystemClock.elapsedRealtime()+10000;
                         castState.setText("El receptor Cast rechazó el vídeo. Comprueba formato y acceso Wi-Fi.");
                     }
                 });
         }catch(RuntimeException error){
-            castPending=false;castRetryAfter=System.currentTimeMillis()+10000;
+            castPending=false;castRetryAfter=SystemClock.elapsedRealtime()+10000;
             castState.setText("Error al cargar Cast: "+error.getMessage());
         }
     }
@@ -840,7 +841,7 @@ public final class RemoteControlActivity extends FragmentActivity {
         RemoteMediaClient client=session.getRemoteMediaClient();
         if(client==null||client.getMediaInfo()==null||
             !castSourceUrl.equals(client.getMediaInfo().getContentId()))return;
-        castCorrectionAt=System.currentTimeMillis();
+        castCorrectionAt=SystemClock.elapsedRealtime();
         castEvents.reset();
         try{
             switch(action){

@@ -4,7 +4,7 @@ import { isIP } from 'node:net';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { readFile } from 'node:fs/promises';
 import { stableUpdateManifest } from './update-manifest.mjs';
-import { validAnswer, validOffer, candidateMatches, validCandidate, MAX_HOST_ICE, candidateKey } from './signaling.mjs';
+import { validAnswer, validOffer, candidateMatches, validCandidate, MAX_HOST_ICE, candidateKey, guestIceBatch } from './signaling.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const ORIGIN = (process.env.PUBLIC_ORIGIN || '').replace(/\/$/, '');
@@ -176,6 +176,11 @@ function addEvent(r,event){
   r.sequence++;
   r.events.push({seq:r.sequence,...event});
   if(r.events.length>1024)r.events.splice(0,r.events.length-1024);
+}
+// An omitted field means the client already holds this room's entire snapshot.
+// Missing or out-of-date cursors receive the original, bounded response.
+function chatForPoll(room,params){
+  return params.get('chatSince')===String(room.chatSeq)?undefined:room.chat;
 }
 async function iceServers(identity){
   const servers=STUN_URL?[{urls:[STUN_URL]}]:[];
@@ -427,7 +432,7 @@ const server=http.createServer(async(req,res)=>{
       const first=r.events.length?r.events[0].seq:r.sequence+1;
       reply(res,200,{seq:r.sequence,reset:since<first-1,
         events:r.events.filter(e=>e.seq>since).slice(0,16),
-        peers:[...r.peers.keys()],chat:r.chat,
+        peers:[...r.peers.keys()],chat:chatForPoll(r,url.searchParams),
         pinAccessLimitedUntil:roomPinBudget(r).count>=PIN_FAILURE_LIMIT?r.pinFailures.until:null});return;
     }
     if(action==='host/peer'&&req.method==='POST'){
@@ -522,22 +527,10 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action==='guest/poll'&&req.method==='GET'){
       const v=peer(req,r);
-      const ackValues=url.searchParams.getAll('iceAck');
-      if(ackValues.length){
-        const raw=ackValues[0];
-        if(ackValues.length!==1||!/^(0|[1-9][0-9]{0,2})$/.test(raw)||Number(raw)>v.iceDelivered)
-          fail(400,'Confirmación ICE inválida');
-        const ack=Number(raw);
-        if(ack>v.iceAck){
-          v.iceAck=ack;
-          v.candidates=v.candidates.filter(c=>c.seq>ack);
-        }
-      }
-      // Never consume a candidate on GET. Only an authenticated cumulative
-      // acknowledgement of a previously delivered sequence retires entries.
-      const candidates=v.candidates.slice(0,32);
-      if(candidates.length)v.iceDelivered=Math.max(v.iceDelivered,candidates.at(-1).seq);
-      reply(res,200,{active:true,answer:v.answer,candidates,error:v.error,chat:r.chat,viewers:r.peers.size});return;
+      const candidates=guestIceBatch(v,url.searchParams.getAll('iceAck'));
+      if(candidates===null)fail(400,'Confirmación ICE inválida');
+      reply(res,200,{active:true,answer:url.searchParams.get('answerSeen')==='1'?undefined:v.answer,
+        candidates,error:v.error,chat:chatForPoll(r,url.searchParams),viewers:r.peers.size});return;
     }
     if(action==='guest/leave'&&req.method==='POST'){
       const v=peer(req,r);releasePeer(r,v);

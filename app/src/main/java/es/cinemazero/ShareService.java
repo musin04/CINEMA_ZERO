@@ -7,7 +7,7 @@ import android.os.*;
 import es.cinemazero.core.RoomHttpServer;
 import es.cinemazero.core.SharedRoom;
 import es.cinemazero.core.RoomRecoveryPolicy;
-import es.cinemazero.core.RoomCheckpointStore;
+import es.cinemazero.core.RoomStartup;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
@@ -38,7 +38,7 @@ public final class ShareService extends Service {
     private static final int PORT = 8765;
     private final ExecutorService tasks = Executors.newSingleThreadExecutor();
     private static volatile ShareService activeService;
-    private volatile boolean preparingRoom;
+    private final RoomStartup startup=new RoomStartup();
     private RoomHttpServer roomServer;
     private RoomAdvertiser roomAdvertiser;
     private SharedRoom activeRoom;
@@ -46,7 +46,6 @@ public final class ShareService extends Service {
     private final Runnable hideTvRunnable=()->hideTvRoom();
     private LiveRtcHost liveHost;
     private RemoteLiveBridge remoteBridge;
-    private final AtomicInteger generation = new AtomicInteger();
     private final AtomicInteger liveGeneration = new AtomicInteger();
 
     /** Only the live service may attest that its socket is really accepting connections. */
@@ -68,7 +67,7 @@ public final class ShareService extends Service {
     public static boolean sendRemoteChat(String text){RemoteLiveBridge b=currentRemote();return b!=null&&b.sendChat(text);}
     public static boolean isPreparingRoom() {
         ShareService service=activeService;
-        return service!=null&&service.preparingRoom;
+        return service!=null&&service.startup.isPending();
     }
 
     @Override public void onCreate() {
@@ -96,7 +95,7 @@ public final class ShareService extends Service {
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
             SessionVault.preferences(ShareService.this).edit().putBoolean("resumeRoom",false).apply();
-            generation.incrementAndGet();
+            startup.cancel();
             liveGeneration.incrementAndGet();
             // Immediately inform the UI, but never close the HTTP/WebRTC
             // engines on the Android main thread (large peer teardown blocks).
@@ -166,7 +165,7 @@ public final class ShareService extends Service {
             if(!previous.getBoolean("resumeRoom",false)){
                 stopSelf(startId);return START_NOT_STICKY;
             }
-            if(isRoomServing(previous.getString("resumeToken",""))||preparingRoom)
+            if(isRoomServing(previous.getString("resumeToken",""))||startup.isPending())
                 return START_STICKY;
             final long now=android.os.SystemClock.elapsedRealtime();
             final long started=previous.getLong("recoveryWindowStarted",0L);
@@ -188,11 +187,11 @@ public final class ShareService extends Service {
                     RoomRecoveryPolicy.resetWindow(now,started)?now:started)
                 .apply();
         }
-        preparingRoom=true;
+        final RoomStartup.Attempt attempt=startup.begin();
         try{startVisibleNotification();}
         catch(RuntimeException|LinkageError error){
             android.util.Log.e("CinemaLive","Room foreground startup failed",error);
-            preparingRoom=false;
+            attempt.finish();
             previous.edit().putBoolean("resumeRoom",false).apply();
             state("ERROR: Android no permitió mantener la sala activa","");
             stopSelf(startId);
@@ -205,25 +204,28 @@ public final class ShareService extends Service {
         final String previousPin=recovering?previous.getString("resumePin",null):null;
         final String previousOwner=recovering?previous.getString("resumeOwnerSecret",null):null;
         final boolean discoverTv=!recovering&&intent.getBooleanExtra(EXTRA_AUTO_TV_DISCOVERY,false);
-        final int epoch = generation.incrementAndGet();
         state("Preparando sala…", "");
         try{tasks.execute(() -> {
             File createdDemo=null;
+            File unclaimedCheckpoint=null;
             boolean demoAttachedToActiveRoom=false;
             try {
+                if(!attempt.current())return;
                 stopEngineOnly();
-                if (epoch != generation.get()) return;
+                if(!attempt.current())return;
                 CinemaRoomPreparation.Prepared prepared=CinemaRoomPreparation.prepare(this,PORT,kind,path,title,previousToken,previousPin,previousOwner,recovering);
                 createdDemo=prepared.createdDemo;
                 SharedRoom newRoom=prepared.room;
+                if(!recovering)unclaimedCheckpoint=checkpointFile(newRoom.token);
                 RoomHttpServer server=prepared.server;
                 try{server.start();}catch(IOException|RuntimeException failure){server.close();throw failure;}
                 boolean accepted;
                 synchronized(this){
-                    accepted=epoch==generation.get();
+                    accepted=attempt.current();
                     if(accepted){roomServer=server;activeRoom=newRoom;}
                 }
                 if(!accepted){server.close();return;}
+                demoAttachedToActiveRoom=true;
                 // Store only app-private recovery data. Cookies are deliberately not persisted.
                 // Rejoining clients reauthenticate with their existing private invitation PIN.
                 String replacedToken=previous.getString("resumeToken","");
@@ -245,10 +247,11 @@ public final class ShareService extends Service {
                     .putString("resumeOwnerSecret",newRoom.access.ownerSecret)
                     .putLong("tvDiscoverUntil",0).commit();
                 if(!savedResume)throw new IOException("No se pudo confirmar la recuperación de la sala");
+                unclaimedCheckpoint=null;
                 if(!replacedToken.equals(newRoom.token)&&replacedToken.matches("[0-9a-f]{40}"))
                     checkpointFile(replacedToken).delete();
+                if(!attempt.current())return;
                 state("EMITIENDO",newRoom.token,newRoom.access.pin,newRoom.access.ownerSecret);
-                demoAttachedToActiveRoom=true;
                 // ONE TAP opt-in: advertise this routing token for five minutes.
                 // TV pairing still demands the private PIN; ownerSecret is never broadcast.
                 if(discoverTv)
@@ -256,15 +259,16 @@ public final class ShareService extends Service {
                 SessionVault.preferences(ShareService.this).edit()
                     .putBoolean("live",false).remove("liveError").apply();
             } catch (Exception e) {
-                if (epoch == generation.get()) {
+                if (attempt.current()) {
                     SessionVault.preferences(ShareService.this).edit()
                         .putBoolean("resumeRoom",false).putBoolean("live",false)
                         .remove("resumeToken").remove("resumePin").remove("resumeOwnerSecret").remove("resumePath").apply();
                     state("ERROR: " + e.getMessage(), "");
-                    stopSelf();
+                    stopSelf(startId);
                 }
             } finally {
-                preparingRoom=false;
+                attempt.finish();
+                if(unclaimedCheckpoint!=null)unclaimedCheckpoint.delete();
                 // An interrupted or failed preparation must never leak copies
                 // into the cache, even if a newer request replaces this room.
                 if(!demoAttachedToActiveRoom&&createdDemo!=null)createdDemo.delete();
@@ -274,7 +278,7 @@ public final class ShareService extends Service {
             // after its executor has shut down. Never crash Android's main
             // thread or leave a permanent "Preparando sala…" indicator.
             android.util.Log.w("CinemaLive","Room creation ignored during service shutdown");
-            preparingRoom=false;
+            attempt.finish();
             SessionVault.preferences(ShareService.this).edit()
                 .putBoolean("resumeRoom",false)
                 .putBoolean("live",false).apply();
@@ -506,10 +510,9 @@ public final class ShareService extends Service {
     }
     @Override public void onDestroy() {
         if(activeService==this)activeService=null;
-        preparingRoom=false;
         // Invalidate any outstanding room/MediaProjection initialization before
         // the serialized teardown. No permission token may be reused on restart.
-        generation.incrementAndGet();
+        startup.cancel();
         liveGeneration.incrementAndGet();
         // Preserve the diagnostic error message if server startup failed.
         String status = SessionVault.preferences(ShareService.this).getString("status", "");

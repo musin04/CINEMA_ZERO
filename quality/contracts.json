@@ -51,6 +51,7 @@
       "id": "recovery",
       "java": [
         "RoomRecoveryTest",
+        "RoomStartupTest",
         "RoomRecoveryPolicyTest",
         "RoomAdversarialTest",
         "ConnectionRecoveryTest",
@@ -96,6 +97,7 @@
         "PlaybackControlPolicyTest",
         "RoomHttpServerSmokeTest",
         "HlsRelayTest",
+        "MediaRangeHttpTest",
         "YouTubeSourceTest",
         "FormatSupportTest",
         "SubtitleCuesTest",

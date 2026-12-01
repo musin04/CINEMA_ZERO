@@ -82,3 +82,21 @@ export function validCandidate(value){
 }
 export const MAX_HOST_ICE=128;
 export function candidateKey(c){return JSON.stringify([c.line,c.mid,c.data]);}
+
+// Only a previously delivered sequence may retire candidates. A missing or old
+// acknowledgement leaves entries available for the next authenticated poll.
+export function guestIceBatch(peer,ackValues){
+  if(ackValues.length){
+    const [raw]=ackValues;
+    if(ackValues.length!==1||!/^(0|[1-9][0-9]{0,2})$/.test(raw)||Number(raw)>peer.iceDelivered)
+      return null;
+    const ack=Number(raw);
+    if(ack>peer.iceAck){
+      peer.iceAck=ack;
+      peer.candidates=peer.candidates.filter(c=>c.seq>ack);
+    }
+  }
+  const batch=peer.candidates.slice(0,32);
+  if(batch.length)peer.iceDelivered=Math.max(peer.iceDelivered,batch.at(-1).seq);
+  return batch;
+}

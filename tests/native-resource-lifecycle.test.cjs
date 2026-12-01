@@ -20,6 +20,7 @@ assert.match(reach,/new java\.util\.concurrent\.ArrayBlockingQueue<>\(1\)/);
 assert.match(main,/lanScanner\.close\(\)/);
 assert.match(main,/qrController\.close\(\)/);
 assert(!main.includes('cachedLanIp=NetAddresses.localAddress()'),'Do not enumerate networks on the UI thread');
+assert(!main.includes('NetAddresses.localAddress()'),'room creation and LIVE must also enumerate off the UI thread');
 // Do not instantiate a Context-dependent importer as an Activity field initializer.
 assert.match(main,/private CinemaMediaImporter mediaImporter;/);
 assert.doesNotMatch(main,/CinemaMediaImporter\s+mediaImporter\s*=\s*new\s+CinemaMediaImporter/);

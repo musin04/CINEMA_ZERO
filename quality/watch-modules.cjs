@@ -5,15 +5,19 @@ const policyEntries=policyModules.flatMap(file=>Object.entries(require('../web/r
 const file='app/src/main/assets/watch.html';
 // Canonical LF output is independent of the platform's checkout settings.
 const normalizeText=text=>text.replace(/\r\n/g,'\n');
-function render(markup){
+function render(markup,sourceMarkersOnly=false){
  let result=normalizeText(markup);
  for(const {name,fn,file} of policyEntries){
   const mark='// @room-policy '+name+' (generated; edit web/room/'+file+')\n';
   const at=result.indexOf(mark),start=at+mark.length;
-  if(at<0||result.indexOf(mark,at+1)>=0||!result.startsWith('function '+name+'(',start))throw Error('Missing or ambiguous room policy marker: '+name);
-  const end=result.indexOf('\n}',start)+2;
-  if(end<=start)throw Error('Missing generated policy end: '+name);
-  result=result.slice(0,start)+normalizeText(fn.toString())+result.slice(end);
+  if(at<0||result.indexOf(mark,at+1)>=0)throw Error('Missing or ambiguous room policy marker: '+name);
+  let end=start;
+  if(!sourceMarkersOnly){
+   if(!result.startsWith('function '+name+'(',start))throw Error('Missing generated room policy: '+name);
+   end=result.indexOf('\n}',start)+2;
+   if(end<=start)throw Error('Missing generated policy end: '+name);
+  }
+  result=result.slice(0,start)+normalizeText(fn.toString())+(sourceMarkersOnly?'\n':'')+result.slice(end);
  }
  return result;
 }
@@ -29,7 +33,7 @@ function assemble(readSource=name=>fs.readFileSync(path.join(sources,name),'utf8
  }
  const css=cssOrder.map(name=>read('css/'+name)).join('');
  const js=jsOrder.map(name=>read('js/'+name)).join('');
- return render(template.replace('__CINEMA_CSS_SOURCE__',()=>css).replace('__CINEMA_JS_SOURCE__',()=>js));
+ return render(template.replace('__CINEMA_CSS_SOURCE__',()=>css).replace('__CINEMA_JS_SOURCE__',()=>js),true);
 }
 if(require.main===module){
  const input=fs.readFileSync(file,'utf8'),output=assemble();

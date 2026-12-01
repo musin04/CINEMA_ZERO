@@ -213,15 +213,26 @@ final class CinemaDialog {
         }
     }
     private static final class SourceIcon extends View {
-        private final int kind; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        SourceIcon(Activity activity,int kind){super(activity);this.kind=kind;}
+        private final int kind;
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path outline=new Path();
+        SourceIcon(Activity activity,int kind){
+            super(activity);this.kind=kind;
+            p.setColor(ACCENT);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);
+            p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+            if(kind==0){
+                outline.moveTo(-12,-7);outline.lineTo(-4,-7);outline.lineTo(-1,-4);
+                outline.lineTo(12,-4);outline.lineTo(12,9);outline.lineTo(-12,9);outline.close();
+            }else if(kind==2){
+                outline.moveTo(-3,-1);outline.lineTo(4,3);outline.lineTo(-3,7);outline.close();
+            }
+        }
         @Override protected void onDraw(Canvas c){
             super.onDraw(c);c.save();c.translate(getWidth()/2f,getHeight()/2f);
             float s=Math.min(getWidth(),getHeight())/42f;c.scale(s,s);
-            p.setColor(ACCENT);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
-            if(kind==0){Path a=new Path();a.moveTo(-12,-7);a.lineTo(-4,-7);a.lineTo(-1,-4);a.lineTo(12,-4);a.lineTo(12,9);a.lineTo(-12,9);a.close();c.drawPath(a,p);}
+            if(kind==0)c.drawPath(outline,p);
             else if(kind==1){c.save();c.rotate(-40);c.drawRoundRect(-13,-5,-1,5,5,5,p);c.drawRoundRect(1,-5,13,5,5,5,p);c.drawLine(-5,0,5,0,p);c.restore();}
-            else if(kind==2){c.drawRoundRect(-12,-5,12,10,2,2,p);c.drawLine(-12,-5,11,-11,p);c.drawLine(-5,-7,-7,-12,p);c.drawLine(3,-9,1,-13,p);Path a=new Path();a.moveTo(-3,-1);a.lineTo(4,3);a.lineTo(-3,7);a.close();c.drawPath(a,p);}
+            else if(kind==2){c.drawRoundRect(-12,-5,12,10,2,2,p);c.drawLine(-12,-5,11,-11,p);c.drawLine(-5,-7,-7,-12,p);c.drawLine(3,-9,1,-13,p);c.drawPath(outline,p);}
             else{c.drawRoundRect(-12,-9,12,6,2,2,p);c.drawLine(0,6,0,10,p);c.drawLine(-6,10,6,10,p);c.drawCircle(0,-1,3,p);}
             c.restore();
         }

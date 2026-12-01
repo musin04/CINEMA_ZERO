@@ -16,6 +16,30 @@ import static org.junit.Assert.*;
 /** Real Activity lifecycle smoke tests on an emulator. No remote media or production services. */
 @RunWith(AndroidJUnit4.class)
 public final class ActivityLifecycleInstrumentedTest {
+    @Test public void onlyTheCurrentLanProbeAdvancesRoomCreation()throws Exception{
+        grantNotifications();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            java.util.concurrent.CountDownLatch completed=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicInteger stale=new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicBoolean readyOnMain=new java.util.concurrent.atomic.AtomicBoolean();
+            CinemaRoomReachability[] probe=new CinemaRoomReachability[1];
+            try{
+                scenario.onActivity(activity->{
+                    probe[0]=new CinemaRoomReachability(activity,new android.os.Handler(android.os.Looper.getMainLooper()),
+                        ()->0,()->0,()->"",()->"",token->false,()->{});
+                    probe[0].beforeRoomStart(stale::incrementAndGet,stale::incrementAndGet);
+                    probe[0].invalidate();
+                    probe[0].beforeRoomStart(()->{
+                        readyOnMain.set(android.os.Looper.myLooper()==android.os.Looper.getMainLooper());
+                        completed.countDown();
+                    },completed::countDown);
+                });
+                assertTrue("The current LAN probe must finish",completed.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                assertTrue("The emulator LAN was ready on the UI thread",readyOnMain.get());
+                assertEquals(0,stale.get());
+            }finally{scenario.onActivity(activity->{if(probe[0]!=null)probe[0].close();});}
+        }
+    }
     private static void grantNotifications(){
         if(Build.VERSION.SDK_INT>=33){
             Context context=ApplicationProvider.getApplicationContext();
